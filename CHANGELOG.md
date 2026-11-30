@@ -1,5 +1,11 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.30.3 "send ring art" - 2026-11-30 (STAGING only; live stays 0.25.3)
+
+- Release = branch ooze3-ring-0303 on the 0.30.2 hotfix (tag v0.30.3-staging). Protocol unchanged (net.gd and server/ identical to 0.30.2, ooze20-net-9).
+  - Send ring art (Daniele 11-30 approved ring geometry r01 + style r01: "so long as its clear that is 25 50 75 or all and we are good"). The full ring round the TARGET vat is now the painted bronze and smoked-glass ring, fixed at 57 / 109 pt. The game pours your faction goo into each socket, filled to that sector's share (25% a quarter of the socket, ALL full), tints the outer and centre tubes your seat colour, and writes 25% / 50% / 75% / ALL at 16 pt with each one's "-N" under it. The picked sector lights up with a seat-colour rim and the other sectors dim. The centre shows "-N" and the share it sends (the last pick, ALL at match start).
+  - The full painted ring may now open over the top band or the skill rail when its target is near them; it only needs to fit the screen. Where it does not fit, the 3/4, half or 135-degree fan from 0.30.2 stays (code-drawn, same goo, labels and sizes). Behaviour unchanged otherwise. Taps >= 44 pt, ring text >= 12.5 pt.
+
 ## 0.30.2 "send ring hotfix" - 2026-11-30 (STAGING only; live stays 0.25.3)
 
 - Release = branch ooze3-hotfix-0302 on ooze3 ae5d958e (tag v0.30.2-staging). Protocol unchanged (net.gd and server/ identical to 0.30.1, ooze20-net-9).

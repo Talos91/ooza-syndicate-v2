@@ -503,10 +503,18 @@ static func probe(hud, vp: Vector2, keys: Array) -> void:
 	var ssz := SendRing12.seg_size_pt(fan, 1.0)
 	worst = minf(worst, float(ssz["min"]))
 	print("HUD12 send ring (lab): band %.1f pt, 135 deg fan chord at mid radius %.1f pt" % [ssz["depth"], ssz["chord"]])
+	var full := {"c": Vector2.ZERO, "r_in": srr.x, "r_out": srr.y, "a0": -PI, "span": TAU}
+	var fsz := SendRing12.seg_size_pt(full, 1.0)
+	worst = minf(worst, float(fsz["min"]))
+	var ring_px := px(vp)
+	print("HUD12 send ring art (style r01): %s, r_in %.1f / r_out %.1f pt, full-ring sector %.1f x %.1f pt; labels 25%%/50%%/75%%/ALL %.1f pt (font px %d = %.2f pt), counts %.1f pt (font px %d = %.2f pt)" % [
+			"ON" if SendRing12.art_on() else "OFF", srr.x, srr.y, fsz["depth"], fsz["chord"], SendRing12.LABEL_PT,
+			int(ceil(SendRing12.LABEL_PT * ring_px - 0.01)), ceil(SendRing12.LABEL_PT * ring_px - 0.01) / ring_px, SendRing12.COUNT_PT,
+			int(ceil(SendRing12.COUNT_PT * ring_px - 0.01)), ceil(SendRing12.COUNT_PT * ring_px - 0.01) / ring_px])
 	print("HUD12 build triangles: tap depth 44 pt (cuts.json tap_depth_pt)")
 	print("HUD12 TAPS min %.1f pt (%s)" % [worst, "PASS" if worst >= 44.0 - 0.05 else "FAIL"])
 	var texts := {"nav caption": FLOOR_PT, "nav quota": FLOOR_PT, "timer": 16.0, "skill charge": FLOOR_PT, "skill name": FLOOR_PT,
-		"ring label": SendRing12.LABEL_PT, "triangle word": 15.0, "triangle price": FLOOR_PT, "map name / version": FLOOR_PT,
+		"ring label": SendRing12.LABEL_PT, "ring count": SendRing12.COUNT_PT, "triangle word": 15.0, "triangle price": FLOOR_PT, "map name / version": FLOOR_PT,
 		"Last Stand line": FLOOR_PT}
 	var lo := INF
 	for t in texts:

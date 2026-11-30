@@ -27,12 +27,33 @@ extends Control
 ##
 ## main.gd hooks (marked "ROUND 12 SEND RING"): created in _start_map with Hud12; filter_aim() in _draw_drag and at the release;
 ## end() in _end_drag. VatCount.override carries the "-24".
+##
+## 0.30.3 ART (Daniele 2026-11-30 approved ring geometry r01 + style r01, "so long as its clear that is 25 50 75 or all and we are
+## good"): References/UI direction 2026-11-28 no-left-hud/ring-style-round-01 (locked master ring-geometry-round-01; parts copied
+## 1:1 into assets/ui/hud12/ring/, 480 px = 240 pt, ring centre at the piece centre). The ring is FIXED r_in 57 / r_out 109 pt
+## (cuts.json). A full ring draws the painted frame (ring-idle / ring-pick-<share>), the game pours the faction GOO into each empty
+## socket (level = that sector's share: 25% fills a quarter of the socket depth, ALL fills it), tints the seat NEON (neon-outer /
+## neon-centre masks) and writes 25% / 50% / 75% / ALL at 16 pt in each sector's cuts.json name box, its "-N" at 12.5 pt in the count
+## box, the centre's "-N" (18 pt) and share (12.5 pt) in the centre boxes. The full art ring may open over the top band / rail (it
+## only lives during a drag; its hit-test is its own): it needs only the safe screen. Where even that does not fit, the lab's
+## code-drawn 3/4 / half / 135 deg fan (inside the pit) carries the same goo, labels and sizes.
 
 const FRACTIONS := [0.25, 0.5, 0.75, 1.0]
 const NAMES := ["25%", "50%", "75%", "ALL"]
-const CENTRE_MIN_PT := 50.0      # centre zone radius: at least this, at most CENTRE_MAX_PT (covers the target's tap disc); lab 40 - round 12 keeps 50 so the 135 deg fan stays >= 44 pt across (44 pt taps)
-const CENTRE_MAX_PT := 60.0
-const BAND_PT := 52.0            # segment depth, ring inner -> outer edge (>= 44 pt touch)
+const CENTRE_MIN_PT := 57.0      # the art's r_in (cuts.json ring.r_in): the centre zone covers the target's tap disc; was 50..60 (lab 40..60)
+const CENTRE_MAX_PT := 57.0
+const BAND_PT := 52.0            # segment depth, ring inner -> outer edge (>= 44 pt touch) = cuts.json ring.band
+const ART_DIR := "res://assets/ui/hud12/ring/"
+const ART_PT := 240.0            # piece canvas (pt); ring centre at its middle
+const SOCKET_PT := Vector2(61.0, 105.0)   # the empty socket (goo) radii
+const SOCKET_INSET_PT := 4.0     # socket edge = seam axis + 4 pt (parallel)
+const ART_KEYS := ["25", "50", "75", "all"]
+# the text boxes (pt from the ring centre, x, y, w, h; cuts.json sectors[i].text, centre_text)
+const NAME_BOX := [Rect2(-73.7, -73.65, 30, 16), Rect2(43.7, -73.65, 30, 16), Rect2(43.7, 43.7, 30, 16), Rect2(-73.7, 43.7, 30, 16)]
+const COUNT_BOX := [Rect2(-72.7, -56.2, 28, 13), Rect2(44.7, -56.2, 28, 13), Rect2(44.7, 61.2, 28, 13), Rect2(-72.7, 61.2, 28, 13)]
+const CENTRE_COUNT_BOX := Rect2(-19, -17, 38, 18)
+const CENTRE_SHARE_BOX := Rect2(-16, 3.5, 32, 13)
+const COUNT_PT := 12.5           # the text floor (PROJECT.md UI)
 const SLACK_PT := 18.0           # past the outer edge still picks the segment (an overshooting finger)
 const TAKEOVER_PT := 28.0       # with a ring open, another node takes it over only this near its centre (passing through)
 const EDGE_PT := 4.0             # kept clear of the safe screen edge
@@ -48,7 +69,8 @@ var from := -1                   # the drag's origin (-1: no drag)
 var target := -1                 # the node the ring is open on (-1: closed)
 var lay := {}                    # layout(): {"c", "r_in", "r_out", "a0", "span"} in px
 var pick := -1                   # -1 outside (cancel), 0 centre (last_fraction), 1..4 = FRACTIONS[pick - 1]
-var bounds := Rect2()            # the safe screen in px the ring keeps inside
+var bounds := Rect2()            # the pit (inside the safe screen) in px a fan keeps inside
+var screen_bounds := Rect2()     # the safe screen in px: the painted full ring keeps inside it
 var ppx := 1.0                   # px per pt
 var _t := 0.0
 var _demo := ""                  # shot helper --ring-demo=<25|50|75|all|centre>:<target>:<source>[:own[:last share]]
@@ -186,6 +208,7 @@ func track(f: int, screen: Vector2) -> void:
 	ppx = 1.0 / maxf(UiKit.pt_per_px(vp), 0.01)
 	var ins := UiKit.safe_insets(vp)
 	bounds = Rect2(Vector2(ins.x, ins.y), vp - Vector2(ins.x + ins.z, ins.y + ins.w)).grow(-EDGE_PT * ppx)
+	screen_bounds = bounds
 	if main.has_method("pit_rect"):                   # round 12: the pit (clear of the top band and the rail), inside the safe screen
 		bounds = bounds.intersection(main.pit_rect().grow(-EDGE_PT * ppx))
 	var under: int = main._node_at(main._ground(screen), screen)
@@ -206,7 +229,10 @@ func track(f: int, screen: Vector2) -> void:
 	var c: Vector2 = main.cam.unproject_position(main.sim.nodes[under]["pos"])
 	var rr := radii(_tap_r_px(under), ppx)
 	var o: Vector2 = main.cam.unproject_position(main.sim.nodes[f]["pos"])
-	lay = layout(c, rr.x, rr.y, bounds, (c - o).angle())
+	if art_on() and _arc_margin(c, rr.y, -PI, TAU, screen_bounds) >= 0.0:
+		lay = {"c": c, "r_in": rr.x, "r_out": rr.y, "a0": -PI, "span": TAU}   # the painted full ring: the safe screen is enough
+	else:
+		lay = layout(c, rr.x, rr.y, bounds, (c - o).angle())
 	target = under
 	pick = hit(lay, screen, SLACK_PT * ppx)
 	if pick < 0:                                      # opened by a badge far off the disc: the default share
@@ -315,7 +341,7 @@ func _arc(c: Vector2, r: float, a0: float, a1: float) -> PackedVector2Array:
 
 
 func _text(p: Vector2, s: String, size_pt: float, col: Color) -> void:
-	var fs := int(round(size_pt * ppx))
+	var fs := int(ceil(size_pt * ppx - 0.01))           # never under the size (16 pt labels, 12.5 pt floor)
 	var w := FONT.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var asc := FONT.get_ascent(fs)
 	var desc := FONT.get_descent(fs)
@@ -324,26 +350,126 @@ func _text(p: Vector2, s: String, size_pt: float, col: Color) -> void:
 	draw_string(FONT, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 
+static func art_on() -> bool:
+	return ResourceLoader.exists(ART_DIR + "ring-idle.png")
+
+
+static var _art := {}
+
+
+static func art(n: String) -> Texture2D:
+	if not _art.has(n):
+		var p := ART_DIR + n + ".png"
+		_art[n] = load(p) if ResourceLoader.exists(p) else null
+	return _art[n]
+
+
+func _goo_slice(c: Vector2, a0: float, a1: float, r0: float, r1: float) -> PackedVector2Array:
+	## A socket's goo from r0 to r1 (px): the socket's edges run parallel to the seam axes, SOCKET_INSET_PT off them.
+	var ins := SOCKET_INSET_PT * ppx
+	var pts := PackedVector2Array()
+	var e0 := a0 + asin(clampf(ins / r1, 0.0, 1.0))
+	var e1 := a1 - asin(clampf(ins / r1, 0.0, 1.0))
+	pts.append_array(_arc(c, r1, e0, e1))
+	var f0 := a0 + asin(clampf(ins / r0, 0.0, 1.0))
+	var f1 := a1 - asin(clampf(ins / r0, 0.0, 1.0))
+	var inner := _arc(c, r0, f0, f1)
+	inner.reverse()
+	pts.append_array(inner)
+	return pts
+
+
+func _goo(c: Vector2, a: Vector2, i: int, goo: Color, on_it: bool, r_lo: float, r_hi: float) -> void:
+	## The faction goo in sector i's empty socket, its level = that sector's share (25% = a quarter of the socket depth, ALL =
+	## full): the amount reads as a fill before the word is read. The picked sector's goo glows; the surface gets a lit meniscus.
+	var top := lerpf(r_lo, r_hi, float(FRACTIONS[i]))
+	var poly := _goo_slice(c, a.x, a.y, r_lo, top)
+	var gc := PackedColorArray()
+	for q in poly:
+		var u := clampf(((q - c).length() - r_lo) / maxf(r_hi - r_lo, 1.0), 0.0, 1.0)
+		var base := goo.darkened(0.35).lerp(goo, u)
+		gc.append(Color(base, 0.95 if on_it else (0.45 if pick >= 1 else 0.62)))   # a pick dims the others
+	draw_polygon(NodeNoir.clean(poly), gc)
+	var ins := SOCKET_INSET_PT * ppx
+	var lip := _arc(c, top, a.x + asin(clampf(ins / top, 0.0, 1.0)), a.y - asin(clampf(ins / top, 0.0, 1.0)))
+	draw_polyline(lip, Color(goo.lightened(0.45), 0.95 if on_it else 0.6), (2.0 if on_it else 1.25) * ppx, true)
+
+
+func _lit_socket(c: Vector2, a: Vector2, accent: Color, r_lo: float, r_hi: float) -> void:
+	## The picked sector reads at a glance (style r01's pick is only a brighter brass edge): the whole socket takes a seat-colour
+	## wash and a lit seat-neon rim.
+	var poly := _goo_slice(c, a.x, a.y, r_lo, r_hi)
+	draw_colored_polygon(NodeNoir.clean(poly), Color(accent, 0.16))
+	var loop := poly.duplicate()
+	loop.append(poly[0])
+	NodeNoir.neon(self, loop, accent, 1.5 * ppx, 0.6, 0.9)
+
+
+func _text_box(box_pt: Rect2, s: String, size_pt: float, col: Color) -> void:
+	## s centred in a cuts.json text box (pt from the ring centre).
+	var c: Vector2 = lay["c"]
+	_text(c + box_pt.get_center() * ppx, s, size_pt, col)
+
+
 func _draw() -> void:
 	if target < 0 or lay.is_empty():
 		return
-	var accent := Rules.seat_color(main.HUMAN)
+	var accent := Rules.seat_color(main.HUMAN)              # neon = seat colour
+	var goo: Color = Hud12.goo_of(str(main.HUMAN), main.sim) if main.sim != null else accent   # goo = faction colour
 	var c: Vector2 = lay["c"]
 	var ri: float = lay["r_in"]
 	var ro: float = lay["r_out"]
-	var gap := GAP_PT * ppx / ((ri + ro) / 2.0)        # the seam, radians at the middle radius
 	var units: float = float(main.sim.nodes[from]["units"]) if from >= 0 else 0.0
+	var full_art: bool = art_on() and is_equal_approx(float(lay["span"]), TAU)
+	if full_art:
+		_draw_art(c, accent, goo, units)
+	else:
+		_draw_fan(c, ri, ro, accent, goo, units)
+	_bubble(accent)
+
+
+func _draw_art(c: Vector2, accent: Color, goo: Color, units: float) -> void:
+	## The painted ring (style r01): frame + empty sockets, the picked state's own piece, then the goo, the neon, the words.
+	var sz := ART_PT * ppx
+	var r := Rect2(c - Vector2(sz, sz) / 2.0, Vector2(sz, sz))
+	var n: String = ("ring-pick-" + str(ART_KEYS[pick - 1])) if pick >= 1 and pick <= 4 else "ring-idle"
+	var t := art(n)
+	if t == null:
+		t = art("ring-idle")
+	draw_texture_rect(t, r, false)
+	for i in range(4):
+		_goo(c, seg_angles(lay, i), i, goo, pick == i + 1, SOCKET_PT.x * ppx, SOCKET_PT.y * ppx)
+	var no := art("neon-outer")
+	if no != null:
+		draw_texture_rect(no, r, false, Color(accent, 0.55))
+	var nc := art("neon-centre")
+	if nc != null:
+		draw_texture_rect(nc, r, false, Color(accent, 1.0 if pick == 0 else 0.4))
+	if pick >= 1:                                         # the picked sector's tube lit along the outer groove
+		var a := seg_angles(lay, pick - 1)
+		_lit_socket(c, a, accent, SOCKET_PT.x * ppx, SOCKET_PT.y * ppx)
+		var gap := 2.0 * ppx / (107.5 * ppx)
+		NodeNoir.neon(self, _arc(c, 107.5 * ppx, a.x + gap, a.y - gap), accent, 2.0 * ppx, 0.9)
+	for i in range(4):
+		var on_it := pick == i + 1
+		var cnt := Rules.shown(int(floorf(units * FRACTIONS[i])))
+		_text_box(NAME_BOX[i], NAMES[i], LABEL_PT, Color.WHITE if on_it else Color(1, 1, 1, 0.92))
+		_text_box(COUNT_BOX[i], "-%d" % cnt, COUNT_PT, accent.lerp(Color.WHITE, 0.6 if on_it else 0.35))
+	_text_box(CENTRE_COUNT_BOX, "-%d" % leaving(), BUBBLE_PT, accent.lerp(Color.WHITE, 0.45))
+	_text_box(CENTRE_SHARE_BOX, _share_name(fraction_for(0)), COUNT_PT, Color(1, 1, 1, 0.95 if pick == 0 else 0.7))
+
+
+func _draw_fan(c: Vector2, ri: float, ro: float, accent: Color, goo: Color, units: float) -> void:
+	## No room for the full ring (a pit edge / corner): the lab's code-drawn 3/4 / half / 135 deg fan, same sizes, same goo and words.
+	var gap := GAP_PT * ppx / ((ri + ro) / 2.0)        # the seam, radians at the middle radius
 	for i in range(4):
 		var a := seg_angles(lay, i)
 		var on_it := pick == i + 1
 		var poly := _slice(c, ri, ro, a.x + gap / 2.0, a.y - gap / 2.0)
-		NodeNoir.glass(self, poly, 0.9, Color(accent, 0.28 if on_it else 0.0))
-		if on_it:                                     # the picked slice: lit, the accent glowing up to its rim
-			var gc := PackedColorArray()
-			for q in poly:
-				var u := clampf(((q - c).length() - ri) / maxf(ro - ri, 1.0), 0.0, 1.0)
-				gc.append(Color(accent.darkened(0.5).lerp(accent, u), 0.2 + 0.3 * u))
-			draw_polygon(NodeNoir.clean(poly), gc)
+		NodeNoir.glass(self, poly, 0.9, Color(accent, 0.0))
+		_goo(c, a, i, goo, on_it, ri + 4.0 * ppx, ro - 4.0 * ppx)
+		if on_it:
+			_lit_socket(c, a, accent, ri + 4.0 * ppx, ro - 4.0 * ppx)
 		var edge := poly.duplicate()
 		edge.append(poly[0])
 		draw_polyline(edge, Color(accent, 0.3), 1.0 * ppx, true)
@@ -352,13 +478,11 @@ func _draw() -> void:
 		var m := (a.x + a.y) / 2.0
 		var lp := c + Vector2(cos(m), sin(m)) * (ri + ro) / 2.0
 		var n := Rules.shown(int(floorf(units * FRACTIONS[i])))
-		_text(lp + Vector2(0, -7.0 * ppx), NAMES[i], LABEL_PT, Color.WHITE if on_it else Color(1, 1, 1, 0.8))
-		_text(lp + Vector2(0, 9.0 * ppx), "-%d" % n, LABEL_PT * 0.75, accent.lerp(Color.WHITE, 0.5 if on_it else 0.2))
-	# the centre: its own ring (the default share's zone) and the count about to leave, on the target
+		_text(lp + Vector2(0, -7.0 * ppx), NAMES[i], LABEL_PT, Color.WHITE if on_it else Color(1, 1, 1, 0.92))
+		_text(lp + Vector2(0, 10.0 * ppx), "-%d" % n, COUNT_PT, accent.lerp(Color.WHITE, 0.6 if on_it else 0.35))
 	NodeNoir.neon(self, _arc(c, ri, 0.0, TAU), accent, (2.5 if pick == 0 else 1.5) * ppx, 0.9 if pick == 0 else 0.3)
 	_text(c + Vector2(0, -8.0 * ppx), "-%d" % leaving(), BUBBLE_PT, accent.lerp(Color.WHITE, 0.45))
-	_text(c + Vector2(0, 10.0 * ppx), _share_name(fraction_for(0)) if pick == 0 else "", LABEL_PT * 0.7, Color(1, 1, 1, 0.75))
-	_bubble(accent)
+	_text(c + Vector2(0, 10.0 * ppx), _share_name(fraction_for(0)), COUNT_PT, Color(1, 1, 1, 0.95 if pick == 0 else 0.7))
 
 
 func _share_name(f: float) -> String:
@@ -374,9 +498,10 @@ func bubble_rect() -> Rect2:
 	var ro: float = lay["r_out"]
 	var tries := [c + Vector2(-sz.x / 2.0, -ro - 8.0 * ppx - sz.y), c + Vector2(ro + 8.0 * ppx, -sz.y / 2.0),
 			c + Vector2(-ro - 8.0 * ppx - sz.x, -sz.y / 2.0), c + Vector2(-sz.x / 2.0, ro + 8.0 * ppx)]
-	for p in tries:
-		if bounds.encloses(Rect2(p, sz)):
-			return Rect2(p, sz)
+	for b: Rect2 in [bounds, screen_bounds]:          # the pit first; the safe screen when the painted ring opened over the band
+		for p in tries:
+			if b.encloses(Rect2(p, sz)):
+				return Rect2(p, sz)
 	var r := Rect2(tries[0], sz)
 	r.position = r.position.clamp(bounds.position, bounds.end - sz)
 	return r
