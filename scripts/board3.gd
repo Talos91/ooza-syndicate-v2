@@ -57,3 +57,47 @@ static func pit_pt(screen_w_pt: float) -> Rect2:
 	if screen_w_pt >= 832.0:
 		return Rect2(62, 66, 715, 327)            # 852 x 393 cut-out left
 	return Rect2(47, 66, 692, 309)                # 812 x 375 cut-out left
+
+
+# VIEWPORT CENTRE (Daniele 2026-11-30: "the node should be aligned at the center of the blue square"; replaces the 11-27 screen
+# centre for the MAP only, the top bar stays screen-centred): main._centre_on_pit() lens-shifts the Board3 camera (a frustum
+# offset = the whole picture moved on screen, nothing re-projected) so view_rect() - the bounding box of every platform rim, tower
+# top and shown count screen - is centred in main.pit_rect(). tests/box_probe.gd prints the offset and the four margins per map.
+static var test_pit := Rect2()        # px; a probe's pit (box_probe pit=) instead of main.pit_rect(); empty = the game's
+
+
+static func view_rect(m: Node) -> Rect2:
+	## px: every node's rim (24 points at BOX_RIM, ground level), its tower top (TOWER) and every shown count screen (4 corners).
+	var cam: Camera3D = m.cam
+	var pts := PackedVector2Array()
+	for n in m.sim.nodes:
+		var p: Vector3 = n["pos"]
+		for k in range(24):
+			var a := TAU * k / 24.0
+			pts.append(cam.unproject_position(p + Vector3(cos(a), 0.0, sin(a)) * BOX_RIM))
+		pts.append(cam.unproject_position(p + Vector3(0.0, TOWER, 0.0)))
+	var vc = m.get("vat_count")
+	if vc != null:
+		for id in vc.screens:
+			var pivot: Node3D = vc.screens[id]["pivot"]
+			if not pivot.is_visible_in_tree() or str(vc.screens[id]["text"]) == "":
+				continue
+			var xf := pivot.global_transform
+			var sz: Vector2 = pivot.get("size")
+			for k in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				pts.append(cam.unproject_position(xf * Vector3(k.x * sz.x * 0.5, k.y * sz.y * 0.5, 0.0)))
+	var r := Rect2(pts[0], Vector2.ZERO)
+	for q in pts:
+		r = r.expand(q)
+	return r
+
+
+static func apply_shift(cam: Camera3D, shift_px: Vector2, vp_h: float) -> void:
+	## Moves the whole picture by shift_px (x right, y down) with a frustum offset; Vector2.ZERO = the plain perspective camera.
+	if shift_px == Vector2.ZERO:
+		cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+		return
+	var size := 2.0 * cam.near * tan(deg_to_rad(cam.fov * 0.5))    # the perspective frustum's height at the near plane
+	cam.projection = Camera3D.PROJECTION_FRUSTUM
+	cam.size = size
+	cam.frustum_offset = Vector2(-shift_px.x, shift_px.y) / vp_h * size

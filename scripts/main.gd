@@ -1158,6 +1158,28 @@ func _fit_camera() -> void:
 		hi = hi.max(n["pos"])
 	_map_half = ((hi - lo) / 2.0).abs() + Vector3(Rules.R, 0, Rules.R)
 	_place_camera()
+	_centre_on_pit()
+	if board3_cam() and is_inside_tree():             # again once the count screens stand (they sit by the camera: VatCount)
+		get_tree().create_timer(0.25).timeout.connect(_centre_on_pit)
+
+
+var pit_shift := Vector2.ZERO                         # px: the Board3 lens shift that centres the map in the pit (Board3)
+
+
+func _centre_on_pit() -> void:
+	## OOZE 3.0 VIEWPORT CENTRE (Daniele 2026-11-30): the Board3 start view's bounding box (rims, tower tops, count screens:
+	## Board3.view_rect) centred in the pit (pit_rect, the free area between the HUD parts), by a lens shift. Other framings
+	## (scenario, Last Stand survivors, non-3.0 maps) keep the plain camera.
+	if cam == null or not cam.is_inside_tree() or sim == null:
+		return
+	pit_shift = Vector2.ZERO
+	var vh := get_viewport().get_visible_rect().size.y
+	Board3.apply_shift(cam, pit_shift, vh)
+	if not board3_cam() or scenario_focus != Vector3.INF or _fit_gone > 0:
+		return
+	var pit: Rect2 = Board3.test_pit if Board3.test_pit.has_area() else pit_rect()
+	pit_shift = pit.get_center() - Board3.view_rect(self).get_center()
+	Board3.apply_shift(cam, pit_shift, vh)
 
 
 func board3_cam() -> bool:
