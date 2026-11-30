@@ -5,7 +5,7 @@ extends RefCounted
 ## no left column: the notch side (left) is free, the TOP BAND (nav capsule: quotas, timer, territory tube, Last Stand window) is
 ## centred on the SCREEN, PAUSE + SOUND (44 pt shells) top right, DEBUG / CHAT on the sound shell left of PAUSE (only where those
 ## modes use them), the SKILL RAIL on the right (3 plates 70 x 86 pt from y 66, 6 pt apart: icon socket, charge, name), the AI
-## screens (optional) beside the band, SEND = a ring round the SOURCE node (SendRing12), the build radial on a node tap (hud.gd).
+## screens (optional) beside the band, SEND = a ring round the TARGET node (SendRing12, the lab's gesture), the build radial on a node tap (hud.gd).
 ## The parts are clean grey: the game tints goo = faction colour and neon = seat colour (the masks/ overlays) and adds every word
 ## and icon. Sizes are REAL pt (CSS px on the web build): px = pt * px_per_pt(vp). Hud43 stays the fallback (no hud12 art / --hud-43).
 

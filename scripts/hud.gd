@@ -583,7 +583,7 @@ var ai12: Hud12.AiFrames                              # round 12: the optional A
 
 func _h12_layout(vp: Vector2) -> void:
 	## Round 12 (no left HUD): every piece at measurements.json's places (Hud12.zones, real pt), the send panel gone (SendRing12
-	## round the source node), the rail right, SOUND / PAUSE (/ DEBUG / CHAT) top right, the nav centred on the screen.
+	## round the TARGET node, the lab's gesture), the rail right, SOUND / PAUSE (/ DEBUG / CHAT) top right, the nav centred on the screen.
 	var z := Hud12.zones(vp)
 	var k := Hud12.px(vp)
 	if h40_rack:

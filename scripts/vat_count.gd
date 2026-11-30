@@ -43,6 +43,7 @@ var main: Node
 var hud                             # Hud (untyped: a test may load this script before the autoloads exist)
 var scale_k := 1.0
 var screens := {}                   # node id -> {"pivot" (the count_screen slot), "vat", "owner", "text", "look"}
+var override := {}                  # ROUND 12 SEND RING (the lab's hook): node id -> text instead of the count ("-24" while the ring is open)
 var flashes := {}                   # node id -> {"text", "col", "t" (s left)}
 var _t := 0.0
 var _clock := 0.0
@@ -158,6 +159,8 @@ func _show(n: Dictionary, pivot: Node3D, s: Dictionary, tiers: Dictionary) -> vo
 	if not f.is_empty():
 		text = f["text"]
 		ink = f["col"]
+	if override.has(id):                               # ROUND 12 SEND RING: the units about to leave this source
+		text = str(override[id])
 	var tab := ""
 	var tab_col := Color.WHITE
 	var lift := 0.0

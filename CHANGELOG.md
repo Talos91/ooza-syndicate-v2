@@ -1,5 +1,10 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.30.2 "send ring hotfix" - 2026-11-30 (STAGING only; live stays 0.25.3)
+
+- Release = branch ooze3-hotfix-0302 on ooze3 ae5d958e (tag v0.30.2-staging). Protocol unchanged (net.gd and server/ identical to 0.30.1, ooze20-net-9).
+  - Send ring fixed (Daniele 11-30: it opened on the source vat): the 25 / 50 / 75 / ALL ring now opens on the TARGET vat when the drag reaches it, exactly as in the lab build. Let go in the centre = ALL at match start, then the last share picked; slide onto a sector = that share; let go off the ring = cancel. The source vat screen shows the units about to leave; the TAKE label sits above the ring. Round-12 art and 44 pt taps kept.
+
 ## 0.30.1 "Ooze 3.0, no left HUD" - 2026-11-30 (STAGING only; live stays 0.25.3)
 
 - Release = branch ooze3 1e106121 + this version commit (tag v0.30.1-staging). Protocol unchanged (net.gd and server/ identical to 0.30.0, ooze20-net-9); the staging room pack moves with the build to 0.30.1.

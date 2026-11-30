@@ -83,7 +83,7 @@ var skill_fx: SkillFx                              # Skills 2.0 in the world: ev
 var scenery: Scenery
 var hud: Hud
 var vat_count: Node3D                               # OOZE 3.0: the count screens (vat_count.gd); null on the room server
-var send_ring12: SendRing12                         # ROUND 12 SEND RING: the share picked round the source node (no send panel)
+var send_ring12: SendRing12                         # ROUND 12 SEND RING: the share picked on a ring round the TARGET node (no send panel)
 var cam: Camera3D
 var cam_target := Vector3.ZERO
 var cam_dist := 90.0
@@ -2396,18 +2396,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				if drag_from >= 0:
 					var moved := (mb.position - _press_pos).length() >= TAP_PIXELS
 					_note_drag_out(mb.position)
-					var share := fraction                   # ROUND 12 SEND RING: the ring's share for this gesture
-					if send_ring12 and send_ring12.is_open():
-						var rel := send_ring12.release(drag_from, mb.position)
-						if rel.has("set"):                  # let go on a sector: only set the share for the next sends
-							fraction = float(rel["set"])
-							_tap_node = -1
-							hud.close_inspector()
-							selected = drag_from
-							_end_drag()
-							return
-						share = float(rel["fraction"])
 					var aim := _send_aim(drag_from, mb.position)
+					if send_ring12:                         # ROUND 12 SEND RING (the lab's rule): the ring's target + share, else no cone send
+						aim = send_ring12.filter_aim(aim, drag_from, mb.position, true)
+					var share: float = float(aim.get("fraction", fraction))
 					if moved and aim["kind"] != "cancel":
 						_tap_node = -1                     # Alpha 11 (game.gd:723): a drag never arms the double-tap
 					if aim["kind"] == "send":
@@ -2596,11 +2588,10 @@ func _draw_drag(from: int, b: Vector3, screen: Vector2) -> void:
 	if b == Vector3.INF:
 		return
 	var a: Vector3 = sim.nodes[from]["pos"]
-	var share := fraction
-	if send_ring12:                                    # ROUND 12 SEND RING: the ring follows the finger, its share counts
-		send_ring12.track(from, screen)
-		share = send_ring12.fraction()
 	var aim := _send_aim(from, screen)
+	if send_ring12:                                    # ROUND 12 SEND RING (the lab's rule): the ring opens on the TARGET, its share counts
+		aim = send_ring12.filter_aim(aim, from, screen)
+	var share: float = float(aim.get("fraction", fraction))
 	var target: int = int(aim.get("to", -1))
 	var up := Vector3(0, 1.0, 0)
 	var mat := Mats.line(HUMAN)
@@ -2650,7 +2641,11 @@ func _draw_drag(from: int, b: Vector3, screen: Vector2) -> void:
 		route_label.text = "%s · %d units · %d s" % [verb.to_upper(), Rules.shown(count), int(round(seconds))]
 		route_label.position = tn["pos"] + Vector3(0, 6.5, 0)
 		route_label.visible = true
-		_route_hud({"pts": pts, "ok": true, "target": target, "label": route_label.text})
+		var pill := route_label.text
+		if send_ring12 and send_ring12.is_open():       # ROUND 12 SEND RING: the label rides above the ring (the lab's place)
+			send_ring12.label = route_label.text
+			pill = ""
+		_route_hud({"pts": pts, "ok": true, "target": target, "label": pill})
 		return
 	_route_hud({"pts": PackedVector3Array([a, b]), "ok": true, "free": true})   # ui-node: the finger's ribbon (overlay)
 	drag_mesh.surface_begin(Mesh.PRIMITIVE_LINES, mat)          # cancel / no node that way: the finger's line only
