@@ -79,6 +79,12 @@ for p in srcs:
         nb += chunk
         remap[i] = len(remap)
     j['bufferViews'] = [bv for i, bv in enumerate(bvs) if i not in img_views]
+    # Godot's materials sample UV and UV2 only; TEXCOORD_2+ become CUSTOM arrays that a mesh rebuild from surface_get_arrays
+    # cannot take (test_map_batch_swap, 0.30.4): leave them out (their accessors stay, unused)
+    for m in j.get('meshes', []):
+        for pr in m['primitives']:
+            for k in [k for k in pr['attributes'] if k.startswith('TEXCOORD_') and int(k[9:]) >= 2]:
+                del pr['attributes'][k]
     for a in j.get('accessors', []):
         if 'bufferView' in a:
             a['bufferView'] = remap[a['bufferView']]
