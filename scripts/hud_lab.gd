@@ -492,6 +492,9 @@ static func draw_key(sl) -> void:
 	## One skill key: shell + icon window + the skill's icon, its name in the strip; states made at run time:
 	## READY = KEY-NEON-EDGE in your accent (breathing), COOLING = KEY-SWEEP-COOLING clipped to the time left + the seconds,
 	## LOCKED = dimmed with a padlock; ARMED = the edge solid in the slot colour; a refused tap flashes it red.
+	if Hud12.on():                                      # round 12: the rail's plate
+		Hud12.draw_key(sl)
+		return
 	if Hud40.on():                                      # hud-40b6: the 40B5 key
 		Hud40.draw_key(sl)
 		return

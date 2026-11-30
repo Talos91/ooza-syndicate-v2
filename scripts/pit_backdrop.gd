@@ -384,6 +384,9 @@ func sync() -> void:
 			place_bases()
 	if _mount_root == null or hud == null:
 		return
+	if Hud12.on():                                        # round 12 (no left HUD): the pieces carry their own plates, no mounts
+		_mount_root.visible = false
+		return
 	var vp2: Vector2 = hud.get_viewport().get_visible_rect().size
 	var zones := Hud43.zones(vp2) if Hud43.on() else {}
 	_ref_zone("send")

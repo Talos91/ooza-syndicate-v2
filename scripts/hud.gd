@@ -472,6 +472,18 @@ func _lab_setup() -> void:
 		for pair in [[pause_button, "PAUSE"], [music_button, "MUTE"]]:
 			_h40_key(pair[0], pair[1])
 		_lab_banner(u)
+		if Hud12.on():                                # round 12 (no left HUD): the nav capsule + the optional AI frames
+			lab_tube.visible = false
+			nav12 = Hud12.Nav.new()
+			root.add_child(nav12)
+			root.move_child(nav12, top_panel.get_index())
+			nav12.setup(self)
+			ai12 = Hud12.AiFrames.new()
+			root.add_child(ai12)
+			root.move_child(ai12, top_panel.get_index())
+			ai12.setup(self, nav12)
+			side_panel.visible = false
+			return
 		if Hud43.on():                                # hud-43: the 2p / 4p score with the AIs in its sockets; the AI screens
 			lab_tube.visible = false
 			score43 = Hud43.Score.new()
@@ -520,6 +532,11 @@ func _h40_key(b: Button, nm: String) -> void:
 	var u := HudLab.u_of(self)
 	b.custom_minimum_size = Vector2.ONE * Hud40.TOPKEY_HIT * u
 	b.size = b.custom_minimum_size
+	if Hud12.on():                                    # round 12: the 44 pt shells (SOUND's shell for DEBUG / CHAT)
+		b.custom_minimum_size = Vector2.ONE * Hud12.KEY * Hud12.px(root.get_viewport_rect().size)
+		b.size = b.custom_minimum_size
+		b.draw.connect(func(): Hud12.topkey_face(b, str(b.get_meta("h40")), nm == "MUTE" and not Music.music_on()))
+		return
 	b.draw.connect(func(): Hud40.topkey_face(b, str(b.get_meta("h40")), HudLab.u_of(self),
 			nm == "MUTE" and not Music.music_on()))
 
@@ -560,6 +577,64 @@ func _lab_layout(vp: Vector2) -> void:
 
 var score43: Hud43.Score
 var ai_screens: AiScreens
+var nav12: Hud12.Nav                                  # round 12 (no left HUD): the centred nav capsule
+var ai12: Hud12.AiFrames                              # round 12: the optional AI screens beside it
+
+
+func _h12_layout(vp: Vector2) -> void:
+	## Round 12 (no left HUD): every piece at measurements.json's places (Hud12.zones, real pt), the send panel gone (SendRing12
+	## round the source node), the rail right, SOUND / PAUSE (/ DEBUG / CHAT) top right, the nav centred on the screen.
+	var z := Hud12.zones(vp)
+	var k := Hud12.px(vp)
+	if h40_rack:
+		h40_rack.visible = false
+	side_panel.visible = false
+	var keys := []
+	for pair in [[music_button, "MUTE"], [pause_button, "PAUSE"], [debug_button, "DEBUG"], [chat_button, "CHAT"]]:
+		var b: Button = pair[0]
+		if b == null:
+			continue
+		_h40_key(b, pair[1])
+		if b.visible:
+			keys.append(b)
+	for i in range(keys.size()):
+		var b: Button = keys[i]
+		var kr: Rect2 = z.get("key%d" % i, Rect2(z["key2"].position - Vector2((Hud12.KEY + Hud12.KEY_GAP) * k * (i - 2), 0.0), z["key2"].size))
+		b.size = kr.size
+		b.custom_minimum_size = kr.size
+		b.position = kr.position
+	if dock.slots.size() > 0:
+		dock.position = (z["skill0"] as Rect2).position - (dock.slots[0] as Control).position
+		dock._place_hint()
+	var bottom := vp.y - UiKit.safe_insets(vp).w
+	var fsz := int(round(Hud12.FLOOR_PT * k))
+	for lb in [map_title, version_label]:              # cream, outlined, at the floor size: readable on any floor
+		lb.add_theme_font_size_override("font_size", fsz)
+		lb.add_theme_color_override("font_color", Color("f4e7d4"))
+		lb.add_theme_constant_override("outline_size", maxi(3, int(round(3.0 * k))))
+		lb.add_theme_color_override("font_outline_color", Color(0.1, 0.04, 0.08, 0.9))
+		lb.size = lb.get_combined_minimum_size()
+	map_title.position = Vector2((z["pit"] as Rect2).position.x + 8.0 * k, bottom - map_title.size.y - 2.0 * k)
+	version_label.visible = true
+	var rail_x: float = (z["skill0"] as Rect2).position.x
+	version_label.position = Vector2(vp.x - UiKit.safe_insets(vp).z - Hud12.EDGE * k - version_label.size.x, bottom - version_label.size.y - 2.0 * k)
+	if version_label.position.x < rail_x - 40.0 * k:   # a long version string: right-aligned under the rail, never over the pit's middle
+		version_label.position.x = rail_x - 40.0 * k
+	if nav12:
+		nav12.lay(z["nav"])
+		var mr := nav12.msg_rect()
+		status_label.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+		status_label.add_theme_font_size_override("font_size", int(round(Hud12.FLOOR_PT * k)))
+		status_label.size = Vector2(mr.size.x, 0.0)
+		status_label.size = Vector2(mr.size.x, status_label.get_combined_minimum_size().y)
+		status_label.position = Vector2(mr.position.x, mr.get_center().y - status_label.size.y / 2.0)
+	if "--hud12-probe" in OS.get_cmdline_user_args() and not has_meta("probed12") and main.get("started"):
+		set_meta("probed12", true)
+		Hud12.probe(self, vp, keys)
+	if ai12:
+		var crowded := keys.size() > 2                 # a third key (DEBUG / CHAT) needs the right AI's place: both hide (symmetric)
+		ai12.visible = not crowded and Hud12.AI_SCREENS
+		ai12.lay(z["ai_l"], z["ai_r"])
 
 
 func _h43_layout(vp: Vector2, u: float) -> void:
@@ -613,6 +688,9 @@ func _h43_layout(vp: Vector2, u: float) -> void:
 
 
 func _h40_layout(vp: Vector2, u: float, ins: Vector4) -> void:
+	if Hud12.on():
+		_h12_layout(vp)
+		return
 	if Hud43.on():
 		_h43_layout(vp, u)
 		return
@@ -968,7 +1046,7 @@ func _quota_sync() -> void:
 	## launches / points still on the board under it, in the top band beside the score capsule (left of it, else right of it,
 	## else under the status line), never over another HUD piece. Only in a quota match. (lab4 job 6: was a 13 pt bare line
 	## under the clock, over the status line.)
-	if not Rules.quota or (ai_screens != null and ai_screens.visible):   # 3.0: the score is on the AI screens' plates (AiScreens._draw_quota)
+	if not Rules.quota or nav12 != null or (ai_screens != null and ai_screens.visible):   # round 12: the quotas are in the nav   # 3.0: the score is on the AI screens' plates (AiScreens._draw_quota)
 		if _quota_box:
 			_quota_box.visible = false
 		return
@@ -1391,11 +1469,28 @@ class ActionWedge:
 
 	func content_point() -> Vector2:
 		## Local: the middle of the slice, where its glyph / name / price sit.
+		if not tri12.is_empty():
+			var p := tri12_poly()
+			return (p[0] + p[1] + p[2] + p[3]) / 4.0
 		var m := mid()
 		var rr := (hex_r(m, r_in, hex_base) + hex_r(m, outer(), hex_base)) / 2.0
 		return centre() + _shift() + Vector2(cos(m), sin(m)) * rr
 
+	var tri12 := {}             # round 12: {"piece", "half" 0 / 1, "origin" (local px), "k" px per pt, "up"} - a build triangle
+
+	func tri12_poly() -> PackedVector2Array:
+		## Round 12: this action's triangle (cuts.json collider polygon, pt from the placement origin; "up" = mirrored in y).
+		var o: Vector2 = tri12["origin"]
+		var k: float = tri12["k"]
+		var fy := -1.0 if tri12["up"] else 1.0
+		var out := PackedVector2Array()
+		for q in Hud12.TRI[int(tri12["half"])]:
+			out.append(o + Vector2(q.x, q.y * fy) * k)
+		return out
+
 	func _has_point(pt: Vector2) -> bool:
+		if not tri12.is_empty():
+			return Geometry2D.is_point_in_polygon(pt, tri12_poly())
 		var d := pt - centre() - _shift()
 		var t := d.angle()
 		if wrapf(t - a0, 0.0, TAU) > a1 - a0:
@@ -1415,6 +1510,12 @@ class ActionWedge:
 
 	func bbox_global() -> Rect2:
 		var gt := get_global_transform()
+		if not tri12.is_empty():                       # round 12: the triangle's own box
+			var tp := tri12_poly()
+			var tb := Rect2(gt * tp[0], Vector2.ZERO)
+			for q in tp:
+				tb = tb.expand(gt * q)
+			return tb
 		var r := Rect2(gt * (centre() + Vector2(cos(a0), sin(a0)) * hex_r(a0, r_in, hex_base)), Vector2.ZERO)
 		for a in _angles():
 			for ap in [r_in, r_out]:
@@ -1443,6 +1544,9 @@ class ActionWedge:
 	func _draw() -> void:
 		## ui-node: a slice of smoked glass, LIT in the accent when you can do it, GREYED when not (no goo), the neon tube on its
 		## outer edge, the glyph, the name, the price (in red when you can't afford it) or the reason.
+		if not tri12.is_empty():
+			Hud12.draw_tri(self)
+			return
 		if grow <= 0.001 or a1 <= a0:
 			return
 		var s := ui_scale
@@ -1855,6 +1959,8 @@ func dock_slot_rect(i: int) -> Rect2:
 # ------------------------------------------------------------------ TUTORIAL: reveal as you go (§6)
 func shows(key: String) -> bool:
 	## Is this HUD part on screen? Always, outside a lesson.
+	if key == "send_panel" and Hud12.on():           # round 12: no send panel - the amount is picked on the ring round the source
+		return false
 	return not gated or revealed.has(key.replace("machingoon", "machinegoon"))
 
 
@@ -2113,6 +2219,31 @@ func _layout_inspector_wheel(p: Vector2, _vp: Vector2) -> void:
 				gp = HudLab.slice_glyph_at(w)
 			switch_ring.size = Vector2.ONE * ir * 2.6
 			switch_ring.position = gp - switch_ring.size / 2.0
+	if Hud12.on() and n == 2:                         # round 12: the two build triangles over (or under) the node (03 / 04 pieces)
+		var k12 := Hud12.px(_vp)
+		var node_scr := p
+		var sr: Rect2 = main.vat_count.screen_rect(inspector_id, main.cam) if main.vat_count != null and inspector_id >= 0 else Rect2()
+		var top_y := sr.position.y - 2.0 * k12 if sr.size.y > 0.0 else node_scr.y - Hud12.TRI_LIFT * k12   # on the count screen's top
+		var up := top_y - 64.0 * k12 >= bounds.position.y
+		var low_y := node_scr.y + Hud12.TRI_LIFT * k12          # down: under the platform's front rim
+		if inspector_id >= 0 and main.cam != null:
+			low_y = maxf(low_y, main.cam.unproject_position(sim.nodes[inspector_id]["pos"] + Vector3(0.0, 0.0, Rules.R)).y + 2.0 * k12)
+		var relay := str(sim.nodes[inspector_id]["relay"]) != "" if inspector_id >= 0 else false
+		for i in range(n):
+			var w: ActionWedge = inspector_actions[i]["button"]
+			w.tri12 = {"piece": ("04-build-relay" if relay else "03-build-normal") + ("-up" if up else ""), "half": i,
+					"origin": w.size / 2.0 + (Vector2(0.0, top_y - node_scr.y) if up else Vector2(0.0, low_y - node_scr.y)), "k": k12, "up": up}
+			for c in w.get_children():                # the slice's words layer: the triangle draws its own words
+				if c is CanvasItem:
+					(c as CanvasItem).visible = false
+	else:
+		for i in range(n):
+			var w: ActionWedge = inspector_actions[i]["button"]
+			if not w.tri12.is_empty():
+				w.tri12 = {}
+				for c in w.get_children():
+					if c is CanvasItem:
+						(c as CanvasItem).visible = true
 	var hub: Control = inspector.get_meta("close")
 	if hub is InspectorHub:
 		(hub as InspectorHub).hex_base = hex_base
@@ -2126,7 +2257,16 @@ func _layout_inspector_wheel(p: Vector2, _vp: Vector2) -> void:
 	# designer 4 (0.24.2 look check): the card keeps >= 6 pt off the fan's outer rim (its tint), even with a slice lifted
 	# (ActionWedge._shift: 8 x ui_scale), so the fan's shape for the overlap test is that much wider
 	var rim_clear := r_out + 8.0 * s + pt(6.0)
-	if n > 0:
+	var tri_on := n > 0 and not (inspector_actions[0]["button"] as ActionWedge).tri12.is_empty()
+	if tri_on:                                        # round 12: the card keeps off the two triangles (their real shapes, + 6 pt)
+		for i in range(n):
+			var w: ActionWedge = inspector_actions[i]["button"]
+			var tp := PackedVector2Array()
+			for q in w.tri12_poly():
+				tp.append(p - w.size / 2.0 + q)
+			var grown := Geometry2D.offset_polygon(tp, pt(6.0))
+			shapes.append(grown[0] if grown.size() > 0 else tp)
+	elif n > 0:
 		var pie_poly := _hex_edge(p, hex_base, base - total / 2.0, base + total / 2.0, rim_clear)
 		pie_poly.append(p)
 		shapes.append(pie_poly)
@@ -2152,7 +2292,7 @@ func _layout_inspector_wheel(p: Vector2, _vp: Vector2) -> void:
 			best_pos = lp
 	card.position = best_pos
 	_fan = {"base": base, "hex": hex_base, "total": total, "r_in": r_in, "r_out": r_out, "n": n,
-			"e": 1.0 - pow(1.0 - clampf(now / 200.0, 0.0, 1.0), 3.0)}
+			"e": 1.0 - pow(1.0 - clampf(now / 200.0, 0.0, 1.0), 3.0), "tri12": tri_on}
 	if is_instance_valid(_inspector_guides):
 		_inspector_guides.queue_redraw()
 
@@ -2160,7 +2300,7 @@ func _layout_inspector_wheel(p: Vector2, _vp: Vector2) -> void:
 func _draw_inspector_guides(col: Color) -> void:
 	## The node's own hex ring (the pie's hub sits inside it) and a dark backing under the pie, so the seams
 	## between slices read as clean dark lines over any background.
-	if _fan.is_empty():
+	if _fan.is_empty() or bool(_fan.get("tri12", false)):   # round 12: the triangles need no dark backing
 		return
 	var s := ui_scale
 	var base: float = _fan["base"]
@@ -3086,7 +3226,7 @@ func _build_debug() -> void:
 	_icon_button(debug_button, "")
 	debug_button.add_theme_font_override("font", UiKit.HEAD)
 	root.add_child(debug_button)
-	debug_button.visible = not main.online and (Rules.debug_tools or Rules.proto_debug)   # online: the rules are the host's,
+	debug_button.visible = not main.online and (Rules.debug_tools or Rules.proto_debug or "--debug-key" in OS.get_cmdline_user_args())   # online: the rules are the host's,
 	                                                               # not live-tunable; offline only when DEBUG TOOLS is on in
 	                                                               # OPTIONS (0.18.7) or in a proto build (PROTO DEBUG)
 	chat_button = button("", func(): Net.open_chat(), sq, sq, 20)   # online: the room chat (78: >= 44 pt)

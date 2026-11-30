@@ -272,6 +272,21 @@ func screen_at(p: Vector2, cam: Camera3D) -> int:
 	return best
 
 
+func screen_rect(id: int, cam: Camera3D) -> Rect2:
+	## Node id's count screen on the screen (px, its bounding box); empty when it has none (round 12: the build triangles sit on it).
+	if cam == null or not cam.is_inside_tree() or not screens.has(id):
+		return Rect2()
+	var pivot: Node3D = screens[id]["pivot"]
+	if not pivot.visible:
+		return Rect2()
+	var xf := pivot.global_transform
+	var sz: Vector2 = pivot.get("size")
+	var r := Rect2(cam.unproject_position(xf * Vector3(-sz.x * 0.5, -sz.y * 0.5, 0.0)), Vector2.ZERO)
+	for k in [Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		r = r.expand(cam.unproject_position(xf * Vector3(k.x * sz.x * 0.5, k.y * sz.y * 0.5, 0.0)))
+	return r
+
+
 func count_text(n: Dictionary) -> String:
 	## What this node's count shows (the rule the deleted HUD badge used): the count, "?" under a rival's Fog, "" when masked.
 	var sim = main.sim

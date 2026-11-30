@@ -499,7 +499,13 @@ func setup(m, s: Sim, seat: String, scale_ui: float, is_mobile: bool, h = null, 
 		if mobile:
 			_floor_px = 12.5 * lab_u
 		add_theme_constant_override("separation", int(round((HudLab.KEY_PITCH - HudLab.KEY_PT.y) * kk)))
-		if Hud43.on():                            # hud-43: 66 x 58 pt keys, pitch 72, in the 84 pt rail
+		if Hud12.on():                            # round 12: the rail's plates (70 x 86 pt at 375 pt tall, 6 pt apart)
+			var pk := Hud12.px(lvp)
+			var ps := Hud12.plate_size(lvp)
+			slot_w = ps.x * pk / ui_scale
+			plate_h = ps.y * pk
+			add_theme_constant_override("separation", int(round(Hud12.RAIL_GAP * pk)))
+		elif Hud43.on():                          # hud-43: 66 x 58 pt keys, pitch 72, in the 84 pt rail
 			slot_w = Hud43.SLOT_PT.x * lab_u / ui_scale
 			plate_h = Hud43.SLOT_PT.y * lab_u
 			add_theme_constant_override("separation", int(round(Hud43.SLOT_GAP * lab_u)))

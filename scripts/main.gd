@@ -83,6 +83,7 @@ var skill_fx: SkillFx                              # Skills 2.0 in the world: ev
 var scenery: Scenery
 var hud: Hud
 var vat_count: Node3D                               # OOZE 3.0: the count screens (vat_count.gd); null on the room server
+var send_ring12: SendRing12                         # ROUND 12 SEND RING: the share picked round the source node (no send panel)
 var cam: Camera3D
 var cam_target := Vector3.ZERO
 var cam_dist := 90.0
@@ -602,6 +603,13 @@ func _start_map(path: String) -> void:
 		vat_count = VatCountScript.new()
 		add_child(vat_count)
 		vat_count.setup(self)
+	if Hud12.on() and not Net.dedicated:              # ROUND 12 SEND RING: its layer over the HUD
+		var ring_layer := CanvasLayer.new()
+		ring_layer.layer = 4
+		add_child(ring_layer)
+		send_ring12 = SendRing12.new()
+		ring_layer.add_child(send_ring12)
+		send_ring12.setup(self)
 	started = true
 	paused = false
 	_lm("started")
@@ -1105,6 +1113,8 @@ func pit_rect() -> Rect2:
 	## 88 pt x k), top 66 pt x k, bottom 16 pt x k (k = hud_k / hud_k on the 360 pt Fold front). Safe width = screen minus the
 	## device's side insets (a camera cut-out). On the Fold front it is exactly his frame: x 11.3..88.7 %, y 18.3..95.6 %.
 	var vp := get_viewport().get_visible_rect().size
+	if Hud12.on():                                    # round 12 (no left HUD, Daniele 11-30): safe left .. the skill rail, 66 pt .. bottom
+		return Hud12.pit(vp)                          # (812 x 375 notch 47: 47, 66, 692 x 309 - measurements.json map_rect_pt)
 	var ppt := UiKit.pt_per_px(vp)
 	var k := UiKit.hud_k(vp) / UiKit.hud_k_for(360.0)
 	var ins := UiKit.safe_insets(vp)
@@ -2364,13 +2374,26 @@ func _unhandled_input(event: InputEvent) -> void:
 				if drag_from >= 0:
 					var moved := (mb.position - _press_pos).length() >= TAP_PIXELS
 					_note_drag_out(mb.position)
+					var share := fraction                   # ROUND 12 SEND RING: the ring's share for this gesture
+					if send_ring12 and send_ring12.is_open():
+						var rel := send_ring12.release(drag_from, mb.position)
+						if rel.has("set"):                  # let go on a sector: only set the share for the next sends
+							fraction = float(rel["set"])
+							_tap_node = -1
+							hud.close_inspector()
+							selected = drag_from
+							_end_drag()
+							return
+						share = float(rel["fraction"])
 					var aim := _send_aim(drag_from, mb.position)
 					if moved and aim["kind"] != "cancel":
 						_tap_node = -1                     # Alpha 11 (game.gd:723): a drag never arms the double-tap
 					if aim["kind"] == "send":
 						var target: int = aim["to"]
-						var count := int(floorf(sim.nodes[drag_from]["units"] * fraction))
-						if node_action("send", drag_from, {"to": target, "fraction": fraction}):
+						var count := int(floorf(sim.nodes[drag_from]["units"] * share))
+						if send_ring12:
+							fraction = share                    # ROUND 12 SEND RING: the last share used is the next default
+						if node_action("send", drag_from, {"to": target, "fraction": share}):
 							fx._pulse(sim.nodes[target]["pos"], Rules.seat_color(HUMAN), Rules.R, 0.6)
 						else:
 							_send_failed("zero_units" if count < 1 else ("bridge_gone" if sim.find_route(drag_from, target).is_empty() else "refused"), drag_from, aim)
@@ -2378,7 +2401,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						selected = drag_from
 					elif aim["kind"] == "hold":
 						if _queued_at(drag_from):           # HOLD: an order to the origin (net payload unchanged: "to" = the origin)
-							node_action("send", drag_from, {"to": drag_from, "fraction": fraction})
+							node_action("send", drag_from, {"to": drag_from, "fraction": share})
 						hud.close_inspector()
 						selected = drag_from
 					elif aim["kind"] == "fail":
@@ -2419,6 +2442,8 @@ func _end_drag() -> void:
 	drag_from = -1
 	_drag_out = false
 	monster_from = -1
+	if send_ring12:                                    # ROUND 12 SEND RING: the ring closes with the gesture
+		send_ring12.end()
 	drag_mesh.clear_surfaces()
 	route_label.visible = false
 	_route_hud({})
@@ -2549,11 +2574,15 @@ func _draw_drag(from: int, b: Vector3, screen: Vector2) -> void:
 	if b == Vector3.INF:
 		return
 	var a: Vector3 = sim.nodes[from]["pos"]
+	var share := fraction
+	if send_ring12:                                    # ROUND 12 SEND RING: the ring follows the finger, its share counts
+		send_ring12.track(from, screen)
+		share = send_ring12.fraction()
 	var aim := _send_aim(from, screen)
 	var target: int = int(aim.get("to", -1))
 	var up := Vector3(0, 1.0, 0)
 	var mat := Mats.line(HUMAN)
-	var count := int(floorf(sim.nodes[from]["units"] * fraction))
+	var count := int(floorf(sim.nodes[from]["units"] * share))
 	if aim["kind"] == "hold":
 		_draw_ring(from, mat)
 		route_label.text = "HOLD" if _queued_at(from) else "CANCEL"
