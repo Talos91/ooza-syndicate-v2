@@ -1,5 +1,11 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.30.1 "Ooze 3.0, no left HUD" - 2026-11-30 (STAGING only; live stays 0.25.3)
+
+- Release = branch ooze3 1e106121 + this version commit (tag v0.30.1-staging). Protocol unchanged (net.gd and server/ identical to 0.30.0, ooze20-net-9); the staging room pack moves with the build to 0.30.1.
+  - UI round 12 (ui12 37dbe499): no left HUD column. Notch on the left, skill rail on the right, pause and sound top right, the send radial opens on the source node, AI face screens on.
+  - Maps (maps12 a612962f): re-baked and centred on the viewport. Wider pit, longer bridges. Z maps kept.
+
 ## 0.30.0 "Ooze 3.0, first staging" - 2026-11-28 (STAGING only; live stays 0.25.3)
 
 - Release = branch ooze3 a7e4e352 + this version commit (tag v0.30.0-staging). ooze3 = main 0.25.3 e33f9c90 + lab4 (tag lab4-final 61c2eb6e) + 3.0 work packages WP1-WP6 (plan handoffs/3.0-ARCHITECTURE-PLAN 2026-11-27.md). Protocol tag ooze20-net-9 (was net-8): the staging room pack moves with the build; live rooms stay net-8 / 0.25.3. Base build only: no new art (Daniele 11-27).
