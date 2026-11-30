@@ -566,11 +566,14 @@ func _relay_multi() -> void:
 		for h in vis[id]["state_hosts"]:
 			if (h as Node).scene_file_path.get_file().begins_with("Relay_Gate_") or (h as Node).scene_file_path.get_file().begins_with("Relay_Retract_"):
 				gates += 1
+			elif h is Kit3Relay and (h as Kit3Relay).kind != "rotation":   # KIT3 (0.30.4): the r1 retract / switch mechanism
+				gates += 1
 		check(gates == ce.size(), "relay_multi: %s has a mechanism on each of its %d bridges (%d)" % [k, ce.size(), gates])
 		var kind: String = sim.nodes[id]["relay"]
 		for ei in ce:
 			var decks: Array = vis["edge_decks"][ei]
-			var marked := decks.filter(func(d): return (d as Node).scene_file_path.get_file() == RelayView.DECK[kind] + ".glb")
+			var k3_deck := MapBuilder.KIT3_DECK + ".tscn" if Slots3.kit3_on else ""   # KIT3 (0.30.4): the painted bridge carries the relay deck
+			var marked := decks.filter(func(d): return (d as Node).scene_file_path.get_file() in [RelayView.DECK[kind] + ".glb", k3_deck])
 			check(not marked.is_empty(), "relay_multi: %s bridge %d carries %s" % [k, ei, RelayView.DECK[kind]])
 			check(rv.has_ghost(ei), "relay_multi: %s bridge %d has its ghost" % [k, ei])
 		var pl := RelayView.place(sim, id)

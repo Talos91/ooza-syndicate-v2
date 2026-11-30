@@ -1,5 +1,15 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.30.4 "painted structures" - 2026-12-01 (STAGING only; live stays 0.25.3)
+
+- Release = branch ooze3-structures-r8 on ooze3 806c433e (tag v0.30.4-staging). Protocol unchanged (net.gd and server/ identical to 0.30.3, ooze20-net-9).
+  - Painted structures (Daniele 12-01 "Yes, import", 512 px lossless after the 1k-vs-512 test): the designer's export r8 + relays r1 art in the model slots, built into assets/kit3 by tools/kit3/make_kit3.py (each shared texture stored once). Platform, vats T1-T4, Googatling T1-T3, laser, juicer, launcher T1-T3 and the relay pedestal.
+  - Bridges: every flat deck is the painted r8 bridge (7.68 m modules, stretched to fit; relay decks keep their state colour on the goo strip).
+  - Relays: retract = the r1 stages and rams, sliding and collapsing with the deck slide; switch = the r1 collars at both bridge ends, the honeycomb dissolving as the drawbridge lifts; rotation = the r1 rotor round the relay, turning with the swing deck. Their neon carries the relay state colour.
+  - Drill: one painted r8 drill under every column (the goo flow still shows through its glass); replaces the kit2 collar, legs and bands.
+  - Conveyor (straight only; curves stay the old kit, Daniele's open question) and ferry barge: wired with the r1 pieces; no 3.0 map uses them yet.
+  - Web pack cleanup ("Cleanup first, all in one", Daniele 12-01): excluded from the Web export (files stay in git), each proven unused in the 3.0 build: assets/kit/junctions (no 3.0 map has a junction), assets/art/campaign and the five faction pictures assets/art/<faction>.png (campaign pages only; campaign is COMING SOON), assets/ui/lab37 except PAINT-P2 and MASK-P2-OWNER-EDGE (tutorial coach only). Replaced by kit3 and dropped: the old decks (Deck_S, Deck_*_v2, Deck_Retract, Deck_Remote), the old retract / switch / remote gates, the old belts and ferry decks / rails, the kit2 drill parts. index.pck 74.9 MB (0.30.3: 83.7 MB).
+
 ## 0.30.3 "send ring art" - 2026-11-30 (STAGING only; live stays 0.25.3)
 
 - Release = branch ooze3-ring-0303 on the 0.30.2 hotfix (tag v0.30.3-staging). Protocol unchanged (net.gd and server/ identical to 0.30.2, ooze20-net-9).

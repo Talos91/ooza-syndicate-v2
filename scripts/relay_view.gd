@@ -202,8 +202,10 @@ func add_ghosts(ctrl: int, ei: int, decks: Array, pier_xf) -> void:
 	if kind == "":
 		return
 	var items := []                                   # [piece name, Transform3D]
-	for dk in decks:
-		items.append([GHOST[kind], (dk as Node3D).transform])
+	for dk in decks:                                  # (a KIT3 bridge module is longer than the 4 m ghost piece: stretched to it)
+		var xf: Transform3D = (dk as Node3D).transform
+		var dl := float((dk as Node).get_meta("deck_len", Rules.S))
+		items.append([GHOST[kind], xf * Transform3D(Basis.from_scale(Vector3(dl / Rules.S, 1, 1)), Vector3.ZERO)])
 	if pier_xf is Transform3D:
 		items.append([PIER_GHOST.get(kind, "Pier_Ghost_v2"), pier_xf])
 	groups.append({"ctrl": ctrl, "edge": ei, "items": items, "on": false, "warm": false})

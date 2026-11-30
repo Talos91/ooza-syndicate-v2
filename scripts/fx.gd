@@ -1144,7 +1144,7 @@ func _deck_break(ei: int, node_id: int, to: float, done: bool) -> void:
 		var deck := d as Node3D
 		if not deck.visible:
 			continue
-		var centre: Vector3 = deck.position + deck.transform.basis.x * (Rules.S * 0.5)   # local +X runs along the deck (basis.x carries the stretch)
+		var centre: Vector3 = deck.position + deck.transform.basis.x * (float(deck.get_meta("deck_len", Rules.S)) * 0.5)   # local +X runs along the deck (basis.x carries the stretch)
 		var dist := (centre - end_pt).dot(axis)
 		if not done and dist > to:
 			continue

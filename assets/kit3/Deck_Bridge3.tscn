@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/kit3/Bridge.glb" id="1_bridge"]
+
+[node name="Deck_Bridge3" type="Node3D"]
+
+[node name="Art" parent="." instance=ExtResource("1_bridge")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.7439, 3.836, 0, 0)

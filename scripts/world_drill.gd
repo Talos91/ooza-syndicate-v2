@@ -73,6 +73,8 @@ var _collar_mm: MultiMesh
 var _bit_mm: MultiMesh
 var _br_mm: MultiMesh
 var _band_mm: MultiMesh        # SIZE D: the column's bands (KIT2_BANDS.size() per drill)
+var _k3 := false                 # KIT3 (0.30.4): one r8 Drill per column instead of the kit2 collar / legs / bands
+const KIT3_DRILL_TOP := 1.951    # m: OOZE3_Drill's top under its origin (the deck centre)
 var _pk: Array = []            # kit2: [collar, legs, bands] Packs - only the pieces over the goo surface are drawn
 var _surf := INF               # the goo surface the packs were last flushed against
 
@@ -158,7 +160,14 @@ func build(r: FlatGround) -> void:
 	wl = r.wl
 	sim = r.sim
 	var nt := wl._tubes.size()
-	if Rules.kit2:
+	_k3 = Rules.kit2 and Slots3.kit3_on
+	if _k3:                                              # KIT3 (0.30.4): the painted r8 Drill is the whole column under the platform
+		_collar_mm = _mm_glb(Slots3.KIT3 % "Drill", nt, true)
+		_bit_mm = _mm(_bit_mesh(), 1, STEEL_DARK)
+		_br_mm = _mm(_branch_mesh(), 1, STEEL_PALE)      # (no legs / bands: the drill carries its own; packs stay empty)
+		_band_mm = _mm(_branch_mesh(), 1, STEEL_PALE)
+		_pk = [Pack.new(_collar_mm, nt), Pack.new(_br_mm, 1), Pack.new(_band_mm, 1)]
+	elif Rules.kit2:
 		_collar_mm = _mm_glb(KIT2_COLLAR, nt)
 		_bit_mm = _mm(_bit_mesh(), 1, STEEL_DARK)          # (the bit is in the collar GLB; this one stays empty)
 		_br_mm = _mm_glb(KIT2_LEG, nt * 4)
@@ -205,7 +214,7 @@ func _mm(mesh: Mesh, count: int, col: Color) -> MultiMesh:
 	return mm
 
 
-func _mm_glb(path: String, count: int) -> MultiMesh:
+func _mm_glb(path: String, count: int, skip_goo := false) -> MultiMesh:
 	## DEMO 2: a kit2 GLB merged into one multi-surface mesh (node transforms applied); OS_Light -> seat neon (instance
 	## colour), OS_Ooze* -> faction goo (instance custom data), other surfaces keep their GLB material.
 	var mesh := ArrayMesh.new()
@@ -227,7 +236,15 @@ func _mm_glb(path: String, count: int) -> MultiMesh:
 			nd = nd.get_parent()
 		var src := (mi as MeshInstance3D).mesh
 		for s in range(src.get_surface_count()):
+			if skip_goo and src.surface_get_material(s) and src.surface_get_material(s).resource_name.begins_with("VAT_Goo"):
+				continue                                 # KIT3 drill: its painted goo stays out, the WorldLayer tube (the goo flow) shows through the glass
 			var arr := src.surface_get_arrays(s)
+			if skip_goo:                                 # KIT3: keep the plain arrays only (the r8 GLB carries custom ones the merge cannot take)
+				var keep := []
+				keep.resize(Mesh.ARRAY_MAX)
+				for ai in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_INDEX]:
+					keep[ai] = arr[ai]
+				arr = keep
 			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 			for k in range(v.size()):
 				v[k] = xf * v[k]
@@ -266,6 +283,8 @@ func _tint(i: int) -> void:
 	var neon := Rules.seat_color(owner) if owner != "" else Rules.NEUTRAL
 	var goo := WorldLayer._col(owner)
 	(_pk[0] as Pack).tint(i, neon, goo)
+	if _k3:
+		return
 	for s in range(4):
 		(_pk[1] as Pack).tint(i * 4 + s, neon, goo)
 
@@ -289,6 +308,16 @@ func _place(i: int) -> void:
 	var lift: float = d["lift"]
 	var jy := bed + J_UP + lift
 	var hide := Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(x, bed - 40.0, z))
+	if _k3:                                            # KIT3 drill: origin = the platform's deck centre, scaled as the platform art;
+		var tmi := tb["mi"] as MeshInstance3D          # shown with its column (none on a hidden tube: no structure)
+		d["k3_vis"] = tmi.visible
+		if d["gone"] or not tmi.visible or not bool(tb.get("alive", true)):
+			(_pk[0] as Pack).off(i)
+		else:
+			var k := Slots3.k(true)
+			var ny := float((sim.nodes[tb["id"]]["pos"] as Vector3).y) + lift
+			(_pk[0] as Pack).put(i, Transform3D(Basis(Vector3.UP, float(d["spin"])).scaled(Vector3.ONE * k), Vector3(x, ny, z)), ny - KIT3_DRILL_TOP * k)
+		return
 	if d["gone"]:
 		if Rules.kit2:
 			(_pk[0] as Pack).off(i)
@@ -308,6 +337,8 @@ func _place(i: int) -> void:
 
 
 func _place_branches(i: int) -> void:
+	if _k3:
+		return
 	var d: Dictionary = _d[i]
 	var tb: Dictionary = d["tb"]
 	var n: Dictionary = sim.nodes[tb["id"]]
@@ -376,6 +407,8 @@ func step(dt: float) -> void:
 			_place_branches(i)
 		if Rules.kit2 and str(tb.get("owner", "")) != str(d.get("owner", "")):
 			_tint(i)
+		if _k3 and (tb["mi"] as MeshInstance3D).visible != bool(d.get("k3_vis", false)):
+			_place(i)
 		if _band_mm != null and (absf(float(tb.get("top_y", 999.0)) - float(d["band_top"])) > 0.005
 				or (tb["mi"] as MeshInstance3D).visible != bool(d.get("band_vis", false))):
 			_place_bands(i)
@@ -398,6 +431,8 @@ func _flush() -> void:
 func _place_bands(i: int) -> void:
 	## SIZE D: drill i's bands down its column from under the hub cone, the ones that fit over the collar (they ride a launch
 	## with the tube: top_y follows the platform); none while the tube is not placed yet or gone.
+	if _k3:
+		return
 	var d: Dictionary = _d[i]
 	var tb: Dictionary = d["tb"]
 	var top: float = tb.get("top_y", 999.0)

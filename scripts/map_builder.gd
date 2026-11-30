@@ -149,10 +149,20 @@ static func _warm_kit2() -> void:
 			n.free()
 
 
+const KIT3_DECK := "Deck_Bridge3"
+const KIT3_MECH := ["retract", "switch"]       # relay kinds whose old gate the r1 mechanism replaces (the rotation keeps its gate + a rotor)            # KIT3 BRIDGE: the key put() turns into Slots3.kit3_deck()
+
+
 static func put(parent: Node3D, name: String, pos: Vector3, heading := 0.0, stretch := 1.0) -> Node3D:
 	## Ooze 3.0 MODEL SLOTS: a platform or a structure key comes back as its Slots3 slot (the kit piece inside, as "Art");
 	## everything else (decks, piers, gates, ...) is the kit piece itself.
-	var n: Node3D = Slots3.make(name) if Slots3.owns(name) else piece(name)
+	var n: Node3D
+	if Slots3.owns(name):
+		n = Slots3.make(name)
+	elif name == KIT3_DECK:
+		n = Slots3.kit3_deck()                       # KIT3 BRIDGE (0.30.4): the painted bridge module
+	else:
+		n = piece(name)
 	parent.add_child(n)
 	n.position = pos
 	n.rotation.y = heading
@@ -741,6 +751,7 @@ static func build3_paced(parent: Node3D, sim: Sim, map: Dictionary, pace: Callab
 				"state_hosts": [housing] if housing != null else []}   # every piece carrying an OS_State symbol
 		if not button.is_empty():
 			vis[id]["relay_button"] = button
+	var kit3_swings := {}                             # KIT3: rotation relay id -> [[decks, far end from its centre]]
 	for i in range(sim.edges.size()):
 		if pace.is_valid():
 			await pace.call()
@@ -793,7 +804,7 @@ static func build3_paced(parent: Node3D, sim: Sim, map: Dictionary, pace: Callab
 				if ctrl < 0:                               # (a relay's piers stay: its mechanism lives on them)
 					conn.append(pier)
 			var gate: Node3D = null
-			if gated:
+			if gated and not (Slots3.kit3_on and kind in KIT3_MECH):   # (KIT3: the r1 mechanism goes on after the decks, below)
 				# the kit pier frame (origin R + PIER behind the deck start): the rotation's ghost pier, the link's masts
 				gate_xf = Transform3D(Basis(Vector3.UP, Rules.heading(dir)), exit + dir * (p_len - Rules.PIER) - dir * Rules.R)
 				if pier == null and not bool(g["plaza%d" % end]):
@@ -822,13 +833,20 @@ static func build3_paced(parent: Node3D, sim: Sim, map: Dictionary, pace: Callab
 		var decks: Array = []
 		if gap >= 0.5:
 			if h == 0.0:
-				var nmod := maxi(1, roundi(gap / Rules.S))
-				var f := gap / (nmod * Rules.S)
 				var piece_name := "Deck_Retract" if e["retracts"] else ("Deck_Remote" if st.begins_with("m") else "Deck_S")
 				if kind != "":                           # RELAY V2: the kind's marked relay deck (same size)
 					piece_name = RelayView.DECK[kind]
+				var mod_len := Rules.S
+				if Slots3.kit3_on:                       # KIT3 BRIDGE (0.30.4): every flat deck is the painted bridge, in modules of
+					piece_name = KIT3_DECK               # its own length (7.676 m, stretched to fit); a relay deck's goo strip takes
+					mod_len = Slots3.KIT3_DECK_L         # the relay's state colour below, a plain one the neutral light
+				var nmod := maxi(1, roundi(gap / mod_len))
+				var f := gap / (nmod * mod_len)
 				for k in range(nmod):
-					decks.append(widen(put(parent, piece_name, s0 + d * (k * Rules.S * f), Rules.heading(d), f)))
+					var dk := widen(put(parent, piece_name, s0 + d * (k * mod_len * f), Rules.heading(d), f))
+					if piece_name == KIT3_DECK and state_key == "":
+						set_lights(dk, Mats.light(""))
+					decks.append(dk)
 			else:
 				var r0: float = g["r0"]
 				var r1: float = g["r1"]
@@ -852,11 +870,21 @@ static func build3_paced(parent: Node3D, sim: Sim, map: Dictionary, pace: Callab
 		if state_key != "":
 			for dk in decks:
 				set_lights(dk, Mats.light_color(Rules.state_color(state_key)))
+		var mech: Node3D = null
 		if kind != "":                                 # RELAY V2: the destination ghosts (flat decks only), the deck
 			if h == 0.0:                               # marks in the relay's state colour, the swinging pier + gate
 				rv.add_ghosts(ctrl, i, decks, gate_xf if kind == "rotation" else null)
 			(vis[ctrl]["state_hosts"] as Array).append_array(decks)
 			decks.append_array(swing)
+			if Slots3.kit3_on and kind in KIT3_MECH and h == 0.0 and not decks.is_empty():
+				# KIT3 (0.30.4): the r1 retract / switch mechanism along this bridge, from the relay end (Kit3Relay reads the decks)
+				var at := s0 if g_end == 0 else s1
+				var kd := d if g_end == 0 else -d
+				mech = Kit3Relay.bridge(kind, at, kd, gap, decks.duplicate(), decks.map(func(x): return (x as Node3D).transform))
+				mech.slide_len = float(e["modules"]) * Rules.S
+				parent.add_child(mech)
+				(vis[ctrl]["state_hosts"] as Array).append(mech)
+				(vis[ctrl]["parts"] as Array).append(mech)
 		if true:                                       # round R levels: piers flat at their platform's height, a non-lift deck
 			for pr in piers:                           # sheared into its ramp (a lift's decks: ProtoRelayView._ramp, live)
 				if pr is Node3D and not pr in swing:
@@ -871,8 +899,16 @@ static func build3_paced(parent: Node3D, sim: Sim, map: Dictionary, pace: Callab
 				if rx != Transform3D.IDENTITY:
 					for dk in decks:
 						(dk as Node3D).transform = rx * (dk as Node3D).transform
+					if mech != null:                       # (KIT3: the mechanism follows its decks' ramp)
+						mech.transform = rx * mech.transform
 		vis["edge_decks"][i] = decks
 		vis["edge_base"][i] = decks.map(func(x): return (x as Node3D).transform)
+		if mech != null:
+			(mech as Kit3Relay).bases = (vis["edge_base"][i] as Array).duplicate()   # (after the ramp: what Fx resets them to)
+		if Slots3.kit3_on and kind == "rotation" and h == 0.0 and not decks.is_empty():
+			if not kit3_swings.has(ctrl):
+				kit3_swings[ctrl] = []
+			(kit3_swings[ctrl] as Array).append([decks, Rules.R + gap])
 		# RELAY V2: the remote's link - a glowing arc from its button to the receiver masts on this bridge's gate (the
 		# old straight conduit is gone, Daniele: "the cable looks too weird"); none when the gate sits by the button
 		if kind == "remote" and vis[ctrl].has("relay_button") and gate_xf is Transform3D:
@@ -880,6 +916,11 @@ static func build3_paced(parent: Node3D, sim: Sim, map: Dictionary, pace: Callab
 			var to: Vector3 = (gate_xf as Transform3D) * Rules.RELAY_LINK_MAST
 			if from.distance_to(to) > Rules.RELAY_LINK_NEAR:
 				vis["conduits"][i] = rv.add_link(ctrl, i, from, to)
+	for ctrl in kit3_swings:                          # KIT3 (0.30.4): the r1 rotor on every rotation relay, turning with its swing deck
+		var rot := Kit3Relay.rotor(sim.nodes[ctrl]["pos"], kit3_swings[ctrl])
+		parent.add_child(rot)
+		(vis[ctrl]["state_hosts"] as Array).append(rot)
+		(vis[ctrl]["parts"] as Array).append(rot)
 	for n in sim.nodes:                               # relay symbols (OS_State) on the housings and gates
 		for hs in vis[n["id"]]["state_hosts"]:
 			for mi in (hs as Node3D).find_children("*", "MeshInstance3D", true, false):

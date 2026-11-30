@@ -47,6 +47,8 @@ const KIT3_ART := {
 	"structure_launcher_t1": "Launcher_T1", "structure_launcher_t2": "Launcher_T2", "structure_launcher_t3": "Launcher_T3",
 }
 const KIT3_PLATFORM_R := 7.66          # OOZE3_Platform's deck radius as modelled
+const KIT3_DECK_SCENE := "res://assets/kit3/Deck_Bridge3.tscn"   # the Bridge GLB in a Deck_* wrapper (MapBatch)
+const KIT3_DECK_L := 7.676             # OOZE3_Bridge's length as modelled (x -3.836..3.84): one deck module
 const KIT3_RELAY_PLATFORM := "RelayPedestal"   # relay nodes stand on the relay pedestal (r1), not the plain platform
 # the designer's live materials -> the game's tint slots (MapBuilder.apply_owner: OS_Light = neon = seat, OS_Ooze = goo = faction)
 const KIT3_LIGHT := ["VAT_Neon_", "KIT_seat_strip"]
@@ -66,7 +68,7 @@ static func kit3_piece(slot: String, key: String) -> String:
 	return str(KIT3_ART.get(slot, ""))
 
 
-static func kit3_art(piece: String) -> Node3D:
+static func kit3_art(piece: String, neon_state := false) -> Node3D:
 	## One kit3 piece, its live materials renamed onto the game's tint slots, the model's own digits hidden.
 	var path := KIT3 % piece
 	if not _scenes.has(path):
@@ -77,6 +79,24 @@ static func kit3_art(piece: String) -> Node3D:
 			var nd := _find(art, pair[0])
 			if nd:
 				nd.name = pair[1]
+	kit3_mats(art, false, neon_state)
+	return art
+
+
+static func kit3_deck() -> Node3D:
+	## KIT3 BRIDGE (export r8 Bridge, 7.676 m module): the deck wrapper scene (named Deck_* so MapBatch batches it as a static
+	## deck; origin = deck start, +X along the bridge, deck top y 0, width fitted so MapBuilder.widen gives Rules.DECK_W). Its goo
+	## strip is the deck's light strip: OS_Light (MapBuilder.set_lights: relay state colour, neutral on a plain bridge).
+	if not _scenes.has(KIT3_DECK_SCENE):
+		_scenes[KIT3_DECK_SCENE] = load(KIT3_DECK_SCENE)
+	var d: Node3D = (_scenes[KIT3_DECK_SCENE] as PackedScene).instantiate()
+	kit3_mats(d, true)
+	d.set_meta("deck_len", KIT3_DECK_L)
+	return d
+
+
+static func kit3_mats(art: Node, goo_is_light := false, neon_state := false) -> void:
+	## The designer's live materials renamed onto the game's tint slots (once per material), the model's own digits hidden.
 	for mi in art.find_children("*", "MeshInstance3D", true, false):
 		var mesh := (mi as MeshInstance3D).mesh
 		for s in range(mesh.get_surface_count()):
@@ -88,14 +108,13 @@ static func kit3_art(piece: String) -> Node3D:
 				_kit3_mat_done[m] = true
 				for p in KIT3_LIGHT:
 					if n.begins_with(p):
-						m.resource_name = "OS_Light_k3_" + n + "_A"   # _A: unowned = the neutral grey (apply_owner), not the NULL pink it was painted with
+						m.resource_name = ("OS_State_k3_" if neon_state else "OS_Light_k3_") + n + ("" if neon_state else "_A")   # relay pieces: the relay state colour (Fx._relay_look)   # _A: unowned = the neutral grey (apply_owner), not the NULL pink it was painted with
 				for p in KIT3_OOZE:
 					if n.begins_with(p):
-						m.resource_name = "OS_Ooze_k3_" + n + "_A"
+						m.resource_name = ("OS_Light_k3_" if goo_is_light else "OS_Ooze_k3_") + n + "_A"
 			for p in KIT3_HIDE:
 				if n.begins_with(p) or n.ends_with(p.trim_suffix("_")):
 					(mi as MeshInstance3D).set_surface_override_material(s, _hidden())
-	return art
 
 
 static var _hide_mat: StandardMaterial3D

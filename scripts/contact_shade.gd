@@ -31,6 +31,9 @@ static func deck_width() -> float:
 	if _deck_w > 0.0:
 		return _deck_w
 	_deck_w = 3.4 * Rules.DECK_SCALE
+	if Slots3.kit3_on:                                # KIT3 (0.30.4): the painted bridge is fitted to the deck width
+		_deck_w = Rules.DECK_W
+		return _deck_w
 	var path := Cosmetics.kit_path(DECK_PIECE)
 	if ResourceLoader.exists(path):
 		var root := (load(path) as PackedScene).instantiate() as Node3D

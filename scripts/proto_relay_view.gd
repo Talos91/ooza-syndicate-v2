@@ -232,6 +232,13 @@ func _v3_belt(c: Dictionary, relay: bool) -> void:
 	for l in CONV_LENGTHS:
 		if absf(d - l) < absf(d - L):
 			L = l
+	if Slots3.kit3_on:                                # KIT3 (0.30.4): the painted r1 ConveyorBelt (straight; the curves keep the
+		c["v3"] = _k3_piece("ConveyorBelt", a, (b - a).normalized(), d, K3_BELT_L)   # old kit: Daniele's open question), its
+		c["v3_len"] = L                               # flow shown by the running chevrons over it (the belt has no Treads)
+		c["v3_fwd"] = true
+		c["k3"] = true
+		_fall_watch.append({"node": c["v3"], "edge": int(c["edge"]), "done": false})
+		return
 	var nm := ("Deck_Conveyor_Relay_v3_%d" if relay else "Deck_Conveyor_Belt_v4_%d") % L
 	if not _kit(nm):                                  # (an older kit: the 4 / 8 / 12 m round-3 pieces, stretched)
 		L = _deck_len(a, b)
@@ -326,6 +333,24 @@ func _v3_piece(name: String, at: Vector3, dir: Vector3) -> Node3D:
 	var p := MapBuilder.put(self, name, at, Rules.heading(dir))
 	p.name = name
 	return p
+
+
+const K3_BELT_L := 12.896            # OOZE3_ConveyorBelt length (contract length_m)
+const K3_BARGE_L := 9.22              # OOZE3_Barge length (x -4.61..4.61)
+
+
+func _k3_piece(piece: String, at: Vector3, dir: Vector3, length: float, native: float) -> Node3D:
+	## KIT3: a centred painted piece in a wrapper whose origin is the deck start (+X along dir), stretched to `length`.
+	var w := Node3D.new()
+	w.name = "Kit3_" + piece
+	add_child(w)
+	w.position = at
+	w.rotation.y = Rules.heading(dir)
+	var art := Slots3.kit3_art(piece)
+	art.scale = Vector3(length / native, 1.0, 1.0)
+	art.position.x = length * 0.5
+	w.add_child(art)
+	return w
 
 
 func _hide_decks(ei: int) -> void:
@@ -496,7 +521,11 @@ func _ferry_deck(ei: int) -> Dictionary:
 	for l in CONV_LENGTHS:                         # sizes"): Deck_Ferry_v4_<L>, every length 2..20 m, stretched the rest
 		if absf(d - l) < absf(d - L4):
 			L4 = l
-	if _kit("Deck_Ferry_v4_%d" % L4):
+	if Slots3.kit3_on:                             # KIT3 (0.30.4): the painted r1 barge (hull + lit lips) moves as the ferry deck did
+		parts["v3"] = _k3_piece("Barge", a, u, d, K3_BARGE_L)
+		parts["v3_at"] = a
+		_fall_watch.append({"node": parts["v3"], "edge": ei, "done": false})
+	elif _kit("Deck_Ferry_v4_%d" % L4):
 		parts["v3"] = _v3_piece("Deck_Ferry_v4_%d" % L4, a, u)
 		(parts["v3"] as Node3D).scale = Vector3(d / float(L4), 1.0, 1.0)
 		parts["v3_at"] = a
@@ -1045,6 +1074,9 @@ func _v3_belt_sync(c: Dictionary, phase: float, forward: bool, shown: bool) -> v
 		var b: Vector3 = c["b"]
 		deck.position = a if forward else b
 		deck.rotation.y = Rules.heading((b - a).normalized() * (1.0 if forward else -1.0))
+	if c.get("k3", false):                            # KIT3 belt: the chevrons run over it
+		(c["mmi"] as MultiMeshInstance3D).visible = shown
+		_run_chevrons(c, absf(phase), forward)
 	var tr = c.get("treads")
 	if tr is Node3D:
 		var period: float = float(c.get("v3_period", TREAD_PERIOD.get(int(c["v3_len"]), 1.0)))
