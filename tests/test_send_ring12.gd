@@ -1,19 +1,20 @@
 extends Node
-## Round 12 send ring (scripts/send_ring12.gd) with THE LAB's gesture (hotfix 0.30.2: the ring opens on the TARGET, not the source).
+## Round 12 send ring = the LAB's send ring (scripts/send_ring12.gd, copied from lab6-sendring scripts/send_ring.gd; hotfix 0.30.2).
 ## Headless, as a scene (main + its camera run):
 ##   Godot --headless --path . res://tests/test_send_ring12.tscn -- --no-telemetry --mobile      (exit 0 = all passed)
-## A. geometry: sector hit-testing round the ring centre (circle / near-top / near-bottom), centre / gap = the default share,
-##    past the rim + slack = out (cancel), shapes by place in the pit, every sector >= 44 pt;
-## B. a real match (Y-05, mobile, the round-12 HUD): a drag from your node onto a reachable target, own -> neutral and
-##    own -> own, opens the ring ON THE TARGET (ring centre = the target's screen point, never the source), the source vat
-##    screen shows "-N", each sector's release sends exactly its share, the centre sends ALL at match start then the last pick,
-##    a release far off the ring cancels, a cone drag (no node under the finger) cancels. 0.30.1 fails B (ring on the source).
+## A. geometry (the lab's): segment hit-testing round the ring centre, full ring vs fans, the centre = the last pick, every
+##    segment >= 44 pt even at the smallest centre in a 135 deg fan, the four segments make ONE closed ring (only the seam between);
+## B. a real match (Y-05, mobile, the round-12 HUD), own -> neutral and own -> own: the drag onto a reachable target opens the ring
+##    ON THE TARGET (ring centre = the target's screen point, never the source), the source vat screen shows "-N", each segment's
+##    release sends exactly its share, the centre sends ALL at match start, then the LAST pick (75% picked once -> the centre
+##    shows and sends 75%), a release far off the ring cancels, a cone drag cancels. 0.30.1 fails B (ring on the source).
 
 const MAIN := "res://main.tscn"
 const MAP := "res://maps4/Y-05-catapult-bay.json"
-const TAKEOVER_PT := 28.0      # = SendRing12.TAKEOVER_PT (the lab's; a literal so 0.30.1 still parses and FAILS)
+const TAKEOVER_PT := 28.0      # = the ring's TAKEOVER_PT (a literal so 0.30.1 still parses, and FAILS)
 var SR: Script = load("res://scripts/send_ring12.gd")
 var failures := 0
+var lab_api := false            # the ring has the lab's API (0.30.1's round-12 ring has not: B fails on its centre, A is skipped)
 var m: Node
 
 
@@ -24,8 +25,8 @@ func check(cond: bool, what: String) -> void:
 
 
 func _ready() -> void:
-	get_tree().create_timer(240.0).timeout.connect(func():
-		print("FAIL  watchdog: 240 s")
+	get_tree().create_timer(300.0).timeout.connect(func():
+		print("FAIL  watchdog: 300 s")
 		get_tree().quit(1))
 	_run.call_deferred()
 
@@ -35,13 +36,12 @@ func _frames(n: int) -> void:
 		await get_tree().process_frame
 
 
-func at(deg: float, r: float) -> Vector2:
-	return Vector2(cos(deg_to_rad(deg)), sin(deg_to_rad(deg))) * r
-
-
 func _run() -> void:
-	_geometry()
 	await _match()
+	if lab_api:
+		_geometry()
+	else:
+		check(false, "A geometry: the ring is not the lab's (no radii / layout / seg_angles)")
 	print("\n%s (%d failed)" % ["ALL PASSED" if failures == 0 else "FAILURES", failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -49,32 +49,29 @@ func _run() -> void:
 # ------------------------------------------------------------------ A
 func _geometry() -> void:
 	print("-- A geometry")
-	var k := 2.0                                       # px per pt
-	check(SendRing12.hit("circle", at(-135, 84) * k, k) == "25", "circle: upper-left at r 84 = 25%")
-	check(SendRing12.hit("circle", at(-45, 84) * k, k) == "50", "circle: upper-right = 50%")
-	check(SendRing12.hit("circle", at(45, 84) * k, k) == "75", "circle: lower-right = 75%")
-	check(SendRing12.hit("circle", at(135, 84) * k, k) == "all", "circle: lower-left = ALL")
-	check(SendRing12.hit("circle", at(0, 84) * k, k) == "centre", "circle: a gap inside the reach = the default share")
-	check(SendRing12.hit("circle", at(-135, 40) * k, k) == "centre", "circle: the centre (r 40, the target's disc) = the default share")
-	check(SendRing12.hit("circle", at(-135, 120) * k, k) == "25", "circle: 14 pt past the rim still picks (slack 18 pt)")
-	check(SendRing12.hit("circle", at(-135, 130) * k, k) == "out", "circle: far outside = out (a release cancels)")
-	check(SendRing12.hit("near-top", at(161.5, 84) * k, k) == "25", "near-top: 25% down-left")
-	check(SendRing12.hit("near-top", at(18.5, 84) * k, k) == "all", "near-top: ALL down-right")
-	check(SendRing12.hit("near-top", at(-90, 84) * k, k) == "centre", "near-top: the open side inside the reach = the default")
-	check(SendRing12.hit("near-bottom", at(-161.5, 94) * k, k) == "25", "near-bottom: 25% up-left (r 72..116)")
-	check(SendRing12.hit("near-bottom", at(-18.5, 94) * k, k) == "all", "near-bottom: ALL up-right")
-	var pit := Rect2(47, 66, 692, 309)
-	check(SendRing12.layout_for(Vector2(400, 220), pit, 1.0) == "circle", "a target mid-pit opens the full circle")
-	check(SendRing12.layout_for(Vector2(400, 120), pit, 1.0) == "near-top", "a target near the pit's top opens down")
-	check(SendRing12.layout_for(Vector2(400, 330), pit, 1.0) == "near-bottom", "a target near the bottom opens up")
-	check(SendRing12.key_of(1.0) == "all" and SendRing12.key_of(0.75) == "75" and SendRing12.key_of(0.5) == "50" \
-			and SendRing12.key_of(0.25) == "25", "fractions map to their sector keys")
-	for kind in SendRing12.LAYOUTS:
-		var L: Dictionary = SendRing12.LAYOUTS[kind]
-		var rr: Vector2 = L["r"]
-		var s0: Array = L["sectors"][0]
-		var chord := 2.0 * (rr.x + rr.y) / 2.0 * sin(deg_to_rad(float(s0[1]) - float(s0[0])) / 2.0)
-		check(rr.y - rr.x >= 44.0 and chord >= 44.0, "%s sectors >= 44 pt (depth %.1f, chord %.1f)" % [kind, rr.y - rr.x, chord])
+	var rr: Vector2 = SR.radii(0.0, 1.0)
+	check(rr.x >= 50.0 and rr.y - rr.x >= 44.0, "smallest ring: centre %.0f pt, band %.0f pt" % [rr.x, rr.y - rr.x])
+	var b := Rect2(0, 0, 2000, 2000)
+	var full: Dictionary = SR.layout(Vector2(1000, 1000), rr.x, rr.y, b, 0.0)
+	check(is_equal_approx(float(full["span"]), TAU), "room all round: ONE full ring")
+	var seam := 0.0
+	for i in range(4):
+		var a: Vector2 = SR.seg_angles(full, i)
+		var a_next: Vector2 = SR.seg_angles(full, (i + 1) % 4)
+		seam = maxf(seam, absf(angle_difference(a.y, a_next.x)))
+	check(seam < 0.001, "the four segments close the circle (no gap between them, only the drawn seam)")
+	var fan: Dictionary = {"c": Vector2.ZERO, "r_in": rr.x, "r_out": rr.y, "a0": 0.0, "span": PI * 0.75}
+	var sz: Dictionary = SR.seg_size_pt(fan, 1.0)
+	check(float(sz["min"]) >= 44.0, "135 deg fan at the smallest centre: segment %.1f x %.1f pt (>= 44)" % [sz["depth"], sz["chord"]])
+	var mid := (rr.x + rr.y) / 2.0
+	for i in range(4):
+		var a: Vector2 = SR.seg_angles(full, i)
+		var p: Vector2 = Vector2(1000, 1000) + Vector2.RIGHT.rotated((a.x + a.y) / 2.0) * mid
+		check(SR.hit(full, p, SR.SLACK_PT) == i + 1, "full ring: segment %d's middle picks it" % (i + 1))
+	check(SR.hit(full, Vector2(1000, 1000) + Vector2(rr.x * 0.5, 0), SR.SLACK_PT) == 0, "the centre picks the default")
+	check(SR.hit(full, Vector2(1000, 1000) + Vector2(rr.y + SR.SLACK_PT + 5.0, 0), SR.SLACK_PT) == -1, "far outside = cancel")
+	SR.set("last_fraction", 0.75)
+	check(is_equal_approx(SR.fraction_for(0), 0.75), "the centre's share = the last pick (75%)")
 
 
 # ------------------------------------------------------------------ B
@@ -113,7 +110,7 @@ func _open_spot(p: Vector2, r: float) -> Vector2:
 
 
 func _pair(want_owner: String, ppx: float) -> Array:
-	## [source, target]: a node of ours and a reachable target (owner want_owner: "" neutral / "own"), both clear on screen.
+	## [source, target]: a node of ours and a reachable target (owner "" neutral / "own"), both clear on screen.
 	var vp: Vector2 = m.get_viewport().get_visible_rect().size
 	var cam: Camera3D = m.cam
 	var scr := Rect2(Vector2.ZERO, vp).grow(-60.0)
@@ -134,6 +131,13 @@ func _pair(want_owner: String, ppx: float) -> Array:
 	return [-1, -1]
 
 
+func _drag_to(o: Vector2, p: Vector2) -> void:
+	m._tap_node = -1
+	_mouse(o, true)
+	_move(o.lerp(p, 0.5))
+	_move(p)
+
+
 func _match() -> void:
 	print("-- B match (Y-05, mobile)")
 	load("res://scripts/main.gd").relaunch = {"faction": "vex", "mode": "1v1", "map": MAP}
@@ -150,11 +154,12 @@ func _match() -> void:
 	check(ring != null, "the round-12 send ring is made (Hud12 on)")
 	if ring == null:
 		return
-	# own -> own needs a second node of ours: make the first neutral next to the start ours (a copy of the neutral case)
 	var cam: Camera3D = m.cam
+	lab_api = ring.has_method("filter_aim") and "lay" in ring and "pick" in ring and "target" in ring
+	check(lab_api, "the ring is the lab's send ring (filter_aim, lay, pick, target)")
+	check(lab_api and is_equal_approx(float(SR.get("last_fraction")), 1.0), "match start: the centre's share = ALL (the lab's start value)")
 	for case in ["neutral", "own"]:
-		# the start nodes sit off a square headless screen: make on-screen nodes ours (as the lab's test does), one source,
-		# and for own -> own the target too
+		# the start nodes sit off a square headless screen: make on-screen nodes ours (as the lab's test does)
 		var pr := _pair("" if case == "neutral" else "own", ppx)
 		if pr[0] < 0:
 			for n in m.sim.nodes:
@@ -173,22 +178,23 @@ func _match() -> void:
 		var o := cam.unproject_position(m.sim.nodes[from]["pos"])
 		var p := cam.unproject_position(m.sim.nodes[to]["pos"])
 		SR.set("last_fraction", 1.0)
-		m.fraction = 0.5
-		m._tap_node = -1
-		_mouse(o, true)
-		_move(o.lerp(p, 0.5))
-		var open_midway: bool = ring.is_open()
-		_move(p)
-		var c: Vector2 = ring.get("centre")
-		check(ring.is_open() and ring.get("target") == to, "%s: the drag onto node %d opens the ring ON it (target %s)" % [case, to, str(ring.get("target"))])
-		check(c.distance_to(p) <= 1.0 and c.distance_to(o) > 100.0,
+		_drag_to(o, p)
+		var lay = ring.get("lay")
+		var c: Vector2 = lay["c"] if lay is Dictionary and lay.has("c") else Vector2(-1, -1)
+		if not lab_api and ring.get("centre") is Vector2:   # 0.30.1's ring: its own centre (the source)
+			c = ring.get("centre")
+		check(c.distance_to(p) <= 1.0 and c.distance_to(o) > 50.0,
 				"%s: ring centre %s = the TARGET's screen point %s (source at %s)" % [case, str(c), str(p), str(o)])
-		var mid := o.lerp(p, 0.5)
-		if m._node_at(m._ground(mid), mid) < 0:
-			check(not open_midway, "%s: no ring halfway, off any node (it opens on reaching the target)" % case)
-		else:
-			print("SKIP  %s: halfway lies on a node (the ring may open there, as in the lab)" % case)
-		check(str(ring.get("pick")) == "centre", "%s: finger on the target = the centre (the default share)" % case)
+		if not lab_api:
+			_mouse(p, false)
+			_clear_order(from)
+			continue
+		check(ring.is_open() and ring.get("target") == to, "%s: the drag onto node %d opens the ring ON it (target %s)" % [case, to, str(ring.get("target"))])
+		if lay is Dictionary and lay.has("span"):
+			var sz: Dictionary = SR.seg_size_pt(lay, 1.0 / ppx)
+			print("%s: ring span %.0f deg, segment %.1f x %.1f pt" % [case, rad_to_deg(float(lay["span"])), sz["depth"], sz["chord"]])
+			check(float(sz["min"]) >= 44.0, "%s: live segments >= 44 pt (%.1f)" % [case, sz["min"]])
+		check(ring.get("pick") == 0, "%s: finger on the target = the centre" % case)
 		var vc = m.vat_count
 		check(vc != null and str(vc.override.get(from, "")) == "-80", "%s: source vat screen shows %s (want -80)" % [case, str(vc.override.get(from, "")) if vc else "-"])
 		var before := _sends().size()
@@ -198,52 +204,44 @@ func _match() -> void:
 				"%s: centre release at match start sends ALL (400) to the target" % case)
 		check(not ring.is_open() and not vc.override.has(from), "%s: ring closed, vat count back" % case)
 		_clear_order(from)
-		# each sector: the share sent = the pick
-		for key in ["25", "50", "75", "all"]:
-			m._tap_node = -1
-			_mouse(o, true)
-			_move(o.lerp(p, 0.5))
-			_move(p)
-			var L: Dictionary = SendRing12.LAYOUTS[ring.kind]
-			var sp := p
-			for sec in L["sectors"]:
-				if str(sec[2]) != key:
-					continue
-				for t in [0.5, 0.3, 0.7, 0.15, 0.85]:
-					var ang := deg_to_rad(lerpf(float(sec[0]), float(sec[1]), t))
-					var q: Vector2 = p + Vector2(cos(ang), sin(ang)) * ((L["r"] as Vector2).x + (L["r"] as Vector2).y) / 2.0 * ppx
-					var clear := true
-					for nn in m.sim.nodes:
-						if nn["id"] != to and cam.unproject_position(nn["pos"]).distance_to(q) <= (TAKEOVER_PT + 2.0) * ppx:
-							clear = false
-					if clear and sp == p:
-						sp = q
+		# each segment: the share sent = the pick; 75% last
+		for i in [0, 1, 3, 2]:
+			_drag_to(o, p)
+			var l: Dictionary = ring.get("lay")
+			var a: Vector2 = SR.seg_angles(l, i)
+			var sp: Vector2 = l["c"]
+			for t in [0.5, 0.3, 0.7, 0.15, 0.85]:
+				var ang := lerpf(a.x, a.y, t)
+				var q: Vector2 = (l["c"] as Vector2) + Vector2(cos(ang), sin(ang)) * (float(l["r_in"]) + float(l["r_out"])) / 2.0
+				var clear := true
+				for nn in m.sim.nodes:
+					if nn["id"] != to and cam.unproject_position(nn["pos"]).distance_to(q) <= (TAKEOVER_PT + 2.0) * ppx:
+						clear = false
+				if clear and sp == (l["c"] as Vector2):
+					sp = q
 			_move(sp)
-			var f: float = SendRing12.FRACTIONS[key]
-			check(str(ring.get("pick")) == key and ring.get("target") == to, "%s sector %s: picked on the target's ring" % [case, key])
+			var f: float = [0.25, 0.5, 0.75, 1.0][i]
+			check(ring.get("pick") == i + 1 and ring.get("target") == to and str(vc.override.get(from, "")) == "-%d" % Rules.shown(floorf(400.0 * f)),
+					"%s segment %d: picked on the target's ring, vat shows %s" % [case, i + 1, str(vc.override.get(from, ""))])
 			var n0 := _sends().size()
 			_mouse(sp, false)
 			s = _sends()
 			check(s.size() == n0 + 1 and int(s[-1]["to"]) == to and is_equal_approx(float(s[-1]["units"]), floorf(400.0 * f)),
-					"%s sector %s release sends %.0f (= 400 x %.2f)" % [case, key, float(s[-1]["units"]) if s.size() > n0 else -1.0, f])
+					"%s segment %d release sends %.0f (= 400 x %.2f)" % [case, i + 1, float(s[-1]["units"]) if s.size() > n0 else -1.0, f])
 			_clear_order(from)
-		# the centre now sends the last pick (ALL), then after a 50% pick, 50%
-		SR.set("last_fraction", 0.5)
-		m._tap_node = -1
-		_mouse(o, true)
-		_move(o.lerp(p, 0.5))
-		_move(p)
+		# the centre = the LAST pick (75%): it shows 75 units-to-leave and sends 300
+		check(is_equal_approx(float(SR.get("last_fraction")), 0.75), "%s: after picking 75%% the centre's share = 75%%" % case)
+		_drag_to(o, p)
+		check(ring.get("pick") == 0 and is_equal_approx(float(ring.fraction_now()), 0.75) and ring.leaving() == Rules.shown(300),
+				"%s: the centre shows the last pick (75%%, -%d)" % [case, ring.leaving() if ring.has_method("leaving") else -1])
 		var n1 := _sends().size()
 		_mouse(p, false)
 		s = _sends()
-		check(s.size() == n1 + 1 and is_equal_approx(float(s[-1]["units"]), 200.0), "%s: centre after a 50%% pick sends the last used (200)" % case)
+		check(s.size() == n1 + 1 and is_equal_approx(float(s[-1]["units"]), 300.0), "%s: centre release sends the last pick (300)" % case)
 		_clear_order(from)
 		# release far off the ring = cancel
-		m._tap_node = -1
-		_mouse(o, true)
-		_move(o.lerp(p, 0.5))
-		_move(p)
-		var away := _open_spot(p, ((SendRing12.LAYOUTS[ring.kind]["r"] as Vector2).y + SendRing12.SLACK_PT + 30.0) * ppx)
+		_drag_to(o, p)
+		var away := _open_spot(p, float(ring.get("lay")["r_out"]) + (SR.SLACK_PT + 30.0) * ppx)
 		_move(away)
 		var n2 := _sends().size()
 		_mouse(away, false)

@@ -2641,11 +2641,7 @@ func _draw_drag(from: int, b: Vector3, screen: Vector2) -> void:
 		route_label.text = "%s · %d units · %d s" % [verb.to_upper(), Rules.shown(count), int(round(seconds))]
 		route_label.position = tn["pos"] + Vector3(0, 6.5, 0)
 		route_label.visible = true
-		var pill := route_label.text
-		if send_ring12 and send_ring12.is_open():       # ROUND 12 SEND RING: the label rides above the ring (the lab's place)
-			send_ring12.label = route_label.text
-			pill = ""
-		_route_hud({"pts": pts, "ok": true, "target": target, "label": pill})
+		_route_hud({"pts": pts, "ok": true, "target": target, "label": route_label.text})
 		return
 	_route_hud({"pts": PackedVector3Array([a, b]), "ok": true, "free": true})   # ui-node: the finger's ribbon (overlay)
 	drag_mesh.surface_begin(Mesh.PRIMITIVE_LINES, mat)          # cancel / no node that way: the finger's line only

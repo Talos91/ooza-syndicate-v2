@@ -3,7 +3,7 @@
 ## 0.30.2 "send ring hotfix" - 2026-11-30 (STAGING only; live stays 0.25.3)
 
 - Release = branch ooze3-hotfix-0302 on ooze3 ae5d958e (tag v0.30.2-staging). Protocol unchanged (net.gd and server/ identical to 0.30.1, ooze20-net-9).
-  - Send ring fixed (Daniele 11-30: it opened on the source vat): the 25 / 50 / 75 / ALL ring now opens on the TARGET vat when the drag reaches it, exactly as in the lab build. Let go in the centre = ALL at match start, then the last share picked; slide onto a sector = that share; let go off the ring = cancel. The source vat screen shows the units about to leave; the TAKE label sits above the ring. Round-12 art and 44 pt taps kept.
+  - Send ring = the lab's ring (Daniele 11-30: "same as in the LAB"). It opens on the TARGET vat when the drag reaches it (0.30.1 opened it on the source), as ONE full circle of four slices 25% / 50% / 75% / ALL (a 3/4 or half ring near the pit edges), smoked glass with the seat-colour neon tube, the picked slice lit. The centre shows and sends the share you picked last (ALL at match start); let go off the ring = cancel. The source vat screen shows the units about to leave; "SEND N · share" sits above the ring. Taps >= 44 pt (centre at least 50 pt, the lab's 40 raised for the narrowest fan).
 
 ## 0.30.1 "Ooze 3.0, no left HUD" - 2026-11-30 (STAGING only; live stays 0.25.3)
 

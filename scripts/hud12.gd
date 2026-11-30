@@ -498,14 +498,11 @@ static func probe(hud, vp: Vector2, keys: Array) -> void:
 		worst = minf(worst, minf(sz.x, sz.y))
 		print("HUD12 skill plate %d %.1f x %.1f pt at (%.1f, %.1f)" % [sl.index, sz.x, sz.y, (sl as Control).global_position.x * ppt,
 				(sl as Control).global_position.y * ppt])
-	for kind in SendRing12.LAYOUTS:
-		var L: Dictionary = SendRing12.LAYOUTS[kind]
-		var rr: Vector2 = L["r"]
-		var s0: Array = L["sectors"][0]
-		var sweep := deg_to_rad(float(s0[1]) - float(s0[0]))
-		var chord := 2.0 * (rr.x + rr.y) / 2.0 * sin(sweep / 2.0)
-		worst = minf(worst, minf(rr.y - rr.x, chord))
-		print("HUD12 send ring %s: depth %.1f pt, chord at mid radius %.1f pt" % [kind, rr.y - rr.x, chord])
+	var srr := SendRing12.radii(0.0, 1.0)              # the lab's send ring at its smallest centre; the narrowest layout = a 135 deg fan
+	var fan := {"c": Vector2.ZERO, "r_in": srr.x, "r_out": srr.y, "a0": 0.0, "span": PI * 0.75}
+	var ssz := SendRing12.seg_size_pt(fan, 1.0)
+	worst = minf(worst, float(ssz["min"]))
+	print("HUD12 send ring (lab): band %.1f pt, 135 deg fan chord at mid radius %.1f pt" % [ssz["depth"], ssz["chord"]])
 	print("HUD12 build triangles: tap depth 44 pt (cuts.json tap_depth_pt)")
 	print("HUD12 TAPS min %.1f pt (%s)" % [worst, "PASS" if worst >= 44.0 - 0.05 else "FAIL"])
 	var texts := {"nav caption": FLOOR_PT, "nav quota": FLOOR_PT, "timer": 16.0, "skill charge": FLOOR_PT, "skill name": FLOOR_PT,
