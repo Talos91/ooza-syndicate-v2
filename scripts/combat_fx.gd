@@ -597,7 +597,11 @@ func _new_gun(vn: Node3D, key: String, owner: String) -> Dictionary:
 		turret = c
 		break
 	var spinner: Node3D = null
-	if turret is MeshInstance3D:
+	var yaw3 := Slots3._find(vn, "turret_yaw")          # KIT3 Googatling: its own pivots (turret_yaw > head_pivot > spinner)
+	if yaw3:
+		turret = yaw3
+		spinner = Slots3._find(vn, "spinner")
+	elif turret is MeshInstance3D:
 		spinner = MapBuilder.split_spinner(turret as MeshInstance3D, key)
 		if spinner:                                      # the split surfaces take the detail and the owner's lights again
 			Mats.apply_detail(vn)

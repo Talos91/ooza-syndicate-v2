@@ -11,11 +11,16 @@ var key := ""
 
 func mount(k: String) -> void:
 	key = k
-	var art := MapBuilder.piece(k)
+	var piece := Slots3.kit3_piece(Slots3.slot_of(k), k)
+	var art := Slots3.kit3_art(piece) if piece != "" else MapBuilder.piece(k)
 	art.name = "Art"
 	add_child(art)
 	var mount_pt := get_node_or_null("ScreenMount") as Marker3D
-	if mount_pt != null:                              # over the model's top (the art's own height)
+	var face: Node3D = Slots3._find(art, "screen_face") if piece != "" else null
+	if mount_pt != null and face != null:             # KIT3: the count screen stands on the model's own screen (its lower edge)
+		var b := Slots3._box(face, self)
+		mount_pt.position = Vector3(b.get_center().x, b.position.y, b.end.z + 0.05)
+	elif mount_pt != null:                              # over the model's top (the art's own height)
 		var top := 0.0
 		for mi in art.find_children("*", "MeshInstance3D", true, false):
 			var xf := Transform3D.IDENTITY

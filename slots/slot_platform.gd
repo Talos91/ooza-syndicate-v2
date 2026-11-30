@@ -13,9 +13,10 @@ var conquest := 0.0: set = _set_conquest
 
 func mount(k: String) -> void:
 	key = k
-	var art := MapBuilder.piece(k)
+	var piece := Slots3.kit3_piece("platform", k)
+	var art := Slots3.kit3_art(piece) if piece != "" else MapBuilder.piece(k)
 	art.name = "Art"
-	art.scale = Vector3.ONE * Slots3.k()
+	art.scale = Vector3.ONE * Slots3.k(piece != "")
 	add_child(art)
 
 

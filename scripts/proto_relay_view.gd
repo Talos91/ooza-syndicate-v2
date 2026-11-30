@@ -360,10 +360,11 @@ func _v3_platforms() -> void:
 		var nest := "Relay_Lift_Platform_v3" if kind == "lift" and _kit("Relay_Lift_Platform_v3") else "Platform_Relay_v3"
 		if nest == "Platform_Relay_v3":
 			nest += MapBuilder.deep_tag(n, sim.nodes)       # relay-v3-column: the column's one foot at this node's floor depth
-		var p := MapBuilder.piece("Relay_Node_Ring_v3" if ring else nest)
+		var k3 := not ring and nest.begins_with("Platform_Relay_v3") and Slots3.kit3_piece("platform", nest) != ""
+		var p := Slots3.kit3_art(Slots3.KIT3_RELAY_PLATFORM) if k3 else MapBuilder.piece("Relay_Node_Ring_v3" if ring else nest)   # KIT3: the relay pedestal (relays r1)
 		p.name = "Platform_Relay_v3_%d" % n["id"]
 		if (plat as Node).has_method("mount"):        # Ooze 3.0: in a slot platform, the relay pedestal follows Rules.R too
-			p.scale = Vector3.ONE * Slots3.k()
+			p.scale = Vector3.ONE * Slots3.k(k3)
 		(plat as Node).add_child(p)
 		_v3_plats[n["id"]] = p
 

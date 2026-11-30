@@ -36,15 +36,142 @@ const STRUCTURES := {
 	"structure_hub_t1": ["hub", 1, "legacy"],
 }
 
-const COUNT_SCREEN_SCENE := "res://slots/count_screen.tscn"   # WP4: the count screen, one per node, on the structure's ScreenMount
+# KIT3 (0.30.4, Daniele 2026-12-01 "Yes, import"): the painted export r8 / relays r1 art, built into res://assets/kit3/ by
+# tools/kit3/make_kit3.py (512 px textures, each shared texture stored once). A slot shows its kit3 piece instead of the kit
+# piece; skins (skins/ keys) keep their own model. Designer GLBs: Blender front -Y = Godot +Z (the viewer), origin = deck centre.
+const KIT3 := "res://assets/kit3/%s.glb"
+const KIT3_ART := {
+	"platform": "Platform", "structure_vat_t1": "VatT1", "structure_vat_t2": "VatT2", "structure_vat_t3": "VatT3",
+	"structure_vat_t4": "VatT4", "structure_gatling_t1": "GooGatling_T1", "structure_gatling_t2": "GooGatling_T2",
+	"structure_gatling_t3": "GooGatling_T3", "structure_laser_t1": "Laser", "structure_juicer_t1": "Juicer",
+	"structure_launcher_t1": "Launcher_T1", "structure_launcher_t2": "Launcher_T2", "structure_launcher_t3": "Launcher_T3",
+}
+const KIT3_PLATFORM_R := 7.66          # OOZE3_Platform's deck radius as modelled
+const KIT3_RELAY_PLATFORM := "RelayPedestal"   # relay nodes stand on the relay pedestal (r1), not the plain platform
+# the designer's live materials -> the game's tint slots (MapBuilder.apply_owner: OS_Light = neon = seat, OS_Ooze = goo = faction)
+const KIT3_LIGHT := ["VAT_Neon_", "KIT_seat_strip"]
+const KIT3_OOZE := ["VAT_Goo_", "KIT_juicer_goo"]
+const KIT3_HIDE := ["Face_num_"]      # the model's own digits: the count screen (slots/count_screen.tscn) draws the number
+static var kit3_on := not ("--kit-old" in OS.get_cmdline_user_args())
+static var _kit3_points := {}         # kit key -> {"muzzles"|"emitter"} measured on the kit3 art (Cosmetics.points)
+static var _kit3_mat_done := {}
+
+
+static func kit3_piece(slot: String, key: String) -> String:
+	## The kit3 piece for a slot and model key ("" = keep the kit piece).
+	if not kit3_on or key.begins_with("skins/"):
+		return ""
+	if slot == "platform" and key.begins_with("Platform_Rotation"):
+		return ""                                    # the rotation relay keeps its turning platform (its machinery)
+	return str(KIT3_ART.get(slot, ""))
+
+
+static func kit3_art(piece: String) -> Node3D:
+	## One kit3 piece, its live materials renamed onto the game's tint slots, the model's own digits hidden.
+	var path := KIT3 % piece
+	if not _scenes.has(path):
+		_scenes[path] = load(path)
+	var art: Node3D = (_scenes[path] as PackedScene).instantiate()
+	if piece.begins_with("Launcher_"):               # the launcher view (ProtoRelayView) aims "Turret" and lifts "Head"
+		for pair in [["turret_yaw", "Turret"], ["head_pivot", "Head"]]:
+			var nd := _find(art, pair[0])
+			if nd:
+				nd.name = pair[1]
+	for mi in art.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (mi as MeshInstance3D).mesh
+		for s in range(mesh.get_surface_count()):
+			var m := mesh.surface_get_material(s)
+			if m == null:
+				continue
+			var n := m.resource_name
+			if not _kit3_mat_done.has(m):
+				_kit3_mat_done[m] = true
+				for p in KIT3_LIGHT:
+					if n.begins_with(p):
+						m.resource_name = "OS_Light_k3_" + n + "_A"   # _A: unowned = the neutral grey (apply_owner), not the NULL pink it was painted with
+				for p in KIT3_OOZE:
+					if n.begins_with(p):
+						m.resource_name = "OS_Ooze_k3_" + n + "_A"
+			for p in KIT3_HIDE:
+				if n.begins_with(p) or n.ends_with(p.trim_suffix("_")):
+					(mi as MeshInstance3D).set_surface_override_material(s, _hidden())
+	return art
+
+
+static var _hide_mat: StandardMaterial3D
+
+
+static func _hidden() -> StandardMaterial3D:
+	if _hide_mat == null:
+		_hide_mat = StandardMaterial3D.new()
+		_hide_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_hide_mat.albedo_color = Color(0, 0, 0, 0)
+		_hide_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return _hide_mat
+
+
+static func kit3_points(key: String) -> Dictionary:
+	## Cosmetics.points for a kit key whose slot shows kit3 art (empty when it does not): the Googatling's muzzles in its
+	## turret_yaw space (the barrel tips: the spinner's front), the laser's emitter over the deck centre (its crown).
+	var slot := slot_of(key)
+	var piece := kit3_piece(slot, key)
+	if piece == "" or not (slot.begins_with("structure_gatling") or slot == "structure_laser_t1"):
+		return {}
+	if _kit3_points.has(key):
+		return _kit3_points[key]
+	var art := kit3_art(piece)
+	var d := {}
+	if slot.begins_with("structure_gatling"):
+		var yaw := _find(art, "turret_yaw")
+		var sp := _find(art, "spinner")
+		if yaw and sp:
+			var b := _box(sp, yaw)
+			d["muzzles"] = [Vector3(b.get_center().x, b.get_center().y, b.end.z)]
+	else:
+		var b := _box(art, art)
+		d["emitter"] = Vector3(0, b.end.y - 0.6, b.get_center().z)
+	art.free()
+	_kit3_points[key] = d
+	return d
+
+
+static func _find(root: Node, part: String) -> Node3D:
+	for c in root.find_children("*", "Node3D", true, false):
+		if String(c.name).contains(part):
+			return c
+	return null
+
+
+static func _box(of: Node, space: Node) -> AABB:
+	## The meshes under `of`, in `space`'s local frame (both inside one art tree, not in a scene tree yet).
+	var box := AABB()
+	var first := true
+	var inv := _xf_to_root(space).affine_inverse()
+	for mi in ([of] if of is MeshInstance3D else []) + of.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = inv * _xf_to_root(mi) * (mi as MeshInstance3D).get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box
+
+
+static func _xf_to_root(n: Node) -> Transform3D:
+	var xf := Transform3D.IDENTITY
+	var c: Node = n
+	while c != null and c is Node3D:
+		xf = (c as Node3D).transform * xf
+		c = c.get_parent()
+	return xf
+
+
+const COUNT_SCREEN_SCENE :="res://slots/count_screen.tscn"   # WP4: the count screen, one per node, on the structure's ScreenMount
 
 static var _scenes := {}
 static var _slot_of := {}             # model key -> slot name ("" = not a slot key), cached (called per structure swap)
 
 
-static func k() -> float:
+static func k(kit3 := false) -> float:
 	## the platform art's scale: Rules.R over the radius it was modelled at
-	return Rules.R / float(ART_R["platform"])
+	return Rules.R / (KIT3_PLATFORM_R if kit3 else float(ART_R["platform"]))
 
 
 static func is_platform(key: String) -> bool:

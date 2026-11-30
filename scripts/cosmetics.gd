@@ -449,6 +449,9 @@ const POINTS := {
 static func points(model_name: String) -> Dictionary:
 	## Attach points of a model by name, with or without the "skins/" prefix ({} for a plain model). A skin
 	## vat's entry carries "tanks": [{"c": Vector3 (x, 0, z), "r", "y0", "y1"}] (Scenery.tank_info's shape).
+	var k3 := Slots3.kit3_points(model_name)          # KIT3 (0.30.4): the painted art's own muzzles / emitter
+	if not k3.is_empty():
+		return k3
 	var name := model_name.trim_prefix("skins/")
 	if TANKS.has(name):
 		var d: Dictionary = POINTS.get(name, {}).duplicate()
