@@ -2223,8 +2223,9 @@ func _layout_inspector_wheel(p: Vector2, _vp: Vector2) -> void:
 		var k12 := Hud12.px(_vp)
 		var node_scr := p
 		var sr: Rect2 = main.vat_count.screen_rect(inspector_id, main.cam) if main.vat_count != null and inspector_id >= 0 else Rect2()
-		var top_y := sr.position.y - 2.0 * k12 if sr.size.y > 0.0 else node_scr.y - Hud12.TRI_LIFT * k12   # on the count screen's top
-		var up := top_y - 64.0 * k12 >= bounds.position.y
+		var top_y := sr.position.y if sr.size.y > 0.0 else node_scr.y - Hud12.TRI_LIFT * k12   # on the count screen's top
+		# up (the master's way) whenever the triangles stay under the nav band / AI screens (their bottom: 62 pt), else under the node
+		var up := top_y - 64.0 * k12 >= minf(bounds.position.y, (Hud12.NAV_Y + Hud12.NAV.y) * k12)
 		var low_y := node_scr.y + Hud12.TRI_LIFT * k12          # down: under the platform's front rim
 		if inspector_id >= 0 and main.cam != null:
 			low_y = maxf(low_y, main.cam.unproject_position(sim.nodes[inspector_id]["pos"] + Vector3(0.0, 0.0, Rules.R)).y + 2.0 * k12)
