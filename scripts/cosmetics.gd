@@ -615,7 +615,8 @@ class Preview extends SubViewportContainer:
 				show = Cosmetics.model_key(family, "default", faction, t)
 		if show == _key:
 			return
-		var node := MapBuilder.piece(show)
+		var k3 := Slots3.kit3_piece(Slots3.slot_of(show), show)   # KIT3 (0.30.4): the default model is the kit3 art (old kit not in the Web pack)
+		var node := Slots3.kit3_art(k3) if k3 != "" else MapBuilder.piece(show)
 		if node == null:                                  # a scene freed mid-load (0.20.1): try again next refresh
 			return
 		_key = show
