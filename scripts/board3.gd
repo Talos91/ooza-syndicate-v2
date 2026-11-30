@@ -18,17 +18,19 @@ class_name Board3
 ##   3. tests/box_probe.gd re-measures the box on both phones and fails when it is smaller than these constants.
 ## Change any number below -> change BOX_ID -> re-run box_probe, re-bake every Z map (maps3.py --game=<clone>), run test_maps4.
 ## Measured 2026-11-27 by tests/box_probe.gd at R 7.6 (BOX_R), numbers in the WP2 report (worker-reports 2026-11/wp2-maps-report.md).
+## Re-measured 2026-11-30 (0.30.1) in the NO-LEFT-HUD pit (pit_pt below; style round 12: no left column, notch left, map 692 / 715 pt
+## wide): tests/box_probe.gd ... pit=board3 on 812 x 375 and 852 x 393; report worker-reports 2026-11/maps12-report.md.
 
-const BOX_ID := "b3-r76-p45-d745-2"   # changes whenever any constant below changes
+const BOX_ID := "b3-r76-p45-d745-nl1"   # changes whenever any constant below changes
 const BOX_R := 7.6                    # the platform radius the box was measured for (test_maps4: must equal Rules.R)
 const CAM_PITCH := 45.0
 const CAM_DIST := 74.5
 const CAM_AIM_Z := 0.4                # lab4's aim kept (probe at R 7.6: each phone's own centring aim 1.37 / 0.98); the box below = the overlap
 const BOX_RIM := 7.74                 # BOX_R + 0.14 (Look.RIM_OUT at R 7.6)
-const BOX_FAR_Z := -28.8            # probe 2026-11-27 from aim 0.4: -29.72 (844 x 390) / -28.86 (812 x 375); the far edge is set by the tower top
-const BOX_NEAR_Z := 27.6            # probe: 27.78 / 27.70
-const BOX_FAR_HALF_W := 52.6       # probe: 53.43 / 52.68 at the far edge
-const BOX_NEAR_HALF_W := 30.5      # probe: 30.75 / 30.55 at the near edge
+const BOX_FAR_Z := -29.7            # probe 2026-11-30 (no-left-HUD pit, pit=board3) from aim 0.4: -29.76 (812 x 375) / -30.76 (852 x 393); the far edge is set by the tower top
+const BOX_NEAR_Z := 29.6            # probe: 29.63 / 29.63 (was 27.6 with the 16 pt bottom strip)
+const BOX_FAR_HALF_W := 65.3       # probe: 65.33 / 66.24 at the far edge (was 52.6 with the left column)
+const BOX_NEAR_HALF_W := 36.6      # probe: 36.70 / 36.94 at the near edge (was 30.5)
 const TOWER := 7.5                    # the tallest tower the far edge keeps in view (main._fit_nodes)
 
 
@@ -47,3 +49,11 @@ static func rim_margin(x: float, z: float, rim: float = BOX_RIM) -> float:
 		var pz := z + rim * sin(a)
 		worst = minf(worst, minf(minf(pz - BOX_FAR_Z, BOX_NEAR_Z - pz), half_w(pz) - absf(px)))
 	return worst
+
+
+static func pit_pt(screen_w_pt: float) -> Rect2:
+	## The 0.30.1 pit (no left HUD column, style round 12 measurements.json map_rect_pt, notch left), in pt; the box below was
+	## measured in it (tests/box_probe.gd pit=board3). Other widths: the nearer of the two measured phones, scaled by width.
+	if screen_w_pt >= 832.0:
+		return Rect2(62, 66, 715, 327)            # 852 x 393 cut-out left
+	return Rect2(47, 66, 692, 309)                # 812 x 375 cut-out left
