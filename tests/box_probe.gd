@@ -2,6 +2,8 @@ extends SceneTree
 ## OOZE 3.0 ZOOM BOX probe (WP2; was tests/lab_box_probe.gd). Headless, one phone per run:
 ##   Godot --headless --path . --script res://tests/box_probe.gd -- --pt-height=390 pw=844 notch=47 [r=7.6] [map=Z-01]
 ##   Godot --headless --path . --script res://tests/box_probe.gd -- --pt-height=375 pw=812 notch=44
+##   ... pit=x,y,w,h : the pit in pt instead of main.pit_rect() (0.30.1: the no-left-HUD pit of style round 12,
+##       References/UI direction 2026-11-28 no-left-hud/style-round-12/measurements.json map_rect_pt; pit=board3 = Board3.pit_pt())
 ##   ... orient=90 | 270: the notch inset on that side only (the game's per-side safe area); the half-widths are the nearer column's
 ## The window is (pw x pt-height) pt at 2 px per pt. At Board3's camera (CAM_DIST, CAM_PITCH) it measures the ground a platform
 ## RIM (radius r + 0.14, r = Rules.R unless given) may reach and still show inside main.pit_rect(); the far edge also keeps a
@@ -11,7 +13,10 @@ extends SceneTree
 ##   PLAT r <m> <pt> pt             the platform's diameter on screen at the aim point
 ##   DIGIT x<k> <pt> pt             the count digit's height (VatCount.DIGIT_H x k, at the capital) at the aim point, each count size
 ##   LOCKED <code> rims_in_pit <bool> worst <m>   each MapPool.POOL3 map at Board3's camera (rims at Board3.BOX_RIM, tower tops)
+##   CENTRE <code> offset x y pt margins L R T B pt   the start view's rims + tower tops + count screens (Board3.view_rect) vs
+##                                       the pit: centred within 1 pt and inside it (Daniele 2026-11-30, viewport centre)
 ##   SHOT <dir>/<code>.png               with shots=<dir> on a WINDOWED off-screen run: each pooled map's start view
+##                                       (the pit outlined in cyan; with pit=: the build's HUD hidden)
 ##   CHECK box >= Board3: <PASS|FAIL> ...      the measured box (from Board3.CAM_AIM_Z) must hold Board3's constants
 ## Exit 1 when the measured box is smaller than the constants (camera, HUD bands or pit rect changed without a re-measure) or a
 ## pooled map's rims leave the pit; 0 otherwise.
@@ -94,9 +99,17 @@ func _run() -> void:
 		code = MapPool.POOL3[0] if not MapPool.POOL3.is_empty() and _path(MapPool.POOL3[0]) != "" else "L09P"
 	var dist: float = Board3.CAM_DIST
 	var pitch: float = Board3.CAM_PITCH
+	if _arg("pit", "") != "":                          # the game centres the map in this pit too (main._centre_on_pit)
+		var ppt0 := UiKit.pt_per_px(root.get_visible_rect().size)
+		var pr: Rect2 = Board3.pit_pt(root.get_visible_rect().size.x * ppt0) if _arg("pit", "") == "board3" else Rect2()
+		if _arg("pit", "") != "board3":
+			var f := _arg("pit", "").split(",")
+			pr = Rect2(float(f[0]), float(f[1]), float(f[2]), float(f[3]))
+		Board3.test_pit = Rect2(pr.position / ppt0, pr.size / ppt0)
 	var m := await _start(_path(code))
+	Board3.apply_shift(m.cam, Vector2.ZERO, m.get_viewport().get_visible_rect().size.y)   # the box: the plain camera
 	_aim(m, dist, pitch, Vector3.ZERO)
-	var pit: Rect2 = m.pit_rect()
+	var pit: Rect2 = _pit(m)
 	var ppt := UiKit.pt_per_px(m.get_viewport().get_visible_rect().size)
 	var far_ground := _row_z(m, pit.position.y, 0.0)
 	var far_tower := _row_z(m, pit.position.y, Board3.TOWER) - rim   # a rim this far keeps its own tower top in the pit
@@ -130,9 +143,8 @@ func _run() -> void:
 			print("LOCKED %s not baked" % c)
 			maps_ok = false
 			continue
-		var lm := await _start(p)
-		_aim(lm, dist, pitch, Vector3(0, 0, Board3.CAM_AIM_Z))
-		var lpit: Rect2 = lm.pit_rect()
+		var lm := await _start(p)                     # the game's own start view: Board3 camera + its viewport-centre lens shift
+		var lpit: Rect2 = _pit(lm)
 		var inside := true
 		var worst := INF
 		var edge_pt := INF                            # the closest rim / tower top to a pit edge on screen, pt (< 0: outside)
@@ -148,15 +160,45 @@ func _run() -> void:
 				var sp: Vector2 = (lm.cam as Camera3D).unproject_position(q)
 				inside = inside and lpit.grow(0.5).has_point(sp)
 				edge_pt = minf(edge_pt, minf(minf(sp.x - lpit.position.x, lpit.end.x - sp.x), minf(sp.y - lpit.position.y, lpit.end.y - sp.y)) * lppt)
-		maps_ok = maps_ok and inside
+		# VIEWPORT CENTRE (Daniele 11-30): rims + tower tops + count screens (Board3.view_rect) centred in the pit within 1 pt, inside it
+		var vr: Rect2 = Board3.view_rect(lm)
+		var off: Vector2 = (vr.get_center() - lpit.get_center()) * lppt
+		var mg := [(vr.position.x - lpit.position.x) * lppt, (lpit.end.x - vr.end.x) * lppt, (vr.position.y - lpit.position.y) * lppt, (lpit.end.y - vr.end.y) * lppt]
+		var centred: bool = absf(off.x) <= 1.0 and absf(off.y) <= 1.0 and mg.min() >= 0.0
+		maps_ok = maps_ok and inside and centred
 		print("LOCKED %s rims_in_pit %s worst %.2f m (box margin) edge %.1f pt" % [c, inside, worst, edge_pt])
+		print("CENTRE %s offset x %+.2f y %+.2f pt  margins L %.1f R %.1f T %.1f B %.1f pt  shift %s px  %s" % [c, off.x, off.y, mg[0], mg[1], mg[2], mg[3], str(lm.pit_shift.round()), "PASS" if centred else "FAIL"])
 		if _arg("shots", "") != "":                   # windowed run only (off-screen): the start view at Board3's camera
+			if _arg("pit", "") != "":                 # pit= : the HUD in this build is not the one the pit was measured for:
+				for cl in lm.find_children("*", "CanvasLayer", true, false):   # hide it, outline the pit instead (below)
+					(cl as CanvasLayer).visible = false
 			await _frames(30)
 			var img := lm.get_viewport().get_texture().get_image()
+			if true:                                   # the pit (the viewport the map is centred in) outlined on every shot
+				var col := Color(0.2, 1.0, 0.9)
+				var pr := Rect2i(lpit)
+				img.fill_rect(Rect2i(pr.position.x, pr.position.y, pr.size.x, 3), col)
+				img.fill_rect(Rect2i(pr.position.x, pr.end.y - 3, pr.size.x, 3), col)
+				img.fill_rect(Rect2i(pr.position.x, pr.position.y, 3, pr.size.y), col)
+				img.fill_rect(Rect2i(pr.end.x - 3, pr.position.y, 3, pr.size.y), col)
 			img.save_png("%s/%s.png" % [_arg("shots", ""), c])
 			print("SHOT %s/%s.png %dx%d" % [_arg("shots", ""), c, img.get_width(), img.get_height()])
 	print("PROBE DONE %s" % ("PASS" if ok and maps_ok else "FAIL"))
 	quit(0 if ok and maps_ok else 1)
+
+
+func _pit(m: Node) -> Rect2:
+	## main.pit_rect(), or the pit= override (pt -> px).
+	var a := _arg("pit", "")
+	if a == "":
+		return m.pit_rect()
+	var vp: Vector2 = m.get_viewport().get_visible_rect().size
+	var ppt := UiKit.pt_per_px(vp)
+	var r: Rect2 = Board3.pit_pt(vp.x * ppt) if a == "board3" else Rect2()
+	if a != "board3":
+		var f := a.split(",")
+		r = Rect2(float(f[0]), float(f[1]), float(f[2]), float(f[3]))
+	return Rect2(r.position / ppt, r.size / ppt)
 
 
 func _box(m: Node, dist: float, pitch: float, aim_z: float, pit: Rect2, rim: float) -> Array:

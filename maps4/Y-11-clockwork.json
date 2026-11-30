@@ -23,8 +23,8 @@
   "tolerance": 1,
   "minNodeGap": 15,
   "jointDistance": 15.5,
-  "version": "3.0 WP2c 2026-11-27 (wide decks 4.488 m)",
-  "box": "b3-r76-p45-d745-2"
+  "version": "3.0.1 2026-11-30 (no-left-HUD box, stretched; wide decks 4.488 m)",
+  "box": "b3-r76-p45-d745-nl1"
  },
  "minEnemyHomeHops": 2,
  "centreSpawn": false,
@@ -33,10 +33,10 @@
   {
    "id": 0,
    "x": 90.705,
-   "y": 26.069,
+   "y": 20.747,
    "plaza": null,
    "socket": null,
-   "ring": 0,
+   "ring": 1,
    "category": "normal",
    "relay": null,
    "nodeCategory": "normal",
@@ -53,7 +53,7 @@
   {
    "id": 1,
    "x": 106.205,
-   "y": 26.069,
+   "y": 20.747,
    "plaza": null,
    "socket": null,
    "ring": 1,
@@ -73,10 +73,10 @@
   {
    "id": 2,
    "x": 63.0,
-   "y": 28.0,
+   "y": 22.75,
    "plaza": null,
    "socket": null,
-   "ring": 0,
+   "ring": 1,
    "category": "relay",
    "relay": "switch",
    "nodeCategory": "relay",
@@ -92,8 +92,8 @@
   },
   {
    "id": 3,
-   "x": 47.0,
-   "y": 40.0,
+   "x": 113.0,
+   "y": 34.678,
    "plaza": null,
    "socket": null,
    "ring": 0,
@@ -128,8 +128,8 @@
   },
   {
    "id": 5,
-   "x": 113.0,
-   "y": 40.0,
+   "x": 47.0,
+   "y": 45.322,
    "plaza": null,
    "socket": null,
    "ring": 0,
@@ -146,10 +146,10 @@
   {
    "id": 6,
    "x": 97.0,
-   "y": 52.0,
+   "y": 57.25,
    "plaza": null,
    "socket": null,
-   "ring": 0,
+   "ring": 1,
    "category": "relay",
    "relay": "switch",
    "nodeCategory": "relay",
@@ -166,7 +166,7 @@
   {
    "id": 7,
    "x": 53.795,
-   "y": 53.931,
+   "y": 59.253,
    "plaza": null,
    "socket": null,
    "ring": 1,
@@ -186,10 +186,10 @@
   {
    "id": 8,
    "x": 69.295,
-   "y": 53.931,
+   "y": 59.253,
    "plaza": null,
    "socket": null,
-   "ring": 0,
+   "ring": 1,
    "category": "normal",
    "relay": null,
    "nodeCategory": "normal",
@@ -206,7 +206,7 @@
  ],
  "edges": [
   {
-   "from": 3,
+   "from": 5,
    "to": 7,
    "kind": "joint",
    "tier": "S",
@@ -222,7 +222,7 @@
    "nominal": 15.5
   },
   {
-   "from": 5,
+   "from": 3,
    "to": 1,
    "kind": "joint",
    "tier": "S",
@@ -273,91 +273,91 @@
    "from": 8,
    "to": 4,
    "kind": "deck",
-   "tier": "S",
-   "seconds": 1.19,
+   "tier": "M",
+   "seconds": 3.42,
    "level": 0,
    "state": null,
    "relay": null,
    "retracts": false,
-   "deckMetres": 2.37,
-   "modules": 0.593,
-   "centreDistance": 17.57,
-   "nominal": 17.57
+   "deckMetres": 6.83,
+   "modules": 1.708,
+   "centreDistance": 22.03,
+   "nominal": 22.03
   },
   {
    "from": 0,
    "to": 4,
    "kind": "deck",
-   "tier": "S",
-   "seconds": 1.19,
+   "tier": "M",
+   "seconds": 3.42,
    "level": 0,
    "state": null,
    "relay": null,
    "retracts": false,
-   "deckMetres": 2.37,
-   "modules": 0.593,
-   "centreDistance": 17.57,
-   "nominal": 17.57
+   "deckMetres": 6.83,
+   "modules": 1.708,
+   "centreDistance": 22.03,
+   "nominal": 22.03
   },
   {
    "from": 2,
-   "to": 3,
-   "kind": "deck",
-   "tier": "M",
-   "seconds": 2.4,
-   "level": 0,
-   "state": "s1",
-   "relay": 2,
-   "retracts": false,
-   "deckMetres": 4.8,
-   "modules": 1.2,
-   "centreDistance": 20.0,
-   "nominal": 20.0
-  },
-  {
-   "from": 6,
    "to": 5,
    "kind": "deck",
-   "tier": "M",
-   "seconds": 2.4,
+   "tier": "L",
+   "seconds": 6.24,
+   "level": 0,
+   "state": "s1",
+   "relay": 2,
+   "retracts": false,
+   "deckMetres": 12.47,
+   "modules": 3.118,
+   "centreDistance": 27.67,
+   "nominal": 27.67
+  },
+  {
+   "from": 6,
+   "to": 3,
+   "kind": "deck",
+   "tier": "L",
+   "seconds": 6.24,
    "level": 0,
    "state": "s1",
    "relay": 6,
    "retracts": false,
-   "deckMetres": 4.8,
-   "modules": 1.2,
-   "centreDistance": 20.0,
-   "nominal": 20.0
+   "deckMetres": 12.47,
+   "modules": 3.118,
+   "centreDistance": 27.67,
+   "nominal": 27.67
   },
   {
    "from": 2,
    "to": 4,
    "kind": "deck",
-   "tier": "M",
-   "seconds": 2.81,
+   "tier": "L",
+   "seconds": 4.51,
    "level": 0,
    "state": "s1",
    "relay": 2,
    "retracts": false,
-   "deckMetres": 5.61,
-   "modules": 1.403,
-   "centreDistance": 20.81,
-   "nominal": 20.81
+   "deckMetres": 9.02,
+   "modules": 2.255,
+   "centreDistance": 24.22,
+   "nominal": 24.22
   },
   {
    "from": 6,
    "to": 4,
    "kind": "deck",
-   "tier": "M",
-   "seconds": 2.81,
+   "tier": "L",
+   "seconds": 4.51,
    "level": 0,
    "state": "s1",
    "relay": 6,
    "retracts": false,
-   "deckMetres": 5.61,
-   "modules": 1.403,
-   "centreDistance": 20.81,
-   "nominal": 20.81
+   "deckMetres": 9.02,
+   "modules": 2.255,
+   "centreDistance": 24.22,
+   "nominal": 24.22
   },
   {
    "from": 2,
@@ -369,10 +369,10 @@
    "state": "s2",
    "relay": 2,
    "retracts": false,
-   "deckMetres": 12.57,
-   "modules": 3.143,
-   "centreDistance": 27.77,
-   "nominal": 27.77
+   "deckMetres": 12.58,
+   "modules": 3.145,
+   "centreDistance": 27.78,
+   "nominal": 27.78
   },
   {
    "from": 6,
@@ -384,10 +384,10 @@
    "state": "s2",
    "relay": 6,
    "retracts": false,
-   "deckMetres": 12.57,
-   "modules": 3.143,
-   "centreDistance": 27.77,
-   "nominal": 27.77
+   "deckMetres": 12.58,
+   "modules": 3.145,
+   "centreDistance": 27.78,
+   "nominal": 27.78
   }
  ],
  "rings": {
@@ -413,15 +413,15 @@
     ]
    },
    "rings": {
-    "0": 1,
+    "0": 2,
     "1": 2,
-    "2": 1,
+    "2": 2,
     "3": 0,
     "4": 1,
     "5": 0,
-    "6": 1,
+    "6": 2,
     "7": 2,
-    "8": 1
+    "8": 2
    }
   }
  },
@@ -429,18 +429,18 @@
   "1v1": [
    {
     "seat": "A",
-    "node": 3,
+    "node": 5,
     "team": 0
    },
    {
     "seat": "B",
-    "node": 5,
+    "node": 3,
     "team": 1
    }
   ]
  },
  "nodeCategoryNote": "SPECIAL = a neutral vat T4 hotspot (huge garrison, most production), mirrored fair; never a home (Daniele 2026-11-27)",
- "note": "Y-11 Clockwork (was G-11): 9 platforms, 8 bridges + 4 joints, decks 2.37-12.57 m, 81 x 43 m. Switches kept; centre junction -> SPECIAL T4.",
+ "note": "Y-11 Clockwork (was G-11): 9 platforms, 8 bridges + 4 joints, decks 6.83-12.58 m, 81 x 54 m. Switches kept; centre junction -> SPECIAL T4. 0.30.1: stretched x1.00 / y1.25 into the no-left-HUD box, then pieces spread up to 3.0 m (clusters rigid, same graph, decks between them longer).",
  "ruleWaivers": {
   "G05": "3.0: deck lengths off the kit tiers on purpose (joined inside a cluster, long between clusters)",
   "L01": "3.0: the Last Stand is the quota (lastStand.quota), no corner methods",
@@ -462,46 +462,46 @@
  },
  "footprint": [
   81.2,
-  43.1
+  53.7
  ],
  "layout": {
   "K": 1.0,
   "nodes": {
    "0": [
     10.705,
-    -13.931
+    -19.253
    ],
    "1": [
     26.205,
-    -13.931
+    -19.253
    ],
    "2": [
     -17.0,
-    -12.0
+    -17.25
    ],
    "3": [
-    -33.0,
-    0.0
+    33.0,
+    -5.322
    ],
    "4": [
     0.0,
     0.0
    ],
    "5": [
-    33.0,
-    0.0
+    -33.0,
+    5.322
    ],
    "6": [
     17.0,
-    12.0
+    17.25
    ],
    "7": [
     -26.205,
-    13.931
+    19.253
    ],
    "8": [
     -10.705,
-    13.931
+    19.253
    ]
   },
   "plazas": {},
@@ -510,11 +510,11 @@
     "joint": true,
     "A": [
      -29.6025,
-     6.9655
+     12.2875
     ],
     "B": [
      -29.6025,
-     6.9655
+     12.2875
     ],
     "L": 0.0,
     "p0": 0.0,
@@ -532,11 +532,11 @@
     "joint": true,
     "A": [
      29.6025,
-     -6.9655
+     -12.2875
     ],
     "B": [
      29.6025,
-     -6.9655
+     -12.2875
     ],
     "L": 0.0,
     "p0": 0.0,
@@ -554,11 +554,11 @@
     "joint": true,
     "A": [
      -18.455,
-     13.931
+     19.253
     ],
     "B": [
      -18.455,
-     13.931
+     19.253
     ],
     "L": 0.0,
     "p0": 0.0,
@@ -576,11 +576,11 @@
     "joint": true,
     "A": [
      18.455,
-     -13.931
+     -19.253
     ],
     "B": [
      18.455,
-     -13.931
+     -19.253
     ],
     "L": 0.0,
     "p0": 0.0,
@@ -596,57 +596,15 @@
    },
    {
     "A": [
-     -6.3171,
-     7.7257
+     -7.0118,
+     12.6107
     ],
     "B": [
-     -4.6308,
-     6.0263
+     -3.6932,
+     6.6423
     ],
-    "L": 2.3942,
-    "p0": 0.1041,
-    "p1": 0.0601,
-    "lean0": -9.513,
-    "lean1": -7.238,
-    "plaza0": false,
-    "plaza1": false,
-    "h": 0.0,
-    "r0": 0.0,
-    "r1": 0.0,
-    "dock": false
-   },
-   {
-    "A": [
-     6.3171,
-     -7.7257
-    ],
-    "B": [
-     4.6308,
-     -6.0263
-    ],
-    "L": 2.3942,
-    "p0": 0.1041,
-    "p1": 0.0601,
-    "lean0": -9.513,
-    "lean1": -7.238,
-    "plaza0": false,
-    "plaza1": false,
-    "h": 0.0,
-    "r0": 0.0,
-    "r1": 0.0,
-    "dock": false
-   },
-   {
-    "A": [
-     -23.08,
-     -7.44
-    ],
-    "B": [
-     -26.92,
-     -4.56
-    ],
-    "L": 4.8001,
-    "p0": 0.0001,
+    "L": 6.829,
+    "p0": 0.0,
     "p1": 0.0,
     "lean0": -0.0,
     "lean1": -0.0,
@@ -659,15 +617,15 @@
    },
    {
     "A": [
-     23.08,
-     7.44
+     7.0118,
+     -12.6107
     ],
     "B": [
-     26.92,
-     4.56
+     3.6932,
+     -6.6423
     ],
-    "L": 4.8001,
-    "p0": 0.0001,
+    "L": 6.829,
+    "p0": 0.0,
     "p1": 0.0,
     "lean0": -0.0,
     "lean1": -0.0,
@@ -680,18 +638,18 @@
    },
    {
     "A": [
-     -11.4539,
-     -6.8039
+     -21.395,
+     -11.0498
     ],
     "B": [
-     -6.2089,
-     -4.3828
+     -28.605,
+     -0.8783
     ],
-    "L": 5.7768,
-    "p0": 0.3595,
-    "p1": 0.1254,
-    "lean0": 18.356,
-    "lean1": 10.439,
+    "L": 12.4676,
+    "p0": 0.0001,
+    "p1": 0.0,
+    "lean0": 0.0,
+    "lean1": 0.0,
     "plaza0": false,
     "plaza1": false,
     "h": 0.0,
@@ -701,18 +659,18 @@
    },
    {
     "A": [
-     11.4539,
-     6.8039
+     21.395,
+     11.0498
     ],
     "B": [
-     6.2089,
-     4.3828
+     28.605,
+     0.8783
     ],
-    "L": 5.7768,
-    "p0": 0.3595,
-    "p1": 0.1254,
-    "lean0": 18.356,
-    "lean1": 10.439,
+    "L": 12.4676,
+    "p0": 0.0001,
+    "p1": 0.0,
+    "lean0": 0.0,
+    "lean1": 0.0,
     "plaza0": false,
     "plaza1": false,
     "h": 0.0,
@@ -722,18 +680,60 @@
    },
    {
     "A": [
-     -9.5635,
-     -13.5676
+     -11.7996,
+     -11.7079
     ],
     "B": [
-     3.1085,
-     -13.7039
+     -5.3346,
+     -5.4131
     ],
-    "L": 12.6727,
-    "p0": 0.147,
+    "L": 9.0234,
+    "p0": 0.0076,
+    "p1": 0.0005,
+    "lean0": 2.587,
+    "lean1": 1.183,
+    "plaza0": false,
+    "plaza1": false,
+    "h": 0.0,
+    "r0": 0.0,
+    "r1": 0.0,
+    "dock": false
+   },
+   {
+    "A": [
+     11.7996,
+     11.7079
+    ],
+    "B": [
+     5.3346,
+     5.4131
+    ],
+    "L": 9.0234,
+    "p0": 0.0076,
+    "p1": 0.0005,
+    "lean0": 2.587,
+    "lean1": 1.183,
+    "plaza0": false,
+    "plaza1": false,
+    "h": 0.0,
+    "r0": 0.0,
+    "r1": 0.0,
+    "dock": false
+   },
+   {
+    "A": [
+     -9.4355,
+     -17.9836
+    ],
+    "B": [
+     3.1248,
+     -18.705
+    ],
+    "L": 12.581,
+    "p0": 0.0059,
     "p1": 0.0001,
-    "lean0": -11.287,
-    "lean1": -1.096,
+    "lean0": -2.252,
+    "lean1": -0.848,
     "plaza0": false,
     "plaza1": false,
     "h": 0.0,
@@ -743,18 +743,18 @@
    },
    {
     "A": [
-     9.5635,
-     13.5676
+     9.4355,
+     17.9836
     ],
     "B": [
-     -3.1085,
-     13.7039
+     -3.1248,
+     18.705
     ],
-    "L": 12.6727,
-    "p0": 0.147,
+    "L": 12.581,
+    "p0": 0.0059,
     "p1": 0.0001,
-    "lean0": -11.287,
-    "lean1": -1.096,
+    "lean0": -2.252,
+    "lean1": -0.848,
     "plaza0": false,
     "plaza1": false,
     "h": 0.0,
@@ -766,8 +766,8 @@
   "relays": {
    "2": {
     "mount": [
-     -0.4384,
-     -0.8988
+     -0.5,
+     -0.866
     ]
    },
    "6": {
@@ -786,12 +786,8 @@
    "tower_on_socket": [],
    "docks": 0,
    "off_length": [
-    "8-4 S 2.2 m",
-    "0-4 S 2.2 m",
-    "2-3 M 4.8 m",
-    "6-5 M 4.8 m",
-    "2-4 M 5.3 m",
-    "6-4 M 5.3 m"
+    "2-4 L 9.0 m",
+    "6-4 L 9.0 m"
    ]
   }
  }
