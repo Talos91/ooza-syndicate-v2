@@ -39,7 +39,9 @@ const PLATE_ICON := Vector2(35, 23)               # socket centre; icon box 22 p
 const PLATE_ICON_PT := 22.0
 const PLATE_CHARGE := Rect2(12, 45, 46, 20)
 const PLATE_NAME := Rect2(4, 68, 62, 14)
-const PLATE_VIALS := [Rect2(4, 4, 5, 61), Rect2(61, 4, 5, 61)]
+const PLATE_VIALS := [Rect2(4.5, 5, 4, 59), Rect2(61.5, 5, 4, 59)]   # the vials' glass windows (source px 9..16 / 123..130, rows 10..127)
+const VIAL_SRC_Y := Vector2(10, 128)             # the glass window's source rows [top, bottom) = the goo's 0 % .. 100 % (tools/hud12_vials.py)
+const PLATE_MARGIN := 18.0                        # the plate's 9-slice margin (source px)
 const SKILL_FILE := ["02-skill-ghost", "02-skill-sever", "02-skill-split"]   # the three plates (same shell, own cut each)
 
 static var _tex := {}
@@ -127,6 +129,55 @@ static func nine(ci: CanvasItem, t: Texture2D, r: Rect2, margin_px: float, mod :
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+static func _nine_axis(u: float, t: float, d: float, m: float) -> float:
+	## A source coordinate (px along an axis of size t) where the 9-slice drawn at size d (margins m kept 1:1) puts it.
+	if u <= m:
+		return u
+	if u >= t - m:
+		return d - (t - u)
+	return m + (u - m) * (d - 2.0 * m) / maxf(t - 2.0 * m, 1.0)
+
+
+static func nine_region(ci: CanvasItem, t: Texture2D, r: Rect2, margin_px: float, src: Rect2, mod := Color.WHITE) -> void:
+	## Part of a texture (src, source px) drawn exactly where nine() draws it in r: the overlay of a 9-sliced piece (its goo
+	## mask) cut to a sub-rect, split at the margins so each piece is a plain stretch.
+	if t == null or src.size.x <= 0.0 or src.size.y <= 0.0:
+		return
+	var ts := t.get_size()
+	var k := minf(r.size.x / (ts.x / PX), r.size.y / (ts.y / PX)) if ts.x > 0 else 1.0
+	var s := k / PX
+	var dsz := r.size / s
+	var xs := [src.position.x, src.end.x]
+	var ys := [src.position.y, src.end.y]
+	for cut in [margin_px, ts.x - margin_px]:
+		if cut > xs[0] and cut < xs[-1]:
+			xs.insert(xs.size() - 1, cut)
+	for cut in [margin_px, ts.y - margin_px]:
+		if cut > ys[0] and cut < ys[-1]:
+			ys.insert(ys.size() - 1, cut)
+	for i in range(xs.size() - 1):
+		for j in range(ys.size() - 1):
+			var a := Vector2(xs[i], ys[j])
+			var b := Vector2(xs[i + 1], ys[j + 1])
+			var da := Vector2(_nine_axis(a.x, ts.x, dsz.x, margin_px), _nine_axis(a.y, ts.y, dsz.y, margin_px))
+			var db := Vector2(_nine_axis(b.x, ts.x, dsz.x, margin_px), _nine_axis(b.y, ts.y, dsz.y, margin_px))
+			ci.draw_texture_rect_region(t, Rect2(r.position + da * s, (db - da) * s), Rect2(a, b - a), mod)
+
+
+static func vial_level(sl) -> float:
+	## The vials' goo level 0..1 (1 = the glass full to its top): READY / running / armed = 1, off = 0, else the charge
+	## (the ultimate: its charge; the others: 1 - the cooldown left).
+	var dock = sl.dock
+	var disabled: bool = sl.id == "" or not dock.sim.abilities_on or dock.sim.over
+	if disabled:
+		return 0.0
+	if sl.is_ready or sl.fires > 0 or dock.armed == sl.index:
+		return 1.0
+	if sl.cd > 0.0:
+		return clampf(float(sl.frac) if sl.index == 2 else 1.0 - float(sl.frac), 0.0, 1.0)
+	return 1.0
+
+
 static func layer(ci: CanvasItem, n: String, r: Rect2, goo := Color(0, 0, 0, 0), neon := Color(0, 0, 0, 0), mod := Color.WHITE,
 		margin_px := -1.0) -> void:
 	## A grey piece + its tint masks: goo (faction colour) and neon (seat colour) over it. margin_px >= 0 = 9-sliced.
@@ -200,25 +251,21 @@ static func draw_key(sl) -> void:
 	var seat: Color = Rules.seat_color(str(dock.human))
 	var goo := goo_of(str(dock.human), dock.sim)
 	var n: String = SKILL_FILE[sl.index]
-	nine(sl, tex(n), r, 18.0, Color(0.7, 0.7, 0.7) if disabled else Color.WHITE)
-	# the vials = the charge: the goo mask clipped from the bottom up to the charge level
-	var lvl := 1.0
-	if cooling:
-		lvl = clampf(float(sl.frac) if ult else 1.0 - float(sl.frac), 0.0, 1.0)
-	elif disabled:
-		lvl = 0.0
-	var m := mask(n, "player-goo")
+	# the plate with its vials EMPTY (tools/hud12_vials.py: the cut paints grey goo in them), then the goo: the full-window
+	# mask in the FACTION goo colour clipped from the glass bottom up to the charge, the top reached exactly at READY
+	var shell := tex(n + "-empty")
+	nine(sl, shell if shell != null else tex(n), r, PLATE_MARGIN, Color(0.7, 0.7, 0.7) if disabled else Color.WHITE)
+	var lvl := vial_level(sl)
+	var m := mask(n, "player-goo-full")
 	if m != null and lvl > 0.0:
-		var top := 1.0
-		for v: Rect2 in PLATE_VIALS:
-			top = minf(top, v.position.y / PLATE.y)
-		var bot := 0.0
-		for v: Rect2 in PLATE_VIALS:
-			bot = maxf(bot, v.end.y / PLATE.y)
-		var cut := bot - (bot - top) * lvl                 # fraction of the plate height where the goo starts
-		var src := Rect2(0, cut * m.get_size().y, m.get_size().x, (1.0 - cut) * m.get_size().y)
-		var dst := Rect2(0, cut * sl.size.y, sl.size.x, (1.0 - cut) * sl.size.y)
-		sl.draw_texture_rect_region(m, dst, src, Color(goo, 0.95))
+		var y1 := VIAL_SRC_Y.y
+		var y0 := y1 - (y1 - VIAL_SRC_Y.x) * lvl
+		nine_region(sl, m, r, PLATE_MARGIN, Rect2(0, y0, m.get_size().x, y1 - y0), Color(goo, 0.95))
+		if lvl < 1.0:                                # the surface: a lit meniscus on each vial while it fills
+			for v: Rect2 in PLATE_VIALS:
+				var sx := v.position.x * PX + 1.0
+				nine_region(sl, m, r, PLATE_MARGIN, Rect2(sx, y0, v.size.x * PX - 2.0, minf(1.5, y1 - y0)),
+					Color(goo.lightened(0.55), 0.9))
 	# the icon in the socket
 	var ic := Vector2(PLATE_ICON.x * k, PLATE_ICON.y * ky)
 	var tx := HudSkin.skill_icon(sl.id)
