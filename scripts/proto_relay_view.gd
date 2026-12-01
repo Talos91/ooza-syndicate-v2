@@ -232,11 +232,12 @@ func _v3_belt(c: Dictionary, relay: bool) -> void:
 	for l in CONV_LENGTHS:
 		if absf(d - l) < absf(d - L):
 			L = l
-	if Slots3.kit3_on:                                # KIT3 (0.30.4): the painted r1 ConveyorBelt (straight; the curves keep the
-		c["v3"] = _k3_piece("ConveyorBelt", a, (b - a).normalized(), d, K3_BELT_L)   # old kit: Daniele's open question), its
-		c["v3_len"] = L                               # flow shown by the running chevrons over it (the belt has no Treads)
-		c["v3_fwd"] = true
+	if Slots3.kit3_on and _k3conv_ok():               # KIT3 CONVEYOR (0.30.5, Daniele 2026-12-01 "Bake curve pieces"): the painted
+		c["v3"] = _k3conv_piece("L%d" % L, a, (b - a).normalized(), d, float(L))   # belt baked at the nearest 4.1 length
+		c["v3_len"] = L                               # (tools/kit3/bake_conveyor.py), stretched the rest of the way; its flow
+		c["v3_fwd"] = true                            # shown by the painted lit chevrons running over it (MultiMesh)
 		c["k3"] = true
+		_k3conv_chevrons(c)
 		_fall_watch.append({"node": c["v3"], "edge": int(c["edge"]), "done": false})
 		return
 	var nm := ("Deck_Conveyor_Relay_v3_%d" if relay else "Deck_Conveyor_Belt_v4_%d") % L
@@ -335,8 +336,64 @@ func _v3_piece(name: String, at: Vector3, dir: Vector3) -> Node3D:
 	return p
 
 
-const K3_BELT_L := 12.896            # OOZE3_ConveyorBelt length (contract length_m)
 const K3_BARGE_L := 9.22              # OOZE3_Barge length (x -4.61..4.61)
+# KIT3 CONVEYOR (0.30.5): the painted conveyor pieces baked from the r1 belt to the 4.1 kit's set and joints
+# (assets/kit3conv/CONVEYOR_BAKE.json): Conveyor_L<2..20> straights, Conveyor_<Curve> curves (the 4.1 curve frame: origin =
+# start port, +X out of it, the same junction yaw), Conveyor_Chevron = one painted lit chevron. The old Deck_Conveyor_* /
+# <Curve>_Conveyor_*_v4 pieces are only the --kit-old path now.
+const K3_CONV := "res://assets/kit3conv/Conveyor_%s.glb"
+const K3_CHEV_Y := 0.03               # m: the running chevrons over the belt top (belt top y 0.004)
+static var _k3conv_scenes := {}
+
+
+static func _k3conv_ok() -> bool:
+	return ResourceLoader.exists(K3_CONV % "L4")
+
+
+func _k3conv_art(key: String) -> Node3D:
+	var path := K3_CONV % key
+	if not _k3conv_scenes.has(path):
+		_k3conv_scenes[path] = load(path)
+	var art: Node3D = (_k3conv_scenes[path] as PackedScene).instantiate()
+	art.name = "Kit3_Conveyor_" + key
+	return art
+
+
+func _k3conv_piece(key: String, at: Vector3, dir: Vector3, length: float, native: float) -> Node3D:
+	## A painted straight belt from `at` along `dir` (its origin is its start port), stretched from `native` to `length`.
+	var art := _k3conv_art(key)
+	add_child(art)
+	art.position = at
+	art.rotation.y = Rules.heading(dir)
+	art.scale = Vector3(length / native, 1.0, 1.0)
+	return art
+
+
+func _k3conv_chevron_mesh() -> Mesh:
+	var p := K3_CONV % "Chevron"
+	if not _k3conv_scenes.has(p):
+		_k3conv_scenes[p] = load(p)
+	var s: Node = (_k3conv_scenes[p] as PackedScene).instantiate()
+	var mi := s.find_children("*", "MeshInstance3D", true, false)
+	var m: Mesh = (mi[0] as MeshInstance3D).mesh if not mi.is_empty() else null
+	s.free()
+	return m
+
+
+func _k3conv_chevrons(c: Dictionary) -> void:
+	## The deck's running chevrons become the painted lit chevron (flat on the belt, pointing +X), tinted as before.
+	var m := _k3conv_chevron_mesh()
+	if m == null:
+		return
+	((c["mmi"] as MultiMeshInstance3D).multimesh as MultiMesh).mesh = m
+	c["k3chev"] = true
+
+
+func _chev_basis(c: Dictionary, face: Vector3) -> Basis:
+	## A running chevron's turn: the prism stand-in stands up with its apex along the flow; the painted one lies flat.
+	if c.get("k3chev", false):
+		return Basis(Vector3.UP, Rules.heading(face))
+	return Basis(Vector3.UP, Rules.heading(face)) * Basis(Vector3.RIGHT, PI / 2.0) * Basis(Vector3.BACK, -PI / 2.0)
 
 
 func _k3_piece(piece: String, at: Vector3, dir: Vector3, length: float, native: float) -> Node3D:
@@ -597,6 +654,10 @@ func _curve_treads(eis: Array, relay: bool) -> Array:
 			var j: Dictionary = sim.nodes[end]
 			var nm := "%s_Conveyor_%s_v4" % [str(j["junction"]), "Relay" if relay else "Belt"]
 			var plat = vis.get(end, {}).get("platform")
+			var k3 := Slots3.kit3_on and ResourceLoader.exists(K3_CONV % str(j["junction"]))
+			if k3 and plat is Node3D:                     # KIT3 CONVEYOR (0.30.5): the painted curve, its chevrons running round it
+				out.append(_k3conv_curve(ei, other, end, e, plat))
+				continue
 			if not _kit(nm) or not plat is Node3D:
 				continue
 			for ch in (plat as Node).get_children():      # the plain curve's own meshes give way to the conveyor one
@@ -615,9 +676,54 @@ func _curve_treads(eis: Array, relay: bool) -> Array:
 	return out
 
 
-func _curve_sync(c: Dictionary, phase: float, forward: bool, shown: bool) -> void:
+func _k3conv_curve(ei: int, other: int, end: int, e: Dictionary, plat: Node3D) -> Dictionary:
+	## KIT3 CONVEYOR: the painted curve set INTO the plain curve's node (same origin = start port and yaw, so it falls with
+	## it; the plain curve's meshes give way), and a MultiMesh of painted lit chevrons laid along its centre arc (start -> end).
+	var j: Dictionary = sim.nodes[end]
+	var jn := str(j["junction"])
+	for ch in plat.get_children():
+		if ch is Node3D:
+			(ch as Node3D).visible = false
+	var piece := _k3conv_art(jn)
+	plat.add_child(piece)
+	var r := Sim.curve_r(jn)
+	var deg := float(jn.trim_prefix("Curve_").trim_prefix("W"))
+	var L := r * deg_to_rad(deg)
+	var n := maxi(8, int(ceil(L / 0.5)))
+	var pts := []
+	var cum := []
+	var xf := piece.global_transform if piece.is_inside_tree() else plat.transform
+	for i in range(n + 1):
+		var a := deg_to_rad(deg) * float(i) / float(n)
+		var w: Vector3 = xf * Vector3(r * sin(a), 0.0, -(r - r * cos(a)))   # the 4.1 frame: pivot (0, r) Blender = -Z Godot
+		pts.append(to_local(w) if is_inside_tree() else w)
+		cum.append(0.0 if i == 0 else float(cum[i - 1]) + (pts[i] as Vector3).distance_to(pts[i - 1]))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _k3conv_chevron_mesh()
+	mm.instance_count = maxi(1, int(float(cum[-1]) / CHEVRON_GAP))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Proto_Conveyor_Chevron_Curve"
+	mmi.multimesh = mm
+	mmi.material_override = _mat(Rules.state_color("cAB"))
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+	var pos: Vector3 = j["pos"]
+	var this_is_start := (sim.exit_of(ei, end) as Vector3).distance_to(pos) < (sim.exit_of(other, end) as Vector3).distance_to(pos)
+	return {"edge": ei, "curve": piece, "treads": null, "treads_rev": null, "period": 1.0, "r": r, "k3chev": true,
+			"mmi": mmi, "pts": pts, "cum": cum, "L": float(cum[-1]), "ab_is_start_end": this_is_start == (end == e["b"])}
+
+
+func _curve_sync(c: Dictionary, phase: float, forward: bool, shown: bool, col = null) -> void:
 	## A conveyor curve: the Treads (start -> end) or TreadsRev (end -> start) shown for the flow, turned round the centre.
 	var se: bool = forward == bool(c["ab_is_start_end"])
+	if c.has("mmi"):                                  # KIT3 CONVEYOR: the painted chevrons run round the arc in the flow
+		var mmi: MultiMeshInstance3D = c["mmi"]
+		mmi.visible = shown
+		if col is Color:
+			_tint_mm(mmi, col)
+		_run_poly(c, absf(phase), se, se, K3_CHEV_Y)
+		return
 	var tr = c["treads"]
 	var rv = c["treads_rev"]
 	var ang := fposmod(absf(phase) * 0.4 / float(c["r"]), float(c["period"]))
@@ -645,7 +751,7 @@ func _run_poly(c: Dictionary, phase: float, move_fwd: bool, face_fwd: bool, y: f
 		var seg := maxf(float(cum[i]) - float(cum[i - 1]), 0.001)
 		var u := (p1 - p0).normalized()
 		var face := u * (1.0 if face_fwd else -1.0)
-		var basis := Basis(Vector3.UP, Rules.heading(face)) * Basis(Vector3.RIGHT, PI / 2.0) * Basis(Vector3.BACK, -PI / 2.0)
+		var basis := _chev_basis(c, face)
 		mm.set_instance_transform(k, Transform3D(basis, p0.lerp(p1, clampf((s - float(cum[i - 1])) / seg, 0.0, 1.0)) + Vector3(0, y, 0)))
 
 
@@ -683,7 +789,7 @@ func _run_chevrons(c: Dictionary, phase: float, forward: bool, y := 0.36) -> voi
 	var u := (b - a).normalized()
 	var L: float = c["L"]
 	var face := u * (1.0 if forward else -1.0)
-	var basis := Basis(Vector3.UP, Rules.heading(face)) * Basis(Vector3.RIGHT, PI / 2.0) * Basis(Vector3.BACK, -PI / 2.0)   # flat, apex along the flow
+	var basis := _chev_basis(c, face)   # apex along the flow
 	var mm: MultiMesh = (c["mmi"] as MultiMeshInstance3D).multimesh
 	for k in range(mm.instance_count):
 		var s := fposmod(float(k) * CHEVRON_GAP + (phase if forward else -phase), L)
@@ -1048,6 +1154,8 @@ func _conveyor(n: Dictionary, r: Dictionary, top: Vector3, phase: String, blink:
 		var mmi: MultiMeshInstance3D = c["mmi"]
 		if c.has("v3"):                                # round 3: the belt model's own Treads run instead
 			mmi.visible = false
+			if c.get("k3chev", false):                 # KIT3 CONVEYOR: its painted chevrons wear the relay state colour
+				_tint_mm(mmi, col)
 			_v3_belt_sync(c, float(r["phase"]), speed >= 0.0, not gone and sim.is_edge_open(int(c["edge"])))
 			continue
 		mmi.visible = not gone and sim.is_edge_open(int(c["edge"]))
@@ -1055,7 +1163,7 @@ func _conveyor(n: Dictionary, r: Dictionary, top: Vector3, phase: String, blink:
 		_run_chevrons(c, float(r["phase"]), true)      # (the phase already runs backwards against A -> B)
 		_face_chevrons(c, speed >= 0.0)
 	for c in r.get("curves", []):
-		_curve_sync(c, float(r["phase"]), speed >= 0.0, not gone and sim.is_edge_open(int(c["edge"])))
+		_curve_sync(c, float(r["phase"]), speed >= 0.0, not gone and sim.is_edge_open(int(c["edge"])), col)
 	if not (r["chev"] as Array).is_empty():
 		var c0: Dictionary = r["chev"][0]
 		var flow: Vector3 = ((c0["b"] as Vector3) - (c0["a"] as Vector3)) * sign
@@ -1076,7 +1184,7 @@ func _v3_belt_sync(c: Dictionary, phase: float, forward: bool, shown: bool) -> v
 		deck.rotation.y = Rules.heading((b - a).normalized() * (1.0 if forward else -1.0))
 	if c.get("k3", false):                            # KIT3 belt: the chevrons run over it
 		(c["mmi"] as MultiMeshInstance3D).visible = shown
-		_run_chevrons(c, absf(phase), forward)
+		_run_chevrons(c, absf(phase), forward, K3_CHEV_Y if c.get("k3chev", false) else 0.36)
 	var tr = c.get("treads")
 	if tr is Node3D:
 		var period: float = float(c.get("v3_period", TREAD_PERIOD.get(int(c["v3_len"]), 1.0)))
@@ -1096,7 +1204,7 @@ func _face_chevrons(c: Dictionary, forward: bool) -> void:
 		return
 	var u := ((c["b"] as Vector3) - (c["a"] as Vector3)).normalized()
 	var face := u * (1.0 if forward else -1.0)
-	var basis := Basis(Vector3.UP, Rules.heading(face)) * Basis(Vector3.RIGHT, PI / 2.0) * Basis(Vector3.BACK, -PI / 2.0)
+	var basis := _chev_basis(c, face)
 	var mm: MultiMesh = (c["mmi"] as MultiMeshInstance3D).multimesh
 	for k in range(mm.instance_count):
 		mm.set_instance_transform(k, Transform3D(basis, mm.get_instance_transform(k).origin))
