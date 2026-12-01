@@ -655,6 +655,17 @@ func start_note() -> String:
 
 
 # ------------------------------------------------------------------ per frame
+static var _fc := -2.0
+static func _forced_charge() -> float:
+	## --skill-charge=0..1 (screenshots of the rail's goo, 0.30.5): every slot shown at that charge; -1 = off (the game).
+	if _fc < -1.5:
+		_fc = -1.0
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--skill-charge="):
+				_fc = clampf(float(a.substr(15)), 0.0, 1.0)
+	return _fc
+
+
 func sync(dt: float) -> void:
 	_t += dt
 	if _bad_t > 0.0:
@@ -673,6 +684,13 @@ func sync(dt: float) -> void:
 			frac = clampf(ch, 0.0, 1.0) if cd > 0.0 else 1.0
 		elif cd > 0.0:
 			frac = clampf(cd / maxf(float(Rules.SKILLS.get(id, {}).get("cd", 1.0)), 0.01), 0.0, 1.0)
+		if _forced_charge() >= 0.0:                  # shots only (--skill-charge=0..1): every slot at that charge, 1 = READY
+			var fc := _forced_charge()
+			ready = fc >= 1.0 and id != "" and sim.abilities_on and not sim.over
+			cd = 0.0 if ready else 9.0
+			frac = fc if i == 2 else 1.0 - fc
+			ch = fc if i == 2 else 0.0
+			fires = 0
 		var p: Array = _prev[i]
 		# a cast happened (ours, or a guest's order the host accepted): the cooldown jumped up, the charge
 		# was spent, or a Overdrive fire was used
