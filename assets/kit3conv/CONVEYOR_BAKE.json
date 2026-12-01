@@ -1,0 +1,311 @@
+{
+ "source": "Models/2.0/export-relays-r1/OOZE3_ConveyorBelt_r1_1k.glb",
+ "slice_m": 0.49138461538461536,
+ "pieces": {
+  "Conveyor_L2": {
+   "length_m": 2,
+   "slices": 4,
+   "slice_m": 0.47,
+   "ports": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     0,
+     0
+    ]
+   ],
+   "tris": 60
+  },
+  "Conveyor_L4": {
+   "length_m": 4,
+   "slices": 8,
+   "slice_m": 0.485,
+   "ports": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     4,
+     0,
+     0
+    ]
+   ],
+   "tris": 92
+  },
+  "Conveyor_L6": {
+   "length_m": 6,
+   "slices": 12,
+   "slice_m": 0.49,
+   "ports": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     6,
+     0,
+     0
+    ]
+   ],
+   "tris": 124
+  },
+  "Conveyor_L8": {
+   "length_m": 8,
+   "slices": 16,
+   "slice_m": 0.4925,
+   "ports": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     8,
+     0,
+     0
+    ]
+   ],
+   "tris": 156
+  },
+  "Conveyor_L10": {
+   "length_m": 10,
+   "slices": 20,
+   "slice_m": 0.494,
+   "ports": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     10,
+     0,
+     0
+    ]
+   ],
+   "tris": 188
+  },
+  "Conveyor_L12": {
+   "length_m": 12,
+   "slices": 24,
+   "slice_m": 0.495,
+   "ports": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     12,
+     0,
+     0
+    ]
+   ],
+   "tris": 220
+  },
+  "Conveyor_L14": {
+   "length_m": 14,
+   "slices": 28,
+   "slice_m": 0.4957,
+   "ports": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     14,
+     0,
+     0
+    ]
+   ],
+   "tris": 252
+  },
+  "Conveyor_L16": {
+   "length_m": 16,
+   "slices": 32,
+   "slice_m": 0.4962,
+   "ports": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     16,
+     0,
+     0
+    ]
+   ],
+   "tris": 284
+  },
+  "Conveyor_L20": {
+   "length_m": 20,
+   "slices": 40,
+   "slice_m": 0.497,
+   "ports": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     20,
+     0,
+     0
+    ]
+   ],
+   "tris": 348
+  },
+  "Conveyor_Curve_30": {
+   "radius": 7.64,
+   "deg": 30.0,
+   "arc_m": 4.0003,
+   "slices": 8,
+   "slice_m": 0.5,
+   "pivot_blender": [
+    0.0,
+    7.64
+   ],
+   "end_port": [
+    3.82,
+    1.0236,
+    0.0
+   ],
+   "end_port_4_1": [
+    3.82,
+    1.0236,
+    0.0
+   ],
+   "port_err_m": 3e-05,
+   "tris": 64
+  },
+  "Conveyor_Curve_45": {
+   "radius": 5.09,
+   "deg": 45.0,
+   "arc_m": 3.9977,
+   "slices": 8,
+   "slice_m": 0.4997,
+   "pivot_blender": [
+    0.0,
+    5.09
+   ],
+   "end_port": [
+    3.5992,
+    1.4908,
+    0.0
+   ],
+   "end_port_4_1": [
+    3.5992,
+    1.4908,
+    0.0
+   ],
+   "port_err_m": 4e-05,
+   "tris": 64
+  },
+  "Conveyor_Curve_60": {
+   "radius": 7.64,
+   "deg": 60.0,
+   "arc_m": 8.0006,
+   "slices": 16,
+   "slice_m": 0.5,
+   "pivot_blender": [
+    0.0,
+    7.64
+   ],
+   "end_port": [
+    6.6164,
+    3.82,
+    0.0
+   ],
+   "end_port_4_1": [
+    6.6164,
+    3.82,
+    0.0
+   ],
+   "port_err_m": 3e-05,
+   "tris": 128
+  },
+  "Conveyor_Curve_90": {
+   "radius": 5.09,
+   "deg": 90.0,
+   "arc_m": 7.9954,
+   "slices": 16,
+   "slice_m": 0.4997,
+   "pivot_blender": [
+    0.0,
+    5.09
+   ],
+   "end_port": [
+    5.09,
+    5.09,
+    0.0
+   ],
+   "end_port_4_1": [
+    5.09,
+    5.09,
+    0.0
+   ],
+   "port_err_m": 0.0,
+   "tris": 128
+  },
+  "Conveyor_Curve_W45": {
+   "radius": 10.19,
+   "deg": 45.0,
+   "arc_m": 8.0032,
+   "slices": 16,
+   "slice_m": 0.5002,
+   "pivot_blender": [
+    0.0,
+    10.19
+   ],
+   "end_port": [
+    7.2054,
+    2.9846,
+    0.0
+   ],
+   "end_port_4_1": [
+    7.2054,
+    2.9846,
+    0.0
+   ],
+   "port_err_m": 3e-05,
+   "tris": 128
+  },
+  "Conveyor_Curve_W90": {
+   "radius": 10.19,
+   "deg": 90.0,
+   "arc_m": 16.0064,
+   "slices": 33,
+   "slice_m": 0.485,
+   "pivot_blender": [
+    0.0,
+    10.19
+   ],
+   "end_port": [
+    10.19,
+    10.19,
+    0.0
+   ],
+   "end_port_4_1": [
+    10.19,
+    10.19,
+    0.0
+   ],
+   "port_err_m": 0.0,
+   "tris": 264
+  },
+  "Conveyor_Chevron": {
+   "tris": 24,
+   "length_m": 1.317,
+   "width_m": 1.959
+  }
+ }
+}
