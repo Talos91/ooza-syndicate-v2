@@ -82,7 +82,7 @@ var forge_pulse: ForgePulse                        # a forge coming online: the 
 var skill_fx: SkillFx                              # Skills 2.0 in the world: every cast, lasting effect and end
 var scenery: Scenery
 var hud: Hud
-var vat_count: Node3D                               # OOZE 3.0: the count screens (vat_count.gd); null on the room server
+var vat_count: Node                                 # 0.30.5: the AI screens on each structure model's glass (vat_count.gd); null on the room server
 var send_ring12: SendRing12                         # ROUND 12 SEND RING: the share picked on a ring round the TARGET node (no send panel)
 var cam: Camera3D
 var cam_target := Vector3.ZERO
@@ -2130,10 +2130,8 @@ func _on_captured(node_id: int, new_owner: String, _old: String) -> void:
 	# it's on screen"): TAKEN / LOST on the node's own screen, no label rising over the map.
 	if not hud.shows("floaters"):                       # TUTORIAL: the reveal set names when this is taught
 		return
-	if new_owner == HUMAN:
-		screen_notice(node_id, "TAKEN", Rules.seat_color(HUMAN))
-	elif _old == HUMAN:
-		screen_notice(node_id, "LOST", Color("ff5b5b"))
+	if vat_count:                                      # 0.30.5 AI SCREENS: the old AI glitches out, CAPTURED, the new AI boots
+		vat_count.on_capture(node_id, new_owner, _old)
 
 
 func screen_notice(id: int, text: String, col: Color) -> void:

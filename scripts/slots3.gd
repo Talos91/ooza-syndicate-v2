@@ -54,7 +54,7 @@ const KIT3_RELAY_PLATFORM := "RelayPedestal"   # relay nodes stand on the relay 
 # the designer's live materials -> the game's tint slots (MapBuilder.apply_owner: OS_Light = neon = seat, OS_Ooze = goo = faction)
 const KIT3_LIGHT := ["VAT_Neon_", "KIT_seat_strip"]
 const KIT3_OOZE := ["VAT_Goo_", "KIT_juicer_goo"]
-const KIT3_HIDE := ["Face_num_"]      # the model's own digits: the count screen (slots/count_screen.tscn) draws the number
+const KIT3_HIDE := ["Face_num_"]      # the model's own digits: VatCount puts the AI screen (VatScreen) on that glass instead
 static var kit3_on := not ("--kit-old" in OS.get_cmdline_user_args())
 static var _kit3_points := {}         # kit key -> {"muzzles"|"emitter"} measured on the kit3 art (Cosmetics.points)
 static var _kit3_mat_done := {}
@@ -184,7 +184,6 @@ static func _xf_to_root(n: Node) -> Transform3D:
 	return xf
 
 
-const COUNT_SCREEN_SCENE :="res://slots/count_screen.tscn"   # WP4: the count screen, one per node, on the structure's ScreenMount
 
 static var _scenes := {}
 static var _slot_of := {}             # model key -> slot name ("" = not a slot key), cached (called per structure swap)
@@ -247,13 +246,6 @@ static func make(key: String) -> Node3D:
 	var node: Node3D = (_scenes[path] as PackedScene).instantiate()
 	node.call("mount", key)
 	return node
-
-
-static func make_count_screen() -> Node3D:
-	## The count screen model (slots/count_screen.tscn; VatCount mounts it on the structure slot's ScreenMount).
-	if not _scenes.has(COUNT_SCREEN_SCENE):
-		_scenes[COUNT_SCREEN_SCENE] = load(COUNT_SCREEN_SCENE)
-	return (_scenes[COUNT_SCREEN_SCENE] as PackedScene).instantiate()
 
 
 static func screen_mount(slot_node: Node) -> Marker3D:

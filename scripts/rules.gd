@@ -1265,7 +1265,7 @@ static func colour_blind() -> bool:
 
 
 # COUNT SIZE (Ooze 3.0 WP4, Daniele 2026-11-27: "OPTIONS stepper, 5 sizes (lab 3 + 2 smaller), default 1.0"): the size of the
-# unit count on each node's count screen (slots/count_screen.tscn, VatCount). A client setting saved with the others, never sent
+# unit count on each node's AI screen (the structure model's glass, VatCount). A client setting saved with the others, never sent
 # over the net. x1.0 = VatCount.DIGIT_H (digits >= 12.5 pt on an 812 x 375 pt phone at the Board3 camera, tests/count_probe.gd).
 const COUNT_SIZES := [0.7, 0.85, 1.0, 1.15, 1.3]
 const COUNT_SIZE_NAMES := ["XS", "S", "M", "L", "XL"]

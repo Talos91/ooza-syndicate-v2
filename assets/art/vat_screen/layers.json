@@ -1,0 +1,634 @@
+{
+ "boxes": {
+  "aegis/eyes_angry": [
+   72,
+   6,
+   164,
+   103
+  ],
+  "aegis/eyes_closed": [
+   70,
+   6,
+   168,
+   98
+  ],
+  "aegis/eyes_dizzy": [
+   69,
+   6,
+   170,
+   134
+  ],
+  "aegis/eyes_happy": [
+   68,
+   6,
+   172,
+   109
+  ],
+  "aegis/eyes_open": [
+   78,
+   6,
+   152,
+   91
+  ],
+  "aegis/eyes_wide": [
+   69,
+   6,
+   170,
+   108
+  ],
+  "aegis/eyes_worried": [
+   72,
+   6,
+   164,
+   93
+  ],
+  "aegis/eyes_x": [
+   64,
+   2,
+   180,
+   138
+  ],
+  "aegis/mouth_determined": [
+   67,
+   165,
+   174,
+   29
+  ],
+  "aegis/mouth_frown_big": [
+   75,
+   147,
+   158,
+   51
+  ],
+  "aegis/mouth_neutral": [
+   80,
+   128,
+   148,
+   66
+  ],
+  "aegis/mouth_o": [
+   122,
+   129,
+   64,
+   65
+  ],
+  "aegis/mouth_smile_big": [
+   64,
+   127,
+   180,
+   67
+  ],
+  "aegis/mouth_wavy": [
+   63,
+   136,
+   182,
+   58
+  ],
+  "aegis/mouth_yawn": [
+   123,
+   111,
+   62,
+   83
+  ],
+  "bloom/eyes_angry": [
+   77,
+   6,
+   154,
+   60
+  ],
+  "bloom/eyes_closed": [
+   70,
+   6,
+   168,
+   46
+  ],
+  "bloom/eyes_dizzy": [
+   69,
+   6,
+   170,
+   108
+  ],
+  "bloom/eyes_happy": [
+   69,
+   7,
+   170,
+   68
+  ],
+  "bloom/eyes_open": [
+   82,
+   6,
+   144,
+   70
+  ],
+  "bloom/eyes_wide": [
+   76,
+   6,
+   156,
+   85
+  ],
+  "bloom/eyes_worried": [
+   83,
+   6,
+   142,
+   79
+  ],
+  "bloom/eyes_x": [
+   69,
+   6,
+   170,
+   80
+  ],
+  "bloom/mouth_determined": [
+   89,
+   133,
+   130,
+   61
+  ],
+  "bloom/mouth_frown_big": [
+   82,
+   107,
+   144,
+   87
+  ],
+  "bloom/mouth_neutral": [
+   99,
+   137,
+   110,
+   57
+  ],
+  "bloom/mouth_o": [
+   106,
+   113,
+   96,
+   81
+  ],
+  "bloom/mouth_smile_big": [
+   72,
+   110,
+   164,
+   84
+  ],
+  "bloom/mouth_wavy": [
+   72,
+   123,
+   164,
+   71
+  ],
+  "bloom/mouth_yawn": [
+   111,
+   91,
+   86,
+   103
+  ],
+  "digits/0": [
+   0,
+   0,
+   84,
+   151
+  ],
+  "digits/1": [
+   0,
+   0,
+   84,
+   151
+  ],
+  "digits/2": [
+   0,
+   0,
+   84,
+   151
+  ],
+  "digits/3": [
+   0,
+   0,
+   84,
+   151
+  ],
+  "digits/4": [
+   0,
+   0,
+   84,
+   151
+  ],
+  "digits/5": [
+   0,
+   0,
+   84,
+   151
+  ],
+  "digits/6": [
+   0,
+   0,
+   84,
+   151
+  ],
+  "digits/7": [
+   0,
+   0,
+   84,
+   151
+  ],
+  "digits/8": [
+   0,
+   0,
+   84,
+   151
+  ],
+  "digits/9": [
+   0,
+   0,
+   84,
+   151
+  ],
+  "digits/minus": [
+   0,
+   0,
+   84,
+   151
+  ],
+  "digits/plus": [
+   0,
+   0,
+   84,
+   151
+  ],
+  "digits/question": [
+   0,
+   0,
+   84,
+   151
+  ],
+  "ember/eyes_angry": [
+   75,
+   6,
+   158,
+   56
+  ],
+  "ember/eyes_closed": [
+   70,
+   6,
+   168,
+   46
+  ],
+  "ember/eyes_dizzy": [
+   90,
+   6,
+   128,
+   106
+  ],
+  "ember/eyes_happy": [
+   71,
+   6,
+   166,
+   72
+  ],
+  "ember/eyes_open": [
+   67,
+   6,
+   174,
+   90
+  ],
+  "ember/eyes_wide": [
+   70,
+   6,
+   168,
+   114
+  ],
+  "ember/eyes_worried": [
+   73,
+   6,
+   162,
+   70
+  ],
+  "ember/eyes_x": [
+   106,
+   6,
+   96,
+   96
+  ],
+  "ember/mouth_determined": [
+   74,
+   138,
+   160,
+   56
+  ],
+  "ember/mouth_frown_big": [
+   79,
+   120,
+   150,
+   74
+  ],
+  "ember/mouth_neutral": [
+   77,
+   143,
+   154,
+   51
+  ],
+  "ember/mouth_o": [
+   92,
+   127,
+   124,
+   67
+  ],
+  "ember/mouth_smile_big": [
+   73,
+   120,
+   162,
+   74
+  ],
+  "ember/mouth_wavy": [
+   65,
+   120,
+   178,
+   74
+  ],
+  "ember/mouth_yawn": [
+   97,
+   80,
+   114,
+   114
+  ],
+  "glass": [
+   0,
+   0,
+   308,
+   200
+  ],
+  "null/eyes_angry": [
+   70,
+   6,
+   167,
+   81
+  ],
+  "null/eyes_closed": [
+   70,
+   6,
+   168,
+   60
+  ],
+  "null/eyes_dizzy": [
+   63,
+   6,
+   182,
+   107
+  ],
+  "null/eyes_happy": [
+   62,
+   6,
+   184,
+   63
+  ],
+  "null/eyes_open": [
+   80,
+   6,
+   148,
+   70
+  ],
+  "null/eyes_wide": [
+   68,
+   6,
+   172,
+   89
+  ],
+  "null/eyes_worried": [
+   70,
+   6,
+   167,
+   66
+  ],
+  "null/eyes_x": [
+   57,
+   6,
+   194,
+   86
+  ],
+  "null/mouth_determined": [
+   85,
+   156,
+   138,
+   38
+  ],
+  "null/mouth_frown_big": [
+   85,
+   146,
+   138,
+   48
+  ],
+  "null/mouth_neutral": [
+   98,
+   166,
+   112,
+   28
+  ],
+  "null/mouth_o": [
+   119,
+   136,
+   70,
+   58
+  ],
+  "null/mouth_smile_big": [
+   85,
+   147,
+   138,
+   47
+  ],
+  "null/mouth_wavy": [
+   86,
+   145,
+   136,
+   49
+  ],
+  "null/mouth_yawn": [
+   99,
+   135,
+   110,
+   59
+  ],
+  "shared/banner_CAPTURED": [
+   10,
+   13,
+   288,
+   174
+  ],
+  "shared/banner_FULL": [
+   11,
+   28,
+   286,
+   144
+  ],
+  "shared/banner_UNDER_ATTACK": [
+   39,
+   8,
+   230,
+   184
+  ],
+  "shared/banner_UPGRADE": [
+   14,
+   23,
+   280,
+   153
+  ],
+  "shared/fx_anchor": [
+   5,
+   1,
+   70,
+   79
+  ],
+  "shared/fx_confetti": [
+   4,
+   4,
+   69,
+   72
+  ],
+  "shared/fx_crown": [
+   3,
+   7,
+   74,
+   68
+  ],
+  "shared/fx_fire": [
+   5,
+   2,
+   70,
+   78
+  ],
+  "shared/fx_relay_ready": [
+   1,
+   1,
+   78,
+   78
+  ],
+  "shared/fx_shield": [
+   6,
+   2,
+   68,
+   76
+  ],
+  "shared/fx_siren": [
+   8,
+   1,
+   64,
+   76
+  ],
+  "shared/fx_skull": [
+   6,
+   4,
+   68,
+   73
+  ],
+  "shared/fx_slow": [
+   8,
+   3,
+   63,
+   77
+  ],
+  "shared/fx_swirl": [
+   12,
+   11,
+   68,
+   63
+  ],
+  "shared/fx_upgrade": [
+   1,
+   12,
+   78,
+   55
+  ],
+  "vex/eyes_angry": [
+   124,
+   6,
+   60,
+   60
+  ],
+  "vex/eyes_closed": [
+   114,
+   6,
+   80,
+   46
+  ],
+  "vex/eyes_dizzy": [
+   92,
+   6,
+   124,
+   105
+  ],
+  "vex/eyes_happy": [
+   111,
+   6,
+   86,
+   73
+  ],
+  "vex/eyes_open": [
+   122,
+   6,
+   64,
+   76
+  ],
+  "vex/eyes_wide": [
+   116,
+   6,
+   76,
+   98
+  ],
+  "vex/eyes_worried": [
+   125,
+   6,
+   58,
+   78
+  ],
+  "vex/eyes_x": [
+   106,
+   7,
+   96,
+   95
+  ],
+  "vex/mouth_determined": [
+   69,
+   136,
+   170,
+   58
+  ],
+  "vex/mouth_frown_big": [
+   77,
+   119,
+   154,
+   75
+  ],
+  "vex/mouth_neutral": [
+   93,
+   144,
+   122,
+   50
+  ],
+  "vex/mouth_o": [
+   114,
+   125,
+   80,
+   69
+  ],
+  "vex/mouth_smile_big": [
+   78,
+   121,
+   152,
+   73
+  ],
+  "vex/mouth_wavy": [
+   78,
+   127,
+   152,
+   67
+  ],
+  "vex/mouth_yawn": [
+   101,
+   117,
+   106,
+   77
+  ]
+ },
+ "canvas": [
+  308,
+  200
+ ],
+ "k": 0.5,
+ "source": "round 9 full-a (locked 2026-12-01) + round 8 digits/fx; tools/vat_screen/prep_vat_screen.py"
+}

@@ -77,13 +77,12 @@ static func view_rect(m: Node) -> Rect2:
 			pts.append(cam.unproject_position(p + Vector3(cos(a), 0.0, sin(a)) * BOX_RIM))
 		pts.append(cam.unproject_position(p + Vector3(0.0, TOWER, 0.0)))
 	var vc = m.get("vat_count")
-	if vc != null:
+	if vc != null:                                      # 0.30.5: the AI screens are the models' own glass (VatCount.screen_xform)
 		for id in vc.screens:
-			var pivot: Node3D = vc.screens[id]["pivot"]
-			if not pivot.is_visible_in_tree() or str(vc.screens[id]["text"]) == "":
+			if not vc.screen_shown(id):
 				continue
-			var xf := pivot.global_transform
-			var sz: Vector2 = pivot.get("size")
+			var xf: Transform3D = vc.screen_xform(id)
+			var sz: Vector2 = vc.screen_size(id)
 			for k in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 				pts.append(cam.unproject_position(xf * Vector3(k.x * sz.x * 0.5, k.y * sz.y * 0.5, 0.0)))
 	var r := Rect2(pts[0], Vector2.ZERO)

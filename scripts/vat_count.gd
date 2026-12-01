@@ -1,75 +1,129 @@
-extends Node3D
-## UNIT COUNT ON THE COUNT SCREENS (Ooze 3.0, WP4; lab4 job 3 / Daniele 11-23: the unit count lives ON a screen in the world, no
-## HUD badge; Daniele 11-27: "count size: OPTIONS stepper, 5 sizes (lab 3 + 2 smaller), default 1.0"). Main adds one of these to
-## every match (not the room server): every node gets a COUNT SCREEN, the separate model slots/count_screen.tscn (Slots3), mounted
-## on its structure slot's ScreenMount (over the model; a node with no structure: FALLBACK_Y over its centre) - a dark panel with
-## a seat-colour neon frame (neon = seat) and the count in the seat colour, brightened, with a dark outline. The HUD draws no
-## count badge and no node notice (NOTICES below).
+extends Node
+## AI VAT SCREENS (0.30.5, Daniele 2026-12-01: "implement ai screens and remove the current screens to show units ... implement
+## also the units reactions to player activity ... we completely remove the old screens"; "the floating panel should be 100%
+## gone"; the faces go on the screen that is part of the structure MODEL; round 9 neon-tube face set full-a LOCKED 12-01).
 ##
-## FIXED to the structure, not a billboard: the panel turns to the camera's yaw and leans back to the Board3 camera's pitch (main's
-## cam_pitch on a non-3.0 map), so at the start view it faces the eye squarely and still reads as a mounted screen that does not
-## swim when the player pinches.
+## Every node's count and notices are drawn on the GLASS OF ITS OWN STRUCTURE MODEL (kit3 `screen_face`, the 3.5 x 2.29 m quad
+## of the vats T1-T4, Googatlings T1-T3, laser, juicer, launchers T1-T3): one small 2D viewport per node (VatScreen) whose
+## texture replaces that mesh's material. There is NO panel, Label3D or billboard in the world any more (the old
+## slots/count_screen.tscn is deleted). A node whose structure has no screen mesh shows nothing on the map (listed by
+## no_screen(); the screen rule: never a panel on top).
 ##
-## SIZE: x1.0 = DIGIT_H m digits, set so the digits are >= 12.5 pt on an 812 x 375 pt phone at the Board3 camera on every node of
-## the Z pool (tests/count_probe.gd measures it; lab4's 1.15 m gave 7.9 pt at R 7.6). Rules.count_scale() (OPTIONS > GAME >
-## Count size, Rules.COUNT_SIZES 0.7 / 0.85 / 1.0 / 1.15 / 1.3) scales the digits and the panel; a change rebuilds the screens.
-## digit_pt() is the projected digit height in pt at the node nearest the view's aim.
-##
-## NOTICES (WP4b, Daniele 2026-11-27: the vat screens "should eat most of the current notifications and clear up the map"): every
-## node-level notice is on that node's screen, nothing floats over the map any more. Highest first:
-##   - a word flashed by notice(id, text, col) for FLASH_S: TAKEN / LOST (main._on_captured), ▼T2 / SUNK (CombatFx tier-downs),
-##     and every Hud.callout_node line (JUICER ON, HANDED OVER, a refused order's reason ...) - one or two short lines;
-##   - LAST STAND: a warned node's frame in its alarm colour (DANGER_COL: red the next to launch, amber the one after, grey the
-##     rest; the red one blinks) and, NOTICE_S of every CYCLE_S, its seconds ("LAUNCH 6s" on the red one, "9s" on the others);
-##     the count comes back for the rest of the cycle (Daniele's screen states: "the count returning often");
-##   - UNDER ATTACK (your node): the frame blinks warn red, the count stays;
-##   - the tab over the frame (your node): the relay's glyph in Hud.RELAY_ACCENT when its double-tap fire is ready, else ▲ in
-##     your colour when a double-tap would upgrade it (the old HUD chips, Daniele 2026-11-14 / ui-neon).
-## The tutorial's reveal set still gates them (Hud.shows: danger, upgrade_arrow, relay, floaters).
+## WHAT THE SCREEN SHOWS (References/Art direction 2026-11 - style moods/AI-SCREEN-REACTIONS-CATALOGUE.md, Daniele 11-20):
+##   - default: the troop count in the round 8 digits, owner colour; neutral: dim grey; a rival's hidden count: ??; Fog: ?;
+##   - the owner's AI face (full-a) pops 0.8-2 s on events, a higher priority cuts a lower one (REACT below), the count comes
+##     back after; idle peeks at most once every IDLE_MIN-IDLE_MAX s per node and never on two nodes at once;
+##   - banners (CAPTURED, UNDER_ATTACK, UPGRADE, FULL) inside their reactions;
+##   - notices (notice(): TAKEN / ▼T2 / SUNK / a refused order's reason / JUICER ON ...): the word for FLASH_S;
+##   - LAST STAND: the frame in its alarm colour (red next to launch and blinking, amber after, grey the rest) and, NOTICE_S of
+##     every CYCLE_S, the seconds ("LAUNCH 6s"); the count comes back for the rest of the cycle;
+##   - UNDER ATTACK (your side): the frame blinks warn red; the reaction plays on every owned node that is attacked;
+##   - the corner symbol (your node): relay ready to fire (fx_relay_ready) else upgrade ready (fx_upgrade, bobbing);
+##   - the ROUND 12 SEND RING's "-N" on the source (override).
+## The tutorial's reveal set still gates the notices (Hud.shows: danger, upgrade_arrow, relay, floaters).
+## TRIGGERS are read from the sim every TICK (owner / tier / units / attack / Last Stand / the end: the same in a match, the
+## demo, the tutorial and online) and from sim.events (send, relay fired, powers, monster). AiScreens' PERSONA energy scales
+## each faction's motion.
 
-const DIGIT_H := 2.22               # m at x1.0: >= 12.5 pt on every Z-pool node at the Board3 camera on 812 x 375 (count_probe; lab4 1.15 m = 7.9 pt)
-const FALLBACK_Y := 4.6             # m above the node when it has no structure slot (an empty socket, other kits)
-const LIFT := 0.1                   # m between the ScreenMount and the panel's lower edge
-const FLASH_S := 1.8                # s a notice word holds the screen
-const CYCLE_S := 2.4                # s of one Last Stand cycle on a warned screen: NOTICE_S the seconds, then the count
+const TICK := 0.1                  # s: 10 Hz is live enough for a count
+const FLASH_S := 1.8               # s a notice word holds the screen
+const CYCLE_S := 2.4               # s of one Last Stand cycle on a warned screen: NOTICE_S the seconds, then the count
 const NOTICE_S := 1.6
-const BLINK_HZ := 2.0               # the under-attack / next-launch frame blink
-const WORD_CHARS := 11              # a notice line wraps past this many characters (two lines at most)
+const BLINK_HZ := 2.0              # the under-attack / next-launch frame blink
+const WORD_CHARS := 11             # a notice line wraps past this many characters (two lines at most)
+const GAP := 1.0                   # s between two reaction starts on one node (the end / a capture excepted)
+const IDLE_MIN := 20.0             # s: an idle peek at most this often per node ...
+const IDLE_MAX := 40.0
+const IDLE_GAP := 3.0              # ... and never two idle peeks anywhere closer than this
 const DANGER_COL := [Color(1.0, 0.17, 0.22), Color(1.0, 0.82, 0.12), Color(0.64, 0.69, 0.77)]   # (the old ui-neon alarm signs)
 const ATTACK_COL := Color(1.0, 0.24, 0.2)
+const NEUTRAL_INK := Color(0.4, 0.44, 0.48)       # dim grey (the catalogue: neutral = a dim grey number, no face)
 const RELAY_ACCENT := Color("ffb238")   # = Hud.RELAY_ACCENT (not via Hud: tests load this script without the HUD)
+## REACTION TABLE (the catalogue): id -> face state (full-a), anim, dur s, prio (higher cuts lower), cd s (per node), banner
+## (shown first for "bdur" s), symbol (corner, fx_*), glitch.
+const REACT := {
+	"BOOT":        {"state": "neutral",  "anim": "boot",   "dur": 1.4, "prio": 5, "cd": 999.0},
+	"CAPTURE":     {"state": "happy",    "anim": "hop",    "dur": 2.2, "prio": 6, "cd": 1.5, "banner": "CAPTURED", "bdur": 1.0, "glitch_in": 0.25},
+	"UNDER_ATTACK": {"state": "worried", "anim": "shake",  "dur": 1.9, "prio": 4, "cd": 9.0, "banner": "UNDER_ATTACK", "bdur": 0.9},
+	"HEAVY":       {"state": "shocked",  "anim": "jitter", "dur": 1.2, "prio": 4, "cd": 6.0, "glitch": 0.3},
+	"FALLING":     {"state": "shocked",  "anim": "jitter", "dur": 1.4, "prio": 5, "cd": 6.0, "glitch": 0.7},
+	"DEFENDED":    {"state": "happy",    "anim": "bob",    "dur": 1.3, "prio": 2, "cd": 10.0},
+	"UPGRADED":    {"state": "happy",    "anim": "hop",    "dur": 2.0, "prio": 4, "cd": 2.0, "banner": "UPGRADE", "bdur": 0.9},
+	"TIER_LOST":   {"state": "worried",  "anim": "sag",    "dur": 1.6, "prio": 4, "cd": 2.0, "glitch": 0.4},
+	"FULL":        {"state": "happy",    "anim": "bob",    "dur": 1.3, "prio": 2, "cd": 25.0, "banner": "FULL", "bdur": 1.3},
+	"SENT":        {"state": "angry",    "anim": "pop",    "dur": 0.9, "prio": 2, "cd": 4.0},
+	"ARRIVED":     {"state": "happy",    "anim": "bob",    "dur": 0.8, "prio": 1, "cd": 6.0},
+	"RELAY_FIRED": {"state": "angry",    "anim": "shake",  "dur": 1.4, "prio": 3, "cd": 3.0},
+	"POWER_GOOD":  {"state": "happy",    "anim": "hop",    "dur": 1.4, "prio": 3, "cd": 4.0},
+	"POWER_BAD":   {"state": "shocked",  "anim": "jitter", "dur": 1.6, "prio": 4, "cd": 4.0, "glitch": 0.3},
+	"MONSTER":     {"state": "shocked",  "anim": "jitter", "dur": 1.6, "prio": 4, "cd": 6.0},
+	"ALARM":       {"state": "shocked",  "anim": "jitter", "dur": 1.0, "prio": 4, "cd": 7.0},
+	"IDLE":        {"state": "sleepy",   "anim": "bob",    "dur": 1.6, "prio": 1, "cd": 20.0},
+	"PEEK":        {"state": "neutral",  "anim": "pop",    "dur": 1.0, "prio": 1, "cd": 20.0},
+	"WIN":         {"state": "happy",    "anim": "hop",    "dur": 99999.0, "prio": 7, "cd": 99999.0},
+	"LOSE":        {"state": "captured", "anim": "sag",    "dur": 99999.0, "prio": 7, "cd": 99999.0, "glitch": 0.2},
+}
+## POWERS on a node (the catalogue's Powers rows): skill id -> [face state on the nodes it hits, corner symbol, anim]
+const POWER_FACE := {
+	"surge": ["shocked", "", "jitter"], "overdrive": ["shocked", "", "jitter"], "spore_burst": ["happy", "", "hop"],
+	"superbloom": ["happy", "", "hop"], "fortify": ["neutral", "fx_shield", "bob"], "relay_aegis": ["neutral", "fx_shield", "bob"],
+	"scorch": ["shocked", "fx_fire", "jitter"], "mire": ["sleepy", "fx_slow", "bob"], "anchor": ["neutral", "fx_anchor", "bob"],
+	"quake": ["dizzy", "fx_swirl", "spin"], "fog": ["dizzy", "", "spin"], "portal": ["dizzy", "fx_swirl", "spin"],
+	"evac": ["shocked", "", "jitter"], "sinkhole": ["worried", "", "sag"], "relay_hack": ["captured", "", "shake"],
+}
 
 var main: Node
-var hud                             # Hud (untyped: a test may load this script before the autoloads exist)
+var hud                            # Hud (untyped: a test may load this script before the autoloads exist)
 var scale_k := 1.0
-var screens := {}                   # node id -> {"pivot" (the count_screen slot), "vat", "owner", "text", "look"}
-var override := {}                  # ROUND 12 SEND RING (the lab's hook): node id -> text instead of the count ("-24" while the ring is open)
-var flashes := {}                   # node id -> {"text", "col", "t" (s left)}
+var screens := {}                  # node id -> {"vp": VatScreen, "face": MeshInstance3D|null, "sx": Transform3D (screen -> face),
+                                   #   "size": Vector2 m, "vat", "owner", "text", "tier", "units", "attacked", "full", "warned"}
+var override := {}                 # ROUND 12 SEND RING (the lab's hook): node id -> text instead of the count ("-24" while the ring is open)
+var flashes := {}                  # node id -> {"text", "col", "t" (s left)}
+var playing := {}                  # node id -> {"id", "t0", "seat", "state", "anim", "symbol", "n"}: the reaction on that screen
+var cds := {}                      # "id|node" -> _clock it may play again
+var started := {}                  # node id -> _clock of the last start (GAP)
+var idle_next := {}                # node id -> _clock of its next idle peek
+var log_: Array = []               # [clock, node, reaction, seat]: every start (tests / the report)
+var missing := {}                  # node id -> the structure key without a screen mesh (no_screen())
+var _last_idle := -99.0
+var _tiers := {}
+var _booted := false
+var _boot_at := {}                 # node id -> _clock of its BOOT face (staggered)
+var _ev_i := 0
+var _n := 0
 var _t := 0.0
 var _clock := 0.0
-var _yaw := INF
+var _ended := false
 var _log := "--screen-log" in OS.get_cmdline_user_args()
+var _mat_shader: Shader
+var rng := RandomNumberGenerator.new()
 
 
 func setup(m: Node) -> void:
 	main = m
 	hud = m.hud
 	name = "VatCount"
+	rng.seed = 11
+	if main.get("sim") != null:
+		_ev_i = main.sim.events.size()
 	_build()
 
 
 func _build() -> void:
 	for id in screens:
-		(screens[id]["pivot"] as Node).queue_free()
+		(screens[id]["vp"] as Node).queue_free()
+		_restore(screens[id])
 	screens = {}
 	scale_k = Rules.count_scale()
 	for n in main.sim.nodes:
 		if n.get("node_kind", "") == "junction":
 			continue
-		var scr: Node3D = Slots3.make_count_screen()
-		add_child(scr)
-		scr.call("build", digit_height_m())
-		screens[n["id"]] = {"pivot": scr, "vat": null, "owner": "?", "text": ""}
+		var vp := VatScreen.new()
+		vp.name = "Screen%d" % n["id"]
+		add_child(vp)
+		screens[n["id"]] = {"vp": vp, "face": null, "vat": null, "owner": n["owner"], "text": "", "tier": n.get("tier", 1),
+				"units": float(n["units"]), "attacked": false, "full": false, "warned": false, "size": Vector2.ZERO}
+		idle_next[n["id"]] = rng.randf_range(IDLE_MIN * 0.5, IDLE_MAX)
 	sync(true)
 
 
@@ -104,48 +158,123 @@ func _process(dt: float) -> void:
 		flashes[id]["t"] = float(flashes[id]["t"]) - dt
 		if float(flashes[id]["t"]) <= 0.0:
 			flashes.erase(id)
-	if _t >= 0.1:                                     # 10 Hz is live enough for a count; positions follow tier swaps
+	if _t >= TICK:
 		_t = 0.0
-		if Rules.count_scale() != scale_k:            # OPTIONS > Count size changed: new screens at the new size
-			_build()
-			return
-		var yaw: float = float(main.get("cam_yaw")) if main.get("cam_yaw") != null else 0.0
-		sync(yaw != _yaw)                             # the camera turned (its first fit): face it again
-		_yaw = yaw
+		if Rules.count_scale() != scale_k:            # OPTIONS > Count size changed: the digits at the new size
+			scale_k = Rules.count_scale()
+		_triggers()
+		sync()
+	else:
+		for id in playing:                            # a playing reaction animates every frame
+			if screens.has(id):
+				_show(main.sim.nodes[id], screens[id], _tiers)
+	for id in screens:
+		(screens[id]["vp"] as VatScreen).tick(dt)
 
 
+# ------------------------------------------------------------------ placing the picture on the model's own glass
 func sync(force := false) -> void:
 	var tiers := danger_tiers()
+	_tiers = tiers
 	for n in main.sim.nodes:
 		if not screens.has(n["id"]):
 			continue
 		var s: Dictionary = screens[n["id"]]
-		var pivot: Node3D = s["pivot"]
-		if main.sim.collapsed.get(n["id"], false):
-			pivot.visible = false
-			continue
-		pivot.visible = true
-		var entry: Dictionary = main.vis.get(n["id"], {})
+		var entry: Dictionary = main.vis.get(n["id"], {}) if main.get("vis") != null else {}
 		var vat = entry.get("vat_node")
-		if force or vat != s["vat"]:
+		if force or vat != s["vat"] or (s["face"] != null and not is_instance_valid(s["face"])):
 			s["vat"] = vat
-			_place(n, pivot, vat)
-			s["base"] = pivot.global_transform
-		_keep_clear(pivot, s)
-		_show(n, pivot, s, tiers)
+			_attach(n, s, vat)
+		_show(n, s, tiers)
 
 
-func _show(n: Dictionary, pivot: Node3D, s: Dictionary, tiers: Dictionary) -> void:
-	## What node n's screen says now (see NOTICES); the slot is touched only when something changed.
+func _attach(n: Dictionary, s: Dictionary, vat) -> void:
+	## The structure's own screen mesh (kit3 `screen_face`) gets this node's screen picture; none: listed, nothing drawn.
+	s["face"] = null
+	s["size"] = Vector2.ZERO
+	if vat == null or not is_instance_valid(vat):
+		missing[n["id"]] = "(no structure)"
+		return
+	var face := _face_mesh(vat)
+	if face == null:
+		missing[n["id"]] = str((vat as Node).get("key")) if (vat as Node).get("key") != null else String((vat as Node).name)
+		return
+	missing.erase(n["id"])
+	var b := face.mesh.get_aabb()
+	var nrm := _mesh_normal(face.mesh)
+	var right := Vector3.RIGHT
+	var up := nrm.cross(right).normalized()
+	var w := b.size.x
+	var h := Vector2(b.size.y, b.size.z).length()
+	s["sx"] = Transform3D(Basis(right, up, nrm), b.get_center())
+	s["size"] = Vector2(w, h)
+	s["face"] = face
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_texture = (s["vp"] as VatScreen).get_texture()
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.resource_name = "VatScreen"
+	for k in range(face.mesh.get_surface_count()):
+		face.set_surface_override_material(k, mat)
+	face.visible = true
+
+
+static func _face_mesh(vat: Node) -> MeshInstance3D:
+	for c in vat.find_children("*screen_face*", "MeshInstance3D", true, false):
+		return c
+	return null
+
+
+static func _mesh_normal(mesh: Mesh) -> Vector3:
+	var arr := mesh.surface_get_arrays(0)
+	var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL] if arr.size() > Mesh.ARRAY_NORMAL and arr[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+	var acc := Vector3.ZERO
+	for v in ns:
+		acc += v
+	return acc.normalized() if acc.length() > 0.001 else Vector3(0, 0, 1)
+
+
+func _restore(_s: Dictionary) -> void:
+	pass
+
+
+func no_screen() -> Dictionary:
+	## node id -> the structure key whose model has no screen mesh (nothing shows its count; the report lists them).
+	return missing.duplicate()
+
+
+func screen_xform(id: int) -> Transform3D:
+	## World transform of node id's screen: x right, y up the glass, z out of it; origin = the glass centre.
+	var s: Dictionary = screens.get(id, {})
+	if s.is_empty() or s["face"] == null or not is_instance_valid(s["face"]) or not (s["face"] as Node3D).is_inside_tree():
+		return Transform3D()
+	return (s["face"] as Node3D).global_transform * (s["sx"] as Transform3D)
+
+
+func screen_size(id: int) -> Vector2:
+	return screens.get(id, {}).get("size", Vector2.ZERO)
+
+
+func screen_shown(id: int) -> bool:
+	var s: Dictionary = screens.get(id, {})
+	return not s.is_empty() and s["face"] != null and is_instance_valid(s["face"]) and (s["face"] as Node3D).is_visible_in_tree() \
+			and not main.sim.collapsed.get(id, false)
+
+
+# ------------------------------------------------------------------ what the screen shows
+func _show(n: Dictionary, s: Dictionary, tiers: Dictionary) -> void:
 	var sim = main.sim
 	var id: int = n["id"]
 	var owner: String = n["owner"]
 	var seat_col: Color = Rules.seat_color(owner) if owner != "" else Rules.NEUTRAL
-	var frame := seat_col
-	var ink := seat_col.lerp(Color.WHITE, 0.35)
+	var frame := seat_col if owner != "" else Color(Rules.NEUTRAL, 0.35)
+	var ink := seat_col.lerp(Color.WHITE, 0.2) if owner != "" else NEUTRAL_INK
 	var text := count_text(n)
+	var mode := "count"
 	var blink := fmod(_clock * BLINK_HZ, 1.0) < 0.5
 	var human: String = hud.human if hud != null else "A"
+	var look := {}
 	if tiers.has(id) and _shows("danger"):            # LAST STAND: the launch countdown in the alarm colour
 		var tier: int = tiers[id]
 		frame = DANGER_COL[tier] if (tier > 0 or blink) else seat_col
@@ -153,36 +282,77 @@ func _show(n: Dictionary, pivot: Node3D, s: Dictionary, tiers: Dictionary) -> vo
 			var secs := maxi(int(ceil(sim.drop_in(id) if sim.v3 else sim.last_stand_warn_t)), 0)
 			text = ("%s %ds" % ["LAUNCH" if Rules.quota else "DROP", secs]) if tier == 0 else "%ds" % secs
 			ink = (DANGER_COL[tier] as Color).lightened(0.45)
+			mode = "word" if tier == 0 else "count_word"
 	elif owner != "" and sim.allied(owner, human) and sim.node_under_attack(id, human) and blink:
 		frame = ATTACK_COL                             # UNDER ATTACK: the frame blinks, the count stays
 	var f: Dictionary = flashes.get(id, {})
 	if not f.is_empty():
 		text = f["text"]
 		ink = f["col"]
+		mode = "word"
 	if override.has(id):                               # ROUND 12 SEND RING: the units about to leave this source
 		text = str(override[id])
-	var tab := ""
-	var tab_col := Color.WHITE
+		mode = "count"
+	var sym := ""
+	var sym_col := Color.WHITE
 	var lift := 0.0
 	if owner == human and f.is_empty():
 		var bob := 0.5 + 0.5 * sin(_clock * 2.4 + float(id))
 		if _shows("relay") and relay_ready(id):
-			tab = str(Rules.RELAY_GLYPH.get(n["relay"], "?"))
-			tab_col = Color(RELAY_ACCENT, 0.55 + 0.45 * bob)
+			sym = "fx_relay_ready"
+			sym_col = Color(RELAY_ACCENT, 0.55 + 0.45 * bob)
 		elif _shows("upgrade_arrow") and upgrade_ready(id):
-			tab = "▲"
-			tab_col = seat_col.lerp(Color.WHITE, 0.2)
-			lift = digit_height_m() * 0.15 * bob
-	var look := [frame, ink, text, tab, tab_col, snappedf(lift, 0.02)]
-	if look == s.get("look", []):
-		return
-	s["look"] = look
+			sym = "fx_upgrade"
+			sym_col = seat_col.lerp(Color.WHITE, 0.2)
+			lift = 3.0 * bob
+	var p: Dictionary = playing.get(id, {})
+	if not p.is_empty() and owner != "" and f.is_empty() and not override.has(id) and mode != "word":
+		var r: Dictionary = REACT[p["id"]]
+		var age := _clock - float(p["t0"])
+		if age >= float(p.get("dur", r["dur"])):
+			playing.erase(id)
+		else:
+			var faction := str(sim.factions.get(owner, "vex"))
+			var gin := float(r.get("glitch_in", 0.0))
+			look = {"ai": VatScreen.art_ai(faction), "state": p.get("state", r["state"]), "anim": p.get("anim", r["anim"]),
+					"energy": float(AiScreens.PERSONA.get(faction, AiScreens.PERSONA["vex"])["energy"]),
+					"glitch": float(r.get("glitch", 0.0)), "glitch_col": _ai_col(faction), "react": p["id"], "react_n": p["n"],
+					"seed": id}
+			if gin > 0.0 and age < gin:                # the capture: the old screen glitches out first
+				look["mode"] = "count"
+				look["glitch"] = 1.0
+				look["text"] = text
+				look["ink"] = ink
+			elif r.has("banner") and age < gin + float(r["bdur"]):
+				look["mode"] = "banner"
+				look["banner"] = r["banner"]
+				look["banner_col"] = ATTACK_COL if r["banner"] == "UNDER_ATTACK" else _ai_col(faction)
+			else:
+				look["mode"] = "face"
+			if str(p.get("symbol", "")) != "":
+				sym = p["symbol"]
+				sym_col = _ai_col(faction)
+	if look.is_empty():
+		look = {"mode": "count" if mode == "count_word" or mode == "count" else mode, "text": text, "ink": ink,
+				"pulse": maxf(0.0, float(s.get("pulse_t", -9.0)) + 0.3 - _clock) / 0.3}
+		if mode == "count_word":
+			look["text"] = text.trim_suffix("s")
+		look["moving"] = float(look["pulse"]) > 0.0
+	look["frame"] = frame
+	look["scale"] = scale_k
+	look["symbol"] = sym
+	look["symbol_col"] = sym_col
+	look["symbol_lift"] = snappedf(lift, 0.25)
+	if sym != "" and lift != 0.0:
+		look["moving"] = true
 	s["text"] = text
 	s["owner"] = owner
-	pivot.call("set_frame", frame)
-	pivot.call("set_ink", ink)
-	pivot.call("set_text", text)
-	pivot.call("set_tab", tab, tab_col, lift)
+	(s["vp"] as VatScreen).set_look(look)
+
+
+func _ai_col(faction: String) -> Color:
+	var fd = Rules.FACTIONS.get(faction)
+	return (fd[1] as Color) if fd is Array and fd.size() > 1 else Color.WHITE
 
 
 func _shows(part: String) -> bool:
@@ -190,6 +360,185 @@ func _shows(part: String) -> bool:
 	return hud == null or not hud.has_method("shows") or hud.shows(part)
 
 
+# ------------------------------------------------------------------ reactions (the queue: priority cuts, GAP, cooldowns)
+func react(id: int, what: String, extra := {}) -> bool:
+	## Start reaction `what` on node id's screen when it may: a higher priority cuts the one playing; the same or lower waits out
+	## GAP and its cooldown (dropped, not queued: a stale face is worse than none). The end / a capture always go through.
+	if not screens.has(id) or not REACT.has(what):
+		return false
+	var n: Dictionary = main.sim.nodes[id]
+	if n["owner"] == "" or main.sim.collapsed.get(id, false):
+		return false
+	var r: Dictionary = REACT[what]
+	var prio := int(r["prio"]) + int(extra.get("bonus", 0))
+	if _ended and prio < 7:
+		return false
+	var key := what + "|" + str(id)
+	if _clock < float(cds.get(key, -1.0)):
+		return false
+	var cur: Dictionary = playing.get(id, {})
+	if not cur.is_empty() and _clock - float(cur["t0"]) < float(cur.get("dur", REACT[cur["id"]]["dur"])):
+		if prio <= int(cur["prio"]):
+			return false
+	elif prio < 6 and _clock - float(started.get(id, -99.0)) < GAP:
+		return false
+	_n += 1
+	var p := {"id": what, "t0": _clock, "prio": prio, "n": _n, "seat": n["owner"]}
+	for k in ["state", "anim", "symbol", "dur"]:
+		if extra.has(k):
+			p[k] = extra[k]
+	playing[id] = p
+	started[id] = _clock
+	cds[key] = _clock + float(r["cd"])
+	idle_next[id] = _clock + rng.randf_range(IDLE_MIN, IDLE_MAX)
+	log_.append([snappedf(_clock, 0.01), id, what, n["owner"]])
+	if log_.size() > 4000:
+		log_.pop_front()
+	if _log:
+		print("SCREEN_REACT t=%.1f node %d %s %s" % [float(main.sim.time), id, what, n["owner"]])
+	return true
+
+
+func on_capture(id: int, new_owner: String, _old: String) -> void:
+	## main._on_captured: the old AI glitches out, CAPTURED in the new owner's AI colour, the new AI boots happy.
+	if screens.has(id):
+		screens[id]["owner"] = new_owner
+		cds.erase("CAPTURE|" + str(id))
+		react(id, "CAPTURE")
+
+
+func _triggers() -> void:
+	## Every TICK: what changed on each node since the last tick, then the sim events since the last read.
+	var sim = main.sim
+	if sim == null:
+		return
+	var warned_any := false
+	for n in sim.nodes:
+		var id: int = n["id"]
+		if not screens.has(id):
+			continue
+		var s: Dictionary = screens[id]
+		var owner: String = n["owner"]
+		var units := float(n["units"])
+		var tier := int(n.get("tier", 1))
+		if owner != str(s.get("seen_owner", owner)):
+			if owner != "" and not (playing.get(id, {}).get("id", "") == "CAPTURE"):
+				on_capture(id, owner, str(s.get("seen_owner", "")))
+		elif owner != "":
+			if tier > int(s["tier"]):
+				react(id, "UPGRADED")
+			elif tier < int(s["tier"]):
+				react(id, "TIER_LOST")
+			var cap: float = sim.node_cap(n)
+			var attacked: bool = sim.node_under_attack(id, owner)
+			if attacked and not bool(s["attacked"]):
+				react(id, "UNDER_ATTACK")
+			elif not attacked and bool(s["attacked"]):
+				react(id, "DEFENDED")
+			var drop := float(s["units"]) - units
+			if attacked and cap > 0.0 and units < 0.15 * cap and float(s["units"]) >= 0.15 * cap:
+				react(id, "FALLING")
+			elif attacked and drop > maxf(2.0, 0.25 * float(s["units"])):
+				react(id, "HEAVY")
+			elif drop < -3.0 * Rules.SCALE and not attacked:  # a line came home (3+ shown units in one tick; production is far slower)
+				s["pulse_t"] = _clock
+				react(id, "ARRIVED")
+			var full := cap > 0.0 and units >= cap - 0.01
+			if full and not bool(s["full"]):
+				react(id, "FULL")
+			s["full"] = full
+			s["attacked"] = attacked
+			var warned: bool = sim.is_warned(id)
+			if warned and not bool(s["warned"]):
+				react(id, "ALARM")
+			s["warned"] = warned
+			if warned:
+				warned_any = true
+		s["seen_owner"] = owner
+		s["tier"] = tier
+		s["units"] = units
+	_read_events()
+	if not _booted:                                   # match start: every owned screen boots its AI, one after the other
+		_booted = true
+		if float(sim.time) < 3.0:
+			var k := 0
+			for n in sim.nodes:
+				if screens.has(n["id"]) and n["owner"] != "":
+					_boot_at[n["id"]] = _clock + 0.6 + 0.18 * k
+					k += 1
+	for id in _boot_at.keys():
+		if _clock >= float(_boot_at[id]):
+			_boot_at.erase(id)
+			react(id, "BOOT")
+	if sim.over and not _ended:
+		var winner := str(sim.winner)
+		for n in sim.nodes:
+			if n["owner"] != "":
+				cds.erase("WIN|" + str(n["id"]))
+				react(n["id"], "WIN" if n["owner"] == winner or (winner != "" and sim.allied(n["owner"], winner)) else "LOSE")
+		_ended = true
+	if _ended or warned_any:
+		return
+	if _clock - _last_idle >= IDLE_GAP:                # IDLE: one peek at a time anywhere, each node every 20-40 s
+		for n in sim.nodes:
+			var id: int = n["id"]
+			if screens.has(id) and n["owner"] != "" and _clock >= float(idle_next.get(id, 0.0)) and not playing.has(id) \
+					and screen_shown(id):
+				var quiet := _clock - float(started.get(id, 0.0))
+				if react(id, "IDLE" if quiet > IDLE_MAX else "PEEK"):
+					_last_idle = _clock
+					break
+				idle_next[id] = _clock + rng.randf_range(IDLE_MIN, IDLE_MAX)
+
+
+func _read_events() -> void:
+	var sim = main.sim
+	var ev: Array = sim.events
+	if _ev_i > ev.size():
+		_ev_i = 0
+	while _ev_i < ev.size():
+		var e: Dictionary = ev[_ev_i]
+		_ev_i += 1
+		match str(e.get("type", "")):
+			"send":
+				react(int(e.get("from", -1)), "SENT")
+			"relay_fired":
+				react(int(e.get("node", -1)), "RELAY_FIRED")
+			"monster_launch":
+				react(int(e.get("target", -1)), "MONSTER")
+			"skill":
+				_on_skill(e)
+
+
+func _on_skill(e: Dictionary) -> void:
+	## A power cast: the caster's nodes it lands on cheer, a rival's are hit (POWER_FACE: its face + corner symbol).
+	var sim = main.sim
+	var id := str(e.get("id", ""))
+	var pf: Array = POWER_FACE.get(id, ["shocked", "", "jitter"])
+	var by := str(e.get("seat", ""))
+	var hit := []
+	var t = e.get("target")
+	var kind := str(Rules.SKILLS.get(id, {}).get("target", ""))
+	var on_node := kind.find("node") >= 0 or kind.find("vat") >= 0 or kind.find("relay") >= 0 or kind.find("structure") >= 0 			or kind == "platform"
+	if on_node and (t is int or t is float) and int(t) >= 0 and int(t) < sim.nodes.size():
+		hit.append(int(t))
+	if hit.is_empty() and e.get("pos") is Vector3:
+		for n in sim.nodes:
+			if (n["pos"] as Vector3).distance_to(e["pos"]) <= Rules.R * 2.2:
+				hit.append(n["id"])
+	for nid in hit:
+		var owner: String = sim.nodes[nid]["owner"]
+		if owner == "":
+			continue
+		var friendly: bool = owner == by or sim.allied(owner, by)
+		var good := id in ["surge", "overdrive", "spore_burst", "superbloom", "fortify", "relay_aegis", "anchor", "portal", "evac"]
+		if friendly and good:
+			react(nid, "POWER_GOOD", {"state": "happy" if pf[0] != "neutral" else "neutral", "symbol": pf[1], "anim": "hop"})
+		elif not friendly:
+			react(nid, "POWER_BAD", {"state": pf[0], "symbol": pf[1], "anim": pf[2]})
+
+
+# ------------------------------------------------------------------ rules the screen reads (unchanged from the count panel)
 func danger_tiers() -> Dictionary:
 	## Every warned node -> its alarm tier: 0 the next to launch, 1 the one after, 2 the rest (by sim.drop_in, so a warned node
 	## missing from the queue never jumps to red). Outside a v3 ring there is one warned node: red.
@@ -223,75 +572,8 @@ func relay_ready(id: int) -> bool:
 	return n["relay_cd"] <= 0.0 and n["relay_phase"] == "" and not sim.is_relay_locked(id) and not sim.relay_states(n).is_empty()
 
 
-func _keep_clear(pivot: Node3D, s: Dictionary) -> void:
-	## TOP BAND (as TopBand.keep_clear does for the Label3Ds): a screen whose top is under the score bar / the status line slides
-	## down along its own up axis until it clears them; back to its place as soon as the band no longer covers it.
-	if not s.has("base"):
-		return
-	pivot.global_transform = s["base"]
-	var cam = main.get("cam")
-	if hud == null or not is_instance_valid(hud) or not hud.has_method("top_band_rects") or not (cam is Camera3D) 			or not (cam as Camera3D).is_inside_tree():
-		return
-	var c: Camera3D = cam
-	var up := pivot.global_transform.basis.y.normalized()
-	var half := float(pivot.get("size").y) * 0.5 + digit_height_m() * 0.12
-	var top := c.unproject_position(pivot.global_position + up * half)
-	var bottom := c.unproject_position(pivot.global_position - up * half)
-	var w := (c.unproject_position(pivot.global_position + pivot.global_transform.basis.x.normalized() * float(pivot.get("size").x) * 0.5)
-			- c.unproject_position(pivot.global_position)).length()
-	var r := Rect2(Vector2(top.x - w, top.y), Vector2(2.0 * w, bottom.y - top.y))
-	var drop := 0.0
-	for b in hud.top_band_rects():
-		var br: Rect2 = b
-		if r.position.x < br.end.x and r.end.x > br.position.x and r.position.y < br.end.y + 6.0:
-			drop = maxf(drop, br.end.y + 6.0 - r.position.y)
-	if drop <= 0.0 or r.size.y <= 0.0:
-		return
-	var m_per_px := 2.0 * half / r.size.y
-	pivot.global_position -= up * drop * m_per_px
-
-
-func screen_at(p: Vector2, cam: Camera3D) -> int:
-	## The node whose count screen holds screen point p (main._node_at: a tap on a screen picks its node), -1 when none; the
-	## nearest screen centre wins where two overlap.
-	if cam == null or not cam.is_inside_tree():
-		return -1
-	var best := -1
-	var best_d := INF
-	for id in screens:
-		var pivot: Node3D = screens[id]["pivot"]
-		if not pivot.visible or str(screens[id]["text"]) == "":
-			continue
-		var xf := pivot.global_transform
-		var sz: Vector2 = pivot.get("size")
-		var poly := PackedVector2Array()
-		for k in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-			poly.append(cam.unproject_position(xf * Vector3(k.x * sz.x * 0.5, k.y * sz.y * 0.5, 0.0)))
-		if Geometry2D.is_point_in_polygon(p, poly):
-			var d := p.distance_to(cam.unproject_position(xf.origin))
-			if d < best_d:
-				best = id
-				best_d = d
-	return best
-
-
-func screen_rect(id: int, cam: Camera3D) -> Rect2:
-	## Node id's count screen on the screen (px, its bounding box); empty when it has none (round 12: the build triangles sit on it).
-	if cam == null or not cam.is_inside_tree() or not screens.has(id):
-		return Rect2()
-	var pivot: Node3D = screens[id]["pivot"]
-	if not pivot.visible:
-		return Rect2()
-	var xf := pivot.global_transform
-	var sz: Vector2 = pivot.get("size")
-	var r := Rect2(cam.unproject_position(xf * Vector3(-sz.x * 0.5, -sz.y * 0.5, 0.0)), Vector2.ZERO)
-	for k in [Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-		r = r.expand(cam.unproject_position(xf * Vector3(k.x * sz.x * 0.5, k.y * sz.y * 0.5, 0.0)))
-	return r
-
-
 func count_text(n: Dictionary) -> String:
-	## What this node's count shows (the rule the deleted HUD badge used): the count, "?" under a rival's Fog, "" when masked.
+	## What this node's count shows: the count, "?" under a rival's Fog, "??" for a rival's hidden count (the catalogue).
 	var sim = main.sim
 	var human: String = hud.human
 	var owner: String = n["owner"]
@@ -300,42 +582,67 @@ func count_text(n: Dictionary) -> String:
 	if fogged:
 		return "?"
 	if masked:
-		return ""
+		return "??"
 	var units: float = sim.visible_units(n, human)
 	return str(Rules.shown(units))
 
 
-func _place(n: Dictionary, pivot: Node3D, vat) -> void:
-	## On the structure slot's ScreenMount (the panel's lower edge just over it), else FALLBACK_Y over the node; turned to the
-	## camera's yaw, leaned back to the start camera's pitch.
-	var front := Vector3(0, 0, 1)
-	if main.cam is Camera3D and (main.cam as Camera3D).is_inside_tree():
-		var cz := (main.cam as Camera3D).global_transform.basis.z
-		front = Vector3(cz.x, 0.0, cz.z)
-		front = front.normalized() if front.length() > 0.001 else Vector3(0, 0, 1)
-	var pitch: float = Board3.CAM_PITCH if main.has_method("board3_cam") and main.board3_cam() else float(main.cam_pitch)
-	var basis := Basis(Vector3.UP, atan2(front.x, front.z)) * Basis(Vector3.RIGHT, -deg_to_rad(pitch))
-	var half_h: float = float(pivot.get("size").y) * 0.5 + digit_height_m() * 0.12
-	var base := Vector3(n["pos"]) + Vector3(0.0, FALLBACK_Y, 0.0)
-	var mount := Slots3.screen_mount(vat)
-	if mount != null and mount.is_inside_tree():
-		base = mount.global_position + Vector3(0.0, LIFT, 0.0)
-	else:
-		half_h = 0.0
-	pivot.global_transform = Transform3D(basis, base + basis.y * half_h)
+# ------------------------------------------------------------------ the screen on the phone (taps, framing, size probes)
+func _corners(id: int, cam: Camera3D) -> PackedVector2Array:
+	var xf := screen_xform(id)
+	var sz := screen_size(id)
+	var poly := PackedVector2Array()
+	for k in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		poly.append(cam.unproject_position(xf * Vector3(k.x * sz.x * 0.5, k.y * sz.y * 0.5, 0.0)))
+	return poly
+
+
+func screen_at(p: Vector2, cam: Camera3D) -> int:
+	## The node whose screen holds screen point p (main._node_at: a tap on a screen picks its node), -1 when none; the nearest
+	## screen centre wins where two overlap.
+	if cam == null or not cam.is_inside_tree():
+		return -1
+	var best := -1
+	var best_d := INF
+	for id in screens:
+		if not screen_shown(id):
+			continue
+		if Geometry2D.is_point_in_polygon(p, _corners(id, cam)):
+			var d := p.distance_to(cam.unproject_position(screen_xform(id).origin))
+			if d < best_d:
+				best = id
+				best_d = d
+	return best
+
+
+func screen_rect(id: int, cam: Camera3D) -> Rect2:
+	## Node id's screen on the screen (px, its bounding box); empty when it has none (round 12: the build triangles sit on it).
+	if cam == null or not cam.is_inside_tree() or not screen_shown(id):
+		return Rect2()
+	var poly := _corners(id, cam)
+	var r := Rect2(poly[0], Vector2.ZERO)
+	for q in poly:
+		r = r.expand(q)
+	return r
 
 
 func digit_height_m() -> float:
-	return DIGIT_H * scale_k
+	## m: the digit ink height on the glass of the first node with a screen (the glass is the same 2.29 m on every model).
+	for id in screens:
+		var sz := screen_size(id)
+		if sz.y > 0.0:
+			return sz.y * minf(VatScreen.DIGIT_FRAC * scale_k, VatScreen.DIGIT_MAX)
+	return 0.0
 
 
 func digit_pt_at(id: int, cam: Camera3D) -> float:
-	## The digit height in pt on screen at node id (the label's centre +- half a digit along the panel's up).
-	if not screens.has(id) or cam == null or not cam.is_inside_tree():
+	## The digit height in pt on screen at node id (the glass centre +- half a digit along the glass's up).
+	if not screens.has(id) or cam == null or not cam.is_inside_tree() or screen_size(id).y <= 0.0:
 		return 0.0
-	var pivot: Node3D = screens[id]["pivot"]
-	var up := pivot.global_transform.basis.y.normalized() * digit_height_m() * 0.5
-	var p := pivot.global_position
+	var xf := screen_xform(id)
+	var half := screen_size(id).y * minf(VatScreen.DIGIT_FRAC * scale_k, VatScreen.DIGIT_MAX) * 0.5
+	var up := xf.basis.y.normalized() * half
+	var p := xf.origin
 	var vp := get_viewport().get_visible_rect().size
 	return (cam.unproject_position(p + up) - cam.unproject_position(p - up)).length() * UiKit.pt_per_px(vp)
 
@@ -346,7 +653,7 @@ func digit_pt(cam: Camera3D) -> float:
 	var bd := INF
 	var aim: Vector3 = main.cam_target
 	for n in main.sim.nodes:
-		if not screens.has(n["id"]):
+		if not screens.has(n["id"]) or screen_size(n["id"]).y <= 0.0:
 			continue
 		var d := Vector3(n["pos"]).distance_to(aim)
 		if d < bd:
