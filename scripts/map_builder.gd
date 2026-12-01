@@ -149,6 +149,7 @@ static func _warm_kit2() -> void:
 			n.free()
 
 
+const K3Ends := preload("res://scripts/kit3_deck_ends.gd")   # KIT3 BRIDGE ENDS (0.30.5): flat module joints + rim-fitted ends
 const KIT3_DECK := "Deck_Bridge3"
 const KIT3_MECH := ["retract", "switch"]       # relay kinds whose old gate the r1 mechanism replaces (the rotation keeps its gate + a rotor)            # KIT3 BRIDGE: the key put() turns into Slots3.kit3_deck()
 
@@ -799,6 +800,12 @@ static func build3_paced(parent: Node3D, sim: Sim, map: Dictionary, pace: Callab
 				pier = null
 			elif gated and straight:
 				pier = null
+			elif Slots3.kit3_on:                          # KIT3 BRIDGE ENDS (0.30.5): the painted bridge's own rim-fitted end
+				var span := L - p0 - p1                    # replaces the 2.0 kit's cream pier (no decks: the two ends meet)
+				pier = K3Ends.make_end(exit, dir, p_len + (span * 0.5 if span < 0.5 else 0.0), sim.nodes[nid]["pos"])
+				parent.add_child(pier)
+				if ctrl < 0:
+					conn.append(pier)
 			else:
 				pier = angled_pier(parent, exit, dir, lean, st.begins_with("s") and ctrl == nid and not gated)
 				if ctrl < 0:                               # (a relay's piers stay: its mechanism lives on them)
@@ -870,6 +877,9 @@ static func build3_paced(parent: Node3D, sim: Sim, map: Dictionary, pace: Callab
 		if state_key != "":
 			for dk in decks:
 				set_lights(dk, Mats.light_color(Rules.state_color(state_key)))
+		for pr in piers:                               # KIT3 BRIDGE ENDS: their goo strip lit like the bridge's decks
+			if pr is Node3D and (pr as Node).scene_file_path == K3Ends.END_SCENE:
+				set_lights(pr, Mats.light_color(Rules.state_color(state_key)) if state_key != "" else Mats.light(""))
 		var mech: Node3D = null
 		if kind != "":                                 # RELAY V2: the destination ghosts (flat decks only), the deck
 			if h == 0.0:                               # marks in the relay's state colour, the swinging pier + gate

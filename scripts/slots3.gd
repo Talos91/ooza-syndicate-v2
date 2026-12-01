@@ -47,6 +47,7 @@ const KIT3_ART := {
 	"structure_launcher_t1": "Launcher_T1", "structure_launcher_t2": "Launcher_T2", "structure_launcher_t3": "Launcher_T3",
 }
 const KIT3_PLATFORM_R := 7.66          # OOZE3_Platform's deck radius as modelled
+const _DeckEnds := preload("res://scripts/kit3_deck_ends.gd")   # 0.30.5: flat module joints + the rim-fitted bridge ends
 const KIT3_DECK_SCENE := "res://assets/kit3/Deck_Bridge3.tscn"   # the Bridge GLB in a Deck_* wrapper (MapBatch)
 const KIT3_DECK_L := 7.676             # OOZE3_Bridge's length as modelled (x -3.836..3.84): one deck module
 const KIT3_RELAY_PLATFORM := "RelayPedestal"   # relay nodes stand on the relay pedestal (r1), not the plain platform
@@ -91,6 +92,7 @@ static func kit3_deck() -> Node3D:
 		_scenes[KIT3_DECK_SCENE] = load(KIT3_DECK_SCENE)
 	var d: Node3D = (_scenes[KIT3_DECK_SCENE] as PackedScene).instantiate()
 	kit3_mats(d, true)
+	_DeckEnds.flatten(d.get_node("Art"))            # 0.30.5: square ends, modules meet flush (no lens hole at the joints)
 	d.set_meta("deck_len", KIT3_DECK_L)
 	return d
 
