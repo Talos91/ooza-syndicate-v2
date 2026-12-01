@@ -1,5 +1,15 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.30.5 "bridges, belts and vat screens" - 2026-12-02 (STAGING only; live stays 0.25.3)
+
+- Release = branch ooze3-release-0305 on ooze3 c889ab5e (tag v0.30.5-staging). Protocol unchanged (net.gd and server/ identical to 0.30.4, ooze20-net-9; no rule or number changed; rules.gd differs from 0.30.4 by the version string and one comment).
+  - Conveyor curves (ooze3-conveyor-0305): painted curve + length pieces baked from the r1 belt, wired for every conveyor, so curves no longer fall back to the old kit.
+  - Bridge mid-deck fix (ooze3-bridges-0305): the painted r8 bridge ends replace the old white piers, and flat module joints close the black hole at the middle of bridges.
+  - Bridge kit r2 (ooze3-bridgekit-0305): the designer's kit ported into the game: rim-cut ends, swept curves, L / T landings.
+  - Skill rail goo (ooze3-goo-0305): the vials fill from EMPTY to the TOP in the faction goo colour (was white goo over blue stopping at about 3/4).
+  - AI vat screens (ooze3-vatscreens-0305): the count, faces and reactions are drawn on each structure model's own screen_face glass; the floating count panel is removed.
+  - Known: the 2 old relay-socket tiles on Y-07 show no count (by design).
+
 ## 0.30.4 "painted structures" - 2026-12-01 (STAGING only; live stays 0.25.3)
 
 - Release = branch ooze3-structures-r8 on ooze3 806c433e (tag v0.30.4-staging). Protocol unchanged (net.gd and server/ identical to 0.30.3, ooze20-net-9).
