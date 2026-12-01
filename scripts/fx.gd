@@ -124,8 +124,8 @@ func sync(dt: float) -> void:
 				MapBuilder.set_lights(d, Mats.light_color(TRIM_OFF, "trim_off"))
 		for i in vis["edge_piers"]:
 			for p in vis["edge_piers"][i]:
-				if p is Node3D and (p as Node).scene_file_path == MapBuilder.K3Ends.END_SCENE:
-					MapBuilder.set_lights(p, Mats.light_color(TRIM_OFF, "trim_off"))   # KIT3 BRIDGE ENDS (0.30.5): dimmed like the decks
+				if p is Node3D and (p as Node).scene_file_path == MapBuilder.BKit.END_SCENE:
+					MapBuilder.set_lights(p, Mats.light_color(TRIM_OFF, "trim_off"))   # BRIDGE KIT ends (0.30.5): dimmed like the decks
 				else:
 					MapBuilder.set_lights(p, null)      # piers as in a pure BRAWL match
 	for n in sim.nodes:

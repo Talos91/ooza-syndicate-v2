@@ -149,7 +149,7 @@ static func _warm_kit2() -> void:
 			n.free()
 
 
-const K3Ends := preload("res://scripts/kit3_deck_ends.gd")   # KIT3 BRIDGE ENDS (0.30.5): flat module joints + rim-fitted ends
+const BKit := preload("res://scripts/bridge_kit.gd")   # BRIDGE KIT (0.30.5): the designer's kit: rim-cut ends, swept curves, landings
 const KIT3_DECK := "Deck_Bridge3"
 const KIT3_MECH := ["retract", "switch"]       # relay kinds whose old gate the r1 mechanism replaces (the rotation keeps its gate + a rotor)            # KIT3 BRIDGE: the key put() turns into Slots3.kit3_deck()
 
@@ -720,6 +720,17 @@ static func build3_paced(parent: Node3D, sim: Sim, map: Dictionary, pace: Callab
 				platform = Node3D.new()                   # the piece is drawn once, by the ground-lane node
 				parent.add_child(platform)
 				platform.position = n["pos"]
+			elif Slots3.kit3_on and BKit.supports(str(n["junction"])):   # BRIDGE KIT (0.30.5): the curve swept on its own
+				var jd := []                                       # arc / the landing, its ends cut square to the map's decks
+				for e2 in sim.edges:
+					if not e2["plaza"] and (e2["a"] == id or e2["b"] == id):
+						var g2: Dictionary = e2["geo"]
+						var a2 := Vector3(g2["A"][0], 0.0, g2["A"][1])
+						var b2 := Vector3(g2["B"][0], 0.0, g2["B"][1])
+						jd.append([a2, (b2 - a2).normalized()] if e2["a"] == id else [b2, (a2 - b2).normalized()])
+				platform = BKit.junction_piece(str(n["junction"]), n["pos"], float(ji.get("junctionYaw", 0.0)), jd)
+				parent.add_child(platform)
+				set_lights(platform, Mats.light_color(Color(0.12, 0.14, 0.16), "trim_off"))   # (Fx.TRIM_OFF, like the decks)
 			else:
 				platform = put(parent, "junctions/" + str(n["junction"]), n["pos"], deg_to_rad(float(ji.get("junctionYaw", 0.0))))
 			parts.append(platform)
@@ -800,9 +811,9 @@ static func build3_paced(parent: Node3D, sim: Sim, map: Dictionary, pace: Callab
 				pier = null
 			elif gated and straight:
 				pier = null
-			elif Slots3.kit3_on:                          # KIT3 BRIDGE ENDS (0.30.5): the painted bridge's own rim-fitted end
-				var span := L - p0 - p1                    # replaces the 2.0 kit's cream pier (no decks: the two ends meet)
-				pier = K3Ends.make_end(exit, dir, p_len + (span * 0.5 if span < 0.5 else 0.0), sim.nodes[nid]["pos"])
+			elif Slots3.kit3_on:                          # BRIDGE KIT (0.30.5): the bridge kit's rim-cut end (R_CAP) replaces
+				var span := L - p0 - p1                    # the 2.0 kit's cream pier (no decks: the two ends meet)
+				pier = BKit.end_piece(exit, dir, p_len + (span * 0.5 if span < 0.5 else 0.0), sim.nodes[nid]["pos"])
 				parent.add_child(pier)
 				if ctrl < 0:
 					conn.append(pier)
@@ -878,7 +889,7 @@ static func build3_paced(parent: Node3D, sim: Sim, map: Dictionary, pace: Callab
 			for dk in decks:
 				set_lights(dk, Mats.light_color(Rules.state_color(state_key)))
 		for pr in piers:                               # KIT3 BRIDGE ENDS: their goo strip lit like the bridge's decks
-			if pr is Node3D and (pr as Node).scene_file_path == K3Ends.END_SCENE:
+			if pr is Node3D and (pr as Node).scene_file_path == BKit.END_SCENE:
 				set_lights(pr, Mats.light_color(Rules.state_color(state_key)) if state_key != "" else Mats.light(""))
 		var mech: Node3D = null
 		if kind != "":                                 # RELAY V2: the destination ghosts (flat decks only), the deck
