@@ -23,7 +23,24 @@ const VESK := {
 	"setup": "\"Pick a map. Any map. They all end in goo.\"",
 	"room": "\"Your rival is ready. Are you?\"",
 	"room_wait": "\"Share the code. I'll keep the vats warm.\"",
+	"home": "\"Quotas are up 4 %. Morale is optional.\"",
+	"join": "\"Four letters. Even you can count to four.\"",
 }
+
+## Part 2 (HOME + 9 screens, Daniele LOCKED 2026-12-03): the skill keys use the armies43 skill art (already in the pack).
+const SKILL_FILE := {"fog": "FOG-OF-WAR"}
+
+
+static func skill_tex(id: String) -> Texture2D:
+	## ARMIES: a skill's armies43 icon (SKILL-<NAME>.png), the ultimate's ICON-OVERDRIVE.png; null when it has none.
+	if id == "overdrive":
+		return UiKit.tex("res://assets/ui/armies43/ICON-OVERDRIVE.png")
+	var p := "res://assets/ui/armies43/SKILL-%s.png" % str(SKILL_FILE.get(id, id.to_upper().replace("_", "-")))
+	return UiKit.tex(p) if ResourceLoader.exists(p) else null
+
+
+static func campaign_tex() -> Texture2D:
+	return UiKit.tex(DIR + "campaign_vex.webp")
 
 
 static func hero_tex(f: String) -> Texture2D:

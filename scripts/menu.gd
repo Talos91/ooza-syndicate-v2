@@ -809,20 +809,38 @@ func _home_column(_area: Rect2, _hero: String) -> void:
 	st.txt(str(words[0]), 28, 65, 420, 18, 13.0, Kit45.TEAL44, false)
 	st.txt(str(words[1]), 26, 83, 440, 38, 31.5, Kit45.INK44, true)
 	st.txt(str(words[2]), 26, 117, 440, 38, 31.5, Kit45.INK44, true)
-	st.txt(Rules.version_label(), 28, 153, 200, 17, 12.5, Kit45.MUTED44, false)
-	var ip := st.P(28, 176)
+	## LIFE PASS Part 2 (Daniele LOCKED 2026-12-03, round-03-life/OTHER-SCREENS/LIFE-00-HOME): Dr. Vesk's line under the headline
+	## (the version moved to SETTINGS), the TV = the current pick's map shot with a red LIVE DEMO lamp (a still now, the live demo
+	## later), PLAY VS AI = map shot + army avatar, CAMPAIGN = the dimmed campaign art, CHALLENGES = the top challenge + its bar.
+	Life44.vesk(self, st, 28, 153, 300, "home")
+	var ip := st.P(300, 150)
 	_home_install_x = ip.x
-	_home_install_y = ip.y                             # (INSTALL THE GAME: under the version, never on the TV)
+	_home_install_y = ip.y                             # (INSTALL THE GAME: beside Dr. Vesk's line, never on the TV)
+	var R := W - 22.0
+	var code := str(_selected_map().get("code", ""))
+	var mshot := UiKit.map_thumb(MapPool.thumb(code))
+	var tv := Rect2(R - 298.0, 62, 298, 124)
+	Life44.inset(st, mshot, tv.position.x, tv.position.y, tv.size.x, tv.size.y, 6.0).name = "HomeTV"
+	Life44.ring(st, st.R(tv.position.x, tv.position.y, tv.size.x, tv.size.y), st.u)
+	Life44.glow_dot(st, tv.position.x + 16.0, tv.position.y + 15.0, 4.0, Color8(240, 80, 70))
+	_t44(st, tv.position.x + 27.0, tv.position.y + 15.0, 120, "LIVE DEMO", 11.0, Kit45.INK44, true, 0, true)
 	var cy := st.H - 58.0 - 8.0 - 118.0                # the console: 8 pt over the nav bar (y 191 at 375)
 	var ky := cy + 66.0                                # its keys (y 257)
 	st.piece("CONSOLE44", 22, cy, W - 44.0, 118, "STATIC", "808x118pt" if W - 44.0 > 788.0 else "768x118pt")
 	var web := OS.has_feature("web")
-	# PLAY VS AI
-	var sm := _setup_summary()
-	_home_card44(st, 22, cy, 262, "PLAY VS AI", str(sm[0]), str(sm[1]))
+	# PLAY VS AI: the map shot + the army avatar beside the pick's two lines
+	var modes := _modes_of(_selected_map())
+	var md := mode if mode in modes else str(modes[0])
+	var n_foes := _enemy_seats().size()
+	_t44(st, 34, cy + 7.0, 238, "PLAY VS AI", 13.0, Kit45.TEAL44, true)
+	Life44.inset(st, mshot, 34, cy + 27.0, 64, 30, 4.0)
+	Life44.ring(st, st.R(34, cy + 27.0, 64, 30), st.u, Life44.RING_TOP, Life44.RING_BOT, 4.5)
+	_t44(st, 106, cy + 28.0, 128, "%s · %s" % [str(_selected_map().get("name", "")).replace("*", "").to_upper(), MODE_NAMES.get(md, md)], 13.0, Kit45.INK44, true)
+	_t44(st, 106, cy + 45.0, 128, ("VS %s AI" % ai_level.to_upper()) if n_foes <= 1 else ("%d AI · %s" % [n_foes, ai_level.to_upper()]), 12.5, Kit45.MUTED44)
+	Life44.avatar(st, faction, 240, cy + 26.0, 32)
 	st.key("KEY44", 30, ky, 90, 44, "CHANGE", show_setup)
-	st.key("GOLD44", 128, ky, 148, 44, "PLAY", deploy, true)
-	# ONLINE
+	Life44.gold(st.key("GOLD44", 128, ky, 148, 44, "PLAY", deploy))   # rule 5: clean S3 gold + shimmer
+	# ONLINE (the avatars of open rooms come when the relay lists them: none known now, so the caption stays)
 	_home_card44(st, 292, cy, 228, "ONLINE", "PLAY FRIENDS", "Room code, up to 4.")
 	if not Net.rejoin.is_empty():                      # dropped out of a room: back into the same seat
 		var rb := st.key("KEY44", 300, ky, 212, 44, "RECONNECT %s" % str(Net.rejoin["code"]), func():
@@ -843,8 +861,12 @@ func _home_column(_area: Rect2, _hero: String) -> void:
 		if not web:
 			hb.tooltip_text = "Online rooms run in the browser build"
 			jb.tooltip_text = hb.tooltip_text
-	# CAMPAIGN + TRAINING: one COMING SOON section (Daniele, layout 44 UX #2)
-	_home_card44(st, 528, cy, 118, "CAMPAIGN", "TRAINING", "")
+	# CAMPAIGN + TRAINING: one COMING SOON section (Daniele, layout 44 UX #2); life pass: the dimmed campaign art over the key
+	var camp := Life44.inset(st, Life44.campaign_tex(), 536, cy + 8.0, 102, 52, 4.5)
+	Life44._cover(camp, Life44.campaign_tex(), camp.size, 4.5 * st.u, true)
+	camp.modulate = Color(0.42, 0.42, 0.42)            # dimmed: COMING SOON
+	Life44.ring(st, st.R(536, cy + 8.0, 102, 52), st.u)
+	_t44(st, 544, cy + 38.0, 90, "CAMPAIGN", 12.5, Kit45.INK44, true, 0, true)
 	var cf := _hub_faction()
 	if Campaign.ENABLED and cf != "":
 		st.key("KEY44", 536, ky, 102, 44, "CAMPAIGN", func():
@@ -854,9 +876,21 @@ func _home_column(_area: Rect2, _hero: String) -> void:
 		st.key("KEY44", 536, ky, 102, 44, "TRAINING", show_tutorial)
 	else:
 		st.key("KEY44", 536, ky, 102, 44, "SOON", Callable(), false, true)
-	# CHALLENGES (lit while one waits to be claimed)
+	# CHALLENGES: the top open challenge and its bar (lit while one waits to be claimed)
+	var cw := W - 684.0
+	_t44(st, 666, cy + 7.0, cw - 8.0, "CHALLENGES", 13.0, Kit45.TEAL44, true)
+	var top := {}
+	for kind in ["daily", "weekly"]:
+		for c in Progression.current_challenges(kind):
+			if top.is_empty() and not bool(c.get("claimed", false)):
+				top = c
+	if top.is_empty():
+		_t44(st, 666, cy + 27.0, cw - 8.0, "All done. Come back tomorrow.", 13.0, Kit45.MUTED44)
+	else:
+		_t44(st, 666, cy + 27.0, cw - 8.0, str(top.get("text", "")), 13.0, Kit45.INK44)
+		_bar44(st, 666, cy + 47.0, cw - 24.0, float(top.get("progress", 0)) / maxf(1.0, float(top.get("target", 1))), Kit45.seat())
 	var ready_n := Progression.claimable()
-	var cb := st.key("KEY44", 654, ky, W - 684.0, 44, "CHALLENGES", show_challenges, ready_n > 0)
+	var cb := st.key("KEY44", 654, ky, cw, 44, "CHALLENGES", show_challenges, ready_n > 0)
 	if ready_n > 0:
 		cb.tooltip_text = "%d TO CLAIM" % ready_n
 
@@ -909,9 +943,11 @@ func _join_sheet() -> void:
 	## FOCUSED), BACK and the gold JOIN ROOM. Web: the native code field (OozeRoom.placeCode) sits on the fields' row.
 	var x0 := (st.W - 360.0) / 2.0
 	_panel44(st, x0, 70, 360, 236)
-	_t44(st, st.W / 2.0, 92, 330, "JOIN A ROOM", 17.0, Kit45.INK44, true, 1, true)
+	## LIFE PASS Part 2 (LIFE-12): your army's avatar beside JOIN A ROOM, Dr. Vesk's line over the keys.
+	Life44.avatar(st, faction, x0 + 16.0, 80, 40)
+	_t44(st, x0 + 66.0, 84, 280, "JOIN A ROOM", 17.0, Kit45.INK44, true)
 	var err := _code_error if _code_error != "" else Net.status
-	_t44(st, st.W / 2.0, 116, 330, err if err != "" else "Enter the four-letter room code.", 13.0, UiKit.STAR if err != "" else Color(Kit45.MUTED44, 0.8), false, 1, true)
+	_t44(st, x0 + 66.0, 106, 280, err if err != "" else "Enter the four-letter room code.", 13.0, UiKit.STAR if err != "" else Color(Kit45.MUTED44, 0.8))
 	var code := _code_value.to_upper()
 	for k in range(4):
 		var x := x0 + 40.0 + 72.0 * k
@@ -928,8 +964,9 @@ func _join_sheet() -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	st.add_child(box)
 	_code_box = box
-	st.key("KEY44", x0 + 16.0, 246, 110, 44, "BACK", _close_join)
-	var jb := st.key("GOLD44", x0 + 360.0 - 16.0 - 168.0, 246, 168, 44, "JOIN ROOM", _join_from_field, true, not web)
+	Life44.vesk(self, st, x0 + 20.0, 209, 320, "join")
+	st.key("KEY44", x0 + 16.0, 252, 110, 44, "BACK", _close_join)
+	var jb := st.key("GOLD44", x0 + 360.0 - 16.0 - 168.0, 252, 168, 44, "JOIN ROOM", _join_from_field, true, not web)
 	jb.size_pt = 16.0
 	if not web:
 		jb.tooltip_text = "Online rooms run in the browser build"
@@ -970,14 +1007,25 @@ func show_help() -> void:
 	match _guide_tab:
 		"factions", "skills":
 			UiKit.hero(self, faction, st.P(94, 122), Vector2(130, ph) * st.u, false)
-		_:
-			st.pic(UiKit.map_thumb(MapPool.thumb(str(_selected_map().get("code", "")))), 34, 122, 250, ph)
+		_:                                             # life pass Part 2 (LIFE-06): the map shot as a rounded picture with its ring
+			Life44.inset(st, UiKit.map_thumb(MapPool.thumb(str(_selected_map().get("code", "")))), 30, 122, 258, ph, 4.5)
+			Life44.ring(st, st.R(30, 122, 258, ph), st.u)
+			if _guide_tab == "basics" and p == 0:          # TAKE CONTROL: a send drawn across the board in your faction's colour
+				var ln := Line2D.new()
+				ln.points = PackedVector2Array([st.P(30 + 258 * 0.27, 122 + ph * 0.70), st.P(30 + 258 * 0.65, 122 + ph * 0.39)])
+				ln.width = 2.5 * st.u
+				ln.default_color = UiKit.accent(faction)
+				ln.begin_cap_mode = Line2D.LINE_CAP_ROUND
+				ln.end_cap_mode = Line2D.LINE_CAP_ROUND
+				st.add_child(ln)
 	var pg: Array = pages[p]
 	_t44(st, 302, 125.5, R - 314.0, str(pg[0]), 14.0, Kit45.TEAL44, true)
 	var lines: Array = pg[1]
 	var step := minf(26.0, (by - 6.0 - 148.0) / maxf(1.0, lines.size()))
-	for k in range(lines.size()):
-		_t44(st, 302, 149.5 + step * k, R - 314.0, "%d   %s" % [k + 1, str(lines[k])], 14.0, Kit45.INK44)
+	for k in range(lines.size()):                      # life pass: each step's number in a glowing dot of your faction's colour
+		Life44.glow_dot(st, 312, 156.5 + step * k, 7.0, UiKit.accent(faction))
+		_t44(st, 312, 156.5 + step * k, 14, str(k + 1), 11.0, Color8(14, 16, 18), true, 1, true)
+		_t44(st, 328, 149.5 + step * k, R - 340.0, str(lines[k]), 14.0, Kit45.INK44)
 	if _guide_tab in ["factions", "skills"]:
 		st.key("KEY44", R - 160.0, by, 160, 44, "ARMIES", func(): show_armies()).size_pt = 14.0
 	else:
@@ -1100,13 +1148,37 @@ func show_options() -> void:
 					func(): Rules.set_count_size(cs - 1), func(): Rules.set_count_size(cs + 1))
 			_opt44(st, RC, "Detail", [["FULL", not Rules.low_detail, func(): Rules.low_detail = false], ["LOW", Rules.low_detail, func(): Rules.low_detail = true]])
 			_opt44(st, RC, "Colour-blind", [["OFF", not Rules.colour_blind(), func(): Rules.set_colour_blind(false)], ["ON", Rules.colour_blind(), func(): Rules.set_colour_blind(true)]])
-			notes.append("LOW detail trims river patches and vat residents.")
-			notes.append("Colour-blind picks seat colours anyone can tell apart.")
+			_settings_preview44(st)                    # life pass Part 2 (LIFE-05): the preview card + the colour-blind seat dots
 	for i in range(notes.size()):
 		st.txt(str(notes[i]), 418, RC[1] + 8.0 + 16.0 * i, R - 430.0, 17, 12.0, Kit45.INK44_OFF, false, 0, 1)
-	var auto_line := ("AUTO = %s on this device.   " % ("PHONE" if PerfProfile.is_phone() else "FULL")) if _opt_tab == "display" else ""
-	_t44(st, 34, st.H - 83.0, 372, auto_line + Rules.version_label(), 12.0, Kit45.INK44_OFF)
+	if _opt_tab == "display":
+		_t44(st, 610, 280, R - 622.0, "AUTO = %s · %s" % ["PHONE" if PerfProfile.is_phone() else "FULL", Rules.version_label().to_upper()], 12.0, Kit45.INK44_OFF)
+	else:
+		_t44(st, 34, st.H - 83.0, 372, Rules.version_label(), 12.0, Kit45.INK44_OFF)
 	shell_raise()
+
+
+func _settings_preview44(st: Kit45.Stage) -> void:
+	## SETTINGS > GAME (life pass Part 2, LIFE-05): what the picked graphics look like - the current map's shot (LOW RES shows it
+	## pixelated), PREVIEW · <mode> on it, and the seat colours COLOUR-BLIND gives.
+	var t := UiKit.map_thumb(MapPool.thumb(str(_selected_map().get("code", ""))))
+	var low := PerfProfile.level() == "low"
+	if low and t != null:                              # LOW RES: the shot at a fifth of its size, drawn with hard pixels
+		var im := t.get_image()
+		if im != null and not im.is_empty():
+			if im.is_compressed():
+				im.decompress()
+			im.resize(maxi(1, im.get_width() / 6), maxi(1, im.get_height() / 6), Image.INTERPOLATE_BILINEAR)
+			t = ImageTexture.create_from_image(im)
+	var pv := Life44.inset(st, t, 418, 230, 180, 70, 4.5)
+	pv.name = "SettingsPreview"
+	if low:
+		pv.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	Life44.ring(st, st.R(418, 230, 180, 70), st.u)
+	_t44(st, 426, 238, 160, "PREVIEW · %s" % str(PerfProfile.MODE_NAMES.get(PerfProfile.mode(), "AUTO")), 11.0, Kit45.TEAL44)
+	_t44(st, 610, 238, 170, "Colour-blind seats:", 12.0, Kit45.MUTED44)
+	for j in range(4):
+		_dot44(st, 618.0 + 18.0 * j, 260, 6, Rules.CB_FFA[j])
 
 
 func _opt44(st: Kit45.Stage, at: Array, label: String, opts: Array, off := false, redraw := true) -> void:
@@ -1503,13 +1575,7 @@ func show_profile() -> void:
 	## the level (LEVEL n, the XP track, SCRAP and CHIPS with their glyphs); each faction row leads with its avatar in a ring of
 	## its colour, played / won, and the vat's progress as a bar in the faction colour.
 	_panel44(st, 22, 114, 300, 195)
-	var fav := faction
-	var most := 0
-	for f in FACTIONS:
-		var n := int(Progression.faction_stats(f)["plays"])
-		if n > most:
-			most = n
-			fav = f
+	var fav := _fav_army()
 	var fc := st.key("KEY44", 30, 122, 120, 179, "", func(): show_armies(fav))
 	fc.text = "FAVOURITE " + str(UiKit.NAMES[fav])
 	Life44.card(fc, Life44.army_tex(fav, 120.0), true, UiKit.accent(fav))
@@ -1580,12 +1646,37 @@ func _challenge_row44(st: Kit45.Stage, kind: String, c: Dictionary, y: float, R:
 	var done: bool = c["done"]
 	var id: String = c["id"]
 	var ink := Kit45.INK44_OFF if claimed else Kit45.INK44
-	_t44(st, 34, y + 6.0, R - 380.0, str(c["text"]), 14.0, ink, true)
-	var reward := "%s  ·  +%d XP" % [Progression.amount_text(int(c["soft"])), int(c["xp"])]
-	if int(c["premium"]) > 0:
-		reward += "  ·  " + Progression.amount_text(int(c["premium"]), "premium")
-	_t44(st, 34, y + 26.0, R - 380.0, ("DAILY · " if kind == "daily" else "WEEKLY · ") + "%d / %d   %s" % [int(c["progress"]), int(c["target"]), reward], 12.0, Kit45.INK44_OFF)
-	_bar44(st, R - 330.0, y + 17.0, 200, float(c["progress"]) / maxf(1.0, float(c["target"])), Kit45.seat())
+	## LIFE PASS Part 2 (LIFE-08): the row's picture (its faction's hero, a map shot for the board challenges, else your army's
+	## hero), the title and DAILY · n / m, the bar, and the rewards as chips with the SCRAP / CHIPS glyphs under it.
+	var cf := str(c.get("faction", ""))
+	var txt := str(c["text"]).to_lower()
+	var pic: Texture2D
+	var hero := true
+	if cf != "" and UiKit.ACCENTS.has(cf):
+		pic = Life44.hero_tex(cf)
+	elif ["relay", "node", "bridge", "void", "map"].any(func(w): return w in txt):
+		pic = UiKit.map_thumb(MapPool.thumb(str(_selected_map().get("code", ""))))
+		hero = false
+	else:
+		pic = Life44.hero_tex(faction)
+	var pr := Life44.inset(st, pic, 32, y, 56, 44, 4.5, Vector2(0.5, 0.42) if hero else Vector2(0.5, 0.5))
+	if claimed:
+		pr.modulate = Color(0.5, 0.5, 0.5)
+	Life44.ring(st, st.R(32, y, 56, 44), st.u)
+	_t44(st, 98, y + 6.0, R - 438.0, str(c["text"]), 14.0, ink, true)
+	_t44(st, 98, y + 26.0, R - 438.0, ("DAILY · " if kind == "daily" else "WEEKLY · ") + "%d / %d" % [int(c["progress"]), int(c["target"])], 12.0, Kit45.INK44_OFF)
+	_bar44(st, R - 330.0, y + 9.0, 150, float(c["progress"]) / maxf(1.0, float(c["target"])), Kit45.seat())
+	var chx := R - 330.0
+	for ch in [["CUR-1", int(c["soft"]), "+%s"], ["", int(c["xp"]), "+%s XP"], ["CUR-2", int(c["premium"]), "+%s"]]:
+		if int(ch[1]) <= 0:
+			continue
+		var cx := chx
+		if str(ch[0]) != "":
+			st.pic(Kit45.white(Kit45.art(str(ch[0]))), cx, y + 26.0, 13, 13, false, ink)
+			cx += 17.0
+		var label := str(ch[2]) % _thou(int(ch[1]))
+		_t44(st, cx, y + 32.5, 70, label, 12.0, ink, true, 0, true)
+		chx = cx + UiKit.text_w(self, label, 12.0, true) / st.u + 12.0
 	var kx := R - 8.0 - 110.0
 	if claimed:
 		if id == just_claimed:                          # the paid SCRAP counts up on the row it came from
@@ -1783,11 +1874,16 @@ func show_account() -> void:
 	# menu44 09: left = DISPLAY NAME (the S1 field 356 x 44) + SAVE NAME, the player line; right = ACCOUNT STATUS and its keys
 	_panel44(st, 22, 114, 380, 195)
 	var lf := Progression.level_for(Progression.xp)
-	_t44(st, 34, 122, 356, "DISPLAY NAME", 11.0, Kit45.TEAL44)
+	## LIFE PASS Part 2 (LIFE-09): the player's card on top - the favourite army's avatar (56 pt), the name, PLAYER · LEVEL · ARMY.
+	var fav := _fav_army()
+	Life44.avatar(st, fav, 34, 124, 56)
+	_t44(st, 102, 129, 288, (a.player_name if a.player_name != "" else "PLAYER").to_upper(), 17.0, Kit45.INK44, true)
+	_t44(st, 102, 153, 288, "PLAYER · LEVEL %d · %s" % [int(lf["level"]), str(UiKit.NAMES[fav])], 12.0, Kit45.MUTED44)
+	_t44(st, 34, 190, 356, "DISPLAY NAME", 11.0, Kit45.TEAL44)
 	var on := a.signed_in()
-	var fp := st.piece("FIELD44", 34, 140, 356, 44, "NORMAL" if on else "DISABLED")
+	var fp := st.piece("FIELD44", 34, 206, 220, 44, "NORMAL" if on else "DISABLED")
 	fp.name = "NameField"
-	var fr := st.R(48, 140, 332, 44)
+	var fr := st.R(48, 206, 196, 44)
 	var e := LineEdit.new()
 	e.size = fr.size
 	e.placeholder_text = "3-16 letters or digits"
@@ -1819,7 +1915,7 @@ func show_account() -> void:
 		_place_name_field.call_deferred()
 	else:
 		e.editable = on
-	st.key("KEY44", 34, 192, 140, 44, "SAVE NAME", func():
+	st.key("KEY44", 262, 206, 128, 44, "SAVE NAME", func():
 		if web:
 			_rename_from_field()
 			return
@@ -1827,8 +1923,7 @@ func show_account() -> void:
 			_account_note = "Name saved: " + a.player_name
 		else:
 			_account_note = a.last_error
-		show_account(), on, not on).size_pt = 14.0
-	_t44(st, 34, 261, 356, "%s · LEVEL %d" % [(a.player_name if a.player_name != "" else "PLAYER").to_upper(), int(lf["level"])], 14.0, Kit45.INK44, true)
+		show_account(), on, not on).size_pt = 13.0
 	# right: the account
 	var status := "Offline: you play as a guest on this device."
 	var col := Color("ffd15c")
@@ -1846,9 +1941,10 @@ func show_account() -> void:
 	var x0 := 410.0
 	_panel44(st, x0, 114, R - x0, 195)
 	_t44(st, x0 + 12.0, 122, R - x0 - 24.0, "ACCOUNT STATUS", 11.0, Kit45.TEAL44)
-	_t44(st, x0 + 12.0, 142, R - x0 - 24.0, status, 14.0, col)
+	Life44.glow_dot(st, x0 + 20.0, 148, 5.0, col)       # life pass: the status lamp
+	_t44(st, x0 + 32.0, 148, R - x0 - 44.0, status, 14.0, col, false, 0, true)
 	var line2 := _account_note if _account_note != "" else ("Progress saved on this device." if Progression.saved else "This browser keeps no storage.")
-	_t44(st, x0 + 12.0, 162, R - x0 - 24.0, line2, 13.0, UiKit.STAR if _account_note != "" else Kit45.INK44_OFF)
+	_t44(st, x0 + 12.0, 166, R - x0 - 24.0, line2, 13.0, UiKit.STAR if _account_note != "" else Kit45.INK44_OFF)
 	if web and not a.google_ready and a.state != "offline":
 		a.check_google()                           # redraws through Account.changed when the answer differs
 	var google_ok := web and a.google_ready
@@ -2145,20 +2241,41 @@ func show_leaderboard() -> void:
 	var cols := [["RANK", 0], ["PLAYER", 80], ["WINS", 560]]
 	var rows := []
 	var acc := UiKit.accent(shell_f)
+	## LIFE PASS Part 2 (LIFE-10): medals for 1-3, each player's avatar by favourite army (yours; others when the server sends
+	## "faction"), your own row tinted in your seat colour (18 %).
+	var meta := []                                     # per row: [rank, is_me, faction]
 	for row in _board_rows:
 		var me: bool = row.get("is_me", false) == true   # the server may send null
-		rows.append([["#%d" % int(row.get("rank", 0)), str(row.get("name", "")) + ("  (YOU)" if me else ""), "%d" % int(row.get("wins", 0))],
+		var rk := int(row.get("rank", 0))
+		rows.append([["" if rk in [1, 2, 3] else "#%d" % rk, str(row.get("name", "")) + ("  (YOU)" if me else ""), "%d" % int(row.get("wins", 0))],
 				[UiKit.STAR, acc if me else Kit45.INK44, acc if me else Kit45.INK44]])
+		var rf := ""
+		if me:
+			rf = _fav_army()
+		elif row.get("faction") != null:
+			rf = str(row.get("faction"))
+		meta.append([rk, me, rf])
 	if not _board_me.is_empty():                      # YOU, when you're not on the list
 		var wins := int(_board_me.get("wins", 0))
 		rows.append([["#%d" % int(_board_me.get("rank", 0)) if wins > 0 else "-", str(_board_me.get("name", "")) + "  (YOU)", "%d" % wins],
 				[UiKit.STAR, acc, acc]])
+		meta.append([0, true, _fav_army()])
+	var deco := func(s2: Kit45.Stage, i: int, cy: float) -> void:
+		var mt: Array = meta[i]
+		if bool(mt[1]):
+			_tint44(s2, 28, cy - 13.0, s2.W - 56.0, 26, Kit45.seat())
+		var medal: Color = {1: Color8(240, 200, 70), 2: Color8(200, 205, 215), 3: Color8(205, 130, 70)}.get(int(mt[0]), Color(0, 0, 0, 0))
+		if medal.a > 0.0:
+			_dot44(s2, 46, cy, 9, medal)
+			_t44(s2, 46, cy, 18, str(mt[0]), 11.0, Color8(14, 16, 18), true, 1, true)
+		if UiKit.ACCENTS.has(str(mt[2])):
+			Life44.inset(s2, Life44.avatar_tex(str(mt[2])), 114, cy - 11.0, 22, 22, 4.0)
 	var empty := "No wins yet this season - win an online match against another player to open the board."
 	if _board_state == "loading":
 		empty = "Loading ..."
 	elif _board_state == "offline":
 		empty = "The leaderboard needs a connection."
-	_table44(st, cols, rows, "leaderboard", show_leaderboard, empty)
+	_table44(st, cols, rows, "leaderboard", show_leaderboard, empty, Callable(), deco, {1: 30.0})
 	shell_raise()
 
 
@@ -2187,28 +2304,43 @@ func show_history() -> void:
 	if _history_state == "idle" and a.signed_in():
 		_history_state = "loading"
 		_load_history.call_deferred(false)             # after this page is built
-	var cols := [["RESULT", 0], ["MODE", 90], ["MAP", 170], ["FACTION", 330], ["DURATION", 470], ["DATE", 600]]
+	## LIFE PASS Part 2 (LIFE-11): WIN green / LOSS red chips, the map's shot beside its name, both armies' avatars (YOU VS).
+	var cols := [["RESULT", 0], ["MAP", 90], ["YOU VS", 330], ["DURATION", 520], ["DATE", 630]]
 	var names := _map_names()
 	var rows := []
+	var meta := []                                     # per row: [result, colour, map code, my army, their army]
 	for h in Progression.merge_history(Progression.history, _history_online):
 		var won := bool(h.get("won", false))
 		var draw := bool(h.get("draw", false))
 		var res := "DRAW" if draw else ("WIN" if won else "LOSS")
 		var rc := Color("9cb2bf") if draw else (Color("6fff2a") if won else Color("ff5a4a"))
 		var mine := ""
+		var theirs := ""
 		for pl in h.get("players", []):
 			if pl is Dictionary and pl.get("is_me", false) == true:
 				mine = str(pl.get("faction", ""))
+			elif pl is Dictionary and theirs == "":
+				theirs = str(pl.get("faction", ""))
 		var code := str(h.get("map", ""))
 		var dur := int(h.get("duration_s", 0))
-		rows.append([[res, str(Menu.MODE_NAMES.get(str(h.get("mode", "")), str(h.get("mode", "")))),
-				str(names.get(code, code)).replace("*", "").to_upper(), str(UiKit.NAMES.get(mine, "-")),
-				"%02d:%02d" % [dur / 60, dur % 60], _date_text(int(h.get("t", 0)))],
-				[rc, Kit45.INK44, Kit45.INK44, UiKit.accent(mine) if mine != "" else Kit45.INK44_OFF]])
+		rows.append([["", str(names.get(code, code)).replace("*", "").to_upper(), "",
+				"%d:%02d" % [dur / 60, dur % 60], _date_text(int(h.get("t", 0)))],
+				[rc, Kit45.INK44, Kit45.INK44, Kit45.INK44, Kit45.INK44_OFF]])
+		meta.append([res, rc, code, mine, theirs])
+	var deco := func(s2: Kit45.Stage, i: int, cy: float) -> void:
+		var mt: Array = meta[i]
+		_tint44(s2, 34, cy - 9.0, 52, 18, mt[1], 0.24)
+		_t44(s2, 60, cy, 50, str(mt[0]), 11.0, mt[1], true, 1, true)
+		Life44.inset(s2, UiKit.map_thumb(MapPool.thumb(str(mt[2]))), 124, cy - 11.0, 34, 22, 3.0)
+		for q in range(2):
+			var f := str(mt[3 + q])
+			if UiKit.ACCENTS.has(f):
+				Life44.inset(s2, Life44.avatar_tex(f), 364.0 + 40.0 * q, cy - 11.0, 22, 22, 4.0)
+		_t44(s2, 394, cy, 16, "vs", 12.0, Kit45.MUTED44, false, 1, true)
 	var more := Callable()
 	if a.signed_in() and _history_more and not _history_online.is_empty():
 		more = func(): _load_history(true)
-	_table44(st, cols, rows, "history", show_history, "No matches yet - finish one and it shows here.", more)
+	_table44(st, cols, rows, "history", show_history, "No matches yet - finish one and it shows here.", more, deco, {1: 42.0})
 	shell_raise()
 
 
@@ -2619,8 +2751,9 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 			_skill_tip = ""
 			show_armies(tf), tf == _army)
 		fb.left44 = true
-		fb.size_pt = 14.0
-		_dot44(st, 22.0 + 112.0 * i + 92.0, 84, 6, UiKit.accent(tf))
+		fb.size_pt = 13.0
+		fb.label_box44 = Rect2(44, 0, 58, 44)          # life pass Part 2: the 32 pt avatar at the left, the name beside it
+		Life44.avatar(st, tf, 22.0 + 112.0 * i + 6.0, 68, 32)
 	st.key("KEY44", R - 192.0, 62, 92, 44, "SKILLS", func():
 		_army_tab = "skills"
 		show_armies(), _army_tab != "customize").size_pt = 13.0
@@ -2634,25 +2767,44 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 			_custom_soon44(st)
 		shell_raise()
 		return
+	## LIFE PASS Part 2 (LIFE-03): the army's hero as a picture card with its goo (sub-line + name on it), the trait, and four
+	## stat rows (the game's speed / health / attack / garrison icons, a bar in the faction colour, the value).
 	_panel44(st, 22, 114, 170, 195)
 	var subn := str(UiKit.SUBS.get(_army, ""))
-	_t44(st, 34, 122, 146, subn if subn != "" else "OOZE", 11.0, Kit45.TEAL44)
-	_t44(st, 34, 134, 146, str(UiKit.NAMES[_army]), 16.0, Kit45.INK44, true)
-	UiKit.hero(self, _army, st.P(32, 156), Vector2(150, 84) * st.u, false)
+	var hc := st.key("KEY44", 30, 122, 154, 108, "", Callable())
+	hc.text = "HERO " + str(UiKit.NAMES[_army])
+	hc.focus_mode = Control.FOCUS_NONE
+	Life44.card(hc, Life44.hero_tex(_army), true, UiKit.accent(_army), Vector2(0.5, 0.42))
+	_t44(st, 40, 190, 136, subn if subn != "" else "OOZE", 11.0, Kit45.TEAL44)
+	_t44(st, 40, 202, 136, str(UiKit.NAMES[_army]), 16.0, Kit45.INK44, true)
 	var ftrait: Array = Rules.faction_trait(_army)
-	var sp := func(k: String) -> int: return roundi(Rules.stat(_army, k) * 100.0)
-	_t44(st, 34, 246, 146, str(ftrait[0]).to_upper(), 12.0, Kit45.INK44, true)
-	_t44(st, 34, 262, 146, "SPD %d%%   HP %d%%" % [sp.call("speed"), sp.call("health")], 12.0, Kit45.MUTED44)
-	_t44(st, 34, 276, 146, "ATK %d%%   PROD %d%%" % [sp.call("attack"), sp.call("production")], 12.0, Kit45.MUTED44)
-	_t44(st, 34, 290, 146, "GARRISON %d%%" % sp.call("garrison"), 12.0, Kit45.MUTED44)
+	_t44(st, 34, 237, 150, str(ftrait[0]).to_upper(), 12.5, Kit45.INK44, true)
+	var stats := [["speed", "SPD", "speed"], ["health", "HP", "health"], ["attack", "ATK", "attack"], ["garrison", "GAR", "garrison"]]
+	for j in range(stats.size()):
+		var y := 258.0 + 13.0 * j
+		var v := Rules.stat(_army, str(stats[j][0]))
+		st.pic(UiKit.tex("res://assets/icons/%s.png" % str(stats[j][2])), 35, y - 5.0, 10, 10, false, Kit45.MUTED44)
+		_t44(st, 50, y, 30, str(stats[j][1]), 11.0, Kit45.MUTED44, false, 0, true)
+		_bar44(st, 82, y - 4.0, 70, minf(1.0, v / 1.2), UiKit.accent(_army))
+		_t44(st, 184, y, 32, "%d%%" % roundi(v * 100.0), 11.0, Kit45.INK44, false, 2, true)
 	var x0 := 200.0
 	_panel44(st, x0, 114, R - x0, 195)
 	var ult: String = Rules.FACTION_ULTIMATE_ID[_army]
 	var rects := {}
-	var ub := st.key("KEY44", x0 + 8.0, 122, R - x0 - 16.0 - 104.0, 44, "%s   ~%d s charge" % [ArmyPresets.skill_name(ult).to_upper(), int(Rules.ult_charge_time(ult))],
+	var un := ArmyPresets.skill_name(ult).to_upper()
+	var ub := st.key("KEY44", x0 + 8.0, 122, R - x0 - 16.0 - 104.0, 44, un,
 			func(): _toggle_tip(ult, _skills_slot), _skill_tip == ult)
 	ub.left44 = true
 	ub.size_pt = 14.0
+	var unw := UiKit.text_w(self, un, 14.0, true) / st.u
+	ub.label_box44 = Rect2(40, 0, unw + 8.0, 44)     # life pass: the ultimate's icon, its name, the charge dim beside it
+	ub.text = "%s   ~%d s charge" % [un, int(Rules.ult_charge_time(ult))]
+	var uic := Life44.skill_tex(ult)
+	if uic != null:
+		st.pic(uic, x0 + 18.0, 132, 24, 24)
+	else:
+		st.pic(ArmyPresets.icon(ult), x0 + 20.0, 134, 20, 20, false, Kit45.INK44)
+	_t44(st, x0 + maxf(160.0, 76.0 + unw), 144, 140, "~%d s charge" % int(Rules.ult_charge_time(ult)), 13.0, Kit45.MUTED44, false, 0, true)
 	rects[ult] = st.R(x0 + 8.0, 122, R - x0 - 16.0 - 104.0, 44)
 	st.key("KEY44", R - 8.0 - 96.0, 122, 96, 44, "RESET", func():
 		ArmyPresets.reset(_army)
@@ -2681,15 +2833,19 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 			kb.tooltip_text = nm
 			rects[sid] = st.R(kx, y + 14.0, w, 50)
 			var ink := Kit45.INK44 if open else Kit45.INK44_OFF
-			_ring44(st, kx + w / 2.0, y + 30.0, 9.0, ink)
-			st.pic(ArmyPresets.icon(sid), kx + w / 2.0 - 6.5, y + 23.5, 13, 13, false, Color(ink, 1.0)).texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-			_t44(st, kx + w / 2.0, y + 52.0, w - 4.0, str(SKILL_SHORT44.get(nm, nm.split(" ")[0])), 11.0, ink, true, 1, true)
+			var sic := Life44.skill_tex(sid)                # life pass Part 2: the armies43 skill art (26 pt), dimmed while locked
+			if sic != null:
+				st.pic(sic, kx + w / 2.0 - 13.0, y + 20.0, 26, 26, false, Color.WHITE if open else Color(0.45, 0.45, 0.45))
+			else:
+				_ring44(st, kx + w / 2.0, y + 30.0, 9.0, ink)
+				st.pic(ArmyPresets.icon(sid), kx + w / 2.0 - 6.5, y + 23.5, 13, 13, false, Color(ink, 1.0)).texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			_t44(st, kx + w / 2.0, y + 55.0, w - 4.0, str(SKILL_SHORT44.get(nm, nm.split(" ")[0])), 11.0, ink, true, 1, true)
 	if _skill_tip != "" and rects.has(_skill_tip):
 		_skill_popup(_skill_tip, rects[_skill_tip], _skills_slot)
 	shell_raise()
 
 
-const SKILL_SHORT44 := {"RELAY HACK": "HACK", "EMERGENCY EVAC": "EVAC"}   # menu44 03: the key's one word, else the first (the popup / tooltip keep the full name)
+const SKILL_SHORT44 := {"RELAY HACK": "RELAY", "EMERGENCY EVAC": "EVAC"}   # menu44 03: the key's one word, else the first (the popup / tooltip keep the full name)
 
 
 var _army_tab := "skills"                          # ARMIES: the open tab ("skills" | "customize")
@@ -5152,6 +5308,34 @@ func _profile_tabs(sel: String, crumb: String, back := Callable(), sub := "YOUR 
 	return st
 
 
+func _fav_army() -> String:
+	## The favourite army: the most played on this device (your current pick until one is played).
+	var fav := faction
+	var most := 0
+	for f in FACTIONS:
+		var n := int(Progression.faction_stats(f)["plays"])
+		if n > most:
+			most = n
+			fav = f
+	return fav
+
+
+func _tint44(st: Kit45.Stage, x: float, y: float, w: float, h: float, col: Color, fill := 0.18) -> void:
+	## A rounded tint box (the own leaderboard row, the WIN / LOSS chips): col at `fill`, its rim at 0.65.
+	var p := Panel.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(col, fill)
+	sb.border_color = Color(col, 0.65)
+	sb.set_border_width_all(maxi(1, int(round(st.u))))
+	sb.set_corner_radius_all(int(round(4.0 * st.u)))
+	p.add_theme_stylebox_override("panel", sb)
+	var r := st.R(x, y, w, h)
+	p.position = r.position
+	p.size = r.size
+	st.add_child(p)
+
+
 func _dot44(st: Kit45.Stage, cx: float, cy: float, r: float, col: Color) -> void:
 	## A faction / seat dot (r pt) at its centre.
 	var d := Control.new()
@@ -5170,7 +5354,7 @@ func _bar44(st: Kit45.Stage, x: float, y: float, w: float, frac: float, col: Col
 	b.tints = {"fill": col}
 
 
-func _table44(st: Kit45.Stage, cols: Array, rows: Array, page: String, redraw: Callable, empty: String, more := Callable()) -> void:
+func _table44(st: Kit45.Stage, cols: Array, rows: Array, page: String, redraw: Callable, empty: String, more := Callable(), deco := Callable(), cell_dx := {}) -> void:
 	## The records table (menu44 10 / 11): one panel, teal column heads, gold rules, four read-only rows of 28 pt a page, the
 	## pager centred in the bottom row. cols = [[head, x]] (x from the panel's text inset); a row = [cells] or [cells, colours].
 	var R := st.W - 22.0
@@ -5192,13 +5376,37 @@ func _table44(st: Kit45.Stage, cols: Array, rows: Array, page: String, redraw: C
 		var r: Array = rows[i]
 		var cells: Array = r[0]
 		var cc: Array = r[1] if r.size() > 1 else []
+		if deco.is_valid():                            # life pass Part 2: the row's pictures (medals, avatars, map shots, chips)
+			deco.call(st, i, 154.0 + 28.0 * k)
 		for j in range(mini(cells.size(), cols.size())):
 			var col: Color = cc[j] if j < cc.size() and cc[j] is Color else Kit45.INK44
-			_t44(st, 34.0 + float(cols[j][1]), 154.0 + 28.0 * k, _col_w(cols, j, R), str(cells[j]), 13.0, col, j <= 1, 0, true)
+			var dx := float(cell_dx.get(j, 0.0))
+			_t44(st, 34.0 + float(cols[j][1]) + dx, 154.0 + 28.0 * k, _col_w(cols, j, R) - dx, str(cells[j]), 13.0, col, j <= 1, 0, true)
 
 
 func _col_w(cols: Array, j: int, R: float) -> float:
 	return (float(cols[j + 1][1]) - float(cols[j][1]) - 8.0) if j + 1 < cols.size() else (R - 46.0 - float(cols[j][1]))
+
+
+func show_board_demo() -> void:
+	## SCREENSHOT HELPER only (--menu-page=board_demo): LEADERBOARD with made-up rows (three medals, YOU at 48), offline.
+	_board_rows = [{"rank": 1, "name": "GOOLORD", "wins": 142, "faction": "null"}, {"rank": 2, "name": "VATMAN", "wins": 131, "faction": "ember"},
+			{"rank": 3, "name": "SPLORP", "wins": 97, "faction": "bloom"}]
+	_board_me = {"rank": 48, "name": "GUEST-4821", "wins": 3}
+	_board_state = "done"
+	show_leaderboard()
+
+
+func show_history_demo() -> void:
+	## SCREENSHOT HELPER only (--menu-page=history_demo): MATCH HISTORY with four made-up rows on this device (not saved).
+	var now := int(Time.get_unix_time_from_system())
+	var rows := [[true, "Y-01", "null", 372, 0], [false, "Y-06", "ember", 520, 3600], [true, "Y-07", "bloom", 303, 90000], [true, "Y-03", "solar", 475, 180000]]
+	Progression.history = []
+	for r in rows:
+		Progression.history.push_front({"t": now - int(r[4]), "map": str(r[1]), "mode": "1v1", "online": false, "room_key": "",
+				"duration_s": float(r[3]), "draw": false, "won": bool(r[0]),
+				"players": [{"seat": "A", "faction": faction, "is_me": true, "won": bool(r[0])}, {"seat": "B", "faction": str(r[2]), "is_me": false, "won": not bool(r[0])}]})
+	show_history()
 
 
 func show_join_demo() -> void:
