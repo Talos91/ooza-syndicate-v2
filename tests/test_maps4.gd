@@ -54,6 +54,32 @@ func _z(g: Dictionary, s: float) -> float:
 	return h
 
 
+func _samples(g: Dictionary, A: Vector2, B: Vector2) -> Array:
+	## ROUTED BRIDGES (0.30.7): a deck's centre line as points (the baked route's path, else the straight A..B)
+	var out := []
+	if g.has("path"):
+		for q in g["path"]:
+			out.append(Vector2(float(q[0]), float(q[1])))
+	else:
+		var n := maxi(2, int(A.distance_to(B) / STEP))
+		for t in range(n + 1):
+			out.append(A.lerp(B, float(t) / n))
+	return out
+
+
+func _nearest(pts: Array, p: Vector2) -> Vector2:
+	var best: Vector2 = pts[0]
+	for k in range(1, pts.size()):
+		var a: Vector2 = pts[k - 1]
+		var b: Vector2 = pts[k]
+		var ab := b - a
+		var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-9), 0.0, 1.0)
+		var q := a + ab * t
+		if q.distance_to(p) < best.distance_to(p):
+			best = q
+	return best
+
+
 func _layout(m: Dictionary, path: String) -> void:
 	var code: String = m["code"]
 	var lay: Dictionary = m["layout"]
@@ -68,7 +94,7 @@ func _layout(m: Dictionary, path: String) -> void:
 		var g: Dictionary = geo[k]
 		var A := Vector2(g["A"][0], g["A"][1])
 		var B := Vector2(g["B"][0], g["B"][1])
-		decks.append({"A": A, "u": (B - A).normalized(), "L": float(g["L"]), "g": g, "e": m["edges"][k]})
+		decks.append({"A": A, "u": (B - A).normalized(), "L": float(g["L"]), "g": g, "e": m["edges"][k], "pts": _samples(g, A, B)})
 		if g.get("dock", false):                      # maps 4.0 pocket dock: no piers, straight at the node
 			var e: Dictionary = m["edges"][k]
 			var plaza_end: int = int(e["from"]) if bool(g["plaza0"]) else int(e["to"])
@@ -89,7 +115,9 @@ func _layout(m: Dictionary, path: String) -> void:
 				# DECK KNOB (map-shrink 2026-11-15): the builder's DECK_K (Tools/MapBuilder mb/kit.py; 1 = tiers 4 / 8 / 12 m, 0.5 = 2 / 4 / 6 m)
 				# reaches the game through the map: each deck's `modules` (written by mb/shrink.py) or the map's `deckK` x its tier
 				var honest: float = Rules.S * (float(ek["modules"]) if ek.get("modules") != null else float({"S": 1, "M": 2, "L": 3}[ek["tier"]]) * float(m.get("deckK", 1.0)))   # maps 4.0 ran 3.6x long); EXP: `modules`
-				var off := absf(float(g["L"]) - float(g["p0"]) - float(g["p1"]) - honest)
+				# ROUTED BRIDGES (0.30.7): the art may be longer; the link keeps its NOMINAL deck (nomDeck, timed by Sim.travel_len)
+				var drawn: float = float(g["nomDeck"]) if g.has("nomDeck") else float(g["L"]) - float(g["p0"]) - float(g["p1"])
+				var off := absf(drawn - honest)
 				check(debug or off <= 2.5, "%s: deck %d is its tier's honest %.1f m (off by %.1f m)" % [code, k, honest, off])
 				if off > 1.5:
 					print("WARN  %s: deck %d is %.1f m off its honest %.1f m (pack drawing)" % [code, k, off, honest])
@@ -121,12 +149,18 @@ func _layout(m: Dictionary, path: String) -> void:
 			var shared := ends_i.filter(func(x): return x in [int(dj["e"]["from"]), int(dj["e"]["to"])])
 			if shared.any(func(x): return junction.has(x)):
 				continue                              # JUNCTION: decks meeting at a piece's ports (the piece's own plate)
+			var routed_pair: bool = (di["g"] as Dictionary).has("path") or (dj["g"] as Dictionary).has("path")
 			var n := maxi(2, int(di["L"] / STEP))
 			for t in range(n + 1):
 				var s: float = di["L"] * t / n
 				var p: Vector2 = di["A"] + di["u"] * s
 				var sj := clampf((p - dj["A"]).dot(dj["u"]), 0.0, dj["L"])
 				var q: Vector2 = dj["A"] + dj["u"] * sj
+				if routed_pair:                       # ROUTED BRIDGES: the routes' own samples (both curved or one)
+					p = (di["pts"] as Array)[mini(t * ((di["pts"] as Array).size() - 1) / n, (di["pts"] as Array).size() - 1)]
+					q = _nearest(dj["pts"], p)
+					sj = 0.0
+					s = 0.0
 				if p.distance_to(q) < 2.0 * DECK_HW + GAP and absf(_z(di["g"], s) - _z(dj["g"], sj)) < CLEAR_H:
 					clashes += 1
 					break
@@ -149,6 +183,8 @@ func _layout(m: Dictionary, path: String) -> void:
 		for t in range(n + 1):
 			var s: float = d["L"] * t / n
 			var p: Vector2 = d["A"] + d["u"] * s
+			if (d["g"] as Dictionary).has("path"):    # ROUTED BRIDGES: along the route
+				p = (d["pts"] as Array)[mini(t * ((d["pts"] as Array).size() - 1) / n, (d["pts"] as Array).size() - 1)]
 			var z := _z(d["g"], s)
 			for nd in m["nodes"]:
 				if int(nd["id"]) in mine or nd.get("plaza") != null or junction.has(int(nd["id"])):   # JUNCTION: not a platform
@@ -225,7 +261,14 @@ func _ooze3(m: Dictionary, path: String) -> void:
 		if mg < worst:
 			worst = mg
 			worst_id = int(k)
-	check(worst >= -0.01, "%s: every rim inside Board3's box (worst node %d, margin %.2f m)" % [code, worst_id, worst])
+	# ROUTED BRIDGES (0.30.7): a spread map is fitted by its START VIEW, not by this ground box: the game lens-shifts Board3's
+	# camera so the view (rims, towers, count screens: Board3.view_rect) sits centred in the pit, which an un-shifted ground
+	# trapezoid does not model. The generator fits the view with the routed decks (route3.fits) and tests/box_probe.gd (CENTRE
+	# ... PASS on both phones) is the gate for those maps; this margin is reported only.
+	if (m["layout"]["edges"] as Array).any(func(g): return (g as Dictionary).has("route")):
+		print("INFO  %s: routed map, ground-box margin %.2f m (node %d); fitted by its view (box_probe)" % [code, worst, worst_id])
+	else:
+		check(worst >= -0.01, "%s: every rim inside Board3's box (worst node %d, margin %.2f m)" % [code, worst_id, worst])
 	for e in m["edges"]:
 		check(str(e.get("kind", "")) in EDGE_KINDS, "%s: edge %s-%s kind '%s' is known (%s)" % [code, str(e["from"]), str(e["to"]), str(e.get("kind")), str(EDGE_KINDS)])
 		check((str(e.get("kind")) == "joint") == bool(e.get("joint", false)), "%s: edge %s-%s kind matches its joint flag" % [code, str(e["from"]), str(e["to"])])

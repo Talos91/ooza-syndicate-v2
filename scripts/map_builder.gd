@@ -676,6 +676,34 @@ static func _mirror_mesh(src: Mesh) -> ArrayMesh:
 	return out
 
 
+static func _build_routed(parent: Node3D, sim: Sim, vis: Dictionary, rv, i: int, ctrl: int, kind: String, g_end: int,
+		state_key: String) -> void:
+	## ROUTED BRIDGES (0.30.7): the bridge kit swept along the baked route, rim cut to rim cut (BridgeRoute.pieces): one piece on a
+	## plain bridge, ~4 m pieces on a relay's bridge (the retract slides them along the path, the switch lifts them on the hinge,
+	## RelayView's ghosts sit on them), plus the r1 mechanism bent along the path (Kit3Relay.bridge_on_path). No piers: the
+	## route plugs radially into both rims.
+	var g: Dictionary = sim.edges[i]["geo"]
+	var decks: Array = BridgeRoute.pieces(sim, i, BridgeRoute.RELAY_PIECE if kind != "" else 0.0)
+	for dk in decks:
+		parent.add_child(dk)
+		set_lights(dk, Mats.light_color(Rules.state_color(state_key)) if state_key != "" else Mats.light(""))
+	vis["edge_piers"][i] = []
+	vis["edge_conn"][i] = []
+	var mech: Node3D = null
+	if kind != "":
+		rv.add_ghosts(ctrl, i, decks, null)
+		(vis[ctrl]["state_hosts"] as Array).append_array(decks)
+		if kind in KIT3_MECH:
+			mech = Kit3Relay.bridge_on_path(kind, g, g_end == 1, decks.duplicate(), decks.map(func(x): return (x as Node3D).transform))
+			parent.add_child(mech)
+			(vis[ctrl]["state_hosts"] as Array).append(mech)
+			(vis[ctrl]["parts"] as Array).append(mech)
+	vis["edge_decks"][i] = decks
+	vis["edge_base"][i] = decks.map(func(x): return (x as Node3D).transform)
+	if mech != null:
+		(mech as Kit3Relay).bases = (vis["edge_base"][i] as Array).duplicate()
+
+
 static func build3(parent: Node3D, sim: Sim, map: Dictionary) -> Dictionary:
 	## In one block. (build3_paced is a coroutine; through a Callable it returns the Dictionary at once when it never suspends,
 	## and the parser does not demand an await here.)
@@ -788,6 +816,9 @@ static func build3_paced(parent: Node3D, sim: Sim, map: Dictionary, pace: Callab
 		var piers := []
 		var kind := RelayView.edge_kind(e) if ctrl >= 0 else ""   # RELAY V2: this bridge's relay kind
 		var g_end := RelayView.gate_end(sim, i) if kind != "" else -1
+		if Slots3.kit3_on and BridgeRoute.routed(g) and float(g["h"]) == 0.0 and kind != "rotation":
+			_build_routed(parent, sim, vis, rv, i, ctrl, kind, g_end, "retract" if e["retracts"] else st)
+			continue
 		var swing := []                                # RELAY V2: a rotation's own pier + gate turn with its decks
 		var conn := []                                 # DEMOLISH-TAP (Daniele 2026-11-15): the bridge's plain connectors A, B
 		var gate_xf = null

@@ -485,6 +485,20 @@ func _relay_motion(n: Dictionary, entry: Dictionary) -> void:
 		"retract":
 			for i in anim["closing"] + anim["opening"]:
 				var closing: bool = i in anim["closing"]
+				var rg: Dictionary = sim.edges[i]["geo"]
+				if BridgeRoute.routed(rg):                # ROUTED BRIDGES: the pieces slide along the route into the relay
+					var Lr := BridgeRoute.length(rg)
+					var to_a: bool = sim.edges[i]["a"] == n["id"]
+					var rdecks: Array = vis["edge_decks"][i]
+					for k in range(rdecks.size()):
+						var rd: Node3D = rdecks[k]
+						var sl := eased if closing else 1.0 - eased
+						rd.visible = true
+						rd.transform = BridgeRoute.slide_xf(rg, vis["edge_base"][i][k], float(rd.get_meta("route_s0", 0.0)),
+								(-Lr if to_a else Lr) * sl)
+						rd.position.y -= 0.9 * sl
+						rd.set_meta("slide", sl)
+					continue
 				var far: int = sim._other_end(i, n["id"])
 				var dir: Vector3 = (c - sim.nodes[far]["pos"]).normalized()
 				var len: float = sim.edges[i]["modules"] * Rules.S
@@ -502,6 +516,10 @@ func _relay_motion(n: Dictionary, entry: Dictionary) -> void:
 				var hinge := sim.exit_of(i, n["id"]) if sim.v3 else (c + ((sim.nodes[sim._other_end(i, n["id"])]["pos"] as Vector3) - c).normalized() * Rules.R)
 				var out := ((sim.nodes[sim._other_end(i, n["id"])]["pos"] as Vector3) - c)
 				out = Vector3(out.x, 0.0, out.z).normalized()
+				var sg: Dictionary = sim.edges[i]["geo"]
+				if BridgeRoute.routed(sg):                # ROUTED BRIDGES: the hinge axis square to the route at the relay's port
+					var at_b: bool = sim.edges[i]["b"] == n["id"]
+					out = BridgeRoute.xf(sg, BridgeRoute.length(sg) if at_b else 0.0, at_b).basis.x.normalized()
 				var axis := out.cross(Vector3.UP).normalized()   # the far end rises
 				var rot := Basis(axis, DRAWBRIDGE_UP * lift)
 				var decks: Array = vis["edge_decks"][i]
@@ -1203,6 +1221,7 @@ func _build_neon() -> void:
 			total += (deck[k] as Vector3).distance_to(deck[k - 1])
 		var plan: Vector3 = ((line[-1] as Vector3) - (line[0] as Vector3)) * Vector3(1, 0, 1)
 		var side := plan.normalized().cross(Vector3.UP).normalized()
+		var routed := BridgeRoute.routed(e["geo"])
 		var halves := [null, null]
 		if total > 2.0 * TRIM_MID_GAP + 0.1:
 			for h in range(2):
@@ -1220,15 +1239,18 @@ func _build_neon() -> void:
 					if hi - lo > 0.01:
 						var u0 := p.lerp(q, (lo - run) / seg)
 						var u1 := p.lerp(q, (hi - run) / seg)
+						var sd0 := side                   # ROUTED BRIDGES: square to this segment (a curved deck)
+						if routed:
+							sd0 = ((q - p) * Vector3(1, 0, 1)).normalized().cross(Vector3.UP).normalized()
 						for sgn in [1.0, -1.0]:
-							var o: Vector3 = side * off * sgn + Vector3(0, TRIM_Y, 0)
-							_bar(st, u0 + o, u1 + o, side)
+							var o: Vector3 = sd0 * off * sgn + Vector3(0, TRIM_Y, 0)
+							_bar(st, u0 + o, u1 + o, sd0)
 					run += seg
 				halves[h] = _neon_mesh(st, Vector3.ZERO)
 		_trims[i] = halves
 		# pier stripes: from the platform edge (RIM_R) along the pier to the deck, at the same offsets
 		var piers := [null, null]
-		for end in range(2):
+		for end in range(0 if routed else 2):        # (ROUTED BRIDGES: no piers, the trims run rim to rim)
 			var nid: int = e["a"] if end == 0 else e["b"]
 			var n: Dictionary = sim.nodes[nid]
 			if n["plaza"] >= 0 or vis[nid]["platform"] == null or n.get("node_kind", "") == "junction":   # JUNCTION: no rim
