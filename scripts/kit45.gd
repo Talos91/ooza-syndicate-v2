@@ -163,7 +163,7 @@ static func map_x(v: Dictionary, x: float, art_w: float, k: float) -> float:
 	return cl * k + (x - cl) / maxf(w - cl - cr, 0.01) * (art_w - (cl + cr) * k)
 
 
-static func draw_part(ci: CanvasItem, fam: String, key: String, st: String, r: Rect2, u: float, tints := {}, fill := -1.0, a6 := false) -> void:
+static func draw_part(ci: CanvasItem, fam: String, key: String, st: String, r: Rect2, u: float, tints := {}, fill := -1.0, a6 := false, masks_only := false) -> void:
 	## One part into r (canvas units; u = canvas units per pt). tints: mask channel -> colour (seat defaults to the
 	## viewer's seat colour, edge / letter to the seat too); fill: 0..1 of the "fill" mask shown (left to right in its slot).
 	## a6: the A6 HOME master for its nine families. A key bigger than its native size: caps3.
@@ -176,10 +176,12 @@ static func draw_part(ci: CanvasItem, fam: String, key: String, st: String, r: R
 	if t == null:
 		return
 	var big := grown(v, r, u)
-	if fam == "CONSOLE44":
+	if fam == "CONSOLE44" and not masks_only:
 		console(ci, t, r, v)
 		return
-	if v.has("slice"):
+	if masks_only:                                     # life pass: the SELECTED lamp + glow again over a picture card
+		pass
+	elif v.has("slice"):
 		nine(ci, t, r, v["slice"], u)
 	elif big:
 		caps3(ci, t, r, v)

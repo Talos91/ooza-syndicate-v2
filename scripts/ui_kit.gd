@@ -861,6 +861,9 @@ static func map_thumb(path: String) -> Texture2D:
 	var t := tex(path)
 	if t == null:
 		return null
+	if path.ends_with("-shot.webp"):                   # life pass shots have no caption strip: the whole picture
+		_thumbs[path] = t
+		return t
 	var a := AtlasTexture.new()
 	a.atlas = t
 	a.region = Rect2(Vector2.ZERO, Vector2(t.get_width(), roundf(t.get_height() * 0.885)))

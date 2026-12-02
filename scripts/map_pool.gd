@@ -188,5 +188,13 @@ static func phone_screen(mobile: bool) -> bool:
 	return true
 
 
+static var _shot := {}                              # code -> the life pass shot's path, or "" (none)
+
+
 static func thumb(code: String) -> String:
-	return "res://assets/maps4/thumbs/%s.png" % code
+	## A map's menu picture, by map id: the life pass shot (round 03, Daniele 2026-12-03; tools/prep_life44.py: the real
+	## game framing, 812 x 375, no caption) when the map has one, else the old 960x540 thumbnail.
+	if not _shot.has(code):
+		var p := "res://assets/maps4/thumbs/%s-shot.webp" % code
+		_shot[code] = p if ResourceLoader.exists(p) else ""
+	return _shot[code] if _shot[code] != "" else "res://assets/maps4/thumbs/%s.png" % code
