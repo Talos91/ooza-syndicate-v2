@@ -919,11 +919,22 @@ static func save_last_faction(f: String) -> bool:
 
 
 # ------------------------------------------------------------------ the last setup (Alpha 24 step 3, UX): HOME's PLAY replays it
+const COLOUR_DEFAULT_V := 2                         # setups saved since 0.30.6 carry it: their colour was the player's own
+
+
 static func last_setup() -> Dictionary:
 	## The setup DEPLOY used last: map, mode, ai, colour, rivals (seat -> pick). Empty until a first DEPLOY (or no storage).
+	## 0.30.6 COLOUR DEFAULT (Daniele 2026-12-02): the default colour became "faction" (palette "A", cyan, until 0.30.5). Saves
+	## from before cannot tell a picked "A" from the old default (every DEPLOY saved the colour), so a pre-0.30.6 "A" moves to
+	## "faction" once and the file is stamped colour_v; an "A" picked after that is kept.
 	var c := ConfigFile.new()
 	if c.load(path) != OK or not c.has_section("setup"):
 		return {}
+	if int(c.get_value("setup", "colour_v", 0)) < COLOUR_DEFAULT_V:
+		if str(c.get_value("setup", "colour", "")) == "A":
+			c.set_value("setup", "colour", "faction")
+		c.set_value("setup", "colour_v", COLOUR_DEFAULT_V)
+		c.save(path)
 	var d := {}
 	for k in c.get_section_keys("setup"):
 		d[k] = c.get_value("setup", k)

@@ -93,6 +93,27 @@ func _init() -> void:
 	Rules.set_colour_blind(false)
 	Rules.settings_path = "user://settings.cfg"
 	Rules._colour_blind = -1
+	# 0.30.6 COLOUR DEFAULT (Daniele 2026-12-02: units default to their faction colour): a fresh profile starts on "faction";
+	# a pre-0.30.6 saved "A" (the old default) migrates once; an "A" saved since is the player's own and stays
+	# (read from the source: main.gd / menu.gd need the Net autoload, which a -s run does not have)
+	check(FileAccess.get_file_as_string("res://scripts/main.gd").contains('var color_choice := "faction"')
+			and FileAccess.get_file_as_string("res://scripts/menu.gd").contains('var colour := "faction"'),
+			"a fresh profile's colour is FACTION")
+	UiKit.path = CFG
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(CFG))
+	check(UiKit.last_setup().is_empty(), "no saved setup: nothing overrides the FACTION default")
+	var old := ConfigFile.new()
+	old.set_value("setup", "colour", "A")
+	old.set_value("setup", "mode", "1v1")
+	old.save(CFG)
+	check(str(UiKit.last_setup().get("colour")) == "faction", "an old save's 'A' (the old default) migrates to FACTION")
+	check(UiKit.save_last_setup({"colour": "A", "colour_v": UiKit.COLOUR_DEFAULT_V}) and str(UiKit.last_setup().get("colour")) == "A",
+			"an 'A' picked since 0.30.6 is kept")
+	old = ConfigFile.new()
+	old.set_value("setup", "colour", "D")
+	old.save(CFG)
+	check(str(UiKit.last_setup().get("colour")) == "D", "an old save's other pick (RED) is kept")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(CFG))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(CFG))
 	print("test_ui_kit: ", "PASS" if failures == 0 else "%d FAILED" % failures)
 	quit(1 if failures > 0 else 0)

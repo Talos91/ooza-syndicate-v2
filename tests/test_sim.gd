@@ -738,6 +738,14 @@ func _init() -> void:
 		for j in range(i + 1, cols.size()):
 			min_gap = minf(min_gap, Rules._hue_gap(cols[i], cols[j]))
 	check(min_gap > 0.12, "1v1: the rival a clearly different hue (%.2f)" % min_gap)
+	# 0.30.6: FACTION is the default colour; a mirror match (both seats one faction) still shows two clearly different colours
+	for f in Rules.FACTIONS:
+		Rules.assign_colors(["A", "B"], {"A": f, "B": f}, "A", "faction")
+		check(Rules.seat_color("A") == Rules.FACTIONS[f][1] and Rules._hue_gap(Rules.seat_color("A"), Rules.seat_color("B")) > 0.12,
+				"FACTION mirror %s: you in the faction colour, the rival a clearly different hue" % f)
+	Rules.assign_colors(["A", "B"], {"A": "vex", "B": "ember"}, "A", "faction")
+	check(Rules.seat_color("A") == Rules.FACTIONS["vex"][1] and Rules.seat_color("B") == Rules.FACTIONS["ember"][1],
+			"FACTION: two factions each in their own colour")
 
 	# ---------------------------------------------------------------- 0.18.6: a one-deck remote toggles
 	var mr := MapBuilder.load_map("res://maps4/M-08-neon-delta.json")

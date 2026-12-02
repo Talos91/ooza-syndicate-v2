@@ -162,7 +162,8 @@ var _pending_inspect := -1                    # single tap: inspector opens afte
 var _pending_at := 0.0
 var _swallow_release := false
 var mode := "1v1"                             # 1v1 only (the map's seats key; 2v2 / FFA deleted 2026-11-27)
-var color_choice := "A"                       # your ownership colour: palette key or "faction"
+var color_choice := "faction"                 # your ownership colour: palette key or "faction" (the default since 0.30.6,
+                                              # Daniele 2026-12-02: "units should default to their faction colour")
 var menu_layer: CanvasLayer
 const VatCountScript := preload("res://scripts/vat_count.gd")   # OOZE 3.0: the counts on each node's count screen
 static var relaunch := {}                     # survives a scene reload: Play again / Main menu
@@ -656,7 +657,7 @@ func _start_map(path: String) -> void:
 		_end_shot(end_shot)
 
 
-func start_match(path: String, faction: String, seat_factions: Dictionary, level: String, match_mode := "1v1", colour := "A", loadout := {}) -> void:
+func start_match(path: String, faction: String, seat_factions: Dictionary, level: String, match_mode := "1v1", colour := "faction", loadout := {}) -> void:
 	## Entry from the front menu (Menu.deploy): your faction (seat A), every enemy seat's pick (0.19.2
 	## spec H3: Menu._seat_faction_picks - one rival-faction picker per seat, a faction id or "random";
 	## _start_map() resolves "random" through Sim.resolve_factions, the same way Sim.setup() would), the

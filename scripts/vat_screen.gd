@@ -19,10 +19,18 @@ const W := 154                     # px: the glass (616 x 400 delivery) at 1/4 -
 const H := 100
 const ART := "res://assets/art/vat_screen/"
 const S := float(W) / 308.0        # art px (half-size layers, layers.json) -> viewport px
-const DIGIT_FRAC := 0.95           # digit ink / glass height at count size x1.0: the model's glass (2.29 m) is smaller than the old
-                                   # panel, so the digits fill it (round 8 drew 312 px of 400 = 0.78; that gave 10.4 pt on the far
-                                   # Y-06 / Z-01 node at 844 x 390, under the 12.5 pt floor; 0.95 gives 12.7 pt)
-const DIGIT_MAX := 0.97            # the larger OPTIONS count sizes (x1.15, x1.3) stop at the glass
+# SAFE AREA (0.30.6, Daniele 2026-12-02 after his phone check of 0.30.5: the faces and counts sat on the glass border, "too
+# big"). Everything drawn on the screen - count, face, banner, words, symbol - stays inside one centred rectangle of SAFE x the
+# glass (a SAFE_MARGIN band on every side); only the seat-colour frame and the glitch tears use the border.
+const SAFE := 0.80                 # fraction of the glass width / height kept for the picture
+const SAFE_MARGIN := (1.0 - SAFE) * 0.5
+const SAFE_RECT := Rect2(W * SAFE_MARGIN, H * SAFE_MARGIN, W * SAFE, H * SAFE)
+const DIGIT_FRAC := 0.72           # digit ink / glass height at count size x1.0 (0.95 until 0.30.5); the arrival pulse (+12 %)
+                                   # peaks at the safe area
+const DIGIT_MAX := SAFE * 0.95     # the larger OPTIONS count sizes (x1.15, x1.3) and the pulse stop at the safe area (the
+                                   # digit glow reaches ~5 % past the ink: measured by tests/vat_screen_margin.gd)
+const FACE_FIT := 0.74             # the face canvas (308 x 200 art px, the tubes span ~97 % of its height) at this share of the
+                                   # glass, so the hop / bob motion has room inside the safe area
 const DIGIT_INK := 145.0 / 151.0   # ink / cell height of a half-size digit cell (84 x 151)
 const DIGIT_PITCH := 174.0 / 325.0 # cell pitch / cell height (round 8 review screens)
 const FONT := preload("res://assets/fonts/Rajdhani-SemiBold.ttf")
@@ -161,13 +169,13 @@ func _draw_count(c: Control, text: String, ink: Color, pulse: float) -> void:
 	if cells.is_empty():
 		_draw_word(c, text, ink)
 		return
-	var frac: float = minf(DIGIT_FRAC * float(look.get("scale", 1.0)), DIGIT_MAX)
-	var cell_h := frac * H / DIGIT_INK * (1.0 + 0.12 * pulse)
+	var frac: float = minf(DIGIT_FRAC * float(look.get("scale", 1.0)) * (1.0 + 0.12 * pulse), DIGIT_MAX)
+	var cell_h := frac * H / DIGIT_INK
 	var cell_w := cell_h * 84.0 / 151.0
 	var pitch := cell_h * DIGIT_PITCH
 	var total := pitch * (cells.size() - 1) + cell_w
-	if total > W * 0.96:                                 # 4+ glyphs: narrower, never off the glass
-		var k := W * 0.96 / total
+	if total > SAFE_RECT.size.x:                         # 4+ glyphs: narrower, never out of the safe area
+		var k := SAFE_RECT.size.x / total
 		cell_h *= k
 		cell_w *= k
 		pitch *= k
@@ -210,6 +218,18 @@ func _draw_face(c: Control, shake: Vector2) -> void:
 		"boot":                                          # CRT boot: a line that opens to the face
 			sc = Vector2(minf(1.0, t / 0.18), clampf((t - 0.12) / 0.2, 0.04, 1.0))
 	var mid := Vector2(W, H) * 0.5
+	sc *= FACE_FIT
+	var ext := Rect2()                                   # the drawn parts around the centre (art px -> viewport px, scaled)
+	for part in st:
+		var bx := box(ai + "/" + part)
+		if bx.size != Vector2.ZERO:
+			var r := Rect2(bx.position * S - mid, bx.size * S)
+			ext = r if ext.size == Vector2.ZERO else ext.merge(r)
+	if ext.size != Vector2.ZERO:                         # the motion never carries the face out of the safe area
+		var lo := SAFE_RECT.position - mid - ext.position * sc
+		var hi := SAFE_RECT.end - mid - ext.end * sc
+		off.x = clampf(off.x, lo.x, hi.x) if lo.x <= hi.x else (lo.x + hi.x) * 0.5
+		off.y = clampf(off.y, lo.y, hi.y) if lo.y <= hi.y else (lo.y + hi.y) * 0.5
 	c.draw_set_transform(mid + off, rot, sc)
 	for part in st:
 		var name: String = ai + "/" + part
@@ -229,9 +249,11 @@ func _draw_banner(c: Control, shake: Vector2) -> void:
 	var col: Color = look.get("banner_col", Color.WHITE)
 	var flash := 0.5 + 0.5 * cos(t * 14.0) if t < 0.4 else 1.0
 	var mid := Vector2(W, H) * 0.5
-	var k := 1.0 + maxf(0.0, 0.18 - t) * 1.2         # lands from a little bigger
-	c.draw_set_transform(mid + shake, 0.0, Vector2(k, k))
 	var b := box(name)
+	var fit := minf(SAFE_RECT.size.x / maxf(b.size.x * S, 1.0), SAFE_RECT.size.y / maxf(b.size.y * S, 1.0))
+	var k := fit * (1.0 - maxf(0.0, 0.18 - t) * 1.0)   # pops in from a little smaller (it landed from bigger until 0.30.5)
+	var bmid := (b.position + b.size * 0.5) * S        # the banner's own centre on the glass centre
+	c.draw_set_transform(mid + shake - (bmid - mid) * k, 0.0, Vector2(k, k))
 	# the white master multiplied by the colour comes out darker than the tube faces (the r9 check): draw it twice, the second
 	# pass additive-ish (brighter colour), so it glows like the faces.
 	var bright := col.lerp(Color.WHITE, 0.25)
@@ -245,8 +267,8 @@ func _draw_word(c: Control, text: String, ink: Color) -> void:
 	var fs := int(H * (0.4 if lines.size() == 1 else 0.33))
 	for l in lines:                                      # the widest line fits the glass
 		var w := FONT.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		if w > W * 0.92:
-			fs = int(fs * W * 0.92 / w)
+		if w + 8.0 > SAFE_RECT.size.x:                   # + the 4 px outline on each side
+			fs = int(fs * (SAFE_RECT.size.x - 8.0) / w)
 	var lh := fs * 1.0
 	var y0 := (H - lh * lines.size()) * 0.5 + fs * 0.78
 	for i in range(lines.size()):
@@ -262,7 +284,8 @@ func _draw_symbol(c: Control, sym: String, col: Color, lift: float) -> void:
 	if tx == null:
 		return
 	var b := box(name)
-	var side := H * 0.34
+	var side := H * 0.30
 	var k := side / maxf(b.size.x, b.size.y)
 	var sz := b.size * k
-	c.draw_texture_rect(tx, Rect2(Vector2(W - sz.x - 4.0, 4.0 - lift), sz), false, col)
+	var y := SAFE_RECT.position.y + maxf(0.0, 3.0 - lift)  # the bob moves it inside the safe area (up from 3 px down)
+	c.draw_texture_rect(tx, Rect2(Vector2(SAFE_RECT.end.x - sz.x, y), sz), false, col)

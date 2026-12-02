@@ -31,7 +31,7 @@ var rival: String:                                # kept for the RIVAL summary c
 var map_path := ""                                # setup() takes main's, or the pool's first map
 var ai_level := "Standard"
 var mode := "1v1"
-var colour := "A"
+var colour := "faction"                           # 0.30.6: the faction colour is the default (main.color_choice)
 const MODES_OFFERED := ["1v1"]   # OOZE 3.0 (Daniele 2026-11-27): BRAWL 1v1 only; 2v2 / FFA deleted in WP6
 const MODE_NAMES := {"1v1": "1 V 1"}   # max 4 seats: FFA5 / 3v3 / 2v2v2 deleted 2026-11-23 (Daniele 2026-11-18)
 const COLOUR_NAMES := {"A": "CYAN", "B": "GREEN", "C": "PURPLE", "D": "RED", "E": "GOLD", "F": "ROSE", "faction": "FACTION"}
@@ -669,7 +669,8 @@ func _load_last_setup() -> void:
 
 
 func _save_last_setup() -> void:
-	UiKit.save_last_setup({"map": map_path, "mode": mode, "ai": ai_level, "colour": colour, "rivals": rival_picks.duplicate()})
+	UiKit.save_last_setup({"map": map_path, "mode": mode, "ai": ai_level, "colour": colour, "colour_v": UiKit.COLOUR_DEFAULT_V,
+			"rivals": rival_picks.duplicate()})
 	var recent := UiKit.map_list("recent")
 	recent.erase(map_path)
 	recent.push_front(map_path)
