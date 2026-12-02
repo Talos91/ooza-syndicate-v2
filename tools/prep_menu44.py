@@ -1,4 +1,4 @@
-"""The 3.0 menu at 44 pt (LOCKED: HOME S2 "Yes, lock S2" 2026-12-02, SCREENS S1 "Yes, lock and build" 2026-12-03) -> assets/ui/menu44.
+"""The 3.0 menu at 44 pt (LOCKED: HOME S2 "Yes, lock S2" 2026-12-02, its keys S3 bronze ring 2026-12-03, SCREENS S1 "Yes, lock and build" 2026-12-03) -> assets/ui/menu44.
 
     python tools/prep_menu44.py "<UI direction 2026-12 - 3.0 remake>/round-02-layout44" assets/ui/menu44
     python tools/prep_menu44.py --check "<...>/round-02-layout44" assets/ui/menu44 <scratch dir>
@@ -30,8 +30,8 @@ GAME_PX = 2                                          # game px per pt (Kit45.nin
 KEY_ST = ["NORMAL", "PRESSED", "SELECTED", "DISABLED"]
 KEY_MASKS = {"SELECTED": {"glow": "SELECTED-GLOW-WHITE", "seat": "SELECTED-WHITE"}}
 FAMS = {
-    "KEY44": ("S2", "KEY-HOST-102x44pt", [102, 44], [9, 9, 18, 9], KEY_ST, KEY_MASKS),
-    "GOLD44": ("S2", "KEY-PLAY-148x44pt", [148, 44], [9, 9, 18, 9], KEY_ST, KEY_MASKS),
+    "KEY44": ("S3", "KEY-HOST-102x44pt", [102, 44], [9, 9, 18, 9], KEY_ST, KEY_MASKS),
+    "GOLD44": ("S3", "KEY-PLAY-148x44pt", [148, 44], [9, 9, 18, 9], KEY_ST, KEY_MASKS),
     "HEADER44": ("S2", "HEADER-BAR-852x54pt", [852, 54], [12, 12, 12, 12], ["STATIC"], {}),
     "NAV44": ("S2", "NAV-BAR-852x58pt", [852, 58], [12, 12, 12, 12], ["STATIC"], {}),
     "WELL44": ("S2", "CURRENCY-1-WELL-92x36pt", [92, 36], [8, 8, 8, 8], ["STATIC"], {}),
@@ -48,7 +48,7 @@ CONSOLES = {"768x118pt": "CONSOLE-768x118pt", "808x118pt": "CONSOLE-808x118pt"} 
 
 
 def src_dir(root: Path, which: str) -> Path:
-    return root / ("HOME/delivery/S2/parts" if which == "S2" else "SCREENS/delivery/S1/parts")
+    return root / {"S2": "HOME/delivery/S2/parts", "S3": "HOME/delivery/S3/parts"}.get(which, "SCREENS/delivery/S1/parts")
 
 
 def fname(base: str, st: str) -> str:
@@ -100,7 +100,7 @@ def build(root: Path, out: Path) -> None:
         w = float(k.split("x")[0])
         vs[k] = {"size": [w, 118.0], "slots": {}, "states": {"STATIC": {"file": f"{base}.png", "masks": {}}}, "fixed_x": 640.0}
     parts["CONSOLE44"] = {"mode": "console", "variants": vs}
-    (out / "parts.json").write_text(json.dumps({"revision": "menu44: HOME S2 (LOCKED 2026-12-02) + SCREENS S1 (LOCKED 2026-12-03)",
+    (out / "parts.json").write_text(json.dumps({"revision": "menu44: HOME S2 (LOCKED 2026-12-02), keys S3 bronze (LOCKED 2026-12-03) + SCREENS S1 (LOCKED 2026-12-03)",
                                                 "parts": parts}, indent=1), encoding="utf-8", newline=chr(10))
     print(f"{n} files, {len(parts)} families -> {out} ({tot / 1e6:.2f} MB)")
 
@@ -131,7 +131,7 @@ def check(root: Path, game: Path, scratch: Path) -> int:
     key_src = {"KEY44": "KEY-HOST-102x44pt", "GOLD44": "KEY-PLAY-148x44pt"}
     jobs = []                                        # (original path, game file, slice pt)
     s2 = src_dir(root, "S2")
-    for f in sorted(s2.glob("KEY-*.png")):
+    for f in sorted(src_dir(root, "S3").glob("KEY-*.png")):   # the keys: S3 bronze ring (LOCKED 2026-12-03)
         fam = "GOLD44" if f.name.startswith("KEY-PLAY") else "KEY44"
         tail = f.name.split("pt-", 1)[1]             # NORMAL.png, SELECTED-GLOW-WHITE.png ...
         w = int(f.name.split("x44pt")[0].rsplit("-", 1)[1])
