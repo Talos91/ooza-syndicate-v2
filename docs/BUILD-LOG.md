@@ -441,12 +441,11 @@ Godot_v4.6.1-stable_win64_console.exe --headless --path "Game/2.0" --script res:
 Godot_v4.6.1-stable_win64_console.exe --headless --path "Game/2.0" --script res://tests/test_ai_curve.gd   # the five levels vs Standard (~2-4 min)
 Godot_v4.6.1-stable_win64_console.exe --headless --path "Game/2.0" --script res://tests/test_relay.gd   # room relay server path (0.19.0); exit code 2 = SKIP when the relay is unreachable
 # frame cost: add --perf to any windowed run (a PERF line every 3 s: fps, draw calls, primitives, objects)
-# skins.pck (0.19.0): skins live outside index.pck ("Web" excludes assets/kit/skins/*); the "Web Skins" preset packs them.
-# A new skin must be added to that preset's file list too. Export it beside index.pck, and publish it with the build:
-#   Godot_v4.6.1-stable_win64_console.exe --headless --path "Game/2.0" --export-pack "Web Skins" build/web/skins.pck
-# The game fetches skins.pck?v=<VERSION> from the page's folder the first time a skin is needed (Cosmetics).
-# hd.pck / skins_hd.pck (0.21.1, opt-mesh): the full-detail kit_hd/ for desktops, fetched on demand (Cosmetics.kit_path):
-#   ... --export-pack "Web HD" build/web/hd.pck ; ... --export-pack "Web Skins HD" build/web/skins_hd.pck
+# SKINS OUT (Daniele 2026-12-03, skins-out): the old skins are removed from the game (Cosmetics.SKINS = false, CUSTOMIZE =
+# COMING SOON). The "Web Skins" and "Web Skins HD" presets are gone: NO skins.pck / skins_hd.pck any more. The GLBs stay in
+# assets/kit/skins + kit_hd/skins (excluded from "Web") for a future 3.0 skin line. History: skins.pck 0.19.0..0.30.x.
+# hd.pck (0.21.1, opt-mesh): the full-detail kit_hd/ for desktops, fetched on demand (Cosmetics.kit_path):
+#   ... --export-pack "Web HD" build/web/hd.pck
 # THE SOUNDTRACK (0.22.4, branch music-v2; was music.pck 0.22.1-0.22.3): the Cyberpunk Music Pack by SmellyCatCafe - BOUGHT,
 # so never in git (.gitignore: assets/audio/music/; build/ is ignored too). NO .pck: on the web the browser streams the tracks
 # (web/music.js, loaded in the page head; Music drives it) from two loose folders beside index.html, fetched per track:

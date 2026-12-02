@@ -28,7 +28,7 @@ static func load_all() -> void:
 		Rules.goo_territory = core_territory == "goo"
 		return
 	var t := str(cf.get_value("_core", "territory", core_territory))
-	core_territory = t if t in ["neon", "goo"] else "neon"
+	core_territory = t if t in ["neon", "goo"] and Cosmetics.SKINS else "neon"   # SKINS OUT: the 3.0 look = NEON
 	Rules.goo_territory = core_territory == "goo"    # 0.19.2: was a session-only Rules toggle in OPTIONS -
 	                                                  # nothing to migrate from (never persisted before)
 	for f in Rules.FACTION_LOADOUT:
@@ -125,7 +125,7 @@ static func cosmetic_loadout_for(faction: String, raw := false) -> Dictionary:
 	## Every family's pick for this faction, always all present, "default" filling in the rest. `raw`: the picks
 	## as saved, locked ones included (the ARMIES page shows them as locked); otherwise what plays.
 	_ensure()
-	var p: Dictionary = cosmetic_picks.get(faction, {})
+	var p: Dictionary = cosmetic_picks.get(faction, {}) if Cosmetics.SKINS else {}   # SKINS OUT: saved picks are ignored
 	var out := {}
 	for family in Cosmetics.OPTIONS:
 		var id := str(p.get(family, "default"))

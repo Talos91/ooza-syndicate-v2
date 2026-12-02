@@ -2589,7 +2589,7 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 	## menu44 03 / 04 (Daniele "Yes, lock and build" 2026-12-03): ARMIES + its sub-line; the faction row (five 104 pt keys,
 	## their dots) with SKILLS / CUSTOM at the right; SKILLS = the faction panel (name, picture, trait, stats) and the skills
 	## panel (the ultimate + RESET, the ACTIVE and MAP rows of 50 pt keys); CUSTOM = the wardrobe (_customize_body).
-	var st := _page44("OOZE / ARMIES", "armies", "ARMIES", "SKILLS · PICK ONE OF EACH" if _army_tab != "customize" else "CUSTOMIZE · A LOOK ONLY",
+	var st := _page44("OOZE / ARMIES", "armies", "ARMIES", "SKILLS · PICK ONE OF EACH" if _army_tab != "customize" else "CUSTOMIZE · COMING SOON",
 			(func(): _leave_armies()) if sub else Callable(), _army)
 	var R := st.W - 22.0
 	if sub:                                            # ROUND 4 (Daniele: "no way to go back to the room lobby"): one big way back, in the header
@@ -2612,7 +2612,10 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 		_army_tab = "customize"
 		show_armies(), _army_tab == "customize").size_pt = 13.0
 	if _army_tab == "customize":
-		_customize_body(st)
+		if Cosmetics.SKINS:
+			_customize_body(st)
+		else:
+			_custom_soon44(st)
 		shell_raise()
 		return
 	_panel44(st, 22, 114, 170, 195)
@@ -2937,6 +2940,23 @@ func show_cosmetics(f: String = "") -> void:
 
 const WARD_TILE := {"territory": "NEON", "vat": "VAT", "forge": "FORGE", "laser": "LASER", "machinegoon": "GATLING",
 		"monster_hub": "HUB", "monster": "MONSTER"}
+
+
+func _custom_soon44(st: Kit45.Stage) -> void:
+	## SKINS OUT (Daniele 2026-12-03: "all old skins needs to be removed as they don t fit anymore, change customize to coming
+	## soon"): CUSTOM is one COMING SOON card in the menu44 style (the HOME console's CAMPAIGN / TRAINING section: teal kicker,
+	## cream title, muted caption, a disabled SOON key) and the way back to SKILLS. No picker; every seat plays the standard look.
+	var R := st.W - 22.0
+	var w := R - 22.0
+	_panel44(st, 22, 114, w, 195)
+	var cx := 22.0 + w / 2.0
+	_t44(st, cx, 140, w - 40.0, "CUSTOMIZE", 13.0, Kit45.TEAL44, true, 1)
+	_t44(st, cx, 162, w - 40.0, "COMING SOON", 31.5, Kit45.INK44, true, 1)
+	_t44(st, cx, 206, w - 40.0, "New looks for the 3.0 armies are being made. Every army plays the standard look.", 13.0, Kit45.MUTED44, false, 1)
+	st.key("KEY44", cx - 162.0, 245, 156, 44, "SOON", Callable(), false, true).size_pt = 14.0
+	st.key("KEY44", cx + 6.0, 245, 156, 44, "SKILLS", func():
+		_army_tab = "skills"
+		show_armies()).size_pt = 14.0
 
 
 func _customize_body(st: Kit45.Stage) -> void:

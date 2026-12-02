@@ -44,6 +44,11 @@ extends RefCounted
 ## "<kit key>#hd" when it is the HD copy, so a light load already in the cache is never mistaken for HD
 ## and a later arrival of the HD pack is picked up on the next ask instead of being stuck on light.
 
+## SKINS OUT (Daniele 2026-12-03: "all old skins needs to be removed as they don t fit anymore"): false = every seat plays
+## the default 3.0 look whatever it saved or a room sends; no skin key is ever made, so skins.pck is never fetched and
+## assets/kit/skins is not exported (the Web Skins presets are gone; the GLBs stay in the repo and Art/). The data stays
+## for a future 3.0 skin line: set true and restore the presets.
+const SKINS := false
 const FAMILIES := ["vat", "machinegoon", "laser", "forge", "monster_hub", "monster"]
 const OPTIONS := {
 	"vat": ["default", "faction", "graduate", "biopod", "crystal", "distillery", "hive", "reactor"],
@@ -106,7 +111,7 @@ static var _http: HTTPRequest
 static func set_loadout(seat: String, looks: Dictionary) -> void:
 	var d := {}
 	for f in FAMILIES:
-		var id := str(looks.get(f, "default"))
+		var id := str(looks.get(f, "default")) if SKINS else "default"
 		d[f] = id if id in OPTIONS[f] else "default"
 	_loadouts[seat] = d
 	_seat_keys.erase(seat)
@@ -151,6 +156,8 @@ static func label(family: String, id: String, faction: String) -> String:
 # ------------------------------------------------------------------ models
 static func model_key(family: String, id: String, faction: String, tier: int) -> String:
 	## The kit key of a look ("Vat_T2", "skins/NULL_Vat_T2", "MonsterVat_EMBER"...). Cached per combination.
+	if not SKINS:
+		id = "default"                               # SKINS OUT: a skin id (an old save, a tutorial prop) shows the default
 	var ck := "%s|%s|%s|%d" % [family, id, faction, tier]
 	if _keys.has(ck):
 		return _keys[ck]
