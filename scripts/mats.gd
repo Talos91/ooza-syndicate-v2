@@ -80,9 +80,8 @@ static func creature(faction: String, seat: String, tex: Texture2D) -> ShaderMat
 		var m := ShaderMaterial.new()
 		m.shader = CREATURE_SHADER
 		m.set_shader_parameter("albedo_tex", tex)
-		var seat_hue: float = Rules.seat_color(seat).h
-		m.set_shader_parameter("hue_shift", fposmod(seat_hue - Rules.FACTIONS[faction][0], 1.0))
-		m.set_shader_parameter("accent", Rules.FACTIONS[faction][1])
+		m.set_shader_parameter("hue_shift", body_shift(faction, seat, false))
+		m.set_shader_parameter("accent", Rules.seat_color(seat))   # 0.30.7 ONE MAIN COLOUR: the rim in the seat colour (was the race colour)
 		v4_setup(m, faction, seat, tex)
 		_cache[key] = m
 	return _cache[key]
@@ -115,7 +114,7 @@ static func v4_setup(m: ShaderMaterial, faction: String, seat: String, tex: Text
 	var tint := v4_tint(faction, tex)
 	if tint == null:
 		return
-	m.set_shader_parameter("hue_shift", 0.0)
+	m.set_shader_parameter("hue_shift", body_shift(faction, seat, true))
 	m.set_shader_parameter("tint_tex", tint)
 	m.set_shader_parameter("tint_color", Rules.seat_color(seat))
 	m.set_shader_parameter("tint_mix", V4_TINT_MIX)
@@ -132,6 +131,19 @@ static func v4_setup(m: ShaderMaterial, faction: String, seat: String, tex: Text
 	if ResourceLoader.exists(mr_path):
 		m.set_shader_parameter("mr_tex", load(mr_path))
 		m.set_shader_parameter("use_mr", 1.0)
+
+
+# ONE MAIN COLOUR (Daniele 2026-12-02: "goo/units/ai/troop count/halo etc all one main color, whatever the player pick, default is
+# the race color"): a v4 body's goo is hue-shifted from its painted hue to the seat colour's hue (it was always the AI's colour).
+# The painted body hue per faction, measured on assets/units/<f>_texture_diffuse.png (saturation-weighted circular mean of the
+# goo texels, S > 0.35, V > 0.2, outside the tint mask; 67-83 % of the atlas, S 0.86-0.94).
+const V4_BODY_HUE := {"vex": 0.537, "null": 0.912, "bloom": 0.203, "ember": 0.070, "solar": 0.131}
+
+
+static func body_shift(faction: String, seat: String, v4: bool) -> float:
+	## The creature shader's hue_shift that turns `faction`'s painted body into `seat`'s colour.
+	var from: float = float(V4_BODY_HUE.get(faction, 0.0)) if v4 else float(Rules.FACTIONS.get(faction, [0.0])[0])
+	return fposmod(Rules.seat_color(seat).h - from, 1.0)
 
 
 static func is_v4(m: ShaderMaterial) -> bool:

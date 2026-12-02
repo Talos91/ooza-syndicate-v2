@@ -104,9 +104,9 @@ static func lab_world(main: Node) -> void:
 		var d := l as DirectionalLight3D
 		if d.light_color.b > 0.9 and d.light_color.r < 0.8:      # fill / rim (violet)
 			d.light_color = Color(0.86, 0.95, 0.92)
-			d.light_energy *= FILL_K if v2 else 0.7             # LIGHT 0.30.6: v2 x1.0 (was x0.7): edges of the dark metal kit
+			d.light_energy *= _lifted(FILL_K_0305, FILL_K) if v2 else 0.7   # LIGHT 0.30.6 x1.0 (0.30.5 x0.7), scaled by light_lift()
 		elif d.light_color.r > 0.99 and d.light_color.b < 0.9:   # the sun (warm key; the phone profile has switched its shadows off)
-			d.light_energy *= SUN_K if v2 else 0.78              # v2: x0.45 until 0.30.5 (cream lab kit, deck luma ~214); LIGHT 0.30.6: x0.8
+			d.light_energy *= _lifted(SUN_K_0305, SUN_K) if v2 else 0.78   # v2: x0.45 until 0.30.5 (cream lab kit, deck luma ~214); 0.30.6: x0.8
 	for c in main.find_children("*", "WorldEnvironment", true, false):
 		var env := (c as WorldEnvironment).environment
 		if env != null:
@@ -134,15 +134,45 @@ const FILL_K := 1.0                                   # fill 0.45 / rim 0.55 at 
 const REFLECT_SKY_ENERGY := 2.0                       # the reflection sky's strength (0 = the old black reflections)
 
 
+# LIGHT 0.30.7 (Daniele 12-02 on 0.30.6, his phone: "light is too light now almost hurt the eyes"): the lift 0.30.6 added over
+# 0.30.5 (sun, fill / rim, ambient energy + warm colour, reflection sky) is scaled by one factor; the constants above stay the
+# 0.30.6 values (lift 1.0) and the *_0305 ones are 0.30.5 (lift 0). Three named levels were shot on Y-07 (polish-0307 sheet);
+# LIGHT_LIFT ships. Shots / probes: --light-lift=<f> for that run (nothing saved).
+const SUN_K_0305 := 0.45
+const FILL_K_0305 := 0.7
+const AMBIENT_ENERGY_0305 := 0.3
+const AMBIENT_0305 := Color(0.86, 0.9, 0.86)
+const LIGHT_LIFT_HIGH := 0.75
+const LIGHT_LIFT_MID := 0.55
+const LIGHT_LIFT_LOW := 0.40
+const LIGHT_LIFT := LIGHT_LIFT_MID                    # shipped in 0.30.7
+static var _lift := -1.0
+
+
+static func light_lift() -> float:
+	if _lift < 0.0:
+		_lift = LIGHT_LIFT
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--light-lift="):
+				_lift = clampf(float(arg.substr(13)), 0.0, 1.0)
+	return _lift
+
+
+static func _lifted(at_0305: float, at_0306: float) -> float:
+	return lerpf(at_0305, at_0306, light_lift())
+
+
 static func _metal_light(env: Environment) -> void:
-	env.ambient_light_color = AMBIENT_WARM
-	env.ambient_light_energy = AMBIENT_ENERGY
+	env.ambient_light_color = AMBIENT_0305.lerp(AMBIENT_WARM, light_lift())
+	env.ambient_light_energy = _lifted(AMBIENT_ENERGY_0305, AMBIENT_ENERGY)
+	if light_lift() <= 0.0:
+		return                                         # 0.30.5: no reflection sky
 	var psm := ProceduralSkyMaterial.new()
 	psm.sky_top_color = Color(0.85, 0.8, 0.72)
 	psm.sky_horizon_color = Color(0.7, 0.64, 0.55)
 	psm.ground_horizon_color = Color(0.35, 0.33, 0.3)
 	psm.ground_bottom_color = Color(0.15, 0.14, 0.13)
-	psm.energy_multiplier = REFLECT_SKY_ENERGY
+	psm.energy_multiplier = REFLECT_SKY_ENERGY * light_lift()
 	var sky := Sky.new()
 	sky.sky_material = psm
 	sky.radiance_size = Sky.RADIANCE_SIZE_32            # tiny: a soft studio mirror, computed once

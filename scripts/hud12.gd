@@ -197,7 +197,8 @@ static func layer(ci: CanvasItem, n: String, r: Rect2, goo := Color(0, 0, 0, 0),
 
 
 static func goo_of(seat: String, sim) -> Color:
-	return Hud43.goo_tint(UiKit.accent(str(sim.factions.get(seat, "vex")))) if sim != null else Color.WHITE
+	## 0.30.7 ONE MAIN COLOUR (Daniele 2026-12-02): the HUD's goo for a seat = its seat colour (was the faction accent).
+	return Hud43.goo_tint(Rules.seat_color(seat)) if sim != null else Color.WHITE
 
 
 # ------------------------------------------------------------------------------------------------ top keys

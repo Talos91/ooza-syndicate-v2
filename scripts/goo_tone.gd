@@ -32,16 +32,18 @@ static func of_faction(f: String, fallback: Color) -> Color:
 
 
 static func of_seat(seat: String, fallback: Color) -> Color:
-	## The goo of `seat`'s faction; `fallback` (its old colour) for no seat, an unknown faction or --goo-neon.
-	if seat == "":
+	## ONE MAIN COLOUR (Daniele 2026-12-02 on 0.30.6: "goo/units/ai/troop count/halo etc all one main color, whatever the player
+	## pick, default is the race color"): a seat's goo IS its seat colour (Rules.seat_color: the colour choice, default the
+	## faction colour, the colour-blind palette, the room hue). Supersedes the 11-15 rule "goo = faction body tone (TONE)".
+	## `fallback` for no seat or --goo-neon (the dev before-shot switch).
+	if seat == "" or not on:
 		return fallback
-	return of_faction(str(factions.get(seat, "")), fallback)
+	return Rules.seat_color(seat)
 
 
 static func liquid(seat: String, fallback: Color) -> Color:
-	## A vat's / tank's liquid: the body tone, mid-tone lifted.
-	var c := of_seat(seat, fallback)
-	return c if c == fallback else c.lightened(LIQUID_LIFT)
+	## A vat's / tank's liquid: the seat colour itself (0.30.7: no LIQUID_LIFT, the same colour as the neon, digits, units).
+	return of_seat(seat, fallback)
 
 
 static func mine(fallback: Color) -> Color:

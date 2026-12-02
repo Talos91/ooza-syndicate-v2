@@ -323,7 +323,7 @@ func _show(n: Dictionary, s: Dictionary, tiers: Dictionary) -> void:
 			var gin := float(r.get("glitch_in", 0.0))
 			look = {"ai": VatScreen.art_ai(faction), "state": p.get("state", r["state"]), "anim": p.get("anim", r["anim"]),
 					"energy": float(AiScreens.PERSONA.get(faction, AiScreens.PERSONA["vex"])["energy"]),
-					"glitch": float(r.get("glitch", 0.0)), "glitch_col": _ai_col(faction), "react": p["id"], "react_n": p["n"],
+					"glitch": float(r.get("glitch", 0.0)), "glitch_col": face_ink(owner), "react": p["id"], "react_n": p["n"],
 					"seed": id, "tint": face_ink(owner)}   # 0.30.7 TINT (Daniele 12-02): the face in the seat ink = the digits
 			if gin > 0.0 and age < gin:                # the capture: the old screen glitches out first
 				look["mode"] = "count"
@@ -333,12 +333,12 @@ func _show(n: Dictionary, s: Dictionary, tiers: Dictionary) -> void:
 			elif r.has("banner") and age < gin + float(r["bdur"]):
 				look["mode"] = "banner"
 				look["banner"] = r["banner"]
-				look["banner_col"] = ATTACK_COL if r["banner"] == "UNDER_ATTACK" else _ai_col(faction)
+				look["banner_col"] = ATTACK_COL if r["banner"] == "UNDER_ATTACK" else face_ink(owner)
 			else:
 				look["mode"] = "face"
 			if str(p.get("symbol", "")) != "":
 				sym = p["symbol"]
-				sym_col = _ai_col(faction)
+				sym_col = face_ink(owner)     # 0.30.7 ONE MAIN COLOUR: banners, tears and the corner symbol in the seat ink too
 	if look.is_empty():
 		look = {"mode": "count" if mode == "count_word" or mode == "count" else mode, "text": text, "ink": ink,
 				"pulse": maxf(0.0, float(s.get("pulse_t", -9.0)) + 0.3 - _clock) / 0.3}
@@ -361,11 +361,6 @@ static func face_ink(owner: String) -> Color:
 	## 0.30.7 TINT: an owned screen's face colour = its count digits' ink (the seat colour + 20 % white; Rules.seat_color follows
 	## the colour choice and the colour-blind palette).
 	return Rules.seat_color(owner).lerp(Color.WHITE, 0.2) if owner != "" else NEUTRAL_INK
-
-
-func _ai_col(faction: String) -> Color:
-	var fd = Rules.FACTIONS.get(faction)
-	return (fd[1] as Color) if fd is Array and fd.size() > 1 else Color.WHITE
 
 
 func _shows(part: String) -> bool:

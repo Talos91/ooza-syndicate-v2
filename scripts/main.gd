@@ -273,6 +273,8 @@ func _ready() -> void:
 			SEAT_FACTIONS[HUMAN] = arg.substr(10)
 		elif arg.begins_with("--rival="):
 			SEAT_FACTIONS["B"] = arg.substr(8)
+		elif arg.begins_with("--colour="):           # screenshot helper: YOUR COLOUR for this run (a Rules.SEATS key or "faction")
+			color_choice = arg.substr(9)
 		elif arg.begins_with("--look="):             # FACTION LOOK debug: <faction>:<size>[:<across>], comma-separated
 			for item in arg.substr(7).split(","):
 				var p := item.split(":")
