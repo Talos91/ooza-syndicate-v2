@@ -140,10 +140,12 @@ const CAM_PITCH_BY_SIZE := {"XS": 41.0, "S": 45.0, "M": 50.0, "L": 62.0, "XL": 6
                                      # from the top" - each map gets its own pitch, 58 on every maps 4.2 map, see MapCamera;
                                      # Daniele, 2026-09-29, Map Lab: "34deg is best" - lower, more diagonal, every map, no per-map overrides)
 static var view_yaw := 0.0
-# Player zoom (Daniele 2026-09-30: "zoom, use 2 fingers to zoom"): pinch on phones, the wheel on desktop, around the
-# fingers' midpoint / the pointer. Never wider than the fitted whole-map view (the Last Stand's survivor view once it has
-# closed in), never closer than CAM_ZOOM_MIN of it; the view's centre may stray from the fit's by up to (1 - zoom) of the
-# map's half size, so zoomed all the way out it is exactly the fitted view again. Lessons keep the fixed camera.
+# Player zoom - OFF since 0.30.6 (Daniele 2026-12-02: "need to remove ability to zoom"): pinch and the wheel do nothing in
+# a match; the view is the per-map framing (MapCamera / Board3) and the Last Stand's own close-in (main._collapse_zoom).
+# When on (Daniele 2026-09-30: "zoom, use 2 fingers to zoom"): pinch on phones, the wheel on desktop, around the fingers'
+# midpoint / the pointer; never wider than the fitted whole-map view, never closer than CAM_ZOOM_MIN of it; the view's centre
+# may stray from the fit's by up to (1 - zoom) of the map's half size. Lessons keep the fixed camera either way.
+const PLAYER_ZOOM := false
 const CAM_ZOOM_MIN := 0.35
 const CAM_WHEEL_STEP := 1.12          # one wheel notch
 # LOW DETAIL (Debug panel / options): half the river ring and no outer ring, one resident per tank,

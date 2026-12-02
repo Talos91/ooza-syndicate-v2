@@ -1,5 +1,7 @@
 extends Node
-## PLAYER ZOOM check (0.23.6, Daniele: "zoom, use 2 fingers to zoom"). Run WINDOWED as a scene (the camera must project):
+## PLAYER ZOOM check. Since 0.30.6 zoom is OFF (Rules.PLAYER_ZOOM, Daniele 2026-12-02 "need to remove ability to zoom"): a pinch
+## and the wheel leave the camera exactly at the per-map framing and tap / send nothing. With the flag on, the 0.23.6 checks below.
+## Run WINDOWED as a scene (the camera must project):
 ##   Godot --path . --resolution 1688x780 res://tests/zoom_check.tscn -- --no-telemetry [--mobile] [--out=<dir>]
 ## Through main._unhandled_input: a two-finger pinch out closes in around the fingers' midpoint, never past
 ## Rules.CAM_ZOOM_MIN; the first finger's release after a pinch taps nothing; the wheel zooms at the pointer; zoomed
@@ -83,7 +85,7 @@ func _run() -> void:
 	for a in args:
 		if a.begins_with("--out="):
 			out = a.substr(6)
-	load("res://scripts/main.gd").relaunch = {"faction": "null", "mode": "1v1", "map": "res://maps4/N-01-knot.json"}
+	load("res://scripts/main.gd").relaunch = {"faction": "null", "mode": "1v1", "map": _map(Array(args))}
 	m = (load(MAIN) as PackedScene).instantiate()
 	m.mobile = mobile
 	get_tree().root.add_child(m)
@@ -95,6 +97,25 @@ func _run() -> void:
 	await _shot(out, "zoom_0_fit.png")
 	var vp: Vector2 = m.get_viewport().get_visible_rect().size
 	var c := vp / 2.0 + Vector2(vp.x * 0.1, 0)
+	if not Rules.PLAYER_ZOOM:
+		var pitch: float = m.cam_pitch
+		await _pinch(c, 60.0, 120.0)
+		await _pinch(c, 200.0, 40.0)
+		check(m.cam_dist == fit_d and m.cam_target == fit_t and m.cam_pitch == pitch, "zoom off: a pinch in / out leaves the framing")
+		check(m.hud.inspector_id < 0 and m.drag_from < 0 and m._pending_inspect < 0, "zoom off: the pinch taps / sends nothing")
+		for i in range(10):
+			_wheel(vp * 0.3, true)
+		for i in range(3):
+			_wheel(vp / 2.0, false)
+		check(m.cam_dist == fit_d and m.cam_target == fit_t, "zoom off: the wheel leaves the framing")
+		check(not m._zoom_enabled(), "zoom off: _zoom_enabled() is false in a match")
+		check(m.touches.is_empty(), "no finger left down")
+		await _frames(4)
+		await _shot(out, "zoom_off_after_pinch_wheel.png")
+		print("
+%s (%d failed)" % ["ALL PASSED" if failures == 0 else "FAILURES", failures])
+		get_tree().quit(1 if failures > 0 else 0)
+		return
 	var g0: Vector3 = m._ground(c)
 	await _pinch(c, 60.0, 120.0)                     # fingers twice as far apart: twice as close
 	check(absf(m.cam_dist - fit_d / 2.0) < fit_d * 0.03, "pinch x2 halves the distance (%.1f -> %.1f m)" % [fit_d, m.cam_dist])
@@ -118,3 +139,15 @@ func _run() -> void:
 	check(m.touches.is_empty(), "no finger left down")
 	print("\n%s (%d failed)" % ["ALL PASSED" if failures == 0 else "FAILURES", failures])
 	get_tree().quit(1 if failures > 0 else 0)
+
+
+func _map(args: Array) -> String:
+	## --map=<code> (default Y-07 FERRY, an art / world test map since 12-01); the first maps4 file with that code.
+	var code := "Y-07"
+	for a in args:
+		if a.begins_with("--map="):
+			code = a.substr(6)
+	for f in DirAccess.get_files_at("res://maps4/"):
+		if f.begins_with(code + "-") and f.ends_with(".json"):
+			return "res://maps4/" + f
+	return "res://maps4/N-01-knot.json"

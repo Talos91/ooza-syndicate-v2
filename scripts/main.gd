@@ -1139,8 +1139,8 @@ func _fit_camera() -> void:
 	## Fits the whole map - every platform rim and the badge hanging under it - inside the screen area
 	## the HUD leaves free (right of the send panel, below the top bar, above the bottom strip), by
 	## projecting those points and correcting distance and aim until they fit (Alpha 14 playtest:
-	## "the HUD should never overlap a corridor or a platform"). The player may zoom in from it (pinch / wheel,
-	## _zoom_at) but never out past it; the Last Stand closes in on the nodes still standing (_collapse_zoom).
+	## "the HUD should never overlap a corridor or a platform"). Player zoom is off since 0.30.6 (Rules.PLAYER_ZOOM;
+	## when on: pinch / wheel, _zoom_at, never out past it); the Last Stand closes in on the nodes still standing (_collapse_zoom).
 	cam_yaw = Rules.view_yaw
 	if _fit_gone == 0 and _zoom_t < 0.0:              # no Last Stand zoom yet: cam_pitch is the start view's
 		_base_pitch = cam_pitch                       # (a probe may have set it after _start_map)
@@ -1206,9 +1206,10 @@ func board3_cam() -> bool:
 
 
 func _zoom_enabled() -> bool:
-	## Player zoom: normal matches, missions and online; not lessons (the coach's spotlight), staged scenarios,
-	## thumbnails, or while the Last Stand eases in.
-	return director == null and scenario_focus == Vector3.INF and thumb_path == "" and not _view_fit.is_empty() 			and _zoom_t < 0.0
+	## Player zoom (pinch / wheel): OFF since 0.30.6 (Rules.PLAYER_ZOOM, Daniele 2026-12-02 "need to remove ability to zoom").
+	## When on: normal matches, missions and online; not lessons (the coach's spotlight), staged scenarios, thumbnails, or
+	## while the Last Stand eases in.
+	return Rules.PLAYER_ZOOM and director == null and scenario_focus == Vector3.INF and thumb_path == "" and not _view_fit.is_empty() 			and _zoom_t < 0.0
 
 
 func _zoom_at(from: Vector2, to: Vector2, factor: float) -> void:

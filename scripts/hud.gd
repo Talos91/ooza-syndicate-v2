@@ -2334,7 +2334,8 @@ func _refresh_inspector(cam: Camera3D) -> void:
 		return
 	var vp := root.get_viewport_rect().size
 	var p := cam.unproject_position(n["pos"] + Vector3(0, 2.0, 0))
-	var off_margin := 90.0 * ui_scale                 # 0.23.6+: a wheel/pinch zoom can carry the inspected node
+	var off_margin := 90.0 * ui_scale                 # 0.23.6+: a wheel/pinch zoom (off since 0.30.6, Rules.PLAYER_ZOOM) or the
+	                                                   # Last Stand close-in can carry the inspected node
 	if p.x < -off_margin or p.x > vp.x + off_margin or p.y < -off_margin or p.y > vp.y + off_margin:
 		close_inspector()                             # well off the fitted view - close rather than leave the info
 		return                                        # card floating disconnected with no ring, no fan, to point at
