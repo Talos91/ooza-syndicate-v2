@@ -61,8 +61,8 @@ func _build44() -> void:
 	var W := size.x / u
 	var title := str(menu.get("hdr44_title")) if menu.get("hdr44_title") != null else ""
 	if title != "":
-		_text(title, _L(28, 6, 340, 25), 19.0, Kit45.INK44, true)
-		_text(str(menu.get("hdr44_sub")), _L(29, 31, 340, 16), 12.5, Kit45.TEAL44, false)
+		_text(title, _L(28, 7, 340, 25), 19.0, Kit45.INK44, true)
+		_text(str(menu.get("hdr44_sub")), _L(29, 32, 340, 16), 12.5, Kit45.TEAL44, false)
 	else:
 		_text("OOZE", _L(28, 6, 200, 24), 18.0, Kit45.INK44, true)
 		_text("SYNDICATE", _L(28, 28, 200, 17), 13.0, Kit45.MUTED44, false)

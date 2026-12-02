@@ -1025,41 +1025,68 @@ func show_play() -> void:
 
 func show_help() -> void:
 	_last_show = show_help
-	## GUIDE = the remake (45B sizes.json GUIDE; a nav tab, Daniele 11-05): BASICS / FACTIONS / SKILLS / MAPS sub-tabs, the
-	## picture well at the left, the page's four numbered lines at the right, ‹ p / n ›; TRAINING / ARMIES where they help.
-	var st := _stage_page("OOZE / GUIDE", "guide", "", "", Callable(), faction)   # ui-home-0307: the tabs name the page
+	## GUIDE = menu44 06 (Daniele "Yes, lock and build" 2026-12-03): BASICS / FACTIONS / SKILLS / MAPS tabs (44 pt, full width),
+	## one panel: the picture at the left, the page's title (teal) and four numbered steps at the right; the pager centred in
+	## the bottom row; TRAINING · SOON (disabled while the tutorial is remade) or ARMIES at the right.
+	var st := _page44("OOZE / GUIDE", "guide", "GUIDE", "HOW TO PLAY", Callable(), faction)
 	_page = "guide"
+	var R := st.W - 22.0
 	var tabs := [["basics", "BASICS"], ["factions", "FACTIONS"], ["skills", "SKILLS"], ["maps", "MAPS"]]
-	for i in range(4):
-		var id: String = tabs[i][0]
-		var b := st.key("SUB-TAB", 15 + 197 * i, TAB_Y, 191, TAB_H, str(tabs[i][1]), func():
-			_guide_tab = id
-			show_help(), id == _guide_tab, false, "191x34pt")
-		b.size_pt = 13.0
+	_tabs44(st, tabs, _guide_tab, func(id: String):
+		_guide_tab = id
+		show_help())
+	var by := st.H - 110.0
+	_panel44(st, 22, 114, R - 22.0, by - 6.0 - 114.0)
 	var pages: Array = GUIDE.get(_guide_tab, GUIDE["basics"])
-	var p := _pager(st, "guide:" + _guide_tab, pages.size(), show_help)
-	st.piece("HERO-CABINET", 15, 98, 345, 172, "STATIC", "345x172pt")
-	st.piece("HERO-WELL", 26, 109, 323, 150, "STATIC", "323x150pt")
+	var p := _pager44(st, "guide:" + _guide_tab, pages.size(), show_help, (st.W - 132.0) / 2.0, by)
+	var ph := by - 6.0 - 122.0 - 8.0
 	match _guide_tab:
 		"factions", "skills":
-			UiKit.hero(self, faction, st.P(110, 111), Vector2(155, 146) * st.u, false)
+			UiKit.hero(self, faction, st.P(94, 122), Vector2(130, ph) * st.u, false)
 		_:
-			st.pic(UiKit.map_thumb(MapPool.thumb(str(_selected_map().get("code", "")))), 30, 113, 315, 142)
-	st.piece("HERO-CABINET", 373, 98, 424, 172, "STATIC", "424x172pt")
+			st.pic(UiKit.map_thumb(MapPool.thumb(str(_selected_map().get("code", "")))), 34, 122, 250, ph)
 	var pg: Array = pages[p]
-	st.txt(str(pg[0]), 388, 111, 393, 18, 14.0, Kit45.KICK, true)
+	_t44(st, 302, 125.5, R - 314.0, str(pg[0]), 14.0, Kit45.TEAL44, true)
 	var lines: Array = pg[1]
+	var step := minf(26.0, (by - 6.0 - 148.0) / maxf(1.0, lines.size()))
 	for k in range(lines.size()):
-		var y := 134.0 + 29.0 * k
-		st.txt(str(k + 1), 388, y, 16, 16, 13.0, Kit45.KICK, true)
-		st.txt(str(lines[k]), 410, y - 6, 375, 28, 12.5, UiKit.INK, false, 0, 2)
-	if _guide_tab == "basics":
-		var tb := st.key("KEY-SMALL", 555, BOT_Y, 242, BOT_H, "TRAINING  →" if TutorialDirector.ENABLED else "TRAINING · SOON", show_tutorial, false,
+		_t44(st, 302, 149.5 + step * k, R - 314.0, "%d   %s" % [k + 1, str(lines[k])], 14.0, Kit45.INK44)
+	if _guide_tab in ["factions", "skills"]:
+		st.key("KEY44", R - 160.0, by, 160, 44, "ARMIES", func(): show_armies()).size_pt = 14.0
+	else:
+		var tb := st.key("KEY44", R - 160.0, by, 160, 44, "TRAINING" if TutorialDirector.ENABLED else "TRAINING · SOON", show_tutorial, false,
 				not TutorialDirector.ENABLED)               # Daniele 2026-11-15: the tutorial is being remade
-		tb.size_pt = 12.5
-	elif _guide_tab in ["factions", "skills"]:
-		st.key("KEY-SMALL", 555, BOT_Y, 242, BOT_H, "ARMIES  →", func(): show_armies())
+		tb.size_pt = 13.0
 	shell_raise()
+
+
+func _tabs44(st: Kit45.Stage, tabs: Array, sel: String, pick: Callable, y := 62.0) -> void:
+	## menu44 tabs: 44 pt keys across the full width (L 22 .. W - 22, 8 pt apart), the open one SELECTED (seat glow + lamp).
+	var n := tabs.size()
+	var w := (st.W - 44.0 - 8.0 * (n - 1)) / n
+	for i in range(n):
+		var id: String = tabs[i][0]
+		var b := st.key("KEY44", 22.0 + i * (w + 8.0), y, w, 44, str(tabs[i][1]), func(): pick.call(id), id == sel)
+		b.size_pt = 14.0
+
+
+func _pager44(st: Kit45.Stage, page: String, n_pages: int, redraw: Callable, x: float, y: float, more := Callable()) -> int:
+	## < p / n > : two 44 pt keys, the count between (132 pt); returns the page index to show. `more`: > on the last page asks
+	## for more (history).
+	var p := clampi(int(_pg.get(page, 0)), 0, maxi(0, n_pages - 1))
+	_pg[page] = p
+	st.key("KEY44", x, y, 44, 44, "<", func():
+		_pg[page] = p - 1
+		redraw.call(), false, p <= 0)
+	_t44(st, x + 66.0, y + 22.0, 44, "%d / %d" % [p + 1, maxi(1, n_pages)], 14.0, Kit45.INK44, true, 1, true)
+	var last := p >= n_pages - 1
+	st.key("KEY44", x + 88.0, y, 44, 44, ">", func():
+		if last and more.is_valid():
+			more.call()
+		else:
+			_pg[page] = p + 1
+			redraw.call(), false, last and not more.is_valid())
+	return p
 
 
 static var _opt_tab := "display"                   # SETTINGS: the open tab (kept while the game runs)
@@ -1071,9 +1098,9 @@ const OPT_TABS := [["display", "GAME"], ["audio", "AUDIO"], ["privacy", "PRIVACY
 
 func show_options() -> void:
 	_last_show = show_options                  # a resize that changes the phone sizing rebuilds it (_fit)
-	## SETTINGS = the remake (45B sizes.json SETTINGS): four SUB-TABs (GAME, AUDIO, PRIVACY, TESTING; Daniele 11-04: tabs,
-	## no scrolling), two HERO-CABINETs of rows (label + option keys, the picked one SELECTED; volumes = a bar in the seat
-	## colour with - / +), DONE. Every switch applies at once (no APPLY step: nothing waits to be saved).
+	## SETTINGS = menu44 05 (Daniele "Yes, lock and build" 2026-12-03): GAME / AUDIO / PRIVACY / TESTING tabs (44 pt), one panel
+	## with two columns of rows (the label, then 74 x 44 option keys, the picked one SELECTED; steppers - value +), notes under
+	## the right column, the version line at the foot. DONE is gone: every switch applies at once, the nav bar leaves.
 	if not _opt_arg_read:                              # UI: screenshots open a tab (--options-tab=audio)
 		_opt_arg_read = true
 		for arg in OS.get_cmdline_user_args():
@@ -1081,79 +1108,120 @@ func show_options() -> void:
 				_opt_tab = arg.substr(14)
 	_meta_open("options", show_main)
 	var back := func(): _meta_back("options", show_main)
-	var st := _stage_page("OOZE / SETTINGS", "home", "", "", back, faction)   # ui-home-0307: the tabs name the page
+	var st := _page44("OOZE / SETTINGS", "home", "SETTINGS", "APPLY AT ONCE", back, faction)
 	_page = "options"
 	if not OPT_TABS.any(func(t): return t[0] == _opt_tab):
 		_opt_tab = "display"
-	for i in range(4):
-		var id: String = OPT_TABS[i][0]
-		var b := st.key("SUB-TAB", 15 + 197 * i, TAB_Y, 191, TAB_H, str(OPT_TABS[i][1]), func():
-			_opt_tab = id
-			show_options(), id == _opt_tab, false, "191x34pt")
-		b.size_pt = 13.0
-	st.piece("HERO-CABINET", 15, 96, 388, 177, "STATIC", "385x211pt")
-	st.piece("HERO-CABINET", 409, 96, 388, 177, "STATIC", "385x211pt")
-	var L := [23.0, 104.0]                            # [x, y] of the left cabinet's first row (rows ROW_W wide, 45 pt keys)
-	var R := [417.0, 104.0]
-	var note := ""                                    # ui-home-0307: the tab's note under the cabinets, beside DONE
+	_tabs44(st, OPT_TABS, _opt_tab, func(id: String):
+		_opt_tab = id
+		show_options())
+	var R := st.W - 22.0
+	_panel44(st, 22, 114, R - 22.0, st.H - 66.0 - 114.0)
+	st.piece("DIVIDER-V44", 22 + 384, 124, 1, st.H - 75.0 - 124.0)
+	var L := [34.0, 124.0]                            # [x, y] of the left column's first row (rows 52 pt apart)
+	var RC := [418.0, 124.0]
+	var notes: Array = []                             # under the right column (Rajdhani 12, dim)
 	_audio_readout = null
 	match _opt_tab:
 		"audio":
-			_opt45(st, L, "Sound", [["ON", Sfx.sound_on(), func(): Sfx.set_on(true)], ["OFF", not Sfx.sound_on(), func(): Sfx.set_on(false)]])
-			_vol45(st, L, "Volume", Rules.SOUND_VOLUME_STEPS, Sfx.volume(), Sfx.volume_label(Sfx.volume()), func(v): Sfx.set_volume(v), not Sfx.sound_on())
-			_opt45(st, L, "Test", [["TEST SOUND", false, func(): AudioDiag.run_test(_audio_refresh)]], false, false)
+			_opt44(st, L, "Sound", [["ON", Sfx.sound_on(), func(): Sfx.set_on(true)], ["OFF", not Sfx.sound_on(), func(): Sfx.set_on(false)]])
+			_vol44(st, L, "Volume", Rules.SOUND_VOLUME_STEPS, Sfx.volume(), Sfx.volume_label(Sfx.volume()), func(v): Sfx.set_volume(v), not Sfx.sound_on())
+			_opt44(st, L, "Test", [["TEST SOUND", false, func(): AudioDiag.run_test(_audio_refresh)]], false, false)
 			var ro := AudioDiag.readout()
 			if ro != "":
 				_audio_readout = Label.new()                 # (AudioDiag refreshes it after a TEST SOUND)
 				_audio_readout.text = ro
 				_audio_readout.visible = false
 				st.add_child(_audio_readout)
-				note = ro
-			_opt45(st, R, "Music", [["ON", Music.music_on(), func(): Music.set_on(true)], ["OFF", not Music.music_on(), func(): Music.set_on(false)]])
-			_vol45(st, R, "Menus", Rules.MUSIC_VOLUME_STEPS, Music.volume("menu"), Music.volume_label(Music.volume("menu"), "menu"),
+				notes.append(ro)
+			_opt44(st, RC, "Music", [["ON", Music.music_on(), func(): Music.set_on(true)], ["OFF", not Music.music_on(), func(): Music.set_on(false)]])
+			_vol44(st, RC, "Menus", Rules.MUSIC_VOLUME_STEPS, Music.volume("menu"), Music.volume_label(Music.volume("menu"), "menu"),
 					func(v): Music.set_volume(v, "menu"), not Music.music_on())
-			_vol45(st, R, "Match", Rules.MUSIC_VOLUME_STEPS, Music.volume("match"), Music.volume_label(Music.volume("match"), "match"),
+			_vol44(st, RC, "Match", Rules.MUSIC_VOLUME_STEPS, Music.volume("match"), Music.volume_label(Music.volume("match"), "match"),
 					func(v): Music.set_volume(v, "match"), not Music.music_on())
-			if note == "":
-				note = Rules.MUSIC_CREDIT
+			if notes.is_empty():
+				notes.append(Rules.MUSIC_CREDIT)
 		"privacy":
-			st.txt("SHARE PLAY & CRASH DATA", L[0], L[1], ROW_W, 16, 12.5, Kit45.KICK, true)
+			_t44(st, L[0], L[1], 360, "SHARE PLAY & CRASH DATA", 11.0, Kit45.TEAL44, true)
 			st.txt("Gameplay and performance numbers and crash reports, tied only to your game account id. OFF: nothing leaves this device.",
-					L[0], L[1] + 18.0, ROW_W, 62, 12.5, UiKit.MUTED, false, 0, 4)
-			L[1] += 84.0
-			_opt45(st, L, "Sharing", [["ON", Telemetry.sharing(), func(): _set_share(true)], ["OFF", not Telemetry.sharing(), func(): _set_share(false)]])
-			st.txt("WHAT THE GAME KEEPS", R[0], R[1], ROW_W, 16, 12.5, Kit45.KICK, true)
-			st.key("KEY-SMALL", R[0], R[1] + 22.0, 202, 45, "PRIVACY  →", func(): show_privacy(show_options), false, false, "155x34pt")
-			st.key("KEY-SMALL", R[0], R[1] + 71.0, 202, 45, "ACCOUNT  →", show_account, false, false, "155x34pt")
+					L[0], L[1] + 16.0, 360, 50, 13.0, Kit45.INK44_OFF, false, 0, 3)
+			L[1] += 72.0
+			_opt44(st, L, "Sharing", [["ON", Telemetry.sharing(), func(): _set_share(true)], ["OFF", not Telemetry.sharing(), func(): _set_share(false)]])
+			_t44(st, RC[0], RC[1], 360, "WHAT THE GAME KEEPS", 11.0, Kit45.TEAL44, true)
+			st.key("KEY44", RC[0], RC[1] + 20.0, 170, 44, "PRIVACY", func(): show_privacy(show_options)).size_pt = 14.0
+			st.key("KEY44", RC[0], RC[1] + 72.0, 170, 44, "ACCOUNT", show_account).size_pt = 14.0
 		"debug":
-			_opt45(st, L, "Debug tools", [["ON", Rules.debug_tools, func(): Rules.debug_tools = true], ["OFF", not Rules.debug_tools, func(): Rules.debug_tools = false]])
-			st.txt("The Debug button and live sliders in matches.", L[0], L[1], ROW_W, 30, 12.5, UiKit.MUTED, false, 0, 2)
-			_opt45(st, R, "Locks", [["OFF", Progression.unlock_all, func(): Progression.unlock_all = true], ["ON", not Progression.unlock_all, func(): Progression.unlock_all = false]])
-			st.txt("OFF: everything unlocked (the testing default). ON: the game as players will see it.", R[0], R[1], ROW_W, 46, 12.5, UiKit.MUTED, false, 0, 3)
+			_opt44(st, L, "Debug tools", [["ON", Rules.debug_tools, func(): Rules.debug_tools = true], ["OFF", not Rules.debug_tools, func(): Rules.debug_tools = false]])
+			_t44(st, L[0], L[1], 360, "The Debug button and live sliders in matches.", 12.0, Kit45.INK44_OFF)
+			_opt44(st, RC, "Locks", [["OFF", Progression.unlock_all, func(): Progression.unlock_all = true], ["ON", not Progression.unlock_all, func(): Progression.unlock_all = false]])
+			notes.append("OFF: everything unlocked (the testing default).")
+			notes.append("ON: the game as players will see it.")
 		_:                                            # GAME
 			var modes := []
 			for m in PerfProfile.MODES:
 				var md: String = m
 				modes.append([str(PerfProfile.MODE_NAMES[md]), PerfProfile.mode() == md, func(): PerfProfile.set_mode(md)])
-			_opt45(st, L, "Graphics", modes)
+			_opt44(st, L, "Graphics", modes)
 			var low := PerfProfile.level() == "low"
 			var fps := []
 			for fm in PerfProfile.FPS_MODES:
 				var fv: String = fm
 				fps.append(["AUTO" if fv == "auto" else fv, PerfProfile.fps_mode() == fv, func(): PerfProfile.set_fps(fv)])
-			_opt45(st, L, "Frame rate", fps, low)
-			st.txt(("AUTO = %s on this device. " % ("PHONE" if PerfProfile.is_phone() else "FULL")) + PerfProfile.fps_label(), L[0], L[1], ROW_W, 46, 12.5, UiKit.MUTED, false, 0, 3)
-			_opt45(st, R, "Detail", [["FULL", not Rules.low_detail, func(): Rules.low_detail = false], ["LOW", Rules.low_detail, func(): Rules.low_detail = true]])
-			_opt45(st, R, "Colour-blind", [["OFF", not Rules.colour_blind(), func(): Rules.set_colour_blind(false)], ["ON", Rules.colour_blind(), func(): Rules.set_colour_blind(true)]])
-			_step45(st, R, "Count size", Rules.COUNT_SIZES.size(), Rules.count_size(),   # 3.0 WP4: the counts on the node screens
-					"%s  x%s" % [Rules.COUNT_SIZE_NAMES[Rules.count_size()], str(Rules.count_scale())], func(i): Rules.set_count_size(i))
-			note = "LOW detail trims the river patches and vat residents. Colour-blind picks seat colours anyone can tell apart."
-	st.txt(Rules.version_label() + " · settings apply at once", 15, BOT_Y - 2.0, 530, 16, 12.5, Kit45.KICK)
-	if note != "":
-		st.txt(note, 15, BOT_Y + 14.0, 530, 33, 12.5, UiKit.MUTED, false, 0, 2)
-	var dn := st.key("PRIMARY-WIDE", 552, BOT_Y, 245, BOT_H, "DONE  →", back, true, false, "187x33pt")
-	dn.size_pt = 14.0
+			_opt44(st, L, "Frame rate", fps, low)
+			var cs := Rules.count_size()
+			_step44(st, L, "Count size", "%s x%s" % [Rules.COUNT_SIZE_NAMES[cs], str(Rules.count_scale())], cs > 0, cs < Rules.COUNT_SIZES.size() - 1,
+					func(): Rules.set_count_size(cs - 1), func(): Rules.set_count_size(cs + 1))
+			_opt44(st, RC, "Detail", [["FULL", not Rules.low_detail, func(): Rules.low_detail = false], ["LOW", Rules.low_detail, func(): Rules.low_detail = true]])
+			_opt44(st, RC, "Colour-blind", [["OFF", not Rules.colour_blind(), func(): Rules.set_colour_blind(false)], ["ON", Rules.colour_blind(), func(): Rules.set_colour_blind(true)]])
+			notes.append("LOW detail trims river patches and vat residents.")
+			notes.append("Colour-blind picks seat colours anyone can tell apart.")
+	for i in range(notes.size()):
+		st.txt(str(notes[i]), 418, RC[1] + 8.0 + 16.0 * i, R - 430.0, 17, 12.0, Kit45.INK44_OFF, false, 0, 1)
+	var auto_line := ("AUTO = %s on this device.   " % ("PHONE" if PerfProfile.is_phone() else "FULL")) if _opt_tab == "display" else ""
+	_t44(st, 34, st.H - 83.0, 372, auto_line + Rules.version_label(), 12.0, Kit45.INK44_OFF)
 	shell_raise()
+
+
+func _opt44(st: Kit45.Stage, at: Array, label: String, opts: Array, off := false, redraw := true) -> void:
+	## A settings row at at = [x, y] (advanced 52 pt): the label (Rajdhani 15), then 74 x 44 option keys from x + 116, 80 pt
+	## apart (one wide key: 154 pt), the picked one SELECTED.
+	var x: float = at[0]
+	var y: float = at[1]
+	_t44(st, x, y + 22.0, 112, label, 15.0, Kit45.INK44, false, 0, true)
+	var kw := 74.0 if opts.size() > 1 else 154.0
+	for j in range(opts.size()):
+		var o: Array = opts[j]
+		var apply: Callable = o[2]
+		var b := st.key("KEY44", x + 116.0 + j * 80.0, y, kw, 44, str(o[0]), func():
+			apply.call()
+			if redraw:
+				show_options(), bool(o[1]), off)
+		b.size_pt = 13.0
+	at[1] = y + 52.0
+
+
+func _step44(st: Kit45.Stage, at: Array, label: String, shown: String, can_dec: bool, can_inc: bool, dec: Callable, inc: Callable, off := false) -> void:
+	## A stepper row: the label, "-", the value (a key face, not a tap), "+"; each tap moves one step and applies at once.
+	var x: float = at[0]
+	var y: float = at[1]
+	_t44(st, x, y + 22.0, 112, label, 15.0, Kit45.INK44, false, 0, true)
+	var mb := st.key("KEY44", x + 116.0, y, 74, 44, "-", func():
+		dec.call()
+		show_options(), false, off or not can_dec)
+	mb.name = "Step- " + label
+	st.piece("KEY44", x + 196.0, y, 74, 44, "NORMAL")
+	_t44(st, x + 233.0, y + 22.0, 70, shown, 13.0, Kit45.INK44 if not off else Kit45.INK44_OFF, true, 1, true)
+	var pb := st.key("KEY44", x + 276.0, y, 74, 44, "+", func():
+		inc.call()
+		show_options(), false, off or not can_inc)
+	pb.name = "Step+ " + label
+	at[1] = y + 52.0
+
+
+func _vol44(st: Kit45.Stage, at: Array, label: String, steps: Array, now: int, shown: String, set_v: Callable, off := false) -> void:
+	## A volume row as a stepper over Rules' discrete steps.
+	var i := maxi(0, steps.find(now))
+	_step44(st, at, label, shown, i > 0, i < steps.size() - 1, func(): set_v.call(int(steps[i - 1])), func(): set_v.call(int(steps[i + 1])), off)
 
 
 var _audio_readout: Label = null                  # AUDIO DIAG: SETTINGS' audio readout (refreshed after a TEST SOUND)
