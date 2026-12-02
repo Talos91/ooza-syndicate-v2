@@ -518,6 +518,8 @@ func shell_open(crumb: String, tab: String, back := Callable(), f := "") -> Rect
 		_backdrop_ay = 0.5
 		_place_backdrop()
 	top_bar = TopBar.make(self, crumb, shell_f, shell_slim)
+	hdr44_title = ""                                   # (menu44: a page sets its header title right before shell_open)
+	hdr44_sub = ""
 	# (the bar's BACK / ? / gear / level block call bar_back / show_help / show_options / show_profile themselves - 0.22.1)
 	content.add_child(top_bar)
 	var y0 := top_bar.bar_height()
@@ -793,83 +795,83 @@ func _next_words(prev: int) -> int:
 	return n
 
 
-func _home_column(_area: Rect2, hero: String) -> void:
-	## HOME = the remake (Daniele 11-18, 43B-five-screen-remake/HOME; 45B parts, sizes.json HOME): over the Overlord lounge,
-	## the cyan tagline + two-line headline without a box, FULLSCREEN (QUIT on desktop) + the version under it, three
-	## HERO-CABINET cards at the bottom left (PLAY VS AI: CHANGE / PLAY ->, ONLINE: HOST / JOIN, CAMPAIGN: COMING SOON) and
-	## CHALLENGES over TRAINING · COMING SOON in a column at the bottom right, so the Overlord and the TV stay in view.
-	## ui-home-0307 (Daniele 12-02: "all buttons should be at least 30% bigger"; A6 LOCKED as the HOME master): every key x1.3
-	## or more (cards 22 -> 29 pt, FULLSCREEN 24 -> 32, the column 27 -> 36), the cards 78 -> 90 pt, drawn from A6; CHALLENGES
-	## over TRAINING moved up into the window panes (the bottom right no longer holds them beside the wider cards), clear of
-	## the TV (x 491+) and the Overlord (y 163+).
+func _home_column(_area: Rect2, _hero: String) -> void:
+	## HOME = menu44 S2 (Daniele 2026-12-02 "Yes, lock S2"; HOME/delivery/S2 manifest rects at 812 / 852): over the Overlord
+	## lounge the teal tagline, the two-line headline and the version (QUIT dropped, FULLSCREEN left to the page's native gate
+	## and PAUSE > SETTINGS); ONE CONSOLE at the foot (768 / 808 pt, its painted dividers) holding PLAY VS AI (CHANGE, PLAY),
+	## ONLINE (HOST, JOIN), CAMPAIGN + TRAINING merged into one COMING SOON section, and CHALLENGES at the right. Every key 44 pt.
 	var st := Kit45.Stage.new()
-	st.a6 = true
-	st.setup(self, content.size)
+	st.setup(self, content.size, true)
 	content.add_child(st)
 	_stage = st
+	var W := st.W
 	var words: Array = HOME_WORDS[maxi(_home_words, 0)]
-	st.txt(str(words[0]), 18, 47, 260, 14, 9.0, Kit45.CYAN_KICK, false)
-	st.txt("%s
-%s" % [words[1], words[2]], 15, 62, 265, 60, 27.0, UiKit.INK, true, 0, 2)
-	var web := OS.has_feature("web")
-	var fb := st.key("KEY-SMALL", 17, 128, 125, 32, "FULLSCREEN" if web else "QUIT", func():
-		if OS.has_feature("web"):
-			FullscreenGate.request()
-		else:
-			get_tree().quit())
-	fb.size_pt = 13.5
-	st.txt(Rules.version_label(), 150, 134, 130, 20, 10.0, UiKit.MUTED, false)
-	var ip := st.P(17, 168)
+	st.txt(str(words[0]), 28, 65, 420, 18, 13.0, Kit45.TEAL44, false)
+	st.txt(str(words[1]), 26, 83, 440, 38, 31.5, Kit45.INK44, true)
+	st.txt(str(words[2]), 26, 117, 440, 38, 31.5, Kit45.INK44, true)
+	st.txt(Rules.version_label(), 28, 153, 200, 17, 12.5, Kit45.MUTED44, false)
+	var ip := st.P(28, 176)
 	_home_install_x = ip.x
-	_home_install_y = ip.y                             # (INSTALL THE GAME: under FULLSCREEN at the left, never on the TV)
+	_home_install_y = ip.y                             # (INSTALL THE GAME: under the version, never on the TV)
+	var cy := st.H - 58.0 - 8.0 - 118.0                # the console: 8 pt over the nav bar (y 191 at 375)
+	var ky := cy + 66.0                                # its keys (y 257)
+	st.piece("CONSOLE44", 22, cy, W - 44.0, 118, "STATIC", "808x118pt" if W - 44.0 > 788.0 else "768x118pt")
+	var web := OS.has_feature("web")
 	# PLAY VS AI
 	var sm := _setup_summary()
-	_home_card(st, 15, 214, "PLAY VS AI", str(sm[0]), str(sm[1]))
-	st.key("KEY-SMALL", 23, HOME_KEY_Y, 78, 29, "CHANGE", show_setup, false, false, "60x22pt")
-	st.key("PRIMARY-WIDE", 106, HOME_KEY_Y, 115, 29, "PLAY  →", deploy, true, false, "88x22pt")
+	_home_card44(st, 22, cy, 262, "PLAY VS AI", str(sm[0]), str(sm[1]))
+	st.key("KEY44", 30, ky, 90, 44, "CHANGE", show_setup)
+	st.key("GOLD44", 128, ky, 148, 44, "PLAY", deploy, true)
 	# ONLINE
-	_home_card(st, 234, 183, "ONLINE", "PLAY FRIENDS", "Room code, up to 4.")   # designer 11: one line at the floor (no ellipsis)
+	_home_card44(st, 292, cy, 228, "ONLINE", "PLAY FRIENDS", "Room code, up to 4.")
 	if not Net.rejoin.is_empty():                      # dropped out of a room: back into the same seat
-		var rb := st.key("KEY-SMALL", 242, HOME_KEY_Y, 167, 29, "RECONNECT %s" % str(Net.rejoin["code"]), func():
+		var rb := st.key("KEY44", 300, ky, 212, 44, "RECONNECT %s" % str(Net.rejoin["code"]), func():
 			ArmyPresets.send_to(Net, str(Net.rejoin.get("faction", faction)))
 			Net.reconnect()
 			show_lobby(), true, not web)
-		rb.size_pt = 12.5
+		rb.size_pt = 14.0
 	else:
-		var hb := st.key("KEY-SMALL", 242, HOME_KEY_Y, 78, 29, "HOST", func():
+		var hb := st.key("KEY44", 300, ky, 102, 44, "HOST", func():
 			ArmyPresets.send_to(Net, faction)
 			Net.host_room(faction)
-			show_lobby(), false, not web, "60x22pt")
-		var jb := st.key("KEY-SMALL", 325, HOME_KEY_Y, 84, 29, "JOIN", func():
+			show_lobby(), false, not web)
+		var jb := st.key("KEY44", 410, ky, 102, 44, "JOIN", func():
 			_join_open = true
 			Net.status = ""
 			_code_error = ""
-			show_main(), false, not web, "64x22pt")
+			show_main(), false, not web)
 		if not web:
 			hb.tooltip_text = "Online rooms run in the browser build"
 			jb.tooltip_text = hb.tooltip_text
-	# CAMPAIGN
+	# CAMPAIGN + TRAINING: one COMING SOON section (Daniele, layout 44 UX #2)
+	_home_card44(st, 528, cy, 118, "CAMPAIGN", "TRAINING", "")
 	var cf := _hub_faction()
 	if Campaign.ENABLED and cf != "":
-		var nxt := Campaign.next_open(cf)
-		_home_card(st, 422, 191, "CAMPAIGN", str(UiKit.NAMES[cf]), "★ %d / %d" % [Campaign.stars_total(cf), Campaign.stars_max(cf)])
-		st.key("KEY-SMALL", 430, HOME_KEY_Y, 175, 29, "CONTINUE" if nxt != "" else "REPLAY", func():
+		st.key("KEY44", 536, ky, 102, 44, "CAMPAIGN", func():
 			_hub_f = cf
 			show_campaign())
-	else:                                              # off for now (Daniele 2026-11-15): the card stays, COMING SOON
-		_home_card(st, 422, 191, "CAMPAIGN", "THE CITY", "")
-		st.key("KEY-SMALL", 430, HOME_KEY_Y, 175, 29, "COMING SOON", Callable(), false, true, "134x22pt")
-	# CHALLENGES over TRAINING (the column, in the window panes beside the headline: 147 x 27 -> 192 x 36 pt)
+	elif TutorialDirector.ENABLED:
+		st.key("KEY44", 536, ky, 102, 44, "TRAINING", show_tutorial)
+	else:
+		st.key("KEY44", 536, ky, 102, 44, "SOON", Callable(), false, true)
+	# CHALLENGES (lit while one waits to be claimed)
 	var ready_n := Progression.claimable()
-	var ct := "CHALLENGES" + (" · %d TO CLAIM" % ready_n if ready_n > 0 else "")
-	st.key("KEY-SMALL", 290, 44.5, 192, 35.5, ct, show_challenges, ready_n > 0, false, "147x27pt")
-	var tl := "TRAINING  →" if TutorialDirector.ENABLED else "TRAINING"   # Daniele 11-18: "just make it grayed" (DISABLED)
-	st.key("KEY-SMALL", 290, 82, 192, 35.5, tl, show_tutorial, false, not TutorialDirector.ENABLED, "147x27pt")
+	var cb := st.key("KEY44", 654, ky, W - 684.0, 44, "CHALLENGES", show_challenges, ready_n > 0)
+	if ready_n > 0:
+		cb.tooltip_text = "%d TO CLAIM" % ready_n
 
 
+func _home_card44(st: Kit45.Stage, x: float, cy: float, w: float, kicker: String, title: String, sub: String) -> void:
+	## One HOME console section: its kicker (teal), title (cream) and caption, Russo One 13 / Rajdhani 13 (S2 proof).
+	st.txt(kicker, x + 12, cy + 7, w - 24, 18, 13.0, Kit45.TEAL44, true)
+	st.txt(title, x + 12, cy + 25, w - 24, 18, 13.0, Kit45.INK44, true)
+	if sub != "":
+		st.txt(sub, x + 12, cy + 45, w - 24, 18, 13.0, Kit45.MUTED44, false)
+
+
+var hdr44_title := ""                              # menu44: the header's page title (BUILD-HANDOFF rule 5; HOME: "" = the logo)
+var hdr44_sub := ""                                # menu44: its teal sub-line
 var _stage: Kit45.Stage                            # the open page's remake canvas (Kit45), null on older pages
-const HOME_CARD_Y := 232.0                         # ui-home-0307: HOME's cards 90 pt tall (y 232..322, the nav from 325)
-const HOME_KEY_Y := 285.0                          # their keys, 29 pt
 # ui-home-0307: the tabbed pages (GUIDE, SETTINGS, the PROFILE family): no title row (the tabs name the page), SUB-TABs 34 -> 45 pt
 # at y 46 under the 42 pt header, the content from y 96, the foot row of keys 33 -> 45 pt at y 279 over the 50 pt nav (y 325)
 const TAB_Y := 46.0
@@ -878,16 +880,6 @@ const BOT_Y := 279.0
 const BOT_H := 45.0
 const ROW_W := 372.0                               # SETTINGS: a row's width inside its cabinet
 const ROW_STEP := 49.0                             # SETTINGS: 45 pt keys + 4
-
-
-func _home_card(st: Kit45.Stage, x: float, w: float, kicker: String, title: String, sub: String) -> void:
-	## One HOME card: the A6 HERO-CABINET (78 -> 90 pt, evenly, its caps whole), its kicker (cyan small caps), title (cream)
-	## and caption (muted).
-	st.piece("HERO-CABINET", x, HOME_CARD_Y, w, 90, "STATIC", "174x78pt" if w > 200.0 else "154x78pt")
-	st.txt(kicker, x + 10, HOME_CARD_Y + 5, w - 20, 14, 9.5, Kit45.CYAN_KICK)
-	st.txt(title, x + 10, HOME_CARD_Y + 19, w - 20, 17, 14.0, UiKit.INK)
-	if sub != "":
-		st.txt(sub, x + 10, HOME_CARD_Y + 36, w - 20, 15, 9.5, UiKit.MUTED)
 
 
 func _col_back(r: Rect2) -> void:
@@ -4187,56 +4179,93 @@ func _selected_map() -> Dictionary:
 
 func show_setup() -> void:
 	_last_show = show_setup                  # a resize that changes the phone sizing rebuilds it (_fit)
-	## MATCH SETUP = the remake (45B sizes.json MATCH-SETUP, HOME > CHANGE): MATCH RULES (MODE, MAP, SETTING, RULES) and
-	## PLAYER & OPPONENT (AI LEVEL, ARMY, COLOUR, RIVAL + a key per extra AI seat), SELECTOR-CARDs 357 x 35 that open their
-	## sheet / page; BACK, the line-up, CONFIRM SETUP (back to HOME, where PLAY deploys).
+	## MATCH SETUP = menu44 01 (Daniele "Yes, lock and build" 2026-12-03; SCREENS/painted/01): one panel of 44 pt selectors in
+	## three columns (MAP, SETTING, RULES | AI LEVEL, ARMY, COLOUR | RIVAL), each opening its sheet / page; MODE is gone (1V1
+	## only, UX #6); BACK, the hint, and PLAY (gold) saves the setup and starts the match (CONFIRM SETUP is gone).
 	_draft = {}
 	var sel := _selected_map()
 	var modes := _modes_of(sel)
 	if not mode in modes:
 		mode = modes[0]
-	var st := _stage_page("OOZE / PLAY VS AI", "home", "", "", show_main, faction)   # ui-home-0307: the kickers name it (no title row)
-	st.piece("HERO-CABINET", 15, 46, 385, 229, "STATIC", "385x211pt")
-	st.piece("HERO-CABINET", 412, 46, 385, 229, "STATIC", "385x211pt")
-	st.txt("MATCH SETUP  ·  MATCH RULES", 29, 55, 343, 16, 12.5, Kit45.KICK, true)
-	st.txt("PLAYER & OPPONENT", 426, 55, 344, 16, 12.5, Kit45.KICK, true)
-	var ys := [76.0, 123.0, 170.0, 217.0]            # ui-home-0307: SELECTOR-CARDs 35 -> 43 pt
-	var sh := 43.0
-	_sel45(st, 29, ys[0], 357, sh, "MODE", str(MODE_NAMES.get(mode, mode)), func(): _open_lobby_sheet("mode"))
-	var mb := _sel45(st, 29, ys[1], 357, sh, "MAP", str(sel.get("name", "")).replace("*", "").to_upper(), _open_maps)
-	mb.acc_tex = UiKit.map_thumb(MapPool.thumb(str(sel.get("code", ""))))
-	var sb := _sel45(st, 29, ys[2], 357, sh, "SETTING", str(LookTheme.SHORT_NAMES[UiKit.setting_choice()]), func():
-		_bg_sheet = true
-		show_setup())
-	sb.acc_tex = LookTheme.preview(UiKit.setting_choice())
+	var st := _page44("OOZE / PLAY VS AI", "home", "MATCH SETUP", "PLAY VS AI", show_main, faction)
+	var R := st.W - 22.0
+	_panel44(st, 22, 62, R - 22.0, 164)
+	var cw := (R - 22.0 - 32.0) / 3.0
+	var at := func(i: int) -> Vector2: return Vector2(30.0 + (i / 3) * (cw + 8.0), 70.0 + (i % 3) * 50.0)
 	var dflt := Rules.last_stand and Rules.abilities_on and not Rules.hide_enemy_counts
-	_sel45(st, 29, ys[3], 357, sh, "RULES", "STANDARD" if dflt else "LAST STAND %s · SKILLS %s" % ["ON" if Rules.last_stand else "OFF",
-			"ON" if Rules.abilities_on else "OFF"], func(): _pick(show_setup_advanced))
 	var enemies := _enemy_seats()
 	var first: String = enemies[0] if not enemies.is_empty() else "B"
-	_sel45(st, 426, ys[0], 357, sh, "AI LEVEL", ai_level.to_upper(), func(): _open_lobby_sheet("seat:" + first))
-	_sel45(st, 426, ys[1], 357, sh, "ARMY", str(UiKit.NAMES[faction]), func(): _pick(show_factions))
-	var cb := _sel45(st, 426, ys[2], 357, sh, "COLOUR", str(COLOUR_NAMES[colour]), func(): _pick(show_colours))
-	cb.acc_col = Rules.FACTIONS[faction][1] if colour == "faction" else Rules.SEATS[colour]
-	var rw := 357.0 - 51.0 * maxi(0, enemies.size() - 1)   # a 47 pt key per further seat (36 -> 47)
 	var rf := str(rival_picks.get(first, "random"))
-	_sel45(st, 426, ys[3], rw, sh, "RIVAL " + first, str(UiKit.NAMES.get(rf, "RANDOM")), func(): _open_lobby_sheet("seat:" + first))
-	for k in range(1, enemies.size()):                 # (more seats: a key per further AI seat (its sheet: army + level)
-		var s: String = enemies[k]
-		var kb := st.key("KEY-SMALL", 426 + rw + 4.0 + 51.0 * (k - 1), ys[3], 47, sh, s, func(): _open_lobby_sheet("seat:" + s), false, false, "36x33pt")
-		kb.size_pt = 14.0
-		kb.tooltip_text = "AI seat %s: %s" % [s, str(UiKit.NAMES.get(str(rival_picks.get(s, "random")), "RANDOM"))]
-	st.key("KEY-SMALL", 15, 281, 150, 43, "BACK", show_main, false, false, "115x33pt")   # 115 / 190 x 33 -> 150 / 247 x 43 pt
-	st.txt("PLAY VS AI · %s · YOU + %d AI" % [MODE_NAMES.get(mode, mode), enemies.size()], 172, 294, 373, 16, 12.5, UiKit.MUTED, true, 1)
-	var go := st.key("PRIMARY-WIDE", 550, 281, 247, 43, "CONFIRM SETUP", func():
+	var items := [
+		["MAP", str(sel.get("name", "")).replace("*", "").to_upper(), _open_maps],
+		["SETTING", str(LookTheme.SHORT_NAMES[UiKit.setting_choice()]), func():
+			_bg_sheet = true
+			show_setup()],
+		["RULES", "STANDARD" if dflt else "LAST STAND %s · SKILLS %s" % ["ON" if Rules.last_stand else "OFF", "ON" if Rules.abilities_on else "OFF"],
+			func(): _pick(show_setup_advanced)],
+		["AI LEVEL", ai_level.to_upper(), func(): _open_lobby_sheet("seat:" + first)],
+		["ARMY", str(UiKit.NAMES[faction]), func(): _pick(show_factions)],
+		["COLOUR", str(COLOUR_NAMES[colour]), func(): _pick(show_colours)],
+		["RIVAL " + first, str(UiKit.NAMES.get(rf, "RANDOM")), func(): _open_lobby_sheet("seat:" + first)]]
+	for i in range(items.size()):
+		var q: Vector2 = at.call(i)
+		var b := _sel44(st, q.x, q.y, cw, str(items[i][0]), str(items[i][1]), items[i][2])
+		if items[i][0] == "COLOUR":
+			b.acc_col = Rules.FACTIONS[faction][1] if colour == "faction" else Rules.SEATS[colour]
+	var q7: Vector2 = at.call(7)
+	_t44(st, q7.x + 10.0, 126, cw - 20.0, "%s  ·  YOU + %d AI" % [str(MODE_NAMES.get(mode, mode)), enemies.size()], 13.0, Kit45.INK44_OFF)
+	var by := st.H - 110.0
+	st.key("KEY44", 22, by, 90, 44, "BACK", show_main)
+	_t44(st, 128, by + 22.0, R - 148.0 - 136.0, "Every pick is saved. PLAY starts the match.", 13.0, Kit45.INK44_OFF, false, 0, true)
+	st.key("GOLD44", R - 148.0, by, 148, 44, "PLAY", func():
 		_save_last_setup()
-		show_main(), true, false, "190x33pt")
-	go.size_pt = 14.0
+		deploy())
 	shell_raise()
 	if _lobby_sheet != "":
 		_setup_sheet_draw()
 	elif _bg_sheet:
 		_setting_sheet(sel)
+
+
+# --- menu44: the shared page frame and pieces (Daniele "Yes, lock and build" 2026-12-03; BUILD-HANDOFF.md) ---
+
+
+func _page44(crumb: String, tab: String, title: String, sub: String, back := Callable(), f := "") -> Kit45.Stage:
+	## A menu44 page: the 54 pt header with the page's title + teal sub-line (no logo, no "?"), the 58 pt nav, the canvas over
+	## the content (Kit45.Stage wide: L 22, R = W - 22, the bottom key row 52 pt over the nav). `back` = Android back / Esc.
+	hdr44_title = title
+	hdr44_sub = sub
+	shell_open(crumb, tab, Callable(), f)
+	shell_back = back
+	var st := Kit45.Stage.new()
+	st.setup(self, content.size, true)
+	content.add_child(st)
+	_stage = st
+	return st
+
+
+func _panel44(st: Kit45.Stage, x: float, y: float, w: float, h: float) -> Kit45.Piece:
+	return st.piece("PANEL44", x, y, w, h)
+
+
+func _sel44(st: Kit45.Stage, x: float, y: float, w: float, kicker: String, value: String, call: Callable, off := false) -> Kit45.Btn:
+	## A 44 pt selector: teal kicker over the value (Russo 14), the dim ">" at the right; `acc_col` = a swatch.
+	var b := st.key("KEY44", x, y, w, 44, value if value != "" else "-", call, false, off)
+	b.sub44 = kicker
+	b.chev44 = true
+	return b
+
+
+func _t44(st: Kit45.Stage, x: float, y: float, w: float, t: String, pt: float, col: Color, head := false, align := 0, mid := false) -> Kit45.Txt:
+	## Text as the proofs place it: (x, y) = the top of the line (mid: its middle); align 0 left, 1 centre (x = the centre), 2 right (x = the end).
+	var h := pt * 1.45
+	var y0 := y - h / 2.0 if mid else y - pt * 0.2
+	var x0 := x - w / 2.0 if align == 1 else (x - w if align == 2 else x)
+	return st.txt(t, x0, y0, w, h, pt, col, head, align)
+
+
+func _rule44(st: Kit45.Stage, x0: float, x1: float, y: float) -> void:
+	st.piece("DIVIDER-H44", x0, y, x1 - x0, 1)
 
 
 # --- ROUND 4: the shared lobby grid (PLAY VS AI and the online room) ---

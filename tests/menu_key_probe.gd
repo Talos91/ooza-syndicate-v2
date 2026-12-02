@@ -82,6 +82,8 @@ func _ready() -> void:
 		if a.begins_with("--") and a.contains("="):
 			arg[a.substr(2, a.find("=") - 2)] = a.substr(a.find("=") + 1)
 	Kit45.audit_on = true
+	if arg.has("kp-seat"):                             # menu44 shots: a picked seat colour for the viewer (seat A)
+		Rules.seat_colors["A"] = Color(str(arg["kp-seat"]))
 	await _fresh_main()
 	var vp := get_viewport().get_visible_rect().size
 	var win := Vector2(DisplayServer.window_get_size())
@@ -96,7 +98,11 @@ func _ready() -> void:
 	var all := {}
 	var fails := 0
 	print("screen %.0f x %.0f pt (window %s)" % [screen.size.x, screen.size.y, win])
+	var floor_pt := float(arg.get("kp-floor", "0"))
+	var only: Array = str(arg.get("kp-pages", "")).split(",", false)
 	for page in PAGES:
+		if not only.is_empty() and not page in only:
+			continue
 		Kit45.audit.clear()
 		await _open(page)
 		var ks := _keys(ppx)
@@ -114,6 +120,14 @@ func _ready() -> void:
 		for au in Kit45.audit:
 			if au[2]:
 				over.append("cut: '%s'" % str(au[0]))
+		if floor_pt > 0.0:                             # menu44 (Daniele "Yes, lock and build" 2026-12-03): every tap >= 44 pt tall
+			for k in ks:
+				var th: float = float(k["h"]) if k["kind"] == "kit" else float(k["hit_h"])
+				if th < floor_pt - 0.5:
+					over.append("under %.0f pt: %s %.1f x %.1f" % [floor_pt, k["label"], k["w"], th])
+			for sc in m.find_children("*", "ScrollContainer", true, false):
+				if (sc as Control).is_visible_in_tree():
+					over.append("scrolls: %s" % sc.name)
 		var mh := INF
 		var mw := INF
 		var small := ""
@@ -165,7 +179,7 @@ func _ready() -> void:
 		all[page] = {"keys": ks, "overflow": over}
 		if arg.has("kp-shots"):
 			await RenderingServer.frame_post_draw
-			get_viewport().get_texture().get_image().save_png("%s/%s.png" % [str(arg["kp-shots"]), page])
+			get_viewport().get_texture().get_image().save_png("%s/%s%s.png" % [str(arg["kp-shots"]), page, str(arg.get("kp-tag", ""))])
 	if arg.has("kp-out"):
 		var f := FileAccess.open(str(arg["kp-out"]), FileAccess.WRITE)
 		f.store_string(JSON.stringify(all, " "))

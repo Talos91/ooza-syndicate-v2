@@ -11,6 +11,14 @@ const DIR := "res://assets/ui/menu45/"
 const DIR_A6 := "res://assets/ui/menu45a6/"          # the LOCKED A6 HOME master (Daniele 2026-12-02; tools/prep_menu_a6.py): its nine
 const A6_FAMS := ["HEADER-CABINET", "NAV-CABINET", "NAV-BUTTON", "HERO-CABINET", "PRIMARY-WIDE", "KEY-SMALL", "UTILITY-BUTTON",
 		"COUNTER-WELL", "LEVEL-WELL"]                # families, rounded at the round-12 HUD radii: HOME, the header and the nav
+const DIR_44 := "res://assets/ui/menu44/"           # the LOCKED 3.0 menu at 44 pt (HOME S2 2026-12-02, SCREENS S1 2026-12-03; tools/prep_menu44.py):
+const K44 := ["KEY44", "GOLD44", "HEADER44", "NAV44", "WELL44", "LEVEL44", "PANEL44", "FIELD44", "PROGRESS44", "DIVIDER-H44",
+		"DIVIDER-V44", "CONSOLE44"]                  # every piece 9-sliced from its manifest margins (Daniele "Yes, lock and build")
+const INK44 := Color("f2e6d0")                       # menu44 inks (BUILD-HANDOFF rule 4): labels and icons
+const INK44_GOLD := Color("16110c")                  # lettering on the gold PLAY key
+const INK44_OFF := Color("7a7368")                   # disabled labels
+const TEAL44 := Color("46d6e6")                      # section titles, kickers, the tagline, the header's sub-line
+const MUTED44 := Color("cdc3af")                     # captions (205, 195, 175)
 const GROW := 1.3                                    # Daniele 2026-12-02 "all buttons should be at least 30% bigger" (a floor)
 const DW := 812.0
 const DH := 375.0
@@ -22,6 +30,7 @@ const MIN_HIT := 33.0                                # pt: the smallest tap box 
 
 static var _parts: Dictionary = {}
 static var _parts_a6: Dictionary = {}
+static var _parts_44: Dictionary = {}
 static var audit_on := false                         # dev --font-audit: every label drawn through the kit, in pt
 static var audit: Array = []                         # [text, size_pt, cut]
 
@@ -46,12 +55,29 @@ static func parts(a6 := false) -> Dictionary:
 	return _parts
 
 
+static func parts44() -> Dictionary:
+	if _parts_44.is_empty():
+		var f := FileAccess.open(DIR_44 + "parts.json", FileAccess.READ)
+		if f != null:
+			_parts_44 = JSON.parse_string(f.get_as_text()).get("parts", {})
+	return _parts_44
+
+
+static func is44(fam: String) -> bool:
+	return fam in K44
+
+
+static func texp(fam: String, file: String, a6: bool) -> Texture2D:
+	## A part's file from its own pack (menu44, the A6 master or 45B).
+	return UiKit.tex(DIR_44 + "parts/" + file) if is44(fam) else tex(file, use_a6(fam, a6))
+
+
 static func use_a6(fam: String, a6: bool) -> bool:
 	return a6 and fam in A6_FAMS
 
 
 static func variant(fam: String, key := "", a6 := false) -> Dictionary:
-	var vs: Dictionary = parts(use_a6(fam, a6)).get(fam, {}).get("variants", {})
+	var vs: Dictionary = (parts44() if is44(fam) else parts(use_a6(fam, a6))).get(fam, {}).get("variants", {})
 	if vs.is_empty():
 		return {}
 	if key != "" and vs.has(key):
@@ -63,7 +89,7 @@ static func nearest(fam: String, w: float, h: float, a6 := false) -> String:
 	## The family's variant closest to w x h pt (the delivery's merge rule: within 2 pt -> the native file).
 	var best := ""
 	var bd := INF
-	var pp := parts(use_a6(fam, a6))
+	var pp := parts44() if is44(fam) else parts(use_a6(fam, a6))
 	for k in pp.get(fam, {}).get("variants", {}):
 		var s: Array = pp[fam]["variants"][k]["size"]
 		var d := absf(float(s[0]) - w) + absf(float(s[1]) - h)
@@ -146,10 +172,13 @@ static func draw_part(ci: CanvasItem, fam: String, key: String, st: String, r: R
 	if v.is_empty():
 		return
 	var s := state_of(v, st)
-	var t := tex(str(s.get("file", "")), a)
+	var t := texp(fam, str(s.get("file", "")), a6)
 	if t == null:
 		return
 	var big := grown(v, r, u)
+	if fam == "CONSOLE44":
+		console(ci, t, r, v)
+		return
 	if v.has("slice"):
 		nine(ci, t, r, v["slice"], u)
 	elif big:
@@ -158,7 +187,7 @@ static func draw_part(ci: CanvasItem, fam: String, key: String, st: String, r: R
 		ci.draw_texture_rect(t, r, false)
 	var masks: Dictionary = s.get("masks", {})
 	for ch in masks:
-		var mt := tex(str(masks[ch]), a)
+		var mt := texp(fam, str(masks[ch]), a6)
 		if mt == null:
 			continue
 		var col: Color = tints.get(ch, seat())
@@ -185,6 +214,23 @@ static func draw_part(ci: CanvasItem, fam: String, key: String, st: String, r: R
 			caps3(ci, mt, r, v, col)
 		else:
 			ci.draw_texture_rect(mt, r, false, col)
+
+
+static func console(ci: CanvasItem, t: Texture2D, r: Rect2, v: Dictionary) -> void:
+	## menu44 HOME console: its native file (768 / 808 pt) with the left `fixed_x` pt kept whole (the divider columns stay where
+	## the locked art has them), the face between that and the 13 pt right edge stretched to r's width; r's height evenly.
+	var ts := Vector2(t.get_size())
+	var px := ts.x / float(v["size"][0])
+	var k := r.size.y / float(v["size"][1])
+	var fxp := float(v.get("fixed_x", 640.0))
+	var fx := minf(fxp * k, r.size.x - 13.0 * k)
+	var xs := [r.position.x, r.position.x + fx, r.end.x - 13.0 * k, r.end.x]
+	var sx := [0.0, fxp * px, ts.x - 13.0 * px, ts.x]
+	for i in range(3):
+		var d := Rect2(xs[i], r.position.y, xs[i + 1] - xs[i], r.size.y)
+		var sr := Rect2(sx[i], 0.0, sx[i + 1] - sx[i], ts.y)
+		if d.size.x > 0.0 and sr.size.x > 0.0:
+			ci.draw_texture_rect_region(t, d, sr)
 
 
 static func nine(ci: CanvasItem, t: Texture2D, r: Rect2, sl: Array, u: float, col := Color.WHITE, clip := 1.0) -> void:
@@ -222,6 +268,10 @@ static var _ink_cache: Dictionary = {}
 static func ink_on(fam: String, key: String, st: String, slot: Array, a6 := false) -> Color:
 	## The lettering colour for a face: dark on a light (cream) face, cream on a dark one (copper SELECTED, plum, DISABLED),
 	## measured once per file under the label slot (the part's centre when it has none).
+	if is44(fam):
+		if st == "DISABLED":
+			return INK44_OFF
+		return INK44_GOLD if fam == "GOLD44" else INK44
 	var a := use_a6(fam, a6)
 	var v := variant(fam, key, a)
 	var file := str(state_of(v, st).get("file", ""))
@@ -274,14 +324,23 @@ class Stage extends Control:
 	var u := 1.0                                       # canvas units per pt
 	var o := Vector2.ZERO                              # the canvas origin in this control
 	var a6 := false                                    # HOME: the A6 master for its nine families (pieces and keys)
+	var W := DW                                        # menu44: the canvas in pt (wider / taller than 812 x 375 on a longer phone)
+	var H := DH
 
-	func setup(menu, area: Vector2) -> void:
+	func setup(menu, area: Vector2, wide := false) -> void:
+		## wide (menu44): one even scale (the 812 x 375 canvas fitted), the canvas grown to the whole area, so the right- and
+		## bottom-anchored pieces follow the screen (the 852 x 393 layout: the console and CHALLENGES grow, the header's right
+		## group moves right) and nothing is letterboxed.
 		m = menu
 		size = area
 		position = Vector2.ZERO
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		u = minf(area.x / DW, area.y / DH)
 		o = ((area - Vector2(DW, DH) * u) / 2.0).floor()
+		if wide:
+			o = Vector2.ZERO
+			W = area.x / u
+			H = area.y / u
 
 	func R(x: float, y: float, w: float, h: float) -> Rect2:
 		return Rect2(o + Vector2(x, y) * u, Vector2(w, h) * u)
@@ -310,7 +369,7 @@ class Stage extends Control:
 		b.m = m
 		b.fam = fam
 		b.a6 = a6
-		b.key = k if k != "" else Kit45.nearest(fam, w / GROW, h / GROW, a6)   # the native part at the pre-30 % size, drawn grown
+		b.key = k if k != "" else (Kit45.nearest(fam, w, h, a6) if Kit45.is44(fam) else Kit45.nearest(fam, w / GROW, h / GROW, a6))   # the native part at the pre-30 % size, drawn grown
 		b.label = label
 		b.selected = sel
 		b.u = u
@@ -408,6 +467,10 @@ class Btn extends Button:
 	var acc_tex: Texture2D                            # SELECTOR-CARD: a thumbnail in the accessory slot
 	var acc_col := Color(0, 0, 0, 0)                  # SELECTOR-CARD: a colour swatch in the accessory slot
 	var a6 := false                                   # the A6 HOME master (its nine families)
+	var left44 := false                               # menu44: the label at the left (faction tabs, OVERDRIVE)
+	var sub44 := ""                                   # menu44 selector: a teal kicker over the value (the label)
+	var chev44 := false                               # menu44 selector: the dim ">" at the right
+	var label_box44 := Rect2()                        # menu44: the word's box in pt inside the art (the nav tabs: centred at +78)
 
 	func slot(a: Array) -> Rect2:
 		## A native-pt rect of the part (a slot, the glyph) inside the drawn art: scaled with it, caps3 across a grown key.
@@ -501,6 +564,28 @@ class Btn extends Button:
 		if label == "":
 			return
 		var col := ink if ink.a > 0.0 else Kit45.ink_on(fam, key, st, sl, a6)
+		if Kit45.is44(fam):                            # menu44: Russo One 15 pt (17 on gold) centred, or at the left (`left44`)
+			var fs44 := (size_pt if size_pt > 0.0 else (17.0 if fam == "GOLD44" else 15.0)) * u
+			var gx0 := lr.position.x if glyph != null and glyph_rect.size.x > 0.0 else art.position.x
+			var lr44 := Rect2(gx0 + 4.0 * u, art.position.y + 1.0 * u, art.end.x - gx0 - 8.0 * u, art.size.y)
+			if left44:
+				lr44 = Rect2(art.position.x + 14.0 * u, art.position.y + 1.0 * u, art.size.x - 30.0 * u, art.size.y)
+			if label_box44.size.x > 0.0:
+				lr44 = Rect2(art.position + label_box44.position * u + Vector2(0, 1.0 * u), label_box44.size * u)
+			if sub44 != "":
+				Kit45.draw_text(self, m, sub44, Rect2(art.position.x + 12.0 * u, art.position.y + 3.0 * u, art.size.x - 40.0 * u, 15.0 * u), 11.0 * u, INK44_OFF if st == "DISABLED" else TEAL44, false, 0, 1, 0.88)
+				lr44 = Rect2(art.position.x + 12.0 * u, art.position.y + 18.0 * u, art.size.x - (48.0 if acc_col.a > 0.0 else 32.0) * u, 21.0 * u)
+				Kit45.draw_text(self, m, label, lr44, 14.0 * u, col, true, 0, 1)
+			else:
+				Kit45.draw_text(self, m, label, lr44, fs44, col, true, 0 if left44 else 1, 1)
+			if chev44:
+				Kit45.draw_text(self, m, ">", Rect2(art.end.x - 22.0 * u, art.position.y, 16.0 * u, art.size.y), 14.0 * u, INK44_OFF, true, 1, 1)
+			if acc_col.a > 0.0 and sub44 != "":            # the swatch: an 18 pt rounded square (r 3)
+				var sw := StyleBoxFlat.new()
+				sw.bg_color = acc_col
+				sw.set_corner_radius_all(int(round(3.0 * u)))
+				draw_style_box(sw, Rect2(art.end.x - 46.0 * u, art.position.y + 13.0 * u, 18.0 * u, 18.0 * u))
+			return
 		var want := (size_pt if size_pt > 0.0 else minf(art.size.y / u * 0.48, 13.0 * maxf(1.0, scale_k()))) * u   # grown keys: bigger words
 		var hf: Font = UiKit.BODY
 		if hf.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, int(round(maxf(Kit45.floor_px(m), 1.0)))).x > lr.size.x:
