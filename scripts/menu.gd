@@ -2664,13 +2664,13 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 			var ink := Kit45.INK44 if open else Kit45.INK44_OFF
 			_ring44(st, kx + w / 2.0, y + 30.0, 9.0, ink)
 			st.pic(ArmyPresets.icon(sid), kx + w / 2.0 - 6.5, y + 23.5, 13, 13, false, Color(ink, 1.0)).texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-			_t44(st, kx + w / 2.0, y + 52.0, w - 4.0, str(SKILL_SHORT44.get(nm, nm)), 11.0, ink, true, 1, true)
+			_t44(st, kx + w / 2.0, y + 52.0, w - 4.0, str(SKILL_SHORT44.get(nm, nm.split(" ")[0])), 11.0, ink, true, 1, true)
 	if _skill_tip != "" and rects.has(_skill_tip):
 		_skill_popup(_skill_tip, rects[_skill_tip], _skills_slot)
 	shell_raise()
 
 
-const SKILL_SHORT44 := {"SPORE BURST": "SPORE", "RELAY HACK": "HACK", "FOG OF WAR": "FOG", "EMERGENCY EVAC": "EVAC"}   # menu44 03: the key's one word (the popup / tooltip keep the full name)
+const SKILL_SHORT44 := {"RELAY HACK": "HACK", "EMERGENCY EVAC": "EVAC"}   # menu44 03: the key's one word, else the first (the popup / tooltip keep the full name)
 
 
 var _army_tab := "skills"                          # ARMIES: the open tab ("skills" | "customize")
