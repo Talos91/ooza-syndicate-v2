@@ -18,6 +18,13 @@ asset.extras.ooze_mat_pass; a GLB already at this version is skipped). Run it af
    base, off the centre line) get VatT1's texels for the same triangles (base colour and metal-rough map, barycentric
    transfer), written to DERIVATIVE PNGs (<name>_pads.png next to the game copies) that VatT2.glb then points to. The
    original game copies and the designer's exports stay as they are. Own marker asset.extras.ooze_pad_pass.
+4. RIMS (Daniele 2026-12-02 on 0.30.7: "the gold borders to platform and bridges take a lot away from everything else, neons
+   can barely be seen"; his pick "Rims glow owner colour"): the gold of the platform rim, the relay pedestal rim and the bridge
+   edges (BK trim tile of the swept bridges + landings, the r8 Bridge module) is repainted DARK (gunmetal / dark bronze, rougher,
+   less metal) in DERIVATIVE PNGs (<name>_rim.png next to the game copies; the GLBs point to them). Platform and pedestal: only the
+   texels of the rim triangles (radius >= RIMS[glb]["r"], kit metres), so the deck inlays keep their paint; bridges: all the gold.
+   The platform also gets PLATFORM_ATLAS_rimglow.png (the rim mask): slot_platform.gd lights it in the owner's seat colour.
+   Gold stays on the vats, T4 landmark and every other structure. Own marker asset.extras.ooze_rim_pass.
 usage: python tools/kit3/mat_pass.py [glb dirs ... = assets/kit3 assets/kit3conv]
 """
 import glob, json, os, struct, sys
@@ -177,6 +184,104 @@ def pass_glb(fp):
     return swapped, len(uv1), metal
 
 
+# ---------------------------------------------------------------- 4. RIMS (rims-0307)
+RIM_PASS = "rims-0307 v1"
+RIMS = {"Platform.glb": {"r": 6.8, "glow": "tex/PLATFORM_ATLAS_rimglow.png"},   # kit radius 7.66: rim band r 6.8..7.7
+        "RelayPedestal.glb": {"r": 6.3},                                       # pedestal radius ~6.9
+        "Bridge.glb": {}, "BK_LandingL.glb": {}, "BK_LandingT.glb": {}}        # no "r": every gold texel (bridge edges / brass)
+RIM_DARK = (60, 55, 47)      # sRGB of the dark rim at the paint's mean gold luminance (gunmetal / dark bronze; body paint ~36)
+RIM_ROUGH = 0.7              # roughness floor on the repainted texels (low shine)
+RIM_METAL = 0.5              # metallic multiplier on the repainted texels
+
+
+def _goldness(rgb):
+    """Soft 0..1 weight of 'painted gold' per texel (hue 20-60, saturated, not dark)."""
+    import numpy as np
+    f = rgb.astype(np.float32) / 255.0
+    mx = f.max(-1); mn = f.min(-1); d = np.maximum(mx - mn, 1e-6)
+    s = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0)
+    r, g, b = f[..., 0], f[..., 1], f[..., 2]
+    h = np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) * 60
+    wh = np.clip(1 - np.maximum(np.abs(h - 40) - 15, 0) / 10, 0, 1)        # full 25-55, fades to 0 at 15 / 65
+    return wh * np.clip((s - 0.2) / 0.2, 0, 1) * np.clip((mx - 0.18) / 0.15, 0, 1)
+
+
+def _raster(UV, W, H):
+    import numpy as np
+    M = np.zeros((H, W), bool)
+    for q in UV * [W, H]:
+        x0, y0 = np.floor(q.min(0) - 1).astype(int); x1, y1 = np.ceil(q.max(0) + 1).astype(int)
+        xs, ys = np.meshgrid(np.arange(x0, x1 + 1), np.arange(y0, y1 + 1))
+        px = np.stack([xs.ravel() + 0.5, ys.ravel() + 0.5], 1)
+        T = np.array([q[1] - q[0], q[2] - q[0]]).T
+        if abs(np.linalg.det(T)) < 1e-9:
+            continue
+        l12 = np.linalg.solve(T, (px - q[0]).T).T
+        w = np.column_stack([1 - l12.sum(1), l12])
+        p = px[(w > -0.08).all(1)].astype(int)               # a pixel of overlap: no old gold at the island edges
+        M[p[:, 1] % H, p[:, 0] % W] = True
+    return M
+
+
+def rim_pass(fp, spec):
+    import numpy as np
+    from PIL import Image
+    j, rest = read_glb(fp)
+    ex = j.setdefault("asset", {}).setdefault("extras", {})
+    if ex.get("ooze_rim_pass") == RIM_PASS:
+        return None
+    texdir = os.path.dirname(fp)
+    out = []
+    for me in j["meshes"]:
+        for pr in me["primitives"]:
+            m = j["materials"][pr.get("material", 0)]
+            p = m.get("pbrMetallicRoughness", {})
+            if "baseColorTexture" not in p:
+                continue
+            bimg = j["images"][j["textures"][p["baseColorTexture"]["index"]]["source"]]
+            src = bimg["uri"][:-8] + ".png" if bimg["uri"].endswith("_rim.png") else bimg["uri"]
+            a = np.asarray(Image.open(os.path.join(texdir, src)).convert("RGBA")).copy()
+            H, W = a.shape[:2]
+            w = _goldness(a[..., :3])
+            if "r" in spec:
+                idx = _acc(j, rest, pr["indices"]).reshape(-1, 3)
+                P = _acc(j, rest, pr["attributes"]["POSITION"])[idx]
+                UV = _acc(j, rest, pr["attributes"]["TEXCOORD_0"])[idx]
+                c = P.mean(1)
+                rim = np.hypot(c[:, 0], c[:, 2]) >= spec["r"]
+                if not rim.any():
+                    continue
+                w = w * _raster(UV[rim], W, H)
+            gold_px = int((w > 0.5).sum())
+            L = (a[..., :3].astype(np.float32) @ [0.299, 0.587, 0.114]) / 255.0
+            Lg = float(L[w > 0.5].mean()) if gold_px else 0.6
+            dark = np.array(RIM_DARK, np.float32)[None, None, :] * np.clip(L / max(Lg, 1e-3), 0.4, 1.6)[..., None]
+            a[..., :3] = np.clip(a[..., :3] * (1 - w[..., None]) + dark * w[..., None], 0, 255).astype(np.uint8)
+            dst = src[:-4] + "_rim.png"
+            Image.fromarray(a).save(os.path.join(texdir, dst))
+            bimg["uri"] = dst
+            out.append(dst)
+            if "metallicRoughnessTexture" in p:            # glTF: G = roughness, B = metallic
+                mimg = j["images"][j["textures"][p["metallicRoughnessTexture"]["index"]]["source"]]
+                msrc = mimg["uri"][:-8] + ".png" if mimg["uri"].endswith("_rim.png") else mimg["uri"]
+                mi = Image.open(os.path.join(texdir, msrc)).convert("RGBA")
+                wm = np.asarray(Image.fromarray((w * 255).astype(np.uint8)).resize(mi.size, Image.BILINEAR)).astype(np.float32) / 255
+                b = np.asarray(mi).astype(np.float32).copy()
+                b[..., 1] = b[..., 1] * (1 - wm) + np.maximum(b[..., 1], RIM_ROUGH * 255) * wm
+                b[..., 2] = b[..., 2] * (1 - wm) + b[..., 2] * RIM_METAL * wm
+                mdst = msrc[:-4] + "_rim.png"
+                Image.fromarray(np.clip(b, 0, 255).astype(np.uint8)).save(os.path.join(texdir, mdst))
+                mimg["uri"] = mdst
+                out.append(mdst)
+            if spec.get("glow"):                            # the owner-colour rim light's mask (slot_platform.gd)
+                Image.fromarray((np.clip(w, 0, 1) * 255).astype(np.uint8), "L").save(os.path.join(texdir, spec["glow"]))
+                out.append(spec["glow"])
+            out.append("gold texels %d" % gold_px)
+    ex["ooze_rim_pass"] = RIM_PASS
+    write_glb(fp, j, rest)
+    return out
+
+
 if __name__ == "__main__":
     here = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
     dirs = sys.argv[1:] or [os.path.join(here, "assets", "kit3"), os.path.join(here, "assets", "kit3conv")]
@@ -189,3 +294,7 @@ if __name__ == "__main__":
             if os.path.exists(os.path.join(d, tgt)) and os.path.exists(os.path.join(d, donor)):
                 r = pad_pass(os.path.join(d, tgt), os.path.join(d, donor))
                 print("%-28s %s" % (tgt, "pads already" if r is None else "pads %d/%d triangles from %s -> %s" % (r[0], r[1], donor, r[2])))
+        for name, spec in RIMS.items():               # after the UV swap and the pads (rim_pass reads TEXCOORD_0)
+            if os.path.exists(os.path.join(d, name)):
+                r = rim_pass(os.path.join(d, name), spec)
+                print("%-28s %s" % (name, "rims already" if r is None else "rims -> %s" % ", ".join(r)))

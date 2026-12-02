@@ -6,6 +6,8 @@ extends SceneTree
 ## SEND tank + vessels via GooTone.mine), the unit (creature body hue after Mats.body_shift, its rim accent, its apparatus neon),
 ## the AI face and the count digits (VatCount.face_ink), the HUD's per-seat goo (Hud12.goo_of: top bar, ring) and the neon / halo / rings (Mats.light) all carry the seat colour's hue
 ## (HUE_TOL), that the default seat colour is the faction colour, that the two seats always differ, and that neutral stays light grey.
+## RIMS (0.30.7 rims-0307, "Rims glow owner colour"): an owned platform's rim light (slot_platform.gd) == the seat colour in
+## every case above, neutral = no light, and an owner change fades from the old colour on a material of its own.
 ## Headless:  Godot --headless --path . --script res://tests/one_colour_probe.gd
 const HUE_TOL := 0.02
 const VatCount := preload("res://scripts/vat_count.gd")
@@ -27,9 +29,26 @@ func _initialize() -> void:
 		_case("colour-blind %s vs %s" % [f, "null"], f, "null", "faction", true)
 		_case("colour-blind mirror %s" % f, f, f, "B", true)
 	_neutral()
-	print("ONE COLOUR PROBE: %d checks, %d fails" % [checks, fails])
-	print("ALL PASSED" if fails == 0 else "FAILED")
-	quit(1 if fails > 0 else 0)
+	# the fade needs the tree (a frame later): _process
+
+
+var _step := 0
+var _fp: Node3D
+var _t := 0.0
+
+
+func _process(dt: float) -> bool:
+	_step += 1
+	if _step == 2:
+		_fp = _fade_start()
+	elif _step > 2:
+		_t += dt
+		if _t > 1.2 or _step > 400:
+			_fade_end(_fp)
+			print("ONE COLOUR PROBE: %d checks, %d fails" % [checks, fails])
+			print("ALL PASSED" if fails == 0 else "FAILED")
+			quit(1 if fails > 0 else 0)
+	return false
 
 
 func check(ok: bool, what: String) -> void:
@@ -71,12 +90,68 @@ func _case(name: String, f: String, r: String, choice: String, cb: bool) -> void
 		for k in parts:
 			check(gap(parts[k], seat.h) <= HUE_TOL, "%s seat %s %s hue %.3f vs seat %.3f" % [name, s, k, parts[k], seat.h])
 		check(GooTone.liquid(s, Color.BLACK).is_equal_approx(seat), "%s seat %s goo == seat colour" % [name, s])
+		var rim := _rim_of(s)
+		check(rim.is_equal_approx(seat), "%s seat %s platform rim light %s == seat colour %s" % [name, s, rim.to_html(false), seat.to_html(false)])
 		if choice == "faction" and not cb and s == "A":
 			check(seat.is_equal_approx(Rules.FACTIONS[fac][1]), "%s default = the race colour" % name)
 		line += " %s %s %s" % [s, fac, seat.to_html(false)]
 	check(gap(Rules.seat_color("A").h, Rules.seat_color("B").h) > 0.05 or Rules.seat_color("A").v - Rules.seat_color("B").v > 0.2,
 			"%s seats differ" % name)
 	print(line)
+
+
+func _platform(s: String) -> Node3D:
+	var p: Node3D = (load(Slots3.PLATFORM_SCENE) as PackedScene).instantiate()
+	p.call("mount", "Platform_Standard")
+	p.call("set_seat", s)
+	return p
+
+
+func _rim_of(s: String) -> Color:
+	## The owned rim light's colour (BLACK = none) of a fresh kit3 platform owned by `s`.
+	var p := _platform(s)
+	var c := Color.BLACK
+	var surfs: Array = p.call("_rim_surfaces")
+	check(not surfs.is_empty(), "platform %s has its painted body" % s)
+	for e in surfs:
+		var o := (e[0] as MeshInstance3D).get_surface_override_material(e[1]) as StandardMaterial3D
+		if o != null and o.emission_enabled and o.emission_texture != null:
+			c = o.emission
+	p.free()
+	return c
+
+
+func _fade_start() -> Node3D:
+	## An owner change in a running match: the rim fades from the old colour on a material of its own (not the shared one).
+	Rules.assign_colors(["A", "B"], {"A": "vex", "B": "ember"}, "A", "faction")
+	var p := _platform("A")
+	root.add_child(p)
+	var shared := ((p.call("_rim_surfaces") as Array)[0][0] as MeshInstance3D).get_surface_override_material(0)
+	p.call("set_seat", "B")
+	var e: Array = (p.call("_rim_surfaces") as Array)[0]
+	var o := (e[0] as MeshInstance3D).get_surface_override_material(e[1]) as StandardMaterial3D
+	check(o != null and o != shared and o.emission.is_equal_approx(Rules.seat_color("A")), "capture: rim starts its fade from the old owner's colour")
+	check(p.get("_rim_tw") != null and (p.get("_rim_tw") as Tween).is_valid(), "capture: rim fade tween running (%.1f s)" % float(p.get("RIM_FADE")))
+	return p
+
+
+func _fade_end(p: Node3D) -> void:
+	var e: Array = (p.call("_rim_surfaces") as Array)[0]
+	var o := (e[0] as MeshInstance3D).get_surface_override_material(e[1]) as StandardMaterial3D
+	check(o != null and o.emission.is_equal_approx(Rules.seat_color("B")), "capture: after the fade the rim = the new owner's colour")
+	check(o == _platform_shared("B"), "capture: after the fade the rim is back on the shared (batched) material")
+	p.call("set_seat", "")
+	check(p.get("_rim_seat") == "", "lost: rim fades to dark")
+	p.free()
+	check(_rim_of("") == Color.BLACK, "neutral platform rim: no light")
+
+
+func _platform_shared(s: String) -> Material:
+	var q := _platform(s)
+	var e: Array = (q.call("_rim_surfaces") as Array)[0]
+	var m := (e[0] as MeshInstance3D).get_surface_override_material(e[1])
+	q.free()
+	return m
 
 
 func _neutral() -> void:
