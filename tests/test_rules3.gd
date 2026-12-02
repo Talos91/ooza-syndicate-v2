@@ -15,6 +15,7 @@ extends SceneTree
 const L09C := "res://maps4/L09C-clusters-9.json"
 const L09R := "res://maps4/L09R-relay-9.json"
 const L11P := "res://maps4/L11P-grid-11.json"
+const REACH := preload("res://tests/test_laststand_reach.gd")   # (its static cut_report: one definition of "cut")
 
 var failures := 0
 var _parts_done := 0                                 # each part counts itself at its end (a script error aborts a part)
@@ -60,7 +61,7 @@ func _sim_m(m: Dictionary, seed_value := 5, loadouts := {}) -> Sim:
 	return sim
 
 
-func _ai_match(sim: Sim, limit_s := 900.0) -> void:
+func _ai_match(sim: Sim, limit_s := 900.0, on_step := Callable()) -> void:
 	var sa := SeatAI.new("A", 2.0, "Standard")
 	var sb := SeatAI.new("B", 2.3, "Veteran")
 	var n := 0
@@ -69,6 +70,8 @@ func _ai_match(sim: Sim, limit_s := 900.0) -> void:
 		sb.think(sim, 0.1)
 		sim.step(0.1)
 		n += 1
+		if on_step.is_valid():
+			on_step.call()
 
 
 func _events_hash(sim: Sim) -> int:
@@ -312,11 +315,20 @@ func _part_b() -> void:
 	sim.nodes[9]["owner"] = "A"
 	sim._drop_node(9)                                 # (should a relay ever be dropped by something else: no points)
 	check(sim.quota == q0 and not sim.events.any(func(e): return e["type"] == "launch" and e["node"] == 9), "a dropped relay scores nothing")
-	# 7. full AI matches with quota on: they end, every point is an owned launch at its tier, homes launch last, no relay launches
+	# 7. full AI matches with quota on: they end, every point is an owned launch at its tier, no launch cuts the map, no relay
+	# launches. (0.30.7, Daniele 2026-12-02 "A: a cutting launch waits": was "the homes launch last" - on L11P the homes hang off
+	# the outer ring, so with the homes last the launches cut the map; tests/test_laststand_reach sweeps every pool map.)
 	for path in [L11P, rpath]:
 		_rules3()                                     # the 3.0 game: quota, unit speed x0.75, Googatling 1 per 3 kills
 		sim = _sim(path, 11)
-		_ai_match(sim, Rules.MATCH_HARD_END + 5.0)
+		var cut := [""]
+		var seen := [0]
+		var watch := func():
+			if sim.collapsed.size() != seen[0]:
+				seen[0] = sim.collapsed.size()
+				if cut[0] == "":
+					cut[0] = REACH.cut_report(sim)
+		_ai_match(sim, Rules.MATCH_HARD_END + 5.0, watch)
 		var launches := sim.events.filter(func(e): return e["type"] == "launch")
 		var paid := 0
 		for e in launches:
@@ -325,19 +337,12 @@ func _part_b() -> void:
 		var total := 0
 		for k in sim.quota:
 			total += int(sim.quota[k])
-		var home_seen := false
-		var homes_last := true
-		for e in launches:
-			var home: bool = int(e["node"]) in sim.homes.values()
-			if home_seen and not home:
-				homes_last = false
-			home_seen = home_seen or home
 		var code: String = str(path).get_file().substr(0, 4)
 		print("%s AI vs AI quota on: winner '%s' at %.1f s, reason '%s', quota %s, %d launches" % [code, sim.winner, sim.time, sim.quota_reason, sim.quota, launches.size()])
 		check(sim.over, "%s: the quota match ends" % code)
 		check(total == paid, "%s: every quota point is an owned launch at its tier (%d = %d)" % [code, total, paid])
 		check(launches.all(func(e): return int(e["points"]) == Sim.launch_points(sim.nodes[int(e["node"])])), "%s: each launch paid its node tier" % code)
-		check(homes_last, "%s: the homes launch last" % code)
+		check(cut[0] == "", "%s: no launch cuts the map (%s)" % [code, cut[0]])
 		check(not launches.any(func(e): return sim.nodes[int(e["node"])]["node_kind"] == "relay"), "%s: no relay launched" % code)
 	# 8. quota OFF: a drop scores nothing, no launch; the plain lab maps keep no Last Stand
 	_opts({})
