@@ -15,6 +15,10 @@ const TONE := {   # unit art goo (was: current neon)
 	"null": Color("#A91A56"),    # was #FF2BC2
 }
 const LIQUID_LIFT := 0.12        # vat / tank liquids: the median samples are shadowed, lift the mid-tone (designer: ~10-15 %)
+# NEUTRAL VAT GOO (Daniele 2026-12-02 on the 0.30.6 light + material shots: neutral vats' goo too dark, "neutral goo must be the
+# LIGHT GREY"): an unowned vat's liquid (Scenery) and its other goo surfaces (Mats.ooze_neutral) take this light grey, not the
+# near-black ooze_neutral / the pits' darker NATIVE_GRAY (pits and tubes keep NATIVE_GRAY).
+const NEUTRAL_LIQUID := Color(0.74, 0.76, 0.8)
 
 static var on := not ("--goo-neon" in OS.get_cmdline_user_args())
 static var factions: Dictionary = {}   # seat -> faction (main sets it once the Sim is set up)

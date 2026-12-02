@@ -44,9 +44,13 @@ static func ooze(seat: String) -> StandardMaterial3D:
 static func ooze_neutral() -> StandardMaterial3D:
 	## The kit's unowned ooze (Vat_T*'s OS_Ooze_Neutral): for models authored in seat A's colour standing neutral.
 	if not _cache.has("ooze_neutral"):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.035, 0.04, 0.045)
+		var m := StandardMaterial3D.new()   # 0.30.6: the light grey neutral goo (GooTone.NEUTRAL_LIQUID; was near-black 0.035)
+		var c := GooTone.NEUTRAL_LIQUID
+		m.albedo_color = c * 0.6
 		m.roughness = 0.2
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = 0.5
 		_cache["ooze_neutral"] = m
 	return _cache["ooze_neutral"]
 
