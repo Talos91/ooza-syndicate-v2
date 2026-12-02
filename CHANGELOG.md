@@ -1,5 +1,18 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.0 "painted pit, one colour, new menu" - 2026-12-03 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel0310-release on ooze3 5845d6d0 (tag v0.31.0-staging). Daniele 12-03: "version 31, so much is in it: background, HUD etc". Protocol unchanged (net.gd and server/ identical to 0.30.6, ooze20-net-9); the room pack is re-keyed to 0.31.0. Includes the whole 0.30.7 content.
+  - Painted pit background (pit-0307): the painted MAP r1 pit under all 27 maps, 4 flips and a per-map lake colour.
+  - Light and material: softer light (the middle of three levels); dark platform and bridge rims; owned rims glow in the owner's colour (rims-0307).
+  - ONE MAIN COLOUR per player: goo, units, AI, troop count and halo all in the one seat colour (polish-0307); AI faces tinted to the seat colour.
+  - Send ring (ui-0307): hold 0.3 s to open, remembers the last value, cancel cue.
+  - Last Stand rule A (laststand-0307): a cutting launch waits.
+  - Routed bridges (bridges-0307): spread, curved bridges keep their travel times. Known nit: relays look faceted on tight curves.
+  - New 44 pt menu (menu44): 14 screens, S3 bronze keys, HOME layout G1; life pass on all 14 screens (heroes, map shots).
+  - Skins out: CUSTOMIZE shows COMING SOON (skins-out).
+  - Known: far vat count 9.6 pt below the 12.5 pt probe floor; test_proto_debug and test_tutorial pre-existing fails.
+
 ## 0.30.6 "light, metal and vat screens" - 2026-12-02 (STAGING only; live stays 0.25.3)
 
 - Release = branch ooze3-release-0306 on ooze3 ef03d501 (tag v0.30.6-staging). Protocol unchanged (net.gd and server/ identical to 0.30.5, ooze20-net-9; no rule or number changed; rules.gd differs only by the version string). From Daniele's phone check of 0.30.5 ("too dark, screen art too big, face colour = digit colour") and his pick of material + light ("this works").
