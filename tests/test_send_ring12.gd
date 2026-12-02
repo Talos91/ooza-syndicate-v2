@@ -8,6 +8,10 @@ extends Node
 ##    ON THE TARGET (ring centre = the target's screen point, never the source), the source vat screen shows "-N", each segment's
 ##    release sends exactly its share, the centre sends ALL at match start, then the LAST pick (75% picked once -> the centre
 ##    shows and sends 75%), a release far off the ring cancels, a cone drag cancels. 0.30.1 fails B (ring on the source).
+##    0.30.7: every ring here opens after the finger RESTS on the target (ring.rest(OPEN_DELAY_S)).
+## C. 0.30.7 hold to open (Daniele 12-02 dec-send-ring): a left-to-right drag across 2 reachable nodes opens no ring; resting on
+##    a node opens it; a quick release on a node before its ring opens sends the LAST share; a release on nothing = the
+##    CANCELLED cue, no send. 0.30.6 fails C (the ring opens on every node crossed).
 
 const MAIN := "res://main.tscn"
 const MAP := "res://maps4/Y-05-catapult-bay.json"
@@ -136,6 +140,27 @@ func _drag_to(o: Vector2, p: Vector2) -> void:
 	_mouse(o, true)
 	_move(o.lerp(p, 0.5))
 	_move(p)
+	var ring = m.get("send_ring12")
+	if ring != null and ring.has_method("rest"):        # 0.30.7: the finger rests on the target -> the ring opens
+		ring.rest(float(SR.get("OPEN_DELAY_S")) + 0.01)
+
+
+func _swipe(pts: Array, step_px: float, ring) -> Dictionary:
+	## A drag through the points in steps of step_px, one frame per step (a moving finger): what the ring did on the way.
+	var seen := {}
+	var opened := false
+	_mouse(pts[0], true)
+	for i in range(pts.size() - 1):
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var n := maxi(1, int(ceil(a.distance_to(b) / step_px)))
+		for k in range(1, n + 1):
+			_move(a.lerp(b, float(k) / n))
+			await get_tree().process_frame
+			if int(ring.get("pending")) >= 0:
+				seen[int(ring.get("pending"))] = true
+			opened = opened or ring.is_open()
+	return {"seen": seen, "opened": opened}
 
 
 func _match() -> void:
@@ -261,5 +286,90 @@ func _match() -> void:
 		if cone != o:
 			check(_sends().size() == n3, "%s: cone drag (no node under the finger) cancels" % case)
 		_clear_order(from)
+		if case == "neutral":
+			await _hold_to_open(from, to, ppx)
 	m.queue_free()
 	await _frames(3)
+
+
+# ------------------------------------------------------------------ C
+func _hold_to_open(from: int, to: int, ppx: float) -> void:
+	print("-- C hold to open (0.30.7)")
+	var ring = m.get("send_ring12")
+	var cam: Camera3D = m.cam
+	var vp: Vector2 = m.get_viewport().get_visible_rect().size
+	var has_rest: bool = ring.has_method("rest") and "pending" in ring
+	check(has_rest, "C: the ring has the 0.30.7 rest (OPEN_DELAY_S, pending, rest())")
+	if not has_rest:
+		return
+	check(absf(float(SR.get("OPEN_DELAY_S")) - 0.3) < 0.051, "C: OPEN_DELAY_S = %.2f s (~0.3)" % float(SR.get("OPEN_DELAY_S")))
+	# two reachable nodes on screen besides the source, crossed left to right
+	var o := cam.unproject_position(m.sim.nodes[from]["pos"])
+	var others := []
+	for t in m.sim.nodes:
+		var q := cam.unproject_position(t["pos"])
+		if t["id"] == from or t.get("node_kind", "") == "junction" or m.sim.find_route(from, t["id"]).is_empty():
+			continue
+		if Rect2(Vector2.ZERO, vp).grow(-60.0).has_point(q) and not m.hud.pointer_over_ui(q) and m._node_at(m._ground(q), q) == t["id"] 				and q.distance_to(o) > 60.0 * ppx:
+			others.append({"id": t["id"], "q": q})
+	others.sort_custom(func(a, b): return a["q"].distance_to(o) < b["q"].distance_to(o))
+	check(others.size() >= 2, "C: two reachable nodes on screen to cross (%d)" % others.size())
+	if others.size() < 2:
+		return
+	var two := [others[0], others[1]]
+	two.sort_custom(func(a, b): return a["q"].x < b["q"].x)
+	m.sim.nodes[from]["units"] = 400.0
+	var end := _open_spot(two[1]["q"], 90.0 * ppx)
+	m._tap_node = -1
+	var n0 := _sends().size()
+	var r: Dictionary = await _swipe([o, two[0]["q"], two[1]["q"], end], 14.0 * ppx, ring)
+	var crossed: bool = r["seen"].has(two[0]["id"]) and r["seen"].has(two[1]["id"])
+	print("C: crossed nodes %s, candidates seen %s" % [str([two[0]["id"], two[1]["id"]]), str(r["seen"].keys())])
+	check(crossed, "C: the drag passed over both nodes (each was the candidate on the way)")
+	check(not r["opened"], "C: crossing 2 nodes left to right opens NO ring")
+	check(not ring.is_open(), "C: no ring at the end of the drag")
+	ring.set("cue_t", -1.0)
+	_mouse(end, false)
+	check(_sends().size() == n0, "C: release on nothing after the crossing sends nothing")
+	check(float(ring.get("cue_t")) >= 0.0, "C: release on nothing shows the CANCELLED cue (cue_t %.2f)" % float(ring.get("cue_t")))
+	await _frames(2)
+	_clear_order(from)
+	# rest on a node: the ring opens on it
+	var p: Vector2 = two[0]["q"]
+	var tid: int = two[0]["id"]
+	m._tap_node = -1
+	_mouse(o, true)
+	_move(o.lerp(p, 0.5))
+	_move(p)
+	check(not ring.is_open() and int(ring.get("pending")) == tid, "C: finger arrives on node %d: candidate, ring still closed" % tid)
+	ring.rest(0.15)
+	check(not ring.is_open(), "C: after 0.15 s at rest: still closed (charging %.0f%%)" % (100.0 * float(ring.get("rest_t")) / float(SR.get("OPEN_DELAY_S"))))
+	ring.rest(0.16)
+	check(ring.is_open() and int(ring.get("target")) == tid, "C: after 0.31 s at rest: the ring opens ON node %d" % tid)
+	_mouse(p, false)
+	_clear_order(from)
+	# quick release on a node before its ring opens = the last share
+	SR.set("last_fraction", 0.5)
+	m._tap_node = -1
+	_mouse(o, true)
+	_move(o.lerp(p, 0.5))
+	_move(p)
+	check(not ring.is_open(), "C: quick: ring not open yet")
+	check(str(m.vat_count.override.get(from, "")) == "-%d" % Rules.shown(200), "C: quick: the source shows the quick send %s (want -%d)" % [str(m.vat_count.override.get(from, "")), Rules.shown(200)])
+	var n1 := _sends().size()
+	_mouse(p, false)
+	var s := _sends()
+	check(s.size() == n1 + 1 and int(s[-1]["to"]) == tid and is_equal_approx(float(s[-1]["units"]), 200.0),
+			"C: quick release before the ring opens sends the LAST share (50%% = 200) to node %d" % tid)
+	check(is_equal_approx(float(SR.get("last_fraction")), 0.5), "C: the quick send keeps the last share (50%)")
+	_clear_order(from)
+	SR.set("last_fraction", 1.0)
+	n1 = _sends().size()
+	m._tap_node = -1
+	_mouse(o, true)
+	_move(o.lerp(p, 0.5))
+	_move(p)
+	_mouse(p, false)
+	s = _sends()
+	check(s.size() == n1 + 1 and is_equal_approx(float(s[-1]["units"]), 400.0), "C: quick release at the start value sends ALL (400)")
+	_clear_order(from)

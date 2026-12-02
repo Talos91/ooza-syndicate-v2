@@ -270,7 +270,7 @@ func _show(n: Dictionary, s: Dictionary, tiers: Dictionary) -> void:
 	var owner: String = n["owner"]
 	var seat_col: Color = Rules.seat_color(owner) if owner != "" else Rules.NEUTRAL
 	var frame := seat_col if owner != "" else Color(Rules.NEUTRAL, 0.35)
-	var ink := seat_col.lerp(Color.WHITE, 0.2) if owner != "" else NEUTRAL_INK
+	var ink := face_ink(owner)
 	var text := count_text(n)
 	var mode := "count"
 	var blink := fmod(_clock * BLINK_HZ, 1.0) < 0.5
@@ -324,7 +324,7 @@ func _show(n: Dictionary, s: Dictionary, tiers: Dictionary) -> void:
 			look = {"ai": VatScreen.art_ai(faction), "state": p.get("state", r["state"]), "anim": p.get("anim", r["anim"]),
 					"energy": float(AiScreens.PERSONA.get(faction, AiScreens.PERSONA["vex"])["energy"]),
 					"glitch": float(r.get("glitch", 0.0)), "glitch_col": _ai_col(faction), "react": p["id"], "react_n": p["n"],
-					"seed": id}
+					"seed": id, "tint": face_ink(owner)}   # 0.30.7 TINT (Daniele 12-02): the face in the seat ink = the digits
 			if gin > 0.0 and age < gin:                # the capture: the old screen glitches out first
 				look["mode"] = "count"
 				look["glitch"] = 1.0
@@ -355,6 +355,12 @@ func _show(n: Dictionary, s: Dictionary, tiers: Dictionary) -> void:
 	s["text"] = text
 	s["owner"] = owner
 	(s["vp"] as VatScreen).set_look(look)
+
+
+static func face_ink(owner: String) -> Color:
+	## 0.30.7 TINT: an owned screen's face colour = its count digits' ink (the seat colour + 20 % white; Rules.seat_color follows
+	## the colour choice and the colour-blind palette).
+	return Rules.seat_color(owner).lerp(Color.WHITE, 0.2) if owner != "" else NEUTRAL_INK
 
 
 func _ai_col(faction: String) -> Color:

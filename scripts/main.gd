@@ -2400,6 +2400,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					if send_ring12:                         # ROUND 12 SEND RING (the lab's rule): the ring's target + share, else no cone send
 						aim = send_ring12.filter_aim(aim, drag_from, mb.position, true)
 					var share: float = float(aim.get("fraction", fraction))
+					if send_ring12 and aim["kind"] == "cancel" and moved:
+						send_ring12.cancel_cue(mb.position)     # 0.30.7: released on nothing - the CANCELLED cue at the finger
 					if moved and aim["kind"] != "cancel":
 						_tap_node = -1                     # Alpha 11 (game.gd:723): a drag never arms the double-tap
 					if aim["kind"] == "send":
@@ -2591,6 +2593,8 @@ func _draw_drag(from: int, b: Vector3, screen: Vector2) -> void:
 	var aim := _send_aim(from, screen)
 	if send_ring12:                                    # ROUND 12 SEND RING (the lab's rule): the ring opens on the TARGET, its share counts
 		aim = send_ring12.filter_aim(aim, from, screen)
+		if int(aim.get("ring", 9)) == -2:              # 0.30.7: the ring waits for the finger to rest - the goo line stays on the
+			aim = {"kind": "cancel"}                   # finger (the charge arc and the source "-N" show the quick send)
 	var share: float = float(aim.get("fraction", fraction))
 	var target: int = int(aim.get("to", -1))
 	var up := Vector3(0, 1.0, 0)

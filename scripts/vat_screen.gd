@@ -7,8 +7,11 @@ extends SubViewport
 ##
 ## What it draws (AI-SCREEN-REACTIONS-CATALOGUE.md, Daniele 11-20): the dark glass (round 9 full-a glass) and, on it, ONE of
 ##   count  - the troop count in the round 8 digits, owner colour (neutral: dim grey; a rival's hidden count: ??),
-##   face   - the owner AI's face (round 9 full-a neon tubes, LOCKED 12-01: eyes + mouth layers in the AI colour) with its pop
-##            animation (squash / hop / shake / glitch, scaled by the faction's PERSONA energy),
+##   face   - the owner AI's face (round 9 full-a neon tubes, LOCKED 12-01: eyes + mouth layers) with its pop animation
+##            (squash / hop / shake / glitch, scaled by the faction's PERSONA energy). 0.30.7 TINT (Daniele 12-02, Desk
+##            dec-face-tint): drawn from the WHITE masters (white/<ai>/, tools/vat_face_white.py; the painted originals stay)
+##            multiplied by look.tint = the owner's seat ink, the count digits' own ink - face = digits = neon in every colour
+##            choice, colour-blind palettes included. No tint (old callers): the painted original.
 ##   banner - a full-a banner (CAPTURED / UNDER_ATTACK / UPGRADE / FULL: white masters tinted, then brightened),
 ##   word   - a notice line (TAKEN / ▼T2 / a refused order's reason / LAUNCH 6s), one or two lines,
 ## plus the seat-colour neon frame (neon = seat; the Last Stand alarm colours / the under-attack blink) and a symbol in the
@@ -231,12 +234,21 @@ func _draw_face(c: Control, shake: Vector2) -> void:
 		off.x = clampf(off.x, lo.x, hi.x) if lo.x <= hi.x else (lo.x + hi.x) * 0.5
 		off.y = clampf(off.y, lo.y, hi.y) if lo.y <= hi.y else (lo.y + hi.y) * 0.5
 	c.draw_set_transform(mid + off, rot, sc)
+	var tinted := look.has("tint")
+	var tint: Color = look.get("tint", Color.WHITE)
 	for part in st:
 		var name: String = ai + "/" + part
-		var tx := tex(name)
+		var tx := tex("white/" + name) if tinted else null
+		var col := tint
+		if tx == null:                                   # the painted original (no tint asked, or no white master)
+			tx = tex(name)
+			col = Color.WHITE
 		if tx:
 			var b := box(name)
-			c.draw_texture_rect(tx, Rect2(b.position * S - mid, b.size * S), false)
+			c.draw_texture_rect(tx, Rect2(b.position * S - mid, b.size * S), false, col)
+			if tinted and col != Color.WHITE:            # the white master x the ink reads dimmer than the digits (the 0.30.7 shot
+				c.draw_texture_rect(tx, Rect2(b.position * S - mid, b.size * S), false, Color(col.lerp(Color.WHITE, 0.3), 0.45))   # check): a second
+				# pass a little whiter, as the banners do, so the tubes glow like the count
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

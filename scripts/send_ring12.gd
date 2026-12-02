@@ -22,6 +22,14 @@ extends Control
 ## ring when it fits, else a 3/4 ring, else a half-ring / 135 deg fan turned away from the edges (the direction closest to
 ## "onward", away from the source). Hit-testing allows SLACK_PT past the outer edge.
 ##
+## 0.30.7 HOLD TO OPEN (Daniele 2026-12-02, Desk dec-send-ring: "the ring opens only if the player holds the finger on the node
+## longer, not as soon as the player crosses one ... give it a little delay; if the player selects a node before the ring opens it
+## sends at the last sent value"): a reachable node under the finger is only a CANDIDATE (`pending`) until the finger has RESTED on
+## it for OPEN_DELAY_S (a finger faster than REST_PT_S is passing over and restarts the wait), so the nodes a drag crosses never
+## open a ring. While the finger waits, the candidate grows a seat-colour charge arc round its tap disc (the readout of the delay)
+## and the route + label + the source's "-N" show the quick send; a release on the candidate before the ring opens = a send at the
+## last share (ALL at match start). A release on nothing (no ring, no candidate) = the CANCELLED cue at the finger (cancel_cue()).
+##
 ## Another reachable node under the finger moves the ring there (a drag passing over a node on its way): with the ring open,
 ## only when the finger is within TAKEOVER_PT of that node's centre, so a segment lying over a neighbour's tap disc still picks.
 ##
@@ -56,6 +64,9 @@ const CENTRE_SHARE_BOX := Rect2(-16, 3.5, 32, 13)
 const COUNT_PT := 12.5           # the text floor (PROJECT.md UI)
 const SLACK_PT := 18.0           # past the outer edge still picks the segment (an overshooting finger)
 const TAKEOVER_PT := 28.0       # with a ring open, another node takes it over only this near its centre (passing through)
+const OPEN_DELAY_S := 0.3        # 0.30.7: the finger rests this long on a node before its ring opens (Daniele 12-02)
+const REST_PT_S := 140.0         # a finger moving faster than this (pt/s) is passing over, not resting: the wait restarts
+const CUE_S := 0.6               # the CANCELLED cue's life at the release point
 const EDGE_PT := 4.0             # kept clear of the safe screen edge
 const GAP_PT := 3.0              # the dark seam between segments
 const LABEL_PT := 16.0
@@ -73,6 +84,12 @@ var bounds := Rect2()            # the pit (inside the safe screen) in px a fan 
 var screen_bounds := Rect2()     # the safe screen in px: the painted full ring keeps inside it
 var ppx := 1.0                   # px per pt
 var _t := 0.0
+var pending := -1                # 0.30.7: the node under the finger whose ring waits for the rest (-1: none)
+var rest_t := 0.0                # s the finger has rested on `pending`
+var finger := Vector2(-1, -1)    # the last finger point (screen px) and its time, for the rest speed
+var _finger_ms := 0
+var cue_t := -1.0                # the CANCELLED cue: s since the release (-1: none)
+var cue_at := Vector2.ZERO
 var _demo := ""                  # shot helper --ring-demo=<25|50|75|all|centre>:<target>:<source>[:own[:last share]]
 
 
@@ -195,8 +212,14 @@ func filter_aim(aim: Dictionary, f: int, screen: Vector2, release := false) -> D
 		if release and pick >= 1:
 			last_fraction = FRACTIONS[pick - 1]
 		return out
+	if target < 0 and pending >= 0:                   # 0.30.7: on a node whose ring has not opened yet = the quick send (last share)
+		return {"kind": "send", "to": pending, "fraction": last_fraction, "ring": -2}
 	if str(aim.get("kind", "")) == "send":
 		return {"kind": "cancel", "ring_cancel": true}
+	if str(aim.get("kind", "")) == "fail":            # 0.30.7: a cone's "no node that way" is a release on nothing = cancel;
+		var u: int = main._node_at(main._ground(screen), screen)   # NO ROUTE stays for the node under the finger
+		if u < 0 or u != int(aim.get("to", -1)):
+			return {"kind": "cancel", "ring_cancel": true}
 	return aim
 
 
@@ -205,6 +228,14 @@ func track(f: int, screen: Vector2) -> void:
 	## under the finger (reachable, not the origin).
 	from = f
 	var vp := get_viewport_rect().size if is_inside_tree() else Vector2(844, 390)
+	var now := Time.get_ticks_msec()
+	if finger.x >= 0.0 and screen != finger:          # 0.30.7: the finger's speed since its last point; fast = passing over
+		var secs := maxf(float(now - _finger_ms) / 1000.0, 1.0 / 120.0)
+		if screen.distance_to(finger) / secs * UiKit.pt_per_px(vp) > REST_PT_S:
+			rest_t = 0.0
+	if screen != finger:
+		finger = screen
+		_finger_ms = now
 	ppx = 1.0 / maxf(UiKit.pt_per_px(vp), 0.01)
 	var ins := UiKit.safe_insets(vp)
 	bounds = Rect2(Vector2(ins.x, ins.y), vp - Vector2(ins.x + ins.z, ins.y + ins.w)).grow(-EDGE_PT * ppx)
@@ -224,8 +255,17 @@ func track(f: int, screen: Vector2) -> void:
 				_sync()
 			return
 		_close()
-	if under < 0:
+	if under != pending:                              # 0.30.7: a new candidate (or none) starts the rest from zero
+		pending = under
+		rest_t = 0.0
+		_sync()
+	if under < 0 or rest_t < OPEN_DELAY_S:
 		return
+	_open(under, f, screen)
+
+
+func _open(under: int, f: int, screen: Vector2) -> void:
+	## The finger rested on `under` long enough: the ring opens round it.
 	var c: Vector2 = main.cam.unproject_position(main.sim.nodes[under]["pos"])
 	var rr := radii(_tap_r_px(under), ppx)
 	var o: Vector2 = main.cam.unproject_position(main.sim.nodes[f]["pos"])
@@ -234,6 +274,7 @@ func track(f: int, screen: Vector2) -> void:
 	else:
 		lay = layout(c, rr.x, rr.y, bounds, (c - o).angle())
 	target = under
+	pending = -1
 	pick = hit(lay, screen, SLACK_PT * ppx)
 	if pick < 0:                                      # opened by a badge far off the disc: the default share
 		pick = 0
@@ -242,8 +283,18 @@ func track(f: int, screen: Vector2) -> void:
 
 func end() -> void:
 	## The gesture is over (sent, cancelled, lost).
+	pending = -1
+	rest_t = 0.0
+	finger = Vector2(-1, -1)
 	_close()
 	from = -1
+
+
+func cancel_cue(at: Vector2) -> void:
+	## 0.30.7: a drag released on nothing - the short CANCELLED cue at the finger (main's release, kind "cancel").
+	cue_at = at
+	cue_t = 0.0
+	queue_redraw()
 
 
 func _close() -> void:
@@ -278,6 +329,8 @@ func _sync() -> void:
 		(vc.override as Dictionary).clear()
 		if from >= 0 and target >= 0 and pick >= 0:
 			vc.override[from] = "-%d" % leaving()
+		elif from >= 0 and target < 0 and pending >= 0:   # 0.30.7: the quick send's count while the ring waits
+			vc.override[from] = "-%d" % Rules.shown(int(floorf(float(main.sim.nodes[from]["units"]) * last_fraction)))
 		vc.sync()
 	queue_redraw()
 
@@ -285,12 +338,31 @@ func _sync() -> void:
 func _process(dt: float) -> void:
 	if _demo != "" and main.sim != null and main.cam != null:
 		_demo_hold()
+	if cue_t >= 0.0:                                  # the CANCELLED cue fades out
+		cue_t += dt
+		if cue_t > CUE_S:
+			cue_t = -1.0
+		queue_redraw()
+	if target < 0 and pending >= 0 and from >= 0:     # 0.30.7: the finger rests on a candidate (no motion events while still)
+		rest(dt)
+		return
 	if target < 0:
 		return
 	_t += dt
 	if _t >= 0.1:                                     # the vat still fills while you hold: the "-24" follows (10 Hz)
 		_t = 0.0
 		_sync()
+
+
+func rest(dt: float) -> void:
+	## The rest clock (from _process; tests call it with a fixed dt): once the finger has rested OPEN_DELAY_S on the candidate, the
+	## ring opens through main._draw_drag (track) so the route, label and source count move onto it at once.
+	if target >= 0 or pending < 0 or from < 0:
+		return
+	rest_t += dt
+	queue_redraw()
+	if rest_t >= OPEN_DELAY_S and main.cam != null and main.sim != null and finger.x >= 0.0:
+		main._draw_drag(from, main._ground(finger), finger)
 
 
 func _demo_hold() -> void:
@@ -412,6 +484,10 @@ func _text_box(box_pt: Rect2, s: String, size_pt: float, col: Color) -> void:
 
 
 func _draw() -> void:
+	if cue_t >= 0.0:
+		_draw_cue()
+	if target < 0 and pending >= 0 and from >= 0 and main.sim != null:
+		_draw_charge()
 	if target < 0 or lay.is_empty():
 		return
 	var accent := Rules.seat_color(main.HUMAN)              # neon = seat colour
@@ -483,6 +559,32 @@ func _draw_fan(c: Vector2, ri: float, ro: float, accent: Color, goo: Color, unit
 	NodeNoir.neon(self, _arc(c, ri, 0.0, TAU), accent, (2.5 if pick == 0 else 1.5) * ppx, 0.9 if pick == 0 else 0.3)
 	_text(c + Vector2(0, -8.0 * ppx), "-%d" % leaving(), BUBBLE_PT, accent.lerp(Color.WHITE, 0.45))
 	_text(c + Vector2(0, 10.0 * ppx), _share_name(fraction_for(0)), COUNT_PT, Color(1, 1, 1, 0.95 if pick == 0 else 0.7))
+
+
+func _draw_charge() -> void:
+	## 0.30.7: the candidate's ring is charging - a seat-colour arc grows round its tap disc over OPEN_DELAY_S, with the quick
+	## send's share above it ("ALL" / "75%": what a release now sends).
+	var accent := Rules.seat_color(main.HUMAN)
+	var c: Vector2 = main.cam.unproject_position(main.sim.nodes[pending]["pos"])
+	var k := clampf(rest_t / OPEN_DELAY_S, 0.0, 1.0)
+	var r := CENTRE_MIN_PT * ppx * 0.82
+	draw_arc(c, r, 0.0, TAU, 48, Color(accent, 0.25), 2.0 * ppx, true)
+	if k > 0.0:
+		NodeNoir.neon(self, _arc(c, r, -PI / 2.0, -PI / 2.0 + TAU * k), accent, 2.5 * ppx, 0.9)
+	_text(c + Vector2(0, -r - 10.0 * ppx), _share_name(last_fraction), COUNT_PT, Color(1, 1, 1, 0.95))
+
+
+func _draw_cue() -> void:
+	## 0.30.7: CANCELLED at the release point - a warn-colour X in a ring that shrinks and fades, the word above it.
+	var k := clampf(cue_t / CUE_S, 0.0, 1.0)
+	var a := 1.0 - k * k
+	var col := Color(Rules.state_color("warn"), a)
+	var r := (22.0 - 8.0 * k) * ppx
+	draw_arc(cue_at, r, 0.0, TAU, 32, col, 2.5 * ppx, true)
+	var d := r * 0.5
+	draw_line(cue_at + Vector2(-d, -d), cue_at + Vector2(d, d), col, 3.0 * ppx, true)
+	draw_line(cue_at + Vector2(-d, d), cue_at + Vector2(d, -d), col, 3.0 * ppx, true)
+	_text(cue_at + Vector2(0, -r - 12.0 * ppx - 6.0 * ppx * k), "CANCELLED", LABEL_PT, Color(1, 1, 1, a))
 
 
 func _share_name(f: float) -> String:
