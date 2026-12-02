@@ -42,26 +42,26 @@
   "Y-05": {
    "flip": "none",
    "lake": "orchid",
-   "scale": 1.34,
-   "rock_top": -1.02
+   "scale": 1.36,
+   "rock_top": -1.13
   },
   "Y-06": {
    "flip": "X",
    "lake": "emerald",
-   "scale": 1.24,
-   "rock_top": -2.07
+   "scale": 1.3,
+   "rock_top": -2.34
   },
   "Y-07": {
    "flip": "Y",
    "lake": "cobalt",
-   "scale": 1.24,
-   "rock_top": -1.25
+   "scale": 1.3,
+   "rock_top": -1.71
   },
   "Y-08": {
    "flip": "XY",
    "lake": "orchid",
-   "scale": 1.42,
-   "rock_top": -1.08
+   "scale": 1.4,
+   "rock_top": -1.16
   },
   "Y-09": {
    "flip": "none",
@@ -72,44 +72,44 @@
   "Y-10": {
    "flip": "X",
    "lake": "orchid",
-   "scale": 1.28,
-   "rock_top": -1.29
+   "scale": 1.32,
+   "rock_top": -1.93
   },
   "Y-11": {
    "flip": "Y",
    "lake": "emerald",
-   "scale": 1.22,
-   "rock_top": -1.23
+   "scale": 1.3,
+   "rock_top": -1.71
   },
   "Y-12": {
    "flip": "XY",
    "lake": "cobalt",
-   "scale": 1.46,
-   "rock_top": -1.21
+   "scale": 1.42,
+   "rock_top": -1.51
   },
   "Y-13": {
    "flip": "none",
    "lake": "emerald",
-   "scale": 1.28,
-   "rock_top": -1.34
+   "scale": 1.32,
+   "rock_top": -1.18
   },
   "Y-14": {
    "flip": "X",
    "lake": "cobalt",
-   "scale": 1.1,
-   "rock_top": -1.12
+   "scale": 1.08,
+   "rock_top": -1.1
   },
   "Y-15": {
    "flip": "Y",
    "lake": "orchid",
-   "scale": 1.22,
-   "rock_top": -1.23
+   "scale": 1.26,
+   "rock_top": -1.66
   },
   "Y-16": {
    "flip": "XY",
    "lake": "emerald",
-   "scale": 1.36,
-   "rock_top": -1.13
+   "scale": 1.32,
+   "rock_top": -1.1
   },
   "Y-17": {
    "flip": "none",
@@ -132,8 +132,8 @@
   "Z-01": {
    "flip": "XY",
    "lake": "orchid",
-   "scale": 1.32,
-   "rock_top": -1.76
+   "scale": 1.34,
+   "rock_top": -2.09
   },
   "Z-02": {
    "flip": "none",
@@ -144,8 +144,8 @@
   "Z-03": {
    "flip": "X",
    "lake": "orchid",
-   "scale": 1.12,
-   "rock_top": -1.2
+   "scale": 1.22,
+   "rock_top": -1.01
   },
   "Z-04": {
    "flip": "Y",
