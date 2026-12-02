@@ -8,6 +8,10 @@ extends RefCounted
 ## fill = a progress colour). Text is runtime text, never below the 12.5 pt floor (UiKit.px), shrunk or wrapped to fit.
 
 const DIR := "res://assets/ui/menu45/"
+const DIR_A6 := "res://assets/ui/menu45a6/"          # the LOCKED A6 HOME master (Daniele 2026-12-02; tools/prep_menu_a6.py): its nine
+const A6_FAMS := ["HEADER-CABINET", "NAV-CABINET", "NAV-BUTTON", "HERO-CABINET", "PRIMARY-WIDE", "KEY-SMALL", "UTILITY-BUTTON",
+		"COUNTER-WELL", "LEVEL-WELL"]                # families, rounded at the round-12 HUD radii: HOME, the header and the nav
+const GROW := 1.3                                    # Daniele 2026-12-02 "all buttons should be at least 30% bigger" (a floor)
 const DW := 812.0
 const DH := 375.0
 const INK_DARK := Color("2a1620")                    # lettering on cream (burgundy-black)
@@ -17,6 +21,7 @@ const CYAN_KICK := Color("29d3e0")                   # HOME's tagline
 const MIN_HIT := 33.0                                # pt: the smallest tap box (45A2: every target >= 33 pt)
 
 static var _parts: Dictionary = {}
+static var _parts_a6: Dictionary = {}
 static var audit_on := false                         # dev --font-audit: every label drawn through the kit, in pt
 static var audit: Array = []                         # [text, size_pt, cut]
 
@@ -27,7 +32,13 @@ static func audit_note(m, t: String, size_cu: float, cut := false) -> void:
 		audit.append([t, size_cu * UiKit.pt(m), cut])
 
 
-static func parts() -> Dictionary:
+static func parts(a6 := false) -> Dictionary:
+	if a6:
+		if _parts_a6.is_empty():
+			var fa := FileAccess.open(DIR_A6 + "parts.json", FileAccess.READ)
+			if fa != null:
+				_parts_a6 = JSON.parse_string(fa.get_as_text()).get("parts", {})
+		return _parts_a6
 	if _parts.is_empty():
 		var f := FileAccess.open(DIR + "parts.json", FileAccess.READ)
 		if f != null:
@@ -35,8 +46,12 @@ static func parts() -> Dictionary:
 	return _parts
 
 
-static func variant(fam: String, key := "") -> Dictionary:
-	var vs: Dictionary = parts().get(fam, {}).get("variants", {})
+static func use_a6(fam: String, a6: bool) -> bool:
+	return a6 and fam in A6_FAMS
+
+
+static func variant(fam: String, key := "", a6 := false) -> Dictionary:
+	var vs: Dictionary = parts(use_a6(fam, a6)).get(fam, {}).get("variants", {})
 	if vs.is_empty():
 		return {}
 	if key != "" and vs.has(key):
@@ -44,12 +59,13 @@ static func variant(fam: String, key := "") -> Dictionary:
 	return vs[vs.keys()[0]]
 
 
-static func nearest(fam: String, w: float, h: float) -> String:
+static func nearest(fam: String, w: float, h: float, a6 := false) -> String:
 	## The family's variant closest to w x h pt (the delivery's merge rule: within 2 pt -> the native file).
 	var best := ""
 	var bd := INF
-	for k in parts().get(fam, {}).get("variants", {}):
-		var s: Array = parts()[fam]["variants"][k]["size"]
+	var pp := parts(use_a6(fam, a6))
+	for k in pp.get(fam, {}).get("variants", {}):
+		var s: Array = pp[fam]["variants"][k]["size"]
 		var d := absf(float(s[0]) - w) + absf(float(s[1]) - h)
 		if d < bd:
 			bd = d
@@ -57,8 +73,8 @@ static func nearest(fam: String, w: float, h: float) -> String:
 	return best
 
 
-static func tex(file: String) -> Texture2D:
-	return UiKit.tex(DIR + "parts/" + file)
+static func tex(file: String, a6 := false) -> Texture2D:
+	return UiKit.tex((DIR_A6 if a6 else DIR) + "parts/" + file)
 
 
 static func art(n: String) -> Texture2D:
@@ -79,23 +95,70 @@ static func state_of(v: Dictionary, st: String) -> Dictionary:
 	return sts[sts.keys()[0]] if not sts.is_empty() else {}
 
 
-static func draw_part(ci: CanvasItem, fam: String, key: String, st: String, r: Rect2, u: float, tints := {}, fill := -1.0) -> void:
+static func grown(v: Dictionary, r: Rect2, u: float) -> bool:
+	## A key drawn bigger (or wider) than its native size: the even-scale + whole-caps draw (caps3), never a plain stretch.
+	return v.has("caps") and not v.has("slice") and (absf(r.size.y - float(v["size"][1]) * u) > 0.5 or absf(r.size.x - float(v["size"][0]) * u) > 0.5)
+
+
+static func caps3(ci: CanvasItem, t: Texture2D, r: Rect2, v: Dictionary, col := Color.WHITE, clip := 1.0) -> void:
+	## A key into r: the native part scaled evenly to r's height, its two end caps (v.caps, pt; tools/prep_menu_a6.py) kept whole,
+	## the face between them stretched across (ui-home-0307: keys 30 % bigger without bending a corner, a bolt or the seat lamp).
+	var ts := Vector2(t.get_size())
+	var w := float(v["size"][0])
+	var k := r.size.y / float(v["size"][1])            # canvas units per native pt (the even scale)
+	var px := ts.x / w                                 # texture px per pt
+	var cl := float(v["caps"][0]); var cr := float(v["caps"][1])
+	var dl := minf(cl * k, r.size.x * 0.45); var dr := minf(cr * k, r.size.x * 0.45)
+	var xs := [r.position.x, r.position.x + dl, r.end.x - dr, r.end.x]
+	var sx := [0.0, cl * px, ts.x - cr * px, ts.x]
+	var xmax := r.position.x + r.size.x * clip
+	for i in range(3):
+		var d := Rect2(xs[i], r.position.y, xs[i + 1] - xs[i], r.size.y)
+		var s := Rect2(sx[i], 0.0, sx[i + 1] - sx[i], ts.y)
+		if d.size.x <= 0.0 or s.size.x <= 0.0 or d.position.x >= xmax:
+			continue
+		if d.end.x > xmax:
+			var f := (xmax - d.position.x) / d.size.x
+			d.size.x *= f
+			s.size.x *= f
+		ci.draw_texture_rect_region(t, d, s, col)
+
+
+static func map_x(v: Dictionary, x: float, art_w: float, k: float) -> float:
+	## A native-pt x of a part into its caps3 drawing art_w wide (k = canvas units per native pt, the even scale).
+	var w := float(v["size"][0])
+	if not v.has("caps"):
+		return x * art_w / w
+	var cl := float(v["caps"][0]); var cr := float(v["caps"][1])
+	if x <= cl:
+		return x * k
+	if x >= w - cr:
+		return art_w - (w - x) * k
+	return cl * k + (x - cl) / maxf(w - cl - cr, 0.01) * (art_w - (cl + cr) * k)
+
+
+static func draw_part(ci: CanvasItem, fam: String, key: String, st: String, r: Rect2, u: float, tints := {}, fill := -1.0, a6 := false) -> void:
 	## One part into r (canvas units; u = canvas units per pt). tints: mask channel -> colour (seat defaults to the
 	## viewer's seat colour, edge / letter to the seat too); fill: 0..1 of the "fill" mask shown (left to right in its slot).
-	var v := variant(fam, key)
+	## a6: the A6 HOME master for its nine families. A key bigger than its native size: caps3.
+	var a := use_a6(fam, a6)
+	var v := variant(fam, key, a)
 	if v.is_empty():
 		return
 	var s := state_of(v, st)
-	var t := tex(str(s.get("file", "")))
+	var t := tex(str(s.get("file", "")), a)
 	if t == null:
 		return
+	var big := grown(v, r, u)
 	if v.has("slice"):
 		nine(ci, t, r, v["slice"], u)
+	elif big:
+		caps3(ci, t, r, v)
 	else:
 		ci.draw_texture_rect(t, r, false)
 	var masks: Dictionary = s.get("masks", {})
 	for ch in masks:
-		var mt := tex(str(masks[ch]))
+		var mt := tex(str(masks[ch]), a)
 		if mt == null:
 			continue
 		var col: Color = tints.get(ch, seat())
@@ -105,6 +168,10 @@ static func draw_part(ci: CanvasItem, fam: String, key: String, st: String, r: R
 			col = tints.get("fill", seat())
 			var sl: Array = v.get("slots", {}).get("fill", [0.0, 0.0, v["size"][0], v["size"][1]])
 			var cut := (float(sl[0]) + float(sl[2]) * clampf(fill, 0.0, 1.0)) / float(v["size"][0])
+			if big:
+				var fx := map_x(v, float(sl[0]) + float(sl[2]) * clampf(fill, 0.0, 1.0), r.size.x, r.size.y / float(v["size"][1]))
+				caps3(ci, mt, r, v, col, fx / r.size.x)
+				continue
 			if v.has("slice"):                          # XP-BAR: 3-slice; the fill clip runs in the stretched rect
 				cut = (float(sl[0]) * u + (r.size.x - (float(v["size"][0]) - float(sl[2])) * u) * clampf(fill, 0.0, 1.0)) / r.size.x
 				nine(ci, mt, Rect2(r.position, r.size), v["slice"], u, col, cut)
@@ -114,6 +181,8 @@ static func draw_part(ci: CanvasItem, fam: String, key: String, st: String, r: R
 			continue
 		if v.has("slice"):
 			nine(ci, mt, r, v["slice"], u, col)
+		elif big:
+			caps3(ci, mt, r, v, col)
 		else:
 			ci.draw_texture_rect(mt, r, false, col)
 
@@ -150,15 +219,17 @@ const INK_CREAM := Color("faead1")                  # 45B2: cream text and glyph
 static var _ink_cache: Dictionary = {}
 
 
-static func ink_on(fam: String, key: String, st: String, slot: Array) -> Color:
+static func ink_on(fam: String, key: String, st: String, slot: Array, a6 := false) -> Color:
 	## The lettering colour for a face: dark on a light (cream) face, cream on a dark one (copper SELECTED, plum, DISABLED),
 	## measured once per file under the label slot (the part's centre when it has none).
-	var v := variant(fam, key)
+	var a := use_a6(fam, a6)
+	var v := variant(fam, key, a)
 	var file := str(state_of(v, st).get("file", ""))
-	if _ink_cache.has(file):
-		return _ink_cache[file]
+	var ck := ("a6/" if a else "") + file
+	if _ink_cache.has(ck):
+		return _ink_cache[ck]
 	var col := INK_DARK
-	var t := tex(file)
+	var t := tex(file, a)
 	var img: Image = t.get_image() if t != null else null
 	if img != null:
 		if img.is_compressed():
@@ -177,7 +248,7 @@ static func ink_on(fam: String, key: String, st: String, slot: Array) -> Color:
 					n += 1
 		if n > 0 and lum / n < 0.45:
 			col = INK_OFF if st == "DISABLED" or st == "LOCKED" else INK_CREAM
-	_ink_cache[file] = col
+	_ink_cache[ck] = col
 	return col
 
 
@@ -202,6 +273,7 @@ class Stage extends Control:
 	var m                                              # the Menu
 	var u := 1.0                                       # canvas units per pt
 	var o := Vector2.ZERO                              # the canvas origin in this control
+	var a6 := false                                    # HOME: the A6 master for its nine families (pieces and keys)
 
 	func setup(menu, area: Vector2) -> void:
 		m = menu
@@ -223,7 +295,8 @@ class Stage extends Control:
 	func piece(fam: String, x: float, y: float, w: float, h: float, st := "STATIC", key := "") -> Piece:
 		var p := Piece.new()
 		p.fam = fam
-		p.key = key if key != "" else Kit45.nearest(fam, w, h)
+		p.a6 = a6
+		p.key = key if key != "" else Kit45.nearest(fam, w, h, a6)
 		p.st = st
 		p.u = u
 		var r := R(x, y, w, h)
@@ -236,7 +309,8 @@ class Stage extends Control:
 		var b := Btn.new()
 		b.m = m
 		b.fam = fam
-		b.key = k if k != "" else Kit45.nearest(fam, w, h)
+		b.a6 = a6
+		b.key = k if k != "" else Kit45.nearest(fam, w / GROW, h / GROW, a6)   # the native part at the pre-30 % size, drawn grown
 		b.label = label
 		b.selected = sel
 		b.u = u
@@ -305,12 +379,13 @@ class Piece extends Control:
 	var u := 1.0
 	var fill := -1.0
 	var tints := {}
+	var a6 := false
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		Kit45.draw_part(self, fam, key, st, Rect2(Vector2.ZERO, size), u, tints, fill)
+		Kit45.draw_part(self, fam, key, st, Rect2(Vector2.ZERO, size), u, tints, fill, a6)
 
 
 class Btn extends Button:
@@ -332,6 +407,25 @@ class Btn extends Button:
 	var value := ""                                   # SELECTOR-CARD: a second line (the value) under the label (the kicker)
 	var acc_tex: Texture2D                            # SELECTOR-CARD: a thumbnail in the accessory slot
 	var acc_col := Color(0, 0, 0, 0)                  # SELECTOR-CARD: a colour swatch in the accessory slot
+	var a6 := false                                   # the A6 HOME master (its nine families)
+
+	func slot(a: Array) -> Rect2:
+		## A native-pt rect of the part (a slot, the glyph) inside the drawn art: scaled with it, caps3 across a grown key.
+		var v := Kit45.variant(fam, key, a6)
+		if v.is_empty() or a.size() < 4:
+			return art
+		var k := art.size.y / float(v["size"][1])
+		var x0 := Kit45.map_x(v, float(a[0]), art.size.x, k)
+		var x1 := Kit45.map_x(v, float(a[0]) + float(a[2]), art.size.x, k)
+		if not v.has("caps"):
+			x0 = float(a[0]) * k
+			x1 = (float(a[0]) + float(a[2])) * k
+		return Rect2(art.position + Vector2(x0, float(a[1]) * k), Vector2(x1 - x0, float(a[3]) * k))
+
+	func scale_k() -> float:
+		## The art's even scale against the native part (1 = native size).
+		var v := Kit45.variant(fam, key, a6)
+		return art.size.y / (float(v["size"][1]) * u) if not v.is_empty() else 1.0
 
 	func _ready() -> void:
 		flat = true
@@ -356,14 +450,14 @@ class Btn extends Button:
 
 	func _draw() -> void:
 		var st := state()
-		Kit45.draw_part(self, fam, key, st, art, u)
-		var v := Kit45.variant(fam, key)
+		Kit45.draw_part(self, fam, key, st, art, u, {}, -1.0, a6)
+		var v := Kit45.variant(fam, key, a6)
 		var sl: Array = v.get("slots", {}).get("label", [])
 		if value != "":                                # a selector: kicker over value, the accessory at the right
 			var slots: Dictionary = v.get("slots", {})
 			var vs: Array = slots.get("value", sl)
 			var ic := Kit45.ink_on(fam, key, st, vs)
-			var sr := func(a: Array) -> Rect2: return Rect2(art.position + Vector2(float(a[0]), float(a[1])) * u, Vector2(float(a[2]), float(a[3])) * u)
+			var sr := func(a: Array) -> Rect2: return slot(a)   # ui-home-0307: the slots scale with a grown selector (caps3)
 			var ac: Array = slots.get("accessory", [])
 			var right := 0.0
 			var room_v: Rect2 = sr.call(vs)                # FIX 2: the value first - the thumbnail only where the value still fits
@@ -392,18 +486,22 @@ class Btn extends Button:
 			return
 		var lr := Rect2(art.position + Vector2(4, 0) * u, art.size - Vector2(8, 0) * u)
 		if not sl.is_empty():
-			lr = Rect2(art.position + Vector2(float(sl[0]), float(sl[1])) * u, Vector2(float(sl[2]), float(sl[3])) * u)
+			lr = slot(sl)
 			if not label_slot:
 				lr = Rect2(lr.position.x, art.position.y, lr.size.x, art.size.y)   # vertically: the whole face (the floor may outgrow the slot)
 		if glyph != null and glyph_rect.size.x > 0.0:
-			var gr := Rect2(art.position + glyph_rect.position * u, glyph_rect.size * u)
-			draw_texture_rect(Kit45.white(glyph), gr, false, ink if ink.a > 0.0 else Kit45.ink_on(fam, key, st, sl))   # 45B2: cream on copper
+			var gk := scale_k()                        # the glyph grows evenly with the key, centred where it was
+			var g0 := slot([glyph_rect.position.x, glyph_rect.position.y, glyph_rect.size.x, glyph_rect.size.y])
+			var gr := Rect2(g0.get_center() - glyph_rect.size * u * gk / 2.0, glyph_rect.size * u * gk)
+			draw_texture_rect(Kit45.white(glyph), gr, false, ink if ink.a > 0.0 else Kit45.ink_on(fam, key, st, sl, a6))   # 45B2: cream on copper
 			var gx := gr.end.x + 4.0 * u - art.position.x
 			lr = Rect2(art.position.x + gx, lr.position.y, art.size.x - gx - 6.0 * u, lr.size.y)
+		if fam == "TIER-TAB" and v.has("caps"):         # ui-home-0307: its seat lamp sits in the right cap - the word stays left of it
+			lr.size.x = minf(lr.size.x, art.end.x - float(v["caps"][1]) * art.size.y / float(v["size"][1]) - lr.position.x)
 		if label == "":
 			return
-		var col := ink if ink.a > 0.0 else Kit45.ink_on(fam, key, st, sl)
-		var want := (size_pt if size_pt > 0.0 else minf(art.size.y / u * 0.48, 13.0)) * u
+		var col := ink if ink.a > 0.0 else Kit45.ink_on(fam, key, st, sl, a6)
+		var want := (size_pt if size_pt > 0.0 else minf(art.size.y / u * 0.48, 13.0 * maxf(1.0, scale_k()))) * u   # grown keys: bigger words
 		var hf: Font = UiKit.BODY
 		if hf.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, int(round(maxf(Kit45.floor_px(m), 1.0)))).x > lr.size.x:
 			var x0 := lr.position.x if glyph != null and glyph_rect.size.x > 0.0 else art.position.x + 4.0 * u

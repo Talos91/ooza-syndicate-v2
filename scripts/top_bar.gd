@@ -11,7 +11,8 @@ signal options_pressed
 signal profile_pressed
 signal back_pressed
 
-const H_PT := 37.0                                 # IMPORT-45B-SPEC fix 2: the header at its native 37 pt on every screen
+const SLIM_H_PT := 37.0                            # the slim bar (a phone's subflow: BACK only) keeps the native height
+const H_PT := 42.0                                 # ui-home-0307: 42 pt (was the native 37) to hold its keys 30 % bigger (32 pt)
 
 var menu                                           # the Menu (untyped: the pieces load without menu.gd)
 var slim := false
@@ -44,50 +45,51 @@ func _build(crumb: String, _f: String) -> void:
 	var w: float = menu.content.size.x
 	u = minf(w / Kit45.DW, float(menu.content.size.y) / Kit45.DH)
 	position = Vector2.ZERO
-	size = Vector2(w, H_PT * u)
+	size = Vector2(w, (SLIM_H_PT if slim else H_PT) * u)   # (slim: BACK alone fits the native 37 pt, the legacy pages keep their room)
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	var c := UiKit.label(menu, crumb.to_upper(), 12, UiKit.MUTED, true, 3)
 	c.visible = false                                # Daniele 2026-11-05: no breadcrumbs (kept, hidden: the string names the page)
 	add_child(c)
 	if slim:
-		var back := _key("KEY-SMALL", _L(14, 7.5, 64, 22), "←  BACK", Callable(menu, "bar_back"))
+		var back := _key("KEY-SMALL", _L(14, 3.5, 86, 30), "←  BACK", Callable(menu, "bar_back"))   # 64 x 22 -> 86 x 30 pt
 		back.size_pt = 12.5
 		queue_redraw()
 		return
-	_text("OOZE", _L(16, 4, 104, 19), 17.0, UiKit.INK, true)
-	_text("SYNDICATE", _L(16, 22, 104, 11), 7.5, UiKit.MUTED, false)
+	_text("OOZE", _L(16, 6, 104, 20), 17.0, UiKit.INK, true)
+	_text("SYNDICATE", _L(16, 25, 104, 11), 7.5, UiKit.MUTED, false)
 	# IMPORT-45B-SPEC fix 1 (Daniele: the dash rule "very small almost invisible"): FLUTED-TRIM at mockup size (85.5 x 7.75 pt)
 	# either side of the crest, centre y 19.75, as painted; kept only with >= 6 pt clear of the right group, never scaled
-	var right_x := size.x - (Kit45.DW - 444.0) * u
+	var right_x := size.x - (Kit45.DW - 356.0) * u
 	for tx in [127.0, 282.0]:
 		if (tx + 85.5 + 6.0) * u <= right_x:
-			Bars45.ornament(self, "FLUTED-TRIM", _L(tx, 15.875, 85.5, 7.75))
+			Bars45.ornament(self, "FLUTED-TRIM", _L(tx, 17.125, 85.5, 7.75))
 	Bars45.bolts(self, size, u)
 	var crest := TextureRect.new()
 	crest.texture = Kit45.art("OVERLORD-CREST")
 	crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var cr := _L(235, 6.75, 28, 22.5)                # the mockup crest (spec fix 1)
+	var cr := _L(235, 9.75, 28, 22.5)                # the mockup crest (spec fix 1), centred in the 42 pt bar
 	crest.position = cr.position
 	crest.size = cr.size
 	add_child(crest)
-	# right group: SCRAP, CHIPS, LEVEL, SOUND, SETTINGS, ?
-	_well("COUNTER-WELL", _Rt(444, 6.5, 82, 24), "CUR-1", Progression.balance("soft"), "SCRAP")
-	_well("COUNTER-WELL", _Rt(532, 6.5, 63, 24), "CUR-2", Progression.balance("premium"), "CHIPS")
+	# right group: SCRAP, CHIPS, LEVEL, SOUND, SETTINGS, ? (ui-home-0307: every key and well x1.3, A6 HOME master)
+	_well("COUNTER-WELL", _Rt(356, 5, 107, 32), "CUR-1", Progression.balance("soft"), "SCRAP")
+	_well("COUNTER-WELL", _Rt(469, 5, 82, 32), "CUR-2", Progression.balance("premium"), "CHIPS")
 	var lv := Kit45.Piece.new()
 	lv.fam = "LEVEL-WELL"
 	lv.key = "80x24pt"
+	lv.a6 = true
 	lv.u = u
-	var lr := _Rt(601, 6.5, 80, 24)
+	var lr := _Rt(557, 5, 104, 32)                   # 80 x 24 -> 104 x 32 pt (tap: PROFILE)
 	lv.position = lr.position
 	lv.size = lr.size
 	add_child(lv)
 	var level := int(Progression.level_for(Progression.xp)["level"])
-	_text("LEVEL %d" % level, lr, 11.0, UiKit.INK, false, 1)
-	var prof := _tap(lr.grow_individual(0, 5 * u, 0, 5 * u), Callable(menu, "show_profile"))
+	_text("LEVEL %d" % level, lr, 13.0, UiKit.INK, false, 1)
+	var prof := _tap(lr.grow_individual(3 * u, 5 * u, 3 * u, 6 * u), Callable(menu, "show_profile"))   # 83 x 35 -> 110 x 43 pt
 	prof.tooltip_text = "PROFILE"
-	var snd := _key("UTILITY-BUTTON", _Rt(691, 6.5, 31, 24), "", Callable())
+	var snd := _key("UTILITY-BUTTON", _Rt(667, 5, 41, 32), "", Callable())   # 31 x 24 -> 41 x 32 pt
 	snd.tooltip_text = "SOUND"
 	snd.glyph = Kit45.art("ICON-SOUND")
 	snd.glyph_rect = Rect2(8, 4, 15, 16)
@@ -109,11 +111,11 @@ func _build(crumb: String, _f: String) -> void:
 		Music.toggle_on()                            # OFF at once, everywhere (Music.set_on stops the players itself)
 		Sfx.play_ui("tap")
 		cross.queue_redraw())
-	var gear := _key("UTILITY-BUTTON", _Rt(728, 6.5, 31, 24), "", Callable(menu, "show_options"))
+	var gear := _key("UTILITY-BUTTON", _Rt(714, 5, 41, 32), "", Callable(menu, "show_options"))
 	gear.tooltip_text = "OPTIONS"
 	gear.glyph = Kit45.art("ICON-SETTINGS")
 	gear.glyph_rect = Rect2(8, 4, 15, 16)
-	var help := _key("UTILITY-BUTTON", _Rt(765, 6.5, 31, 24), "?", Callable(menu, "show_help"))
+	var help := _key("UTILITY-BUTTON", _Rt(761, 5, 41, 32), "?", Callable(menu, "show_help"))
 	help.tooltip_text = "HELP"
 	help.glyph = Kit45.art("ICON-HELP")
 	help.glyph_rect = Rect2(8, 4, 15, 16)
@@ -125,7 +127,8 @@ func _key(fam: String, r: Rect2, label: String, call: Callable) -> Kit45.Btn:
 	var b := Kit45.Btn.new()
 	b.m = menu
 	b.fam = fam
-	b.key = Kit45.nearest(fam, r.size.x / u, r.size.y / u)
+	b.a6 = true                                       # the header is A6 (the LOCKED HOME master) on every page
+	b.key = Kit45.nearest(fam, r.size.x / u / Kit45.GROW, r.size.y / u / Kit45.GROW, true)
 	b.label = label
 	b.u = u
 	var hit := maxf(r.size.y, Kit45.MIN_HIT * u)
@@ -168,7 +171,8 @@ func _text(t: String, r: Rect2, size_pt: float, col: Color, head := false, align
 func _well(fam: String, r: Rect2, glyph: String, amount: int, tip: String) -> void:
 	var p := Kit45.Piece.new()
 	p.fam = fam
-	p.key = Kit45.nearest(fam, r.size.x / u, r.size.y / u)
+	p.a6 = true
+	p.key = Kit45.nearest(fam, r.size.x / u / Kit45.GROW, r.size.y / u / Kit45.GROW, true)
 	p.u = u
 	p.position = r.position
 	p.size = r.size
@@ -179,10 +183,10 @@ func _well(fam: String, r: Rect2, glyph: String, amount: int, tip: String) -> vo
 	g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	g.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	g.position = r.position + Vector2(9, 5) * u
-	g.size = Vector2(14, 14) * u
+	g.position = r.position + Vector2(11, 7) * u
+	g.size = Vector2(18, 18) * u
 	add_child(g)
-	_text(group(amount), Rect2(r.position + Vector2(27, 0) * u, Vector2(r.size.x - 33.0 * u, r.size.y)), 12.0, UiKit.INK, false, 2)
+	_text(group(amount), Rect2(r.position + Vector2(33, 0) * u, Vector2(r.size.x - 41.0 * u, r.size.y)), 13.0, UiKit.INK, false, 2)
 
 
 static func group(n: int) -> String:
@@ -197,5 +201,5 @@ static func group(n: int) -> String:
 
 func _draw() -> void:
 	var sf: Vector4 = menu.safe                       # the cabinet reaches over the notch bands and the status bar
-	Kit45.nine(self, Kit45.tex("HEADER-CABINET-812x37pt-STATIC.png"), Rect2(-sf.x, -sf.y, size.x + sf.x + sf.z, size.y + sf.y),
-			Kit45.variant("HEADER-CABINET")["slice"], u)
+	Kit45.nine(self, Kit45.tex("HEADER-CABINET-812x37pt-STATIC.png", true), Rect2(-sf.x, -sf.y, size.x + sf.x + sf.z, size.y + sf.y),
+			Kit45.variant("HEADER-CABINET", "", true)["slice"], u)

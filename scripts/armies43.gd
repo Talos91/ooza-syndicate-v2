@@ -57,6 +57,7 @@ func setup(menu: Node, area: Rect2, f: String, t: String, tap: Callable) -> void
 	var top_only := tab != "skills"
 	var bh := TOP_ROW_H if top_only else BODY.size.y
 	s = minf(area.size.x / BODY.size.x, area.size.y / bh)
+	pt = area.size.x / 780.0                       # (the menu's 780 pt wide body: px per canvas pt)
 	position = area.position
 	size = area.size
 	origin = Vector2((area.size.x - BODY.size.x * s) / 2.0, 0.0)
@@ -111,6 +112,10 @@ func skill_of(cid: String) -> String:
 	return _skill_of.get(cid, "")
 
 
+var pt := 1.0                                      # px per canvas pt (setup)
+const MIN_TAP_PT := 43.0                           # ui-home-0307: a tap box under 43 pt (the faction / section tabs) grows to it
+
+
 func rect_of(id: String) -> Rect2:
 	## A control's (or the ultimate cabinet's, id "ULT") rect in the menu's content coordinates.
 	var b: Array = [784, 392, 2152, 152] if id == "ULT" else _ctrl[id]["bounds"]
@@ -148,6 +153,8 @@ func _add_buttons(top_only: bool) -> void:
 		for sn in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 			b.add_theme_stylebox_override(sn, StyleBoxEmpty.new())
 		var r := rect_of(id)
+		if r.size.y < MIN_TAP_PT * pt:                 # the painted tab stays the pack's; its tap box reaches 43 pt, centred
+			r = r.grow_individual(0.0, (MIN_TAP_PT * pt - r.size.y) / 2.0, 0.0, (MIN_TAP_PT * pt - r.size.y) / 2.0)
 		b.position = r.position - position
 		b.size = r.size
 		b.mouse_filter = Control.MOUSE_FILTER_STOP

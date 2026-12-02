@@ -126,7 +126,11 @@
        "file": "COUNTER-WELL-63x24pt-STATIC.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      6.0,
+      6.0
+     ]
     },
     "82x24pt": {
      "size": [
@@ -139,7 +143,11 @@
        "file": "COUNTER-WELL-82x24pt-STATIC.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      6.0,
+      6.0
+     ]
     },
     "63x30pt": {
      "size": [
@@ -152,7 +160,11 @@
        "file": "COUNTER-WELL-63x30pt-STATIC.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      7.5,
+      7.5
+     ]
     },
     "82x30pt": {
      "size": [
@@ -165,7 +177,11 @@
        "file": "COUNTER-WELL-82x30pt-STATIC.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      7.5,
+      7.5
+     ]
     }
    }
   },
@@ -845,7 +861,11 @@
        "file": "HERO-CABINET-154x78pt-STATIC.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      19.5,
+      19.5
+     ]
     },
     "174x78pt": {
      "size": [
@@ -858,7 +878,11 @@
        "file": "HERO-CABINET-174x78pt-STATIC.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      19.5,
+      19.5
+     ]
     },
     "345x172pt": {
      "size": [
@@ -871,7 +895,11 @@
        "file": "HERO-CABINET-345x172pt-STATIC.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      43.0,
+      43.0
+     ]
     },
     "424x172pt": {
      "size": [
@@ -884,7 +912,11 @@
        "file": "HERO-CABINET-424x172pt-STATIC.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      43.0,
+      43.0
+     ]
     },
     "782x180pt": {
      "size": [
@@ -897,7 +929,11 @@
        "file": "HERO-CABINET-782x180pt-STATIC.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      45.0,
+      45.0
+     ]
     },
     "383x207pt": {
      "size": [
@@ -910,7 +946,11 @@
        "file": "HERO-CABINET-383x207pt-STATIC.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      51.75,
+      51.75
+     ]
     },
     "387x207pt": {
      "size": [
@@ -923,7 +963,11 @@
        "file": "HERO-CABINET-387x207pt-STATIC.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      51.75,
+      51.75
+     ]
     },
     "385x211pt": {
      "size": [
@@ -936,7 +980,11 @@
        "file": "HERO-CABINET-385x211pt-STATIC.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      52.75,
+      52.75
+     ]
     },
     "385x215pt": {
      "size": [
@@ -949,7 +997,11 @@
        "file": "HERO-CABINET-385x215pt-STATIC.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      53.75,
+      53.75
+     ]
     },
     "388x246pt": {
      "size": [
@@ -962,7 +1014,11 @@
        "file": "HERO-CABINET-388x246pt-STATIC.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      61.5,
+      61.5
+     ]
     },
     "126x247pt": {
      "size": [
@@ -975,7 +1031,11 @@
        "file": "HERO-CABINET-126x247pt-STATIC.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      50.4,
+      50.4
+     ]
     },
     "169x247pt": {
      "size": [
@@ -988,7 +1048,11 @@
        "file": "HERO-CABINET-169x247pt-STATIC.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      61.75,
+      61.75
+     ]
     }
    }
   },
@@ -1133,7 +1197,11 @@
        "file": "KEY-SMALL-60x22pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.0,
+      15.5
+     ]
     },
     "64x22pt": {
      "size": [
@@ -1167,7 +1235,11 @@
        "file": "KEY-SMALL-64x22pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.0,
+      15.5
+     ]
     },
     "100x22pt": {
      "size": [
@@ -1201,7 +1273,11 @@
        "file": "KEY-SMALL-100x22pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.0,
+      15.5
+     ]
     },
     "134x22pt": {
      "size": [
@@ -1235,7 +1311,11 @@
        "file": "KEY-SMALL-134x22pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.0,
+      15.5
+     ]
     },
     "96x24pt": {
      "size": [
@@ -1269,7 +1349,11 @@
        "file": "KEY-SMALL-96x24pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.0,
+      15.5
+     ]
     },
     "147x27pt": {
      "size": [
@@ -1303,7 +1387,11 @@
        "file": "KEY-SMALL-147x27pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.0,
+      15.5
+     ]
     },
     "60x30pt": {
      "size": [
@@ -1337,7 +1425,11 @@
        "file": "KEY-SMALL-60x30pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.0,
+      15.5
+     ]
     },
     "36x33pt": {
      "size": [
@@ -1371,7 +1463,11 @@
        "file": "KEY-SMALL-36x33pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.25,
+      14.4
+     ]
     },
     "62x33pt": {
      "size": [
@@ -1405,7 +1501,11 @@
        "file": "KEY-SMALL-62x33pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.25,
+      15.5
+     ]
     },
     "115x33pt": {
      "size": [
@@ -1439,7 +1539,11 @@
        "file": "KEY-SMALL-115x33pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.25,
+      15.5
+     ]
     },
     "71x34pt": {
      "size": [
@@ -1473,7 +1577,11 @@
        "file": "KEY-SMALL-71x34pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.5,
+      15.5
+     ]
     },
     "76x34pt": {
      "size": [
@@ -1507,7 +1615,11 @@
        "file": "KEY-SMALL-76x34pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.5,
+      15.5
+     ]
     },
     "155x34pt": {
      "size": [
@@ -1541,7 +1653,11 @@
        "file": "KEY-SMALL-155x34pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.5,
+      15.5
+     ]
     },
     "183x34pt": {
      "size": [
@@ -1575,7 +1691,11 @@
        "file": "KEY-SMALL-183x34pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.5,
+      15.5
+     ]
     },
     "248x34pt": {
      "size": [
@@ -1609,7 +1729,11 @@
        "file": "KEY-SMALL-248x34pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.5,
+      15.5
+     ]
     },
     "54x37pt": {
      "size": [
@@ -1643,7 +1767,11 @@
        "file": "KEY-SMALL-54x37pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      9.25,
+      15.5
+     ]
     }
    }
   },
@@ -1722,7 +1850,11 @@
        "file": "LEVEL-WELL-80x24pt-STATIC.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      6.0,
+      6.0
+     ]
     },
     "80x30pt": {
      "size": [
@@ -1735,7 +1867,11 @@
        "file": "LEVEL-WELL-80x30pt-STATIC.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      7.5,
+      7.5
+     ]
     }
    }
   },
@@ -1924,7 +2060,11 @@
        "file": "NAV-BUTTON-100x30pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.0,
+      15.5
+     ]
     },
     "100x34pt": {
      "size": [
@@ -1951,7 +2091,11 @@
        "file": "NAV-BUTTON-100x34pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.5,
+      15.5
+     ]
     }
    }
   },
@@ -2060,7 +2204,11 @@
        "file": "PRIMARY-WIDE-88x22pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      7.5,
+      15.5
+     ]
     },
     "133x28pt": {
      "size": [
@@ -2087,7 +2235,11 @@
        "file": "PRIMARY-WIDE-133x28pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      7.5,
+      15.5
+     ]
     },
     "210x28pt": {
      "size": [
@@ -2114,7 +2266,11 @@
        "file": "PRIMARY-WIDE-210x28pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      7.5,
+      15.5
+     ]
     },
     "119x33pt": {
      "size": [
@@ -2141,7 +2297,11 @@
        "file": "PRIMARY-WIDE-119x33pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.25,
+      15.5
+     ]
     },
     "133x33pt": {
      "size": [
@@ -2168,7 +2328,11 @@
        "file": "PRIMARY-WIDE-133x33pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.25,
+      15.5
+     ]
     },
     "181x33pt": {
      "size": [
@@ -2195,7 +2359,11 @@
        "file": "PRIMARY-WIDE-181x33pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.25,
+      15.5
+     ]
     },
     "187x33pt": {
      "size": [
@@ -2222,7 +2390,11 @@
        "file": "PRIMARY-WIDE-187x33pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.25,
+      15.5
+     ]
     },
     "190x33pt": {
      "size": [
@@ -2249,7 +2421,11 @@
        "file": "PRIMARY-WIDE-190x33pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.25,
+      15.5
+     ]
     },
     "229x33pt": {
      "size": [
@@ -2276,7 +2452,11 @@
        "file": "PRIMARY-WIDE-229x33pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.25,
+      15.5
+     ]
     }
    }
   },
@@ -2781,7 +2961,11 @@
        "file": "SELECTOR-CARD-126x34pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.5,
+      13.0
+     ]
     },
     "357x35pt": {
      "size": [
@@ -2833,7 +3017,11 @@
        "file": "SELECTOR-CARD-357x35pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.75,
+      13.0
+     ]
     },
     "127x38pt": {
      "size": [
@@ -2885,7 +3073,11 @@
        "file": "SELECTOR-CARD-127x38pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      9.5,
+      13.0
+     ]
     }
    }
   },
@@ -3157,7 +3349,11 @@
        "file": "SUB-TAB-191x28pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.0,
+      15.5
+     ]
     },
     "191x34pt": {
      "size": [
@@ -3191,7 +3387,11 @@
        "file": "SUB-TAB-191x34pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.5,
+      15.5
+     ]
     }
    }
   },
@@ -3230,7 +3430,11 @@
        "file": "TIER-TAB-45x22pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.0,
+      15.5
+     ]
     },
     "44.5x30pt": {
      "size": [
@@ -3264,7 +3468,11 @@
        "file": "TIER-TAB-44.5x30pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.0,
+      15.5
+     ]
     }
    }
   },
@@ -3296,7 +3504,11 @@
        "file": "UTILITY-BUTTON-31x24pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      6.5,
+      12.4
+     ]
     },
     "34x34pt": {
      "size": [
@@ -3323,7 +3535,11 @@
        "file": "UTILITY-BUTTON-34x34pt-DISABLED.png",
        "masks": {}
       }
-     }
+     },
+     "caps": [
+      8.5,
+      13.6
+     ]
     }
    }
   },
