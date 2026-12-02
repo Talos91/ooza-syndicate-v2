@@ -1564,78 +1564,102 @@ func _bar(pos: Vector2, dims: Vector2, f: float, col: Color) -> void:
 
 func show_profile() -> void:
 	_last_show = show_profile                  # a resize that changes the phone sizing rebuilds it (_fit)
-	## PROFILE = the remake (45B sizes.json PROFILE): the four sub-tabs; LEVEL-CARD (avatar, LEVEL, XP bar in the seat colour,
-	## SCRAP and CHIPS rows with where they come from); FACTIONS-PANEL with a FACTION-ROW per faction (played / won, the
-	## faction vat's progress in the faction colour).
+	## PROFILE > OVERVIEW = menu44 07: the level panel (name / YOUR LEVEL, LEVEL n, XP to the next level on the S1 track, SCRAP
+	## and CHIPS with where they come from) and the factions panel (a row per faction: played / won, its vat's progress).
 	var st := _profile_tabs("", "OOZE / PROFILE")
 	_page = "profile"
 	var a := _account()
 	var lf := Progression.level_for(Progression.xp)
 	var PR := Rules.PROGRESSION
-	var dy := -16.0                                    # ui-home-0307: under the tabs at y 46 (no title row), over the nav at 325
-	st.piece("LEVEL-CARD", 15, 116 + dy, 329, 213)
-	st.piece("SEAT-AVATAR-WELL", 26, 127 + dy, 53, 45, "STATIC", "50x46pt")
-	st.add_child(_cutout_mark(faction, st.P(29, 129 + dy), Vector2(47, 41) * st.u))
-	st.txt(a.player_name.to_upper() if a.player_name != "" else "YOUR LEVEL", 91, 127 + dy, 230, 16, 12.5, Kit45.KICK, true)
-	st.txt("LEVEL %d" % int(lf["level"]), 91, 147 + dy, 230, 24, 22.0, UiKit.INK, true)
-	var xb := st.piece("XP-BAR", 26, 182 + dy, 307, 8)
-	xb.fill = float(lf["into"]) / maxf(1.0, float(lf["need"]))
-	xb.tints = {"fill": Kit45.seat()}
-	st.txt("%s / %s XP TO LEVEL %d" % [_thou(int(lf["into"])), _thou(int(lf["need"])), int(lf["level"]) + 1], 26, 196 + dy, 307, 16, 12.5, UiKit.INK, true)
-	var rows := [["soft", "CUR-1", "SCRAP", "Matches, challenges, tutorial. Buys skills."],
-			["premium", "CUR-2", "CHIPS", "Challenges, every %dth level. Looks only." % int(PR["level_premium_every"])]]
+	var R := st.W - 22.0
+	_panel44(st, 22, 114, 300, 195)
+	_t44(st, 34, 122, 276, a.player_name.to_upper() if a.player_name != "" else "YOUR LEVEL", 11.0, Kit45.TEAL44)
+	_t44(st, 34, 136, 276, "LEVEL %d" % int(lf["level"]), 22.0, Kit45.INK44, true)
+	_t44(st, 34, 168, 276, "%s / %s XP TO LEVEL %d" % [_thou(int(lf["into"])), _thou(int(lf["need"])), int(lf["level"]) + 1], 13.0, Kit45.INK44_OFF)
+	_bar44(st, 34, 184, 276, float(lf["into"]) / maxf(1.0, float(lf["need"])), Kit45.seat())
+	var rows := [["soft", "SCRAP", "Matches, challenges, tutorial. Buys skills."],
+			["premium", "CHIPS", "Challenges, every %dth level. Looks only." % int(PR["level_premium_every"])]]
 	for k in range(2):
-		var y := 222.0 + dy + 50.0 * k
-		st.piece("CURRENCY-ROW", 26, y, 307, 46)
-		st.pic(Kit45.art(str(rows[k][1])), 33, y + 6, 23, 23)
-		st.txt("%s %s" % [_thou(Progression.balance(str(rows[k][0]))), rows[k][2]], 64, y + 4, 258, 16, 13.0, UiKit.INK, true)
-		st.txt(str(rows[k][3]), 33, y + 27, 289, 16, 12.5, UiKit.MUTED)
-	# FACTIONS
-	st.piece("FACTIONS-PANEL", 354, 116 + dy, 443, 213)
+		var y := 208.0 + 50.0 * k
+		_t44(st, 34, y, 276, "%s %s" % [_thou(Progression.balance(str(rows[k][0]))), rows[k][1]], 15.0, Kit45.INK44, true)
+		_t44(st, 34, y + 20.0, 276, str(rows[k][2]), 12.0, Kit45.INK44_OFF)
+	var x0 := 330.0
+	_panel44(st, x0, 114, R - x0, 195)
 	var need: int = PR["faction_vat_wins"]
-	st.txt("FACTIONS", 366, 122 + dy, 415, 16, 13.0, UiKit.INK, true)
-	st.txt("%d wins with a faction unlock its vat (online or vs Veteran AI up)." % need, 366, 139 + dy, 415, 16, 12.5, UiKit.MUTED)
+	_t44(st, x0 + 12.0, 122, R - x0 - 24.0, "FACTIONS  ·  %d wins unlock the vat" % need, 11.0, Kit45.TEAL44)
 	for i in range(FACTIONS.size()):
 		var f: String = FACTIONS[i]
 		var fs := Progression.faction_stats(f)
 		var owned := Progression.owns("vat:faction:" + f)
-		var y := 157.0 + dy + 34.0 * i
-		var row := st.piece("FACTION-ROW", 363, y, 425, 29, "NORMAL", "425x29pt")
-		row.fill = 1.0 if owned else float(fs["vat_wins"]) / float(need)
-		row.tints = {"fill": UiKit.accent(f)}
-		st.pic(UiKit.tex(UiKit.ai_screen_path(f)), 369, y + 4, 30, 21)
-		# designer 11 FIX 6: one line, centred in the row (name · played / won · vat), >= 3 pt clear of the rims
-		st.txt(str(UiKit.NAMES[f]), 407, y + 4, 66, 21, 12.5, UiKit.accent(f), true)
-		st.txt("PLAYED %d · WON %d" % [int(fs["plays"]), int(fs["wins"])], 476, y + 4, 150, 21, 12.5, UiKit.INK)
-		st.txt("VAT UNLOCKED" if owned else "VAT %d / %d WINS" % [int(fs["vat_wins"]), need], 628, y + 4, 152, 21, 12.5,
-				UiKit.accent(f) if owned else UiKit.MUTED, true, 2)
+		var y := 142.0 + 32.0 * i
+		_dot44(st, x0 + 20.0, y + 12.0, 6.0, UiKit.accent(f))
+		_t44(st, x0 + 34.0, y + 12.0, 92, str(UiKit.NAMES[f]), 14.0, UiKit.accent(f), true, 0, true)
+		_t44(st, x0 + 130.0, y + 12.0, 170, "PLAYED %d · WON %d" % [int(fs["plays"]), int(fs["wins"])], 13.0, Kit45.INK44, false, 0, true)
+		_t44(st, R - 12.0, y + 12.0, 150, "VAT UNLOCKED" if owned else "VAT %d / %d WINS" % [int(fs["vat_wins"]), need], 13.0,
+				UiKit.accent(f) if owned else Kit45.INK44_OFF, false, 2, true)
+		if i < FACTIONS.size() - 1:
+			_rule44(st, x0 + 12.0, R - 12.0, y + 28.0)
 	shell_raise()
 
 
 func show_challenges(just_claimed := "") -> void:
 	_last_show = func(): show_challenges()                  # a resize that changes the phone sizing rebuilds it (_fit)
-	## CHALLENGES = the PROFILE > CHALLENGES tab (45B CHALLENGE-ROW 762 x 72): the dailies then the weeklies, three rows a
-	## page (‹ › at the top right), each with its text, progress bar + count, reward, and CLAIM / REROLL / IN PROGRESS / DONE.
+	## PROFILE > CHALLENGES = menu44 08: the reset times on top, one row per challenge (title, kind · progress + reward, the S1
+	## track, a 44 pt REROLL / CLAIM at the right, or DONE / IN PROGRESS), three rows a page (< > at the top right when more).
 	_meta_open("challenges", show_main)
-	var kick := "DAILY RESET %s · WEEKLY %s" % [Progression.duration_text(Progression.seconds_to_reset("daily")).to_upper(),
-			Progression.duration_text(Progression.seconds_to_reset("weekly")).to_upper()]
-	var st := _profile_tabs("CHALLENGES", "OOZE / CHALLENGES", func(): _meta_back("challenges", show_main), kick, Vector2(200, 638))
+	var st := _profile_tabs("CHALLENGES", "OOZE / CHALLENGES", func(): _meta_back("challenges", show_main), "CHALLENGES")
 	_page = "challenges"
+	var R := st.W - 22.0
+	_panel44(st, 22, 114, R - 22.0, 195)
+	_t44(st, 34, 136, 420, "DAILY RESET %s  ·  WEEKLY %s" % [Progression.duration_text(Progression.seconds_to_reset("daily")).to_upper(),
+			Progression.duration_text(Progression.seconds_to_reset("weekly")).to_upper()], 13.0, Kit45.INK44_OFF, false, 0, true)
 	var rerolled: bool = Progression.challenges.get("daily", {}).get("rerolled", false)
 	var list := []
 	for kind in ["daily", "weekly"]:
 		for c in Progression.current_challenges(kind):
 			list.append([kind, c])
-	var n_pages := maxi(1, ceili(list.size() / 2.0))   # ui-home-0307: two rows a page (the tabs and keys 30 % bigger)
-	var p := _pager(st, "challenges", n_pages, func(): show_challenges(), 627, BOT_Y)
-	for k in range(2):
-		var i := p * 2 + k
+	var n_pages := maxi(1, ceili(list.size() / 3.0))
+	var p := 0
+	if n_pages > 1:                                    # more than three: the pager on the reset line, over the bars (the rows stay clear)
+		p = _pager44(st, "challenges", n_pages, func(): show_challenges(), R - 330.0, 115)
+	for k in range(3):
+		var i := p * 3 + k
 		if i >= list.size():
 			break
-		_challenge_row45(st, str(list[i][0]), list[i][1], 15, 100 + 82 * k, just_claimed, rerolled)
+		_challenge_row44(st, str(list[i][0]), list[i][1], 158.0 + 50.0 * k, R, just_claimed, rerolled)
 	if list.is_empty():
-		st.txt("No challenges right now - they come back at the next reset.", 25, 130, 762, 20, 13.0, UiKit.MUTED)
+		_t44(st, 34, 180, R - 46.0, "No challenges right now - they come back at the next reset.", 13.0, Kit45.INK44_OFF)
 	shell_raise()
+
+
+func _challenge_row44(st: Kit45.Stage, kind: String, c: Dictionary, y: float, R: float, just_claimed: String, rerolled: bool) -> void:
+	var claimed: bool = c["claimed"]
+	var done: bool = c["done"]
+	var id: String = c["id"]
+	var ink := Kit45.INK44_OFF if claimed else Kit45.INK44
+	_t44(st, 34, y + 6.0, R - 380.0, str(c["text"]), 14.0, ink, true)
+	var reward := "%s  ·  +%d XP" % [Progression.amount_text(int(c["soft"])), int(c["xp"])]
+	if int(c["premium"]) > 0:
+		reward += "  ·  " + Progression.amount_text(int(c["premium"]), "premium")
+	_t44(st, 34, y + 26.0, R - 380.0, ("DAILY · " if kind == "daily" else "WEEKLY · ") + "%d / %d   %s" % [int(c["progress"]), int(c["target"]), reward], 12.0, Kit45.INK44_OFF)
+	_bar44(st, R - 330.0, y + 17.0, 200, float(c["progress"]) / maxf(1.0, float(c["target"])), Kit45.seat())
+	var kx := R - 8.0 - 110.0
+	if claimed:
+		if id == just_claimed:                          # the paid SCRAP counts up on the row it came from
+			var t := _ticker(int(c["soft"]), "soft", st.P(kx, y), false)
+			t.position.y = st.P(0, y + 22.0).y - t.size.y / 2.0
+		else:
+			_t44(st, kx + 55.0, y + 22.0, 110, "DONE", 13.0, Kit45.INK44_OFF, true, 1, true)
+	elif done:
+		st.key("KEY44", kx, y, 110, 44, "CLAIM", func():
+			if not Progression.claim(kind, id).is_empty():
+				show_challenges(id), true).size_pt = 14.0
+	elif kind == "daily" and not rerolled:
+		st.key("KEY44", kx, y, 110, 44, "REROLL", func():
+			Progression.reroll(id)
+			show_challenges()).size_pt = 14.0
+	else:
+		_t44(st, kx + 55.0, y + 22.0, 110, "IN PROGRESS", 12.5, Kit45.INK44_OFF, true, 1, true)
 
 
 # ------------------------------------------------------------------ UI: parts of the online / progression / settings pages (Alpha 21)
@@ -1809,35 +1833,37 @@ func show_account() -> void:
 	_meta_open("account", show_profile)
 	var st := _profile_tabs("ACCOUNT", "OOZE / ACCOUNT", func():
 		_account_note = ""
-		_meta_back("account", show_profile))
+		_meta_back("account", show_profile), "ACCOUNT")
 	_page = "account"
 	var web := OS.has_feature("web")
-	# ui-home-0307: under the tabs (y 96), the right cabinet wider so its keys sit two a row at 30 % bigger
-	st.piece("HERO-CABINET", 15, 96, 300, 192, "STATIC", "385x215pt")
-	st.piece("HERO-CABINET", 321, 96, 476, 192, "STATIC", "385x215pt")
-	# left: the player
-	st.piece("SEAT-AVATAR-WELL", 30, 106, 40, 40, "STATIC", "40x40pt")
-	st.add_child(_cutout_mark(faction, st.P(33, 109), Vector2(34, 34) * st.u))
+	var R := st.W - 22.0
+	# menu44 09: left = DISPLAY NAME (the S1 field 356 x 44) + SAVE NAME, the player line; right = ACCOUNT STATUS and its keys
+	_panel44(st, 22, 114, 380, 195)
 	var lf := Progression.level_for(Progression.xp)
-	st.txt("PLAYER PROFILE", 82, 106, 220, 16, 12.5, Kit45.KICK, true)
-	st.txt("%s · LEVEL %d" % [(a.player_name if a.player_name != "" else "PLAYER").to_upper(), int(lf["level"])], 82, 124, 220, 18, 14.0, UiKit.INK, true)
-	st.txt("DISPLAY NAME", 30, 158, 270, 16, 12.5, Kit45.KICK, true)
+	_t44(st, 34, 122, 356, "DISPLAY NAME", 11.0, Kit45.TEAL44)
 	var on := a.signed_in()
-	st.piece("CHAT-FIELD", 30, 178, 270, 40, "NORMAL" if on else "DISABLED")
-	var fr := st.R(36, 178, 258, 40)
+	var fp := st.piece("FIELD44", 34, 140, 356, 44, "NORMAL" if on else "DISABLED")
+	fp.name = "NameField"
+	var fr := st.R(48, 140, 332, 44)
 	var e := LineEdit.new()
 	e.size = fr.size
 	e.placeholder_text = "3-16 letters or digits"
 	e.text = a.player_name
-	e.add_theme_font_override("font", UiKit.HEAD)
+	e.add_theme_font_override("font", UiKit.BODY)
 	e.add_theme_font_size_override("font_size", int(maxf(13.0 * st.u, Kit45.floor_px(self))))
-	e.add_theme_color_override("font_color", UiKit.INK)
-	e.add_theme_color_override("font_placeholder_color", UiKit.DIM)
-	e.add_theme_color_override("font_uneditable_color", UiKit.MUTED)
+	e.add_theme_color_override("font_color", Kit45.INK44)
+	e.add_theme_color_override("font_placeholder_color", Kit45.INK44_OFF)
+	e.add_theme_color_override("font_uneditable_color", Kit45.INK44_OFF)
 	for sn in ["normal", "read_only", "focus"]:
 		e.add_theme_stylebox_override(sn, StyleBoxEmpty.new())
 	e.virtual_keyboard_enabled = true
 	e.position = fr.position
+	e.focus_entered.connect(func():
+		fp.st = "FOCUSED"
+		fp.queue_redraw())
+	e.focus_exited.connect(func():
+		fp.st = "NORMAL" if on else "DISABLED"
+		fp.queue_redraw())
 	st.add_child(e)
 	if web:                                            # the HTML field sits on this frame (never typed into)
 		e.editable = false
@@ -1850,7 +1876,7 @@ func show_account() -> void:
 		_place_name_field.call_deferred()
 	else:
 		e.editable = on
-	st.key("KEY-SMALL", 30, 229, 202, 45, "SAVE NAME", func():
+	st.key("KEY44", 34, 192, 140, 44, "SAVE NAME", func():
 		if web:
 			_rename_from_field()
 			return
@@ -1858,7 +1884,8 @@ func show_account() -> void:
 			_account_note = "Name saved: " + a.player_name
 		else:
 			_account_note = a.last_error
-		show_account(), on, not on, "155x34pt")
+		show_account(), on, not on).size_pt = 14.0
+	_t44(st, 34, 261, 356, "%s · LEVEL %d" % [(a.player_name if a.player_name != "" else "PLAYER").to_upper(), int(lf["level"])], 14.0, Kit45.INK44, true)
 	# right: the account
 	var status := "Offline: you play as a guest on this device."
 	var col := Color("ffd15c")
@@ -1873,24 +1900,27 @@ func show_account() -> void:
 			status = "Signing in ..."
 		"deleted":
 			status = "Account deleted: this device keeps its progress."
-	st.txt("ACCOUNT STATUS", 336, 106, 446, 16, 12.5, Kit45.KICK, true)
-	st.txt(status, 336, 124, 446, 18, 12.5, col, true)
+	var x0 := 410.0
+	_panel44(st, x0, 114, R - x0, 195)
+	_t44(st, x0 + 12.0, 122, R - x0 - 24.0, "ACCOUNT STATUS", 11.0, Kit45.TEAL44)
+	_t44(st, x0 + 12.0, 142, R - x0 - 24.0, status, 14.0, col)
 	var line2 := _account_note if _account_note != "" else ("Progress saved on this device." if Progression.saved else "This browser keeps no storage.")
-	st.txt(line2, 336, 143, 446, 32, 12.5, UiKit.STAR if _account_note != "" else UiKit.MUTED, false, 0, 2)
+	_t44(st, x0 + 12.0, 162, R - x0 - 24.0, line2, 13.0, UiKit.STAR if _account_note != "" else Kit45.INK44_OFF)
 	if web and not a.google_ready and a.state != "offline":
 		a.check_google()                           # redraws through Account.changed when the answer differs
 	var google_ok := web and a.google_ready
-	st.key("KEY-SMALL", 336, 180, 202, 45, "SIGN IN", func():   # 155 / 183 x 34 -> 202 / 238 x 45 pt
+	var kw2 := R - x0 - 202.0
+	st.key("KEY44", x0 + 12.0, 192, 170, 44, "SIGN IN", func():
 		if not await a.google(false):
 			_account_note = a.last_error
-			show_account(), a.state != "linked" and google_ok, not google_ok or a.state == "linked", "155x34pt")
+			show_account(), a.state != "linked" and google_ok, not google_ok or a.state == "linked").size_pt = 14.0
 	if a.state == "guest":
-		st.key("KEY-SMALL", 544, 180, 238, 45, "ADD GOOGLE", func():
+		st.key("KEY44", x0 + 190.0, 192, kw2, 44, "ADD GOOGLE", func():
 			if not await a.google(true):
 				_account_note = a.last_error
-				show_account(), google_ok, not google_ok, "183x34pt")
-	st.key("KEY-SMALL", 336, 231, 202, 45, "PRIVACY", func(): show_privacy(show_account), false, false, "155x34pt")
-	st.key("KEY-SMALL", 544, 231, 238, 45, "DELETE ACCOUNT", _delete_prompt, false, not a.signed_in(), "183x34pt")
+				show_account(), google_ok, not google_ok).size_pt = 14.0
+	st.key("KEY44", x0 + 12.0, 244, 170, 44, "PRIVACY", func(): show_privacy(show_account)).size_pt = 14.0
+	st.key("KEY44", x0 + 190.0, 244, kw2, 44, "DELETE ACCOUNT", _delete_prompt, false, not a.signed_in()).size_pt = 13.0
 	shell_raise()
 
 
@@ -2161,31 +2191,31 @@ func show_leaderboard() -> void:
 	var now := Time.get_datetime_dict_from_system(true)
 	var st := _profile_tabs("LEADERBOARD", "OOZE / LEADERBOARD", func():
 		_board_state = "idle"
-		_meta_back("leaderboard", show_profile), "SEASON %s %d · ONLINE WINS" % [MONTHS[int(now["month"]) - 1], int(now["year"])], Vector2(200, 672))
+		_meta_back("leaderboard", show_profile), "SEASON %s %d · ONLINE WINS" % [MONTHS[int(now["month"]) - 1], int(now["year"])])
 	_page = "leaderboard"
-	st.key("KEY-SMALL", 647, BOT_Y, 150, BOT_H, "REFRESH", func():   # ui-home-0307: 115 x 33 -> 150 x 45 pt, in the foot
+	st.key("KEY44", st.W - 22.0 - 120.0, st.H - 110.0, 120, 44, "REFRESH", func():
 		_board_state = "idle"
-		show_leaderboard(), false, false, "115x33pt")
+		show_leaderboard()).size_pt = 14.0
 	if _board_state == "idle":
 		_board_state = "loading"
 		_load_board.call_deferred()                    # after this page is built (an offline answer comes back at once)
-	var cols := [["RANK", 35, 83], ["PLAYER", 132, 410], ["WINS", 561, 200]]
+	var cols := [["RANK", 0], ["PLAYER", 80], ["WINS", 560]]
 	var rows := []
 	var acc := UiKit.accent(shell_f)
 	for row in _board_rows:
 		var me: bool = row.get("is_me", false) == true   # the server may send null
 		rows.append([["#%d" % int(row.get("rank", 0)), str(row.get("name", "")) + ("  (YOU)" if me else ""), "%d" % int(row.get("wins", 0))],
-				[UiKit.STAR, acc if me else UiKit.INK, acc if me else UiKit.INK]])
+				[UiKit.STAR, acc if me else Kit45.INK44, acc if me else Kit45.INK44]])
 	if not _board_me.is_empty():                      # YOU, when you're not on the list
 		var wins := int(_board_me.get("wins", 0))
 		rows.append([["#%d" % int(_board_me.get("rank", 0)) if wins > 0 else "-", str(_board_me.get("name", "")) + "  (YOU)", "%d" % wins],
 				[UiKit.STAR, acc, acc]])
 	var empty := "No wins yet this season - win an online match against another player to open the board."
 	if _board_state == "loading":
-		empty = "LOADING ..."
+		empty = "Loading ..."
 	elif _board_state == "offline":
 		empty = "The leaderboard needs a connection."
-	_table45(st, cols, rows, "leaderboard", show_leaderboard, empty)
+	_table44(st, cols, rows, "leaderboard", show_leaderboard, empty)
 	shell_raise()
 
 
@@ -2209,12 +2239,12 @@ func show_history() -> void:
 	var st := _profile_tabs("MATCH HISTORY", "OOZE / MATCH HISTORY", func():
 		_history_state = "idle"
 		_history_online = []
-		_meta_back("history", show_profile), "THIS DEVICE" + (" + ONLINE ROUNDS" if a.signed_in() else "") + (" · LOADING ..." if _history_state == "loading" else ""), Vector2(200, 797))
+		_meta_back("history", show_profile), "MATCH HISTORY · THIS DEVICE" + (" + ONLINE" if a.signed_in() else "") + (" · LOADING ..." if _history_state == "loading" else ""))
 	_page = "history"
 	if _history_state == "idle" and a.signed_in():
 		_history_state = "loading"
 		_load_history.call_deferred(false)             # after this page is built
-	var cols := [["RESULT", 35, 79], ["MODE", 130, 90], ["MAP", 230, 155], ["FACTION", 395, 118], ["DURATION", 524, 128], ["DATE", 662, 118]]
+	var cols := [["RESULT", 0], ["MODE", 90], ["MAP", 170], ["FACTION", 330], ["DURATION", 470], ["DATE", 600]]
 	var names := _map_names()
 	var rows := []
 	for h in Progression.merge_history(Progression.history, _history_online):
@@ -2231,11 +2261,11 @@ func show_history() -> void:
 		rows.append([[res, str(Menu.MODE_NAMES.get(str(h.get("mode", "")), str(h.get("mode", "")))),
 				str(names.get(code, code)).replace("*", "").to_upper(), str(UiKit.NAMES.get(mine, "-")),
 				"%02d:%02d" % [dur / 60, dur % 60], _date_text(int(h.get("t", 0)))],
-				[rc, UiKit.INK, UiKit.INK, UiKit.accent(mine) if mine != "" else UiKit.MUTED]])
+				[rc, Kit45.INK44, Kit45.INK44, UiKit.accent(mine) if mine != "" else Kit45.INK44_OFF]])
 	var more := Callable()
 	if a.signed_in() and _history_more and not _history_online.is_empty():
 		more = func(): _load_history(true)
-	_table45(st, cols, rows, "history", show_history, "No matches yet - finish one and it shows here.", more)
+	_table44(st, cols, rows, "history", show_history, "No matches yet - finish one and it shows here.", more)
 	shell_raise()
 
 
@@ -5568,20 +5598,69 @@ static func _thou(n: int) -> String:
 
 
 
-func _profile_tabs(sel: String, crumb: String, back := Callable(), sub := "YOUR SYNDICATE RECORD", sub_box := Vector2(380, 797)) -> Kit45.Stage:
-	## The PROFILE family (45B): PROFILE / YOUR SYNDICATE RECORD over four SUB-TABs (CHALLENGES, LEADERBOARD, MATCH HISTORY,
-	## ACCOUNT); `sel` lit (copper + seat rim), "" on the overview. The nav keeps PROFILE lit.
-	var st := _stage_page(crumb, "profile", "", "", back, faction, sub_box)   # ui-home-0307: the tabs name the page; the kicker
-	if sel != "" and sub != "" and sel != "ACCOUNT":                         # sits under the content, at the left of the foot
-		st.txt(sub, 15, BOT_Y, 300, BOT_H, 12.5, Kit45.KICK, true, 0, 2)
-	var tabs := [["CHALLENGES", func(): show_challenges()], ["LEADERBOARD", show_leaderboard], ["MATCH HISTORY", show_history],
-			["ACCOUNT", show_account]]
-	for i in range(4):
+func _profile_tabs(sel: String, crumb: String, back := Callable(), sub := "YOUR SYNDICATE RECORD", _sub_box := Vector2.ZERO) -> Kit45.Stage:
+	## The PROFILE family = menu44 07-11 (Daniele "Yes, lock and build" 2026-12-03, UX #11): ONE page, PROFILE + its sub-line in
+	## the header, five 44 pt tabs OVERVIEW / CHALLENGES / LEADERBOARD / HISTORY / ACCOUNT (no page hops, no BACK); `sel` lit
+	## ("" = OVERVIEW). The nav keeps PROFILE lit.
+	var st := _page44(crumb, "profile", "PROFILE", sub, back, faction)
+	var tabs := [["OVERVIEW", show_profile], ["CHALLENGES", func(): show_challenges()], ["LEADERBOARD", show_leaderboard],
+			["MATCH HISTORY", show_history], ["ACCOUNT", show_account]]
+	var cur := sel if sel != "" else "OVERVIEW"
+	var w := (st.W - 44.0 - 32.0) / 5.0
+	for i in range(5):
 		var t: String = tabs[i][0]
-		var b := st.key("SUB-TAB", 15 + 197 * i, TAB_Y, 191, TAB_H, t, tabs[i][1] if t != sel else Callable(), t == sel, false, "191x34pt")
-		b.size_pt = 13.0
+		var b := st.key("KEY44", 22.0 + i * (w + 8.0), 62, w, 44, "HISTORY" if t == "MATCH HISTORY" else t, tabs[i][1] if t != cur else Callable(), t == cur)
+		b.size_pt = 14.0
 	return st
 
+
+func _dot44(st: Kit45.Stage, cx: float, cy: float, r: float, col: Color) -> void:
+	## A faction / seat dot (r pt) at its centre.
+	var d := Control.new()
+	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rr := st.R(cx - r, cy - r, r * 2.0, r * 2.0)
+	d.position = rr.position
+	d.size = rr.size
+	d.draw.connect(func(): d.draw_circle(d.size / 2.0, d.size.x / 2.0, col, true, -1.0, true))
+	st.add_child(d)
+
+
+func _bar44(st: Kit45.Stage, x: float, y: float, w: float, frac: float, col: Color) -> void:
+	## The S1 progress track (8 pt) with its fill mask clipped to frac in col.
+	var b := st.piece("PROGRESS44", x, y, w, 8)
+	b.fill = clampf(frac, 0.0, 1.0)
+	b.tints = {"fill": col}
+
+
+func _table44(st: Kit45.Stage, cols: Array, rows: Array, page: String, redraw: Callable, empty: String, more := Callable()) -> void:
+	## The records table (menu44 10 / 11): one panel, teal column heads, gold rules, four read-only rows of 28 pt a page, the
+	## pager centred in the bottom row. cols = [[head, x]] (x from the panel's text inset); a row = [cells] or [cells, colours].
+	var R := st.W - 22.0
+	var by := st.H - 110.0
+	_panel44(st, 22, 114, R - 22.0, by - 6.0 - 114.0)
+	for j in range(cols.size()):
+		_t44(st, 34.0 + float(cols[j][1]), 126, _col_w(cols, j, R), str(cols[j][0]), 11.0, Kit45.TEAL44)
+	for i in range(5):
+		_rule44(st, 34, R - 12.0, 140.0 + 28.0 * i)
+	var n_pages := maxi(1, ceili(rows.size() / 4.0))
+	var p := _pager44(st, page, n_pages, redraw, (st.W - 132.0) / 2.0, by, more)
+	if rows.is_empty():
+		_t44(st, 34, 154, R - 46.0, empty, 13.0, Color(Kit45.MUTED44, 0.8), false, 0, true)
+		return
+	for k in range(4):
+		var i := p * 4 + k
+		if i >= rows.size():
+			break
+		var r: Array = rows[i]
+		var cells: Array = r[0]
+		var cc: Array = r[1] if r.size() > 1 else []
+		for j in range(mini(cells.size(), cols.size())):
+			var col: Color = cc[j] if j < cc.size() and cc[j] is Color else Kit45.INK44
+			_t44(st, 34.0 + float(cols[j][1]), 154.0 + 28.0 * k, _col_w(cols, j, R), str(cells[j]), 13.0, col, j <= 1, 0, true)
+
+
+func _col_w(cols: Array, j: int, R: float) -> float:
+	return (float(cols[j + 1][1]) - float(cols[j][1]) - 8.0) if j + 1 < cols.size() else (R - 46.0 - float(cols[j][1]))
 
 
 func _pager(st: Kit45.Stage, page: String, n_pages: int, redraw: Callable, x := 321.0, y := BOT_Y, more := Callable()) -> int:
@@ -5603,70 +5682,6 @@ func _pager(st: Kit45.Stage, page: String, n_pages: int, redraw: Callable, x := 
 			redraw.call(), false, last and not more.is_valid(), "36x33pt")
 	rb.size_pt = 22.0
 	return p
-
-
-
-func _challenge_row45(st: Kit45.Stage, kind: String, c: Dictionary, x: float, y: float, just_claimed: String, rerolled: bool) -> void:
-	var claimed: bool = c["claimed"]
-	var done: bool = c["done"]
-	var id: String = c["id"]
-	var state := "DONE" if claimed else ("CLAIM" if done else "IN-PROGRESS")
-	var row := st.piece("CHALLENGE-ROW", x, y, 762, 72, state)
-	row.fill = float(c["progress"]) / maxf(1.0, float(c["target"]))
-	row.tints = {"fill": Kit45.seat(), "seat": Kit45.seat()}
-	var ink := Kit45.ink_on("CHALLENGE-ROW", row.key, state, [13, 9, 426, 16])
-	st.txt(str(c["text"]), x + 13, y + 9, 590, 16, 13.0, Color(ink, 0.55) if claimed else ink, true)   # FIX 2: the title gets the line
-	st.txt(("DAILY · " if kind == "daily" else "WEEKLY · ") + "%d / %d" % [int(c["progress"]), int(c["target"])], x + 13, y + 29, 426, 16, 12.5, ink)
-	var reward := "%s  ·  +%d XP" % [Progression.amount_text(int(c["soft"])), int(c["xp"])]
-	if int(c["premium"]) > 0:
-		reward += "  ·  " + Progression.amount_text(int(c["premium"]), "premium")
-	st.txt(reward, x + 13, y + 49, 426, 16, 12.5, RewardTicker.COLOURS["soft"])
-	var kx := x + 640.0                                 # ui-home-0307: CLAIM / REROLL 109 x 34 -> 142 x 45 pt, clear of the painted track
-	# (the row from x 15, the key from its slot at 640 to 782: it reaches 20 pt past the row's frame, inside the page)
-	var ky := y + 13.5
-	if claimed:
-		if id == just_claimed:                          # the paid SCRAP counts up on the row it came from
-			var t := _ticker(int(c["soft"]), "soft", st.P(kx, ky), false)
-			t.position.y = st.P(0, ky + 17).y - t.size.y / 2.0
-		else:
-			st.txt("DONE", kx, ky + 14, 142, 16, 13.0, Color(ink, 0.6), true, 1)
-	elif done:
-		st.key("KEY-SMALL", kx, ky, 142, 45, "CLAIM", func():
-			if not Progression.claim(kind, id).is_empty():
-				show_challenges(id), true, false, "115x33pt")
-	elif kind == "daily" and not rerolled:
-		st.key("KEY-SMALL", kx, ky, 142, 45, "REROLL", func():
-			Progression.reroll(id)
-			show_challenges(), false, false, "115x33pt")
-	else:
-		st.txt("IN PROGRESS", kx, ky + 14, 142, 16, 12.5, Color(ink, 0.7), true, 1)
-
-
-
-func _table45(st: Kit45.Stage, cols: Array, rows: Array, page: String, redraw: Callable, empty: String, more := Callable()) -> void:
-	## The records table (45B LEADERBOARD / MATCH HISTORY): a HERO-CABINET, the column heads in bronze, four HERO-TITLE-BAR
-	## rows a page, ‹ p / n › under it. cols = [[head, x, w]]; a row = [cells] or [cells, colours].
-	st.piece("HERO-CABINET", 15, 96, 782, 178, "STATIC", "782x180pt")   # ui-home-0307: from y 96 (the tabs name the page)
-	for c in cols:
-		st.txt(str(c[0]), float(c[1]), 102, float(c[2]), 16, 12.5, Kit45.KICK, true)
-	var n_pages := maxi(1, ceili(rows.size() / 4.0))
-	var p := _pager(st, page, n_pages, redraw, 321, BOT_Y, more)
-	if rows.is_empty():
-		st.piece("HERO-TITLE-BAR", 26, 124, 760, 32, "STATIC", "760x32pt")
-		st.txt(empty, 35, 132, 740, 16, 12.5, UiKit.MUTED)
-		return
-	for k in range(4):
-		var i := p * 4 + k
-		if i >= rows.size():
-			break
-		var y := 124.0 + 36.0 * k
-		st.piece("HERO-TITLE-BAR", 26, y, 760, 32, "STATIC", "760x32pt")
-		var r: Array = rows[i]
-		var cells: Array = r[0]
-		var cc: Array = r[1] if r.size() > 1 else []
-		for j in range(mini(cells.size(), cols.size())):
-			var col: Color = cc[j] if j < cc.size() and cc[j] is Color else UiKit.INK
-			st.txt(str(cells[j]), float(cols[j][1]), y + 8, float(cols[j][2]), 16, 12.5, col, j == 0 or j == 1)
 
 
 
