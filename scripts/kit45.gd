@@ -270,7 +270,7 @@ static func ink_on(fam: String, key: String, st: String, slot: Array, a6 := fals
 	## measured once per file under the label slot (the part's centre when it has none).
 	if is44(fam):
 		if st == "DISABLED":
-			return INK44_OFF
+			return Color("463f38") if fam == "GOLD44" else INK44_OFF   # (the locked proofs: dark ink on the greyed gold)
 		return INK44_GOLD if fam == "GOLD44" else INK44
 	var a := use_a6(fam, a6)
 	var v := variant(fam, key, a)

@@ -898,80 +898,6 @@ var _home_install_x := 0.0
 var _home_install_y := 0.0                         # HOME: INSTALL THE GAME goes under the top-right buttons
 
 
-func _home_campaign(r: Rect2, pad: float, bh: float) -> void:
-	## CAMPAIGN (Daniele 2026-11-05: a tile of its own, the tab left the bar): the campaign on show, its stars, CONTINUE
-	## (its page: the city map or the mission cards, as used last).
-	var cf := _hub_faction()
-	if cf == "":
-		_home_tile(r, pad, "CAMPAIGN", "COMING LATER", "")
-		return
-	if not Campaign.ENABLED:                           # off for now (Daniele 2026-11-15): the card stays, its button is COMING SOON
-		var off_by := _home_tile(r, pad, "CAMPAIGN", "THE CITY", "Not open yet.")
-		var ob := UiKit.btn(self, UiKit.fit_text(self, "CAMPAIGN · COMING SOON", "COMING SOON", r.size.x - pad * 2.0, 14.0), Vector2(r.position.x + pad, off_by), Vector2(r.size.x - pad * 2.0, 46), show_chapters, "secondary", faction, UiKit.fit_size(self, "CAMPAIGN · COMING SOON", r.size.x - pad * 2.0, 14.0))
-		ob.disabled = true
-		return
-	var nxt := Campaign.next_open(cf)
-	var by := _home_tile(r, pad, "CAMPAIGN", str(UiKit.NAMES[cf]), "★ %d / %d" % [Campaign.stars_total(cf), Campaign.stars_max(cf)])
-	UiKit.btn(self, "CONTINUE" if nxt != "" else "REPLAY", Vector2(r.position.x + pad, by), Vector2(r.size.x - pad * 2.0, 46), func():
-		_hub_f = cf
-		show_campaign(), "secondary", faction, 15)
-
-
-func _home_tile(r: Rect2, pad: float, kicker: String, title: String, sub: String, lit := false) -> float:
-	## One HOME tile: its frame, kicker, title and caption; returns the y where its buttons go.
-	var pn := UiKit.panel(self, r.position, r.size, faction, lit)
-	if not lit:
-		pn.add_theme_stylebox_override("panel", MenuSkin.plate(0.6))            # HOME: container fill 60 % over the painting
-	var y := r.position.y + pad
-	var iw := r.size.x - pad * 2.0
-	_clip(kicker, Vector2(r.position.x + pad, y), 12, UiKit.COPPER, iw, true)
-	y += UiKit.line_h(self, 12, true) + 4.0
-	_clip(title, Vector2(r.position.x + pad, y), 16, UiKit.INK, iw, true)
-	y += UiKit.line_h(self, 16, true)
-	_clip(sub, Vector2(r.position.x + pad, y), 13, UiKit.MUTED, iw)
-	return r.end.y - pad - UiKit.tap_h(self, 46.0)
-
-
-func _home_online(r: Rect2, pad: float, bh: float) -> void:
-	## ONLINE: HOST ROOM creates the room and opens MATCH SETUP with the room layer; JOIN WITH CODE opens the code sheet.
-	var by := _home_tile(r, pad, "ONLINE", "PLAY FRIENDS", "A room, a 4-letter code.")
-	var iw := r.size.x - pad * 2.0
-	var bw := (iw - 8.0) / 2.0
-	var web := OS.has_feature("web")
-	var long := UiKit.text_w(self, "JOIN WITH CODE", 14, true) + 20.0 <= bw
-	if not Net.rejoin.is_empty():                     # dropped out of a room: back into the same seat
-		var rb := UiKit.btn(self, "RECONNECT %s" % str(Net.rejoin["code"]), Vector2(r.position.x + pad, by), Vector2(iw, 46), func():
-			ArmyPresets.send_to(Net, str(Net.rejoin.get("faction", faction)))
-			Net.reconnect()
-			show_lobby(), "selected", faction, 14)
-		rb.disabled = not web
-		return
-	var hb := UiKit.btn(self, "HOST ROOM" if long else "HOST", Vector2(r.position.x + pad, by), Vector2(bw, 46), func():
-		ArmyPresets.send_to(Net, faction)
-		Net.host_room(faction)
-		show_lobby(), "secondary", faction, 14)
-	hb.disabled = not web
-	var jb := UiKit.btn(self, "JOIN WITH CODE" if long else "JOIN", Vector2(r.position.x + pad + bw + 8.0, by), Vector2(bw, 46), func():
-		_join_open = true
-		Net.status = ""
-		_code_error = ""
-		show_main(), "secondary", faction, 14)
-	jb.disabled = not web
-	if not web:
-		hb.tooltip_text = "Online rooms run in the browser build"
-
-
-func _home_play(r: Rect2, pad: float, bh: float) -> void:
-	## PLAY LAST SETUP: the summary, CHANGE (MATCH SETUP), PLAY (DEPLOY now).
-	var sm := _setup_summary()
-	var by := _home_tile(r, pad, "PLAY VS AI", sm[0], sm[1], true)
-	var ct := "CHANGE"
-	var cw := UiKit.text_w(self, ct, 14, true) + 36.0
-	var iw := r.size.x - pad * 2.0
-	UiKit.btn(self, ct, Vector2(r.position.x + pad, by), Vector2(cw, 46), show_setup, "secondary", faction, 14)
-	UiKit.btn(self, "PLAY  →", Vector2(r.position.x + pad + cw + 10.0, by), Vector2(iw - cw - 10.0, 46), deploy, "primary", faction, 20)
-
-
 func _join_sheet() -> void:
 	## JOIN = the remake (45B sizes.json JOIN, a page of its own): ONLINE, the cabinet with JOIN A ROOM, the four letter
 	## boxes (CHAT-FIELD, the next one FOCUS), the error / status line, BACK and JOIN ROOM. Web: the native code field
@@ -2660,77 +2586,91 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 	if not _army_back.is_valid():
 		_army_back = show_main
 	var sub := _army_back != show_main
-	var area := shell_open("OOZE / ARMIES", "armies", (func(): _leave_armies()) if sub else Callable(), _army)
-	var x := shell_x()
-	var w := content.size.x - x * 2.0
-	# ARMIES SPLIT (Daniele 2026-11-05: "agree on armies split"): the five factions once, then two tabs - SKILLS (what
-	# the faction does: identity + the one-page skill tiles) and CUSTOMIZE (how it looks: the wardrobe). No title row.
-	if sub:                                            # ROUND 4 (Daniele: "no way to go back to the room lobby"): one big way back
+	## menu44 03 / 04 (Daniele "Yes, lock and build" 2026-12-03): ARMIES + its sub-line; the faction row (five 104 pt keys,
+	## their dots) with SKILLS / CUSTOM at the right; SKILLS = the faction panel (name, picture, trait, stats) and the skills
+	## panel (the ultimate + RESET, the ACTIVE and MAP rows of 50 pt keys); CUSTOM = the wardrobe (_customize_body).
+	var st := _page44("OOZE / ARMIES", "armies", "ARMIES", "SKILLS · PICK ONE OF EACH" if _army_tab != "customize" else "CUSTOMIZE · A LOOK ONLY",
+			(func(): _leave_armies()) if sub else Callable(), _army)
+	var R := st.W - 22.0
+	if sub:                                            # ROUND 4 (Daniele: "no way to go back to the room lobby"): one big way back, in the header
 		var to_lobby := Net.in_room() or _army_back == show_factions or _army_back == show_setup
-		var st := "SAVE  ·  BACK TO LOBBY" if to_lobby else "SAVE  ·  BACK"
-		var sw := UiKit.text_w(self, st, 15, true) + 48.0
-		var bx := content.size.x - shell_x() - sw if shell_slim else (content.size.x - sw) / 2.0
-		var sb := UiKit.make_btn(self, st, Vector2(sw, 44), _save_armies, "primary", _army, 15)
-		top_bar.add_child(sb)                          # in the bar itself (shell_raise keeps the bar on top)
-		sb.position = Vector2(bx, maxf(4.0, (top_bar.bar_height() - sb.size.y) / 2.0))
-	# 43B (Daniele 2026-11-18 "Yes, import it"): the page is the 43B-pack-ARMIES layout itself (Armies43), scaled evenly
-	# into the free area; CUSTOMIZE keeps its wardrobe body under the pack's faction / section row.
-	var top := area.position.y + 6.0
-	if _backdrop:                                      # designer 10 (11-18): the pack's own room (ARMIES-PLATE), not the sky city
-		var plate := UiKit.tex(Armies43.DIR + "ARMIES-PLATE.jpg")
-		if plate != null:
-			_backdrop.texture = plate
-			_backdrop.modulate = Color(0.9, 0.9, 0.9)
-	# 45B (the remake): the pack's body sits on the remake canvas (Kit45.Stage) - faction row at y 40, 780 pt wide from
-	# x 16 - so SKILLS and CUSTOMIZE (built on the same stage) line up to the point
-	var st := Kit45.Stage.new()
-	st.setup(self, content.size)
-	content.add_child(st)
-	_stage = st
-	var a43 := Armies43.new()
-	a43.setup(self, Rect2(st.P(16, 40), Vector2(780, 290) * st.u), _army, _army_tab, _armies43_tap)
-	content.add_child(a43)
-	_a43 = a43
+		var sb := st.key("KEY44", 210, 5, 170, 44, "SAVE · LOBBY" if to_lobby else "SAVE · BACK", _save_armies)
+		sb.size_pt = 13.0
+		sb.reparent(top_bar)
+	for i in range(FACTIONS.size()):
+		var tf: String = FACTIONS[i]
+		var fb := st.key("KEY44", 22.0 + 112.0 * i, 62, 104, 44, str(UiKit.NAMES[tf]), func():
+			_skill_tip = ""
+			show_armies(tf), tf == _army)
+		fb.left44 = true
+		fb.size_pt = 14.0
+		_dot44(st, 22.0 + 112.0 * i + 92.0, 84, 6, UiKit.accent(tf))
+	st.key("KEY44", R - 192.0, 62, 92, 44, "SKILLS", func():
+		_army_tab = "skills"
+		show_armies(), _army_tab != "customize").size_pt = 13.0
+	st.key("KEY44", R - 92.0, 62, 92, 44, "CUSTOM", func():
+		_army_tab = "customize"
+		show_armies(), _army_tab == "customize").size_pt = 13.0
 	if _army_tab == "customize":
 		_customize_body(st)
 		shell_raise()
 		return
-	if _skill_tip != "":
-		var cid := "ULT" if _skill_tip == Rules.FACTION_ULTIMATE_ID[_army] else ""
-		for c in a43._skill_of:
-			if a43._skill_of[c] == _skill_tip:
-				cid = c
-		if cid != "":
-			_skill_popup(_skill_tip, a43.rect_of(cid), _skills_slot)
+	_panel44(st, 22, 114, 170, 195)
+	var subn := str(UiKit.SUBS.get(_army, ""))
+	_t44(st, 34, 122, 146, subn if subn != "" else "OOZE", 11.0, Kit45.TEAL44)
+	_t44(st, 34, 134, 146, str(UiKit.NAMES[_army]), 16.0, Kit45.INK44, true)
+	UiKit.hero(self, _army, st.P(32, 156), Vector2(150, 84) * st.u, false)
+	var ftrait: Array = Rules.faction_trait(_army)
+	var sp := func(k: String) -> int: return roundi(Rules.stat(_army, k) * 100.0)
+	_t44(st, 34, 246, 146, str(ftrait[0]).to_upper(), 12.0, Kit45.INK44, true)
+	_t44(st, 34, 262, 146, "SPD %d%%   HP %d%%" % [sp.call("speed"), sp.call("health")], 12.0, Kit45.MUTED44)
+	_t44(st, 34, 276, 146, "ATK %d%%   PROD %d%%" % [sp.call("attack"), sp.call("production")], 12.0, Kit45.MUTED44)
+	_t44(st, 34, 290, 146, "GARRISON %d%%" % sp.call("garrison"), 12.0, Kit45.MUTED44)
+	var x0 := 200.0
+	_panel44(st, x0, 114, R - x0, 195)
+	var ult: String = Rules.FACTION_ULTIMATE_ID[_army]
+	var rects := {}
+	var ub := st.key("KEY44", x0 + 8.0, 122, R - x0 - 16.0 - 104.0, 44, "%s   ~%d s charge" % [ArmyPresets.skill_name(ult).to_upper(), int(Rules.ult_charge_time(ult))],
+			func(): _toggle_tip(ult, _skills_slot), _skill_tip == ult)
+	ub.left44 = true
+	ub.size_pt = 14.0
+	rects[ult] = st.R(x0 + 8.0, 122, R - x0 - 16.0 - 104.0, 44)
+	st.key("KEY44", R - 8.0 - 96.0, 122, 96, 44, "RESET", func():
+		ArmyPresets.reset(_army)
+		_preset_changed()
+		show_armies(), false, ArmyPresets.is_default(_army)).size_pt = 13.0
+	var lo := ArmyPresets.loadout_for(_army)
+	var rows := [["ACTIVE SKILL · PICK ONE", Rules.ACTIVE_SKILLS, "active"], ["MAP SKILL · PICK ONE", Rules.MAP_SKILLS, "map"]]
+	for row in range(2):
+		var y := 172.0 + 68.0 * row
+		var ids: Array = rows[row][1]
+		var slot: String = rows[row][2]
+		_t44(st, x0 + 10.0, y, 300, str(rows[row][0]), 11.0, Kit45.TEAL44)
+		var n := ids.size()
+		var w := (R - x0 - 16.0 - 6.0 * (n - 1)) / float(n)
+		for i in range(n):
+			var sid: String = ids[i]
+			var kx := x0 + 8.0 + i * (w + 6.0)
+			var open := Progression.is_unlocked("skill:" + sid)
+			var kb := st.key("KEY44", kx, y + 14.0, w, 50, "", func():
+				if Progression.is_unlocked("skill:" + sid):
+					ArmyPresets.set_pick(_army, slot, sid)
+					_preset_changed()
+				_skill_tip = sid
+				show_skills(slot), lo.get(slot, "") == sid)
+			var nm := ArmyPresets.skill_name(sid).to_upper()
+			kb.tooltip_text = nm
+			rects[sid] = st.R(kx, y + 14.0, w, 50)
+			var ink := Kit45.INK44 if open else Kit45.INK44_OFF
+			_ring44(st, kx + w / 2.0, y + 30.0, 9.0, ink)
+			st.pic(ArmyPresets.icon(sid), kx + w / 2.0 - 6.5, y + 23.5, 13, 13, false, Color(ink, 1.0)).texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			_t44(st, kx + w / 2.0, y + 52.0, w - 4.0, str(SKILL_SHORT44.get(nm, nm)), 11.0, ink, true, 1, true)
+	if _skill_tip != "" and rects.has(_skill_tip):
+		_skill_popup(_skill_tip, rects[_skill_tip], _skills_slot)
 	shell_raise()
 
 
-var _a43: Armies43 = null
-
-
-func _armies43_tap(cid: String) -> void:
-	## A tap on the 43B ARMIES page: faction tab, SKILLS / CUSTOMIZE, RESET, the ultimate cabinet ("ULT"), a skill card.
-	if cid.begins_with("FACTION-"):
-		var n := cid.substr(8).to_lower()
-		_skill_tip = ""
-		show_armies("solar" if n == "aegis" else n)
-	elif cid == "SKILLS" or cid == "CUSTOMIZE":
-		_army_tab = cid.to_lower()
-		show_armies()
-	elif cid == "RESET":
-		ArmyPresets.reset(_army)
-		_preset_changed()
-		show_armies()
-	elif cid == "ULT":
-		_toggle_tip(Rules.FACTION_ULTIMATE_ID[_army], _skills_slot)
-	elif is_instance_valid(_a43) and _a43.skill_of(cid) != "":
-		var id := _a43.skill_of(cid)
-		var slot := "active" if id in Rules.ACTIVE_SKILLS else "map"
-		if Progression.is_unlocked("skill:" + id):
-			ArmyPresets.set_pick(_army, slot, id)
-			_preset_changed()
-		_skill_tip = id
-		show_skills(slot)
+const SKILL_SHORT44 := {"SPORE BURST": "SPORE", "RELAY HACK": "HACK", "FOG OF WAR": "FOG", "EMERGENCY EVAC": "EVAC"}   # menu44 03: the key's one word (the popup / tooltip keep the full name)
 
 
 var _army_tab := "skills"                          # ARMIES: the open tab ("skills" | "customize")
@@ -2743,160 +2683,6 @@ func _title_right() -> float:
 	if shell_back.is_valid() and not shell_slim:
 		r -= UiKit.text_w(self, "←  BACK", 15, true) + 20.0 + 18.0
 	return r
-
-
-func _army_tile(tf: String, pos: Vector2, dims: Vector2) -> void:
-	## A roster tile: the faction's character cutout and name (YOU under yours); the open one lit in its accent.
-	var picked := tf == _army
-	var b := UiKit.btn(self, "", pos, dims, func(): show_armies(tf), "selected" if picked else "secondary", tf)
-	var hs := dims.y - 8.0
-	# iOS: the name keeps its letters on a narrow tile ("VIRIDI") - the emblem goes first, then the character shrinks
-	var name_w := UiKit.text_w(self, UiKit.NAMES[tf], 15, true)
-	var es0 := UiKit.line_h(self, 15, true)
-	var with_em := 8.0 + hs + 6.0 + es0 + 6.0 + name_w + 6.0 <= dims.x
-	hs = clampf(dims.x - 8.0 - 6.0 - (es0 + 6.0 if with_em else 0.0) - name_w - 6.0, hs * 0.55, hs)
-	var art := TextureRect.new()
-	art.texture = UiKit.tex(UiKit.hero_path(tf))
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art.position = Vector2(8.0, (dims.y - hs) / 2.0)
-	art.size = Vector2(hs, hs)
-	UiKit.hero_neon(art, tf, _viewer_col())
-	b.add_child(art)
-	var n := UiKit.label(self, UiKit.NAMES[tf], 15, UiKit.accent(tf) if picked else UiKit.INK, true)
-	var lh := n.get_minimum_size().y
-	var es := n.get_minimum_size().y if with_em else 0.0
-	if with_em:
-		b.add_child(UiKit.emblem_node(tf, es, Vector2(8.0 + hs + 6.0, (dims.y - lh) / 2.0)))   # the race emblem before the name
-	var tx := 8.0 + hs + 6.0 + (es + 6.0 if with_em else 0.0)
-	n.position = Vector2(tx, (dims.y - lh) / 2.0)
-	n.clip_text = true
-	n.size = Vector2(dims.x - tx - 6.0, n.get_minimum_size().y)
-	b.add_child(n)
-	b.tooltip_text = UiKit.TAGS[tf]
-
-
-func _army_identity(pos: Vector2, dims: Vector2) -> void:
-	## The open faction: its character large, name / sub / tagline, the persistent trait, its five stats (dropped
-	## first, then the smaller lines, when a phone's panel is too short).
-	var acc := UiKit.accent(_army)
-	UiKit.panel(self, pos, dims, _army)
-	var ftrait: Array = Rules.faction_trait(_army)
-	var stats_h := UiKit.line_h(self, 20, true) + UiKit.line_h(self, 12) + 30.0
-	if dims.x <= 520.0:                                  # ARMIES > SKILLS' narrow panel: the character beside the
-		_army_identity_narrow(pos, dims, ftrait)         # name, the trait under them at full width
-		return
-	var hs0 := minf(dims.y - 32.0, dims.x * (0.44 if dims.x > 520.0 else 0.3))   # a narrow panel (ARMIES > SKILLS) gives the words room
-	var tw := dims.x - 20.0 - hs0 - 16.0 - 18.0
-	# [text, size, colour, head, spacing, gap before, wraps, drop order (0 = always)]
-	var items := [
-		[UiKit.SUBS[_army], 12, acc, true, 3, 0.0, false, 0],
-		[UiKit.NAMES[_army], 34, acc, true, 0, 0.0, false, 0],
-		[str(Rules.FACTION_TAGLINES[_army]), 14, UiKit.MUTED, false, 0, 2.0, true, 2],
-		["PERSISTENT TRAIT" if dims.x > 520.0 else "TRAIT", 12, acc, true, 3, 16.0, false, 0],
-		[str(ftrait[0]).to_upper(), 16, UiKit.INK, true, 0, 2.0, false, 0],
-		[str(ftrait[1]), 14, UiKit.MUTED, false, 0, 0.0, true, 0],
-	]
-	var heights := []
-	for it in items:
-		heights.append((UiKit.text_h(self, it[0], it[1], tw, it[3]) if it[6] else UiKit.line_h(self, it[1], it[3])) + it[5])
-	var drop := 0
-	var with_stats := true
-	while _kept_h(items, heights, drop) > dims.y - 32.0 - (stats_h if with_stats else 0.0):
-		if with_stats:
-			with_stats = false
-		elif drop < 2:
-			drop += 1
-		else:
-			break
-	var ah := dims.y - (stats_h if with_stats else 0.0)       # the character + text area
-	var hs := minf(ah - 24.0, hs0)
-	UiKit.hero(self, _army, pos + Vector2(20.0, (ah - hs) / 2.0), Vector2(hs, hs))
-	var es := clampf(dims.y * 0.13, 36.0, 56.0)          # the race emblem, the panel's top-right corner
-	if dims.x > 520.0:                                   # (a narrow panel: the words need the corner)
-		UiKit.emblem_rect(self, _army, pos + Vector2(dims.x - 16.0 - es, 16.0), es)
-	elif UiKit.text_w(self, items[0][0], 12, true) + str(items[0][0]).length() * 3.0 > tw:
-		items[0][4] = 0                                  # the kicker loses its spacing before it runs out
-	var tx := pos.x + 20.0 + hs0 + 16.0
-	var ty := pos.y + (ah - _kept_h(items, heights, drop)) / 2.0
-	for i in range(items.size()):
-		var it: Array = items[i]
-		if it[7] != 0 and it[7] <= drop:
-			continue
-		ty += it[5]
-		var l := UiKit.label(self, it[0], it[1], it[2], it[3], it[4])
-		if it[6]:
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			l.custom_minimum_size = Vector2(tw, 0)
-		_shell_add(l, Vector2(tx - (2.0 if it[1] >= 30 else 0.0), ty))
-		ty += heights[i] - it[5]
-	if not with_stats:
-		return
-	var sy := pos.y + dims.y - stats_h
-	content.add_child(UiKit.rect(Vector2(pos.x + 18.0, sy), Vector2(dims.x - 36.0, 1.0), Color(UiKit.FRAME, 0.9)))
-	var cw := (dims.x - 36.0) / STAT_ROWS.size()
-	for i in range(STAT_ROWS.size()):
-		var v := Rules.stat(_army, STAT_ROWS[i][0])
-		var col := acc if v > 1.001 else (UiKit.WEAKER if v < 0.999 else UiKit.INK)
-		UiKit.stat(self, Vector2(pos.x + 18.0 + i * cw, sy + 12.0), "%d%%" % roundi(v * 100.0), STAT_ROWS[i][1], col)
-
-
-func _army_identity_narrow(pos: Vector2, dims: Vector2, ftrait: Array) -> void:
-	## The narrow identity (round 3, Daniele 2026-11-05: "image of vex not needed as it's already on top, can just have
-	## the stats possibly using some icons"): KICKER / NAME, the trait across the panel, then the five stats as
-	## [icon  CAPTION  value] rows; the tagline only where the height allows.
-	var acc := UiKit.accent(_army)
-	var ix := pos.x + 18.0
-	var iw := dims.x - 36.0
-	var y := pos.y + 14.0
-	var sub := str(UiKit.SUBS[_army])
-	var sp := 3 if UiKit.text_w(self, sub, 12, true) + sub.length() * 3.0 <= iw else 0
-	_shell_add(UiKit.label(self, sub, 12, acc, true, sp), Vector2(ix, y))
-	y += UiKit.line_h(self, 12, true)
-	_shell_add(UiKit.label(self, UiKit.NAMES[_army], 30, acc, true), Vector2(ix - 2.0, y))
-	y += UiKit.line_h(self, 30, true) + 6.0
-	# the stats block, bottom up
-	var rh := UiKit.line_h(self, 15, true) + 4.0
-	var srows := ceili(STAT_ROWS.size() / 2.0)            # two columns of [icon  value] (the icon names the stat)
-	var sy := pos.y + dims.y - 12.0 - srows * rh
-	var tag := str(Rules.FACTION_TAGLINES[_army])
-	var th := UiKit.text_h(self, tag, 14, iw)
-	var trait_h := UiKit.line_h(self, 12, true) + UiKit.line_h(self, 16, true) + UiKit.text_h(self, str(ftrait[1]), 14, iw) + 2.0
-	if y + th + 10.0 + trait_h <= sy - 12.0:
-		var tl := UiKit.label(self, tag, 14, UiKit.MUTED)
-		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		tl.custom_minimum_size = Vector2(iw, 0)
-		_shell_add(tl, Vector2(ix, y))
-		y += th + 10.0
-	_shell_add(UiKit.label(self, "TRAIT", 12, acc, true, 3), Vector2(ix, y))
-	y += UiKit.line_h(self, 12, true)
-	var nm := str(ftrait[0]).to_upper()
-	var nfs := 16.0
-	while nfs > 10.0 and UiKit.text_w(self, nm, nfs, true) > iw:
-		nfs -= 1.0
-	_shell_add(UiKit.label(self, nm, nfs, UiKit.INK, true), Vector2(ix, y))
-	y += UiKit.line_h(self, 16, true) + 2.0
-	var dl := UiKit.label(self, str(ftrait[1]), 14, UiKit.MUTED)
-	dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dl.custom_minimum_size = Vector2(iw, 0)
-	_shell_add(dl, Vector2(ix, y))
-	content.add_child(UiKit.rect(Vector2(ix, sy - 8.0), Vector2(iw, 1.0), Color(UiKit.FRAME, 0.9)))
-	var gs := UiKit.line_h(self, 15, true) * 0.8
-	var cw := iw / 2.0
-	for i in range(STAT_ROWS.size()):
-		var v := Rules.stat(_army, STAT_ROWS[i][0])
-		var col := acc if v > 1.001 else (UiKit.WEAKER if v < 0.999 else UiKit.INK)
-		var ry := sy + (i / 2) * rh
-		var cx := ix + (i % 2) * cw
-		var g := Control.new()
-		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		g.size = Vector2(gs, gs)
-		var kind: String = STAT_ROWS[i][0]
-		g.draw.connect(func(): _stat_glyph(g, kind, gs, col))
-		g.tooltip_text = STAT_ROWS[i][1]
-		_shell_add(g, Vector2(cx, ry + (rh - 4.0 - gs) / 2.0))
-		_shell_add(UiKit.label(self, "%d%%" % roundi(v * 100.0), 15, col, true), Vector2(cx + gs + 8.0, ry))
 
 
 func _stat_glyph(c: Control, kind: String, s: float, col: Color) -> void:
@@ -2935,122 +2721,6 @@ func _kept_h(items: Array, heights: Array, drop: int) -> float:
 	return s
 
 
-func _army_loadout(pos: Vector2, dims: Vector2) -> void:
-	## The three equipped slots: 01 active and 02 map (tap: SKILLS on that pool), the ultimate (fixed); the save note.
-	var lo := ArmyPresets.loadout_for(_army)
-	var ult: String = Rules.FACTION_ULTIMATE_ID[_army]
-	var row_h := func(lines: int) -> float:
-		return 28.0 + UiKit.line_h(self, 17, true) + UiKit.line_h(self, 13) * lines
-	var ult_h := func(lines: int) -> float:
-		return 28.0 + UiKit.line_h(self, 11, true) + UiKit.line_h(self, 17, true) + UiKit.line_h(self, 13) * lines
-	var note := "Saved on this device" if ArmyPresets.saved else "This browser keeps no storage: your picks last until the page closes"
-	var note_h := UiKit.text_h(self, note, 13, dims.x) + 8.0
-	var gap := 10.0
-	var full: bool = 2 * maxf(row_h.call(2), UiKit.tap_h(self, 64.0)) + ult_h.call(2) + gap * 2.0 + note_h <= dims.y
-	var rh: float = maxf(row_h.call(2 if full else 1), UiKit.tap_h(self, 64.0))
-	var uh: float = ult_h.call(2 if full else 1)
-	# iOS (Safari's 320-340 pt): the ultimate ran over the tab bar - it drops its line, then puts ULTIMATE beside its name
-	var ult_lines := 2 if full else 1
-	var ult_inline := false
-	if 2.0 * rh + uh + gap * 2.0 > dims.y:
-		gap = 8.0
-		ult_lines = 0
-		uh = ult_h.call(0)
-		if 2.0 * rh + uh + gap * 2.0 > dims.y:
-			ult_inline = true
-			uh = maxf(20.0 + UiKit.line_h(self, 17, true), dims.y - 2.0 * rh - gap * 2.0)
-	var show_note: bool = not ArmyPresets.saved or 2.0 * rh + uh + gap * 2.0 + note_h <= dims.y
-	var y := pos.y
-	var extra := dims.y - (2.0 * rh + uh + gap * 2.0 + (note_h if show_note else 0.0))
-	var head_h := UiKit.line_h(self, 12, true) + UiKit.line_h(self, 13) + 12.0
-	if extra >= head_h + 10.0:                          # room: the loadout's rule over the slots, taller rows
-		_shell_add(UiKit.label(self, "EQUIPPED LOADOUT", 12, UiKit.accent(_army), true, 3), Vector2(pos.x + 2.0, y))
-		var cap := UiKit.label(self, "One active skill and one map skill per faction; the ultimate comes with the faction.", 13, UiKit.MUTED)
-		cap.clip_text = true
-		cap.size = Vector2(dims.x, UiKit.line_h(self, 13))
-		_shell_add(cap, Vector2(pos.x + 2.0, y + UiKit.line_h(self, 12, true)))
-		y += head_h
-		extra -= head_h
-		var grow := minf(extra / 3.0, 22.0)
-		rh += grow
-		uh += grow
-	_army_slot(Vector2(pos.x, y), Vector2(dims.x, rh), "01", lo["active"], "ACTIVE SKILL", full, func(): show_skills("active"))
-	y += rh + gap
-	_army_slot(Vector2(pos.x, y), Vector2(dims.x, rh), "02", lo["map"], "MAP SKILL", full, func(): show_skills("map"))
-	y += rh + gap
-	# the ultimate: fixed by the faction
-	UiKit.panel(self, Vector2(pos.x, y), Vector2(dims.x, uh))
-	content.add_child(UiKit.rect(Vector2(pos.x, y + 10.0), Vector2(3.0, uh - 20.0), UiKit.STAR))
-	var ic := 44.0
-	_icon_box(ult, Vector2(pos.x + 18.0, y + (uh - ic) / 2.0), ic, UiKit.STAR)
-	var tx := pos.x + 18.0 + ic + 16.0
-	var ty := y + 14.0
-	if ult_inline:                                       # one row: ULTIMATE, then its name
-		var kt := UiKit.label(self, "ULTIMATE", 11, UiKit.STAR, true, 2)
-		var nt := UiKit.label(self, ArmyPresets.skill_name(ult).to_upper(), 17, UiKit.INK, true)
-		var rowh := UiKit.line_h(self, 17, true)
-		ty = y + (uh - rowh) / 2.0
-		_shell_add(kt, Vector2(tx, ty + (rowh - UiKit.line_h(self, 11, true)) / 2.0))
-		_shell_add(nt, Vector2(tx + UiKit.text_w(self, "ULTIMATE", 11, true) + 16.0 + 14.0, ty))
-	else:
-		ty = y + (uh - (ult_h.call(ult_lines) - 28.0)) / 2.0
-		var k := UiKit.label(self, "ULTIMATE  ·  %s ONLY  ·  FIXED" % UiKit.NAMES[_army], 11, UiKit.STAR, true, 2)
-		_shell_add(k, Vector2(tx, ty))
-		ty += UiKit.line_h(self, 11, true)
-		_shell_add(UiKit.label(self, ArmyPresets.skill_name(ult).to_upper(), 17, UiKit.INK, true), Vector2(tx, ty))
-		ty += UiKit.line_h(self, 17, true)
-	var lines := [ArmyPresets.line(ult)] if ult_lines > 0 else []
-	if full:
-		lines.append("Charges in ~%d s (at least %d s); enemy kills speed it up" % [int(Rules.ult_charge_time(ult)), int(Rules.ult_min_time(ult))])
-	for t in lines:
-		var l := UiKit.label(self, t, 13, UiKit.MUTED)
-		l.clip_text = true
-		l.size = Vector2(pos.x + dims.x - 14.0 - tx, l.get_minimum_size().y)
-		_shell_add(l, Vector2(tx, ty))
-		ty += UiKit.line_h(self, 13)
-	y += uh + gap
-	if show_note:
-		var n := UiKit.label(self, note, 13, UiKit.DIM if ArmyPresets.saved else LOCK_COL)
-		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		n.custom_minimum_size = Vector2(dims.x, 0)
-		_shell_add(n, Vector2(pos.x + 4.0, minf(y, pos.y + dims.y - note_h + 4.0)))
-
-
-func _army_slot(pos: Vector2, dims: Vector2, num: String, id: String, kind: String, full: bool, call: Callable) -> void:
-	## An equipped slot as a numbered row: the number, the skill's icon, its name, "ACTIVE SKILL · 32 s CD" (and the
-	## one-line effect when there is room), a chevron - the whole row opens SKILLS.
-	var acc := UiKit.accent(_army)
-	var b := UiKit.btn(self, "", pos, dims, call, "secondary", _army)
-	var n := UiKit.label(self, num, 24, acc, true)
-	n.position = Vector2(16.0, (dims.y - n.get_minimum_size().y) / 2.0)
-	b.add_child(n)
-	var cx := 16.0 + UiKit.text_w(self, num, 24, true) + 14.0
-	var ic := 44.0
-	_icon_box(id, Vector2(cx, (dims.y - ic) / 2.0), ic, acc, b)
-	cx += ic + 14.0
-	var sub := "%s  ·  %s CD" % [kind, ArmyPresets.cd_text(id)]
-	if Rules.SKILLS[id].get("needs_relays", false):
-		sub += "  ·  NEEDS RELAYS"
-	var texts := [[ArmyPresets.skill_name(id).to_upper(), 17, UiKit.INK, true], [sub, 13, UiKit.MUTED, false]]
-	if full:
-		texts.append([ArmyPresets.line(id), 13, Color(UiKit.MUTED, 0.8), false])
-	var hh := 0.0
-	for t in texts:
-		hh += UiKit.line_h(self, t[1], t[3])
-	var ty := (dims.y - hh) / 2.0
-	for t in texts:
-		var l := UiKit.label(self, t[0], t[1], t[2], t[3])
-		l.position = Vector2(cx, ty)
-		l.clip_text = true
-		l.size = Vector2(dims.x - cx - 36.0, UiKit.line_h(self, t[1], t[3]))
-		b.add_child(l)
-		ty += UiKit.line_h(self, t[1], t[3])
-	var c := UiKit.label(self, "›", 26, UiKit.MUTED)
-	c.position = Vector2(dims.x - 28.0, (dims.y - c.get_minimum_size().y) / 2.0)
-	b.add_child(c)
-	b.tooltip_text = str(Rules.SKILLS[id]["desc"])
-
-
 func _icon_box(id: String, pos: Vector2, s: float, col: Color, parent: Control = null) -> void:
 	## A skill's line icon (ArmyPresets.icon) in a small dark clipped square framed in `col`.
 	var box := Panel.new()
@@ -3087,126 +2757,9 @@ func show_skills(slot: String = "active") -> void:
 	show_armies()
 
 
-func _skills_body(r: Rect2, slot: String) -> void:
-	## Every skill on one screen (round 2c): the fixed ultimate strip, then the ACTIVE and MAP pools as icon + name tiles;
-	## a tap equips (locked: no change) and opens the description popup.
-	var acc := UiKit.accent(_army)
-	var x := r.position.x
-	var w := r.size.x
-	var top := r.position.y
-	var lo := ArmyPresets.loadout_for(_army)
-	var bot := r.end.y
-	var gap := 10.0
-	var lh := UiKit.line_h(self, 13, true)
-	# the ultimate: one strip (tap: its description)
-	var ult: String = Rules.FACTION_ULTIMATE_ID[_army]
-	var uh := UiKit.tap_h(self, 50.0)
-	var rsw := UiKit.text_w(self, "RESET", 14, true) + 34.0      # ARMIES SPLIT: RESET (to the default preset) beside it
-	var rs := UiKit.btn(self, "RESET", Vector2(x + w - rsw, top), Vector2(rsw, 50), func():
-		ArmyPresets.reset(_army)
-		_preset_changed()
-		show_armies(), "tertiary", _army, 14)
-	rs.disabled = ArmyPresets.is_default(_army)
-	var ub := UiKit.btn(self, "", Vector2(x, top), Vector2(w - rsw - 10.0, uh), func(): _toggle_tip(ult, slot), "secondary", _army)
-	ub.add_child(UiKit.rect(Vector2(0, 8.0), Vector2(3.0, ub.size.y - 16.0), UiKit.STAR))
-	var uic := ub.size.y - 12.0
-	_icon_box(ult, Vector2(12.0, 6.0), uic, UiKit.STAR, ub)
-	var ut := UiKit.label(self, ArmyPresets.skill_name(ult).to_upper(), 17, UiKit.INK, true)
-	ut.position = Vector2(12.0 + uic + 14.0, (ub.size.y - UiKit.line_h(self, 17, true)) / 2.0)
-	ub.add_child(ut)
-	var uk := UiKit.label(self, "~%d s CHARGE" % int(Rules.ult_charge_time(ult)), 12, UiKit.STAR, true, 2)   # name + charge only (Daniele 2026-11-05)
-	uk.position = Vector2(ut.position.x + UiKit.text_w(self, ut.text, 17, true) + 18.0, (ub.size.y - UiKit.line_h(self, 12, true)) / 2.0)
-	ub.add_child(uk)
-	var tile_rects := {}                               # id -> its tile's rect (the popup sits next to it)
-	tile_rects[ult] = Rect2(ub.position, ub.size)
-	var y := top + ub.size.y + 12.0
-	# the pools: a heading line each, then their tiles; rows share the height left
-	var pools := [["active", "ACTIVE SKILL  ·  PICK ONE", "combat skills, every map", Rules.ACTIVE_SKILLS],
-			["map", "MAP SKILL  ·  PICK ONE", "network skills; relay skills need a map with relays", Rules.MAP_SKILLS]]
-	var min_tw := UiKit.tap_h(self, 44.0) * 1.5        # one row per pool where it fits (names shrink to fit)
-	var plan := []                                     # [pool, cols, rows]
-	var total_rows := 0
-	for pool in pools:
-		var ids: Array = pool[3]
-		var rows := 1
-		while ceili(ids.size() / float(rows)) * (min_tw + gap) - gap > w and rows < ids.size():
-			rows += 1
-		plan.append([pool, ceili(ids.size() / float(rows)), rows])
-		total_rows += rows
-	var free_h := bot - y - pools.size() * (lh + 6.0 + 10.0) - gap * (total_rows - pools.size())
-	var th := clampf(floorf(free_h / total_rows), UiKit.tap_h(self, 44.0), UiKit.tap_h(self, 44.0) * 2.2)
-	# ONE icon size and ONE font for all 14 tiles (Daniele 2026-11-05): the font is the largest at which every name fits
-	# its narrowest tile in at most two lines (whole words), and every tile keeps room for two lines under its icon
-	var tw_min := INF
-	for pl in plan:
-		tw_min = minf(tw_min, floorf((w - gap * (pl[1] - 1)) / pl[1]))
-	var all_ids: Array = Rules.ACTIVE_SKILLS + Rules.MAP_SKILLS
-	_tile_fs = 15.0
-	while _tile_fs > 9.0 and not all_ids.all(func(i): return _name_lines(ArmyPresets.skill_name(i).to_upper(), _tile_fs, tw_min - 12.0) <= 2):
-		_tile_fs -= 0.5
-	_tile_ic = clampf(th - UiKit.line_h(self, _tile_fs, true) * 2.0 - 12.0, 18.0, 64.0)
-	for pl in plan:
-		var pool: Array = pl[0]
-		var ps: String = pool[0]
-		var cols: int = pl[1]
-		var ids: Array = pool[3]
-		var hx := x
-		_say(pool[1], Vector2(hx, y), 13, acc if ps == slot else UiKit.INK, 0.0, true, 2)
-		hx += UiKit.text_w(self, pool[1], 13, true) + pool[1].length() * 2.0 + 14.0
-		_say(pool[2], Vector2(hx, y), 13, UiKit.MUTED)
-		y += lh + 6.0
-		var tw := floorf((w - gap * (cols - 1)) / cols)
-		for i in range(ids.size()):
-			var id: String = ids[i]
-			var p := Vector2(x + (i % cols) * (tw + gap), y + (i / cols) * (th + gap))
-			_skill_tile(id, ps, lo[ps] == id, p, Vector2(tw, th), slot)
-			tile_rects[id] = Rect2(p, Vector2(tw, th))
-		y += pl[2] * (th + gap) - gap + 10.0
-	if _skill_tip != "" and tile_rects.has(_skill_tip):
-		_skill_popup(_skill_tip, tile_rects[_skill_tip], slot)
-
-
 func _toggle_tip(id: String, slot: String) -> void:
 	_skill_tip = "" if _skill_tip == id else id
 	show_skills(slot)
-
-
-func _skill_tile(id: String, slot: String, chosen: bool, pos: Vector2, dims: Vector2, page_slot: String) -> void:
-	## A pool skill as a tile: its icon over its name; EQUIPPED lit in the accent with a tick, LOCKED dimmed with a lock
-	## line. A tap equips it (locked: no change) and opens its description popup.
-	var acc := UiKit.accent(_army)
-	var locked := not Progression.is_unlocked("skill:" + id)
-	var b := UiKit.btn(self, "", pos, dims, func():
-		if not locked:
-			ArmyPresets.set_pick(_army, slot, id)
-			_preset_changed()
-		_skill_tip = id
-		show_skills(page_slot), "selected" if chosen else "secondary", _army)
-	var h := b.size.y
-	var nfs := _tile_fs                                # shared by every tile (_skills_body picks it)
-	var nm_t := ArmyPresets.skill_name(id).to_upper()
-	var wrap := _name_lines(nm_t, nfs, dims.x - 12.0) > 1
-	var nl := UiKit.line_h(self, nfs, true) * 2.0     # two lines' room on every tile, so icons line up
-	var ic := _tile_ic
-	var col := acc if chosen else (Color("6f8792") if locked else Color("c9dbe3"))
-	var top := (h - ic - nl - 4.0) / 2.0
-	_icon_box(id, Vector2((dims.x - ic) / 2.0, top), ic, col, b)
-	var nm := UiKit.label(self, nm_t, nfs, acc if chosen else (UiKit.MUTED if locked else UiKit.INK), true)
-	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wrap else TextServer.AUTOWRAP_OFF
-	nm.max_lines_visible = 2
-	nm.position = Vector2(4.0, top + ic + 4.0)
-	nm.custom_minimum_size = Vector2(dims.x - 8.0, 0)
-	nm.size = Vector2(dims.x - 8.0, nl)
-	nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	b.add_child(nm)
-	var cs := UiKit.line_h(self, 12, true) * 0.8
-	if chosen:
-		_check(b, Vector2(dims.x - cs - 8.0, 8.0), cs, acc)
-	elif locked:
-		var lk := UiKit.label(self, "LOCKED", 11, LOCK_COL, true, 1)
-		lk.position = Vector2(8.0, 6.0)
-		b.add_child(lk)
 
 
 func _name_lines(t: String, fs: float, room: float) -> int:
@@ -3384,15 +2937,12 @@ func show_cosmetics(f: String = "") -> void:
 
 const WARD_TILE := {"territory": "NEON", "vat": "VAT", "forge": "FORGE", "laser": "LASER", "machinegoon": "GATLING",
 		"monster_hub": "HUB", "monster": "MONSTER"}
-const WARD_TILE_AT := [[15, 83], [83, 83], [15, 133], [83, 133], [15, 183], [83, 183], [15, 233]]   # 45A2 approved 12.5 pt fit
-const WARD_CARD_AT := [[354, 83], [466, 83], [578, 83], [690, 83], [354, 187], [466, 187], [578, 187], [690, 187]]
 
 
 func _customize_body(st: Kit45.Stage) -> void:
-	## CUSTOMIZE = the remake (43B-five-screen-remake/ARMIES-CUSTOMIZE, 45A2 approved 12.5 pt fit, 45B paint): the category
-	## tiles (what each family wears now, in its icon well), the preview cabinet "VEX / VAT  DEFAULT" with the LIVE 3D model
-	## on the seat-lit pedestal and the T1-T4 tier tabs (Daniele 11-18), eight skin cards (rendered thumbnails, name face,
-	## LOCKED tag, EQUIPPED tag), the info strip and EQUIP / UNLOCK. Every look of a family fits at once (no scrolling).
+	## CUSTOM = menu44 04: the families (2 x 4 keys, 58 x 44), the preview panel (faction · family, the look's name, the LIVE
+	## 3D model on the seat-lit pedestal, T1-T4 tier keys), eight look cards (render, name; LOCKED dimmed, EQUIPPED tagged),
+	## the detail line and the gold EQUIP / UNLOCK / EQUIPPED key. Every look of a family fits at once (no scrolling).
 	var cat := _ward_cat if _ward_cat in _ward_cats() else "vat"
 	var looks: Array = TERRITORY_LOOKS.keys() if cat == "territory" else Cosmetics.OPTIONS[cat]
 	var played := ArmyPresets.cosmetic_loadout_for(_army)          # what plays (a locked pick plays as the default)
@@ -3402,82 +2952,44 @@ func _customize_body(st: Kit45.Stage) -> void:
 	if not sel in looks:
 		sel = equipped
 	var seat := Kit45.seat()
-	# the categories
+	var R := st.W - 22.0
+	var by := st.H - 110.0
 	var cats := _ward_cats()
-	# 16:9 phones (Daniele 11-18 "Keep 12.5 pt minimum"): where a tile's word (MONSTER) does not fit its 64 pt tile at the
-	# floor, the tiles grow evenly to 74 x 53 pt (the free band under them takes the height) and the preview cabinet gives
-	# them the width (195 -> 177 pt, evenly). Other sizes keep the 45A2 layout.
-	var tg := 1.0
-	var fl := Kit45.floor_px(self)
-	if fl > 0.0:
-		for cc in cats:
-			if UiKit.BODY.get_string_size(str(WARD_TILE.get(cc, "")), HORIZONTAL_ALIGNMENT_LEFT, -1, int(round(fl))).x > 56.0 * st.u:
-				tg = 74.0 / 64.0
-	var cx := 153.0 if tg == 1.0 else 171.0              # the cabinet's left edge and its scale
-	var cf := 1.0 if tg == 1.0 else 177.0 / 195.0
-	var C := func(x: float, y: float, w: float, h: float) -> Rect2: return Rect2(cx + x * cf, 83.0 + y * cf, w * cf, h * cf)
-	for i in range(mini(cats.size(), WARD_TILE_AT.size())):
+	for i in range(mini(cats.size(), 8)):
 		var cc: String = cats[i]
-		var at: Array = WARD_TILE_AT[i]
-		var tx: float = at[0] if tg == 1.0 else (15.0 if at[0] < 50 else 93.0)
-		var ty: float = at[1] if tg == 1.0 else 83.0 + (float(at[1]) - 83.0) / 50.0 * 57.0
-		var tb := st.key("CUST-CATEGORY-TILE", tx, ty, 64 * tg, 46 * tg, str(WARD_TILE.get(cc, cc.to_upper())), func():
+		var tx := 22.0 + (i % 2) * 64.0
+		var ty := 114.0 + (i / 2) * 50.0
+		var tb := st.key("KEY44", tx, ty, 58, 44, "", func():
 			_ward_cat = cc
-			show_cosmetics(), cc == cat, false, "64x46pt")
-		tb.u = st.u * tg                                 # (its slots scale with it)
+			show_cosmetics(), cc == cat)
 		tb.tooltip_text = COSMETIC_FAMILY_LABEL[cc]
-		tb.size_pt = 12.5
-		tb.label_slot = true
-		var now := ArmyPresets.core_territory if cc == "territory" else str(played[cc])
-		if cc == "territory":
-			var wl := Kit45.Txt.new()
-			wl.m = self
-			wl.text = str(TERRITORY_LOOKS[now][0])
-			wl.size_cu = 9.0 * st.u
-			wl.col = seat
-			wl.align = 1
-			wl.position = tb.art.position + Vector2(4, 4) * tb.u
-			wl.size = Vector2(56, 20) * tb.u
-			tb.add_child(wl)
-		else:
-			var pic := LookThumbs.rect(cc, now, _army, Vector2(28, 20) * tb.u)
-			pic.position = tb.art.position + Vector2(18, 4) * tb.u
-			tb.add_child(pic)
-	# the preview cabinet: title, live 3D model on the pedestal, tier tabs
-	var cr: Rect2 = C.call(0, 0, 195, 195)
-	st.piece("CUST-PREVIEW-CABINET", cr.position.x, cr.position.y, cr.size.x, cr.size.y, "STATIC", "195x195pt")
-	var kt: String = ("ALL FACTIONS" if cat == "territory" else UiKit.NAMES[_army]) + "  /  " + COSMETIC_FAMILY_LABEL[cat]
-	var kr: Rect2 = C.call(18, 9, 157, 14)
-	if fl > 0.0 and UiKit.BODY.get_string_size(kt, HORIZONTAL_ALIGNMENT_LEFT, -1, int(round(fl))).x > kr.size.x * st.u:
-		kt = COSMETIC_FAMILY_LABEL[cat]                  # 12.5 pt floor: the family alone where the faction does not fit too
-	st.txt(kt, kr.position.x, kr.position.y, kr.size.x, kr.size.y, 9.0, Kit45.KICK)
-	var nr: Rect2 = C.call(18, 23, 157, 18)
-	st.txt(_ward_look_name(cat, sel).to_upper(), nr.position.x, nr.position.y, nr.size.x, nr.size.y, 14.0 * cf, UiKit.INK, true)
-	var pr: Rect2 = C.call(29.5, 148, 136, 31)
-	var ped := st.piece("PEDESTAL-RING", pr.position.x, pr.position.y, pr.size.x, pr.size.y, "STATIC", "136x31pt")
+		# the family word in Rajdhani: Russo at the phone's 12.5 pt floor overruns a 58 pt key (GATLING, MONSTER)
+		_t44(st, tx + 29.0, ty + 22.0, 54, str(WARD_TILE.get(cc, cc.to_upper())), 13.0, Kit45.INK44, false, 1, true)
+	var x0 := 158.0
+	_panel44(st, x0, 114, 200, 195)
+	_t44(st, x0 + 12.0, 122, 176, ("ALL FACTIONS" if cat == "territory" else str(UiKit.NAMES[_army])) + " · " + str(COSMETIC_FAMILY_LABEL[cat]), 11.0, Kit45.TEAL44)
+	_t44(st, x0 + 12.0, 134, 176, _ward_look_name(cat, sel).to_upper(), 15.0, Kit45.INK44, true)
+	var ped := st.piece("PEDESTAL-RING", x0 + 50.0, 204, 100, 30, "STATIC", "136x31pt")
 	ped.tints = {"seat": seat}
-	var vp: Rect2 = C.call(10, 49, 175, 160)
-	var vr := st.R(vp.position.x, vp.position.y, vp.size.x, vp.size.y)   # the model's feet on the pedestal ring
 	var tiers := {"vat": 4, "machinegoon": 3}.get(cat, 0) as int
 	var pv: WardrobePreview = null
+	var vr := st.R(x0 + 10.0, 150, 180, 82)
 	if cat == "territory":
-		var trr: Rect2 = C.call(10, 67, 175, 60)
-		st.txt(str(TERRITORY_LOOKS[sel][0]), trr.position.x, trr.position.y, trr.size.x, trr.size.y, 34.0 * cf, seat, true, 1)
+		_t44(st, x0 + 100.0, 190, 180, str(TERRITORY_LOOKS[sel][0]), 30.0, seat, true, 1, true)
 	else:
 		var tier := clampi(_ward_tier, 1, tiers) if tiers > 0 else 0
 		pv = WardrobePreview.make(cat, sel, _army, tier, vr.size)
-		pv.plinth = false                              # the 45B pedestal ring (seat colour) is the plinth
+		pv.plinth = false                              # the pedestal ring (seat colour) is the plinth
 		pv.accent = seat                               # neon = seat colour (COLOUR RULE 11-15)
 		pv.position = vr.position
-		pv.mouse_filter = Control.MOUSE_FILTER_IGNORE   # (it reaches over the tier tabs: taps go through)
+		pv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		st.add_child(pv)
 	if tiers > 0:                                       # in place: the preview switches its model, no rebuild
 		var tabs := []
 		for t in range(1, tiers + 1):
 			var tt: int = t
-			# ui-home-0307: the tier tabs 45 x 22 -> 59 x 40 pt, in the foot row under the cabinet
-			var tbx := st.key("TIER-TAB", cx + (t - 1) * 62.0, 282.5, 59, 40, "T%d" % t, Callable(), t == clampi(_ward_tier, 1, tiers), false, "45x22pt")
-			tbx.u = st.u * cf
+			var tbx := st.key("KEY44", x0 + 8.0 + (t - 1) * 46.0, 257, 44, 44, "T%d" % t, Callable(), t == clampi(_ward_tier, 1, tiers))
+			tbx.size_pt = 13.0
 			tbx.tooltip_text = "TIER %d" % t
 			tabs.append(tbx)
 			tbx.pressed.connect(func():
@@ -3487,116 +2999,52 @@ func _customize_body(st: Kit45.Stage) -> void:
 				for i in range(tabs.size()):
 					tabs[i].selected = i + 1 == tt
 					tabs[i].queue_redraw())
-	# the looks
-	for i in range(mini(looks.size(), WARD_CARD_AT.size())):
+	var x1 := x0 + 208.0
+	var cw := (R - x1 - 24.0) / 4.0
+	for i in range(mini(looks.size(), 8)):
 		var lid: String = looks[i]
-		var at: Array = WARD_CARD_AT[i]
 		var ls := _ward_state(cat, lid, equipped)
-		# ui-home-0307: the cards give 5 % (107 x 100 -> 101.7 x 95 pt) so the foot row's keys grow 30 %
-		var cu := st.u * 0.95
-		var card := st.key("CUST-SKIN-CARD", float(at[0]) + 2.675, 83.0 if float(at[1]) < 100.0 else 181.0, 101.65, 95, _ward_look_name(cat, lid).to_upper(), func():
+		var x := x1 + (i % 4) * (cw + 8.0)
+		var y := 114.0 + (i / 4) * 76.0
+		var nm := _ward_look_name(cat, lid).to_upper()
+		var card := st.key("KEY44", x, y, cw, 70, "", func():
 			_ward_sel[cat] = lid
-			show_cosmetics(), lid == sel, false, "107x100pt")
-		card.label_slot = true
-		card.size_pt = 12.5
-		if ls["locked"] and lid != sel:
-			card.lock_state = "LOCKED"
-		elif ls["equipped"]:
-			card.lock_state = "EQUIPPED"                  # (its tag says so; the seat rim lights it too)
-		var rw := Rect2(card.art.position + Vector2(6, 6) * cu, Vector2(95, 65) * cu)
-		if ls["locked"] or ls["equipped"]:              # designer 11 FIX 5: the tag keeps the top band, the picture below it
-			rw = Rect2(card.art.position + Vector2(6, 30) * cu, Vector2(95, 41) * cu)
+			show_cosmetics(), lid == sel)
+		card.tooltip_text = nm
+		var rw := Rect2(st.P(x + 8.0, y + 6.0), Vector2(cw - 16.0, 40) * st.u)
 		if cat == "territory":
-			var wl2 := Kit45.Txt.new()
-			wl2.m = self
-			wl2.text = str(TERRITORY_LOOKS[lid][0])
-			wl2.size_cu = 22.0 * st.u
-			wl2.col = seat
-			wl2.head = true
-			wl2.align = 1
-			wl2.position = rw.position
-			wl2.size = rw.size
-			card.add_child(wl2)
+			_t44(st, x + cw / 2.0, y + 26.0, cw - 16.0, str(TERRITORY_LOOKS[lid][0]), 20.0, seat, true, 1, true)
 		else:
-			var pic2 := LookThumbs.rect(cat, lid, _army, rw.size)
-			pic2.position = rw.position
+			var pic := LookThumbs.rect(cat, lid, _army, rw.size)
+			pic.position = rw.position
 			if ls["locked"]:
-				pic2.modulate = Color(1, 1, 1, 0.45)     # LOCKED: the render dimmed under its tag
-			card.add_child(pic2)
-		if ls["locked"]:
-			var tag := Kit45.Piece.new()
-			tag.fam = "LOCKED-TAG"
-			tag.key = "68x19pt"
-			tag.u = cu
-			tag.position = card.art.position + Vector2(8.75, 9) * cu
-			tag.size = Vector2(68, 19) * cu
-			card.add_child(tag)
-			var tl := Kit45.Txt.new()
-			tl.m = self
-			tl.text = "LOCKED"
-			tl.size_cu = 9.0 * st.u
-			tl.col = UiKit.INK
-			tl.align = 1
-			tl.position = tag.position + Vector2(6, 1.5) * cu
-			tl.size = Vector2(56, 16) * cu
-			card.add_child(tl)
-		elif ls["equipped"]:
-			var et := Kit45.Txt.new()                  # the EQUIPPED state's tag carries its word
-			et.m = self
-			et.text = "EQUIPPED"
-			et.size_cu = 9.0 * st.u
-			et.col = Kit45.INK_CREAM                    # (cream on the copper EQUIPPED tag, 45B2)
-			et.align = 1
-			et.position = card.art.position + Vector2(12.25, 10.5) * cu
-			et.size = Vector2(65.5, 16) * cu
-			card.add_child(et)
-	# the info strip and the action
+				pic.modulate = Color(1, 1, 1, 0.4)       # LOCKED: the render dimmed, its name dim
+			st.add_child(pic)
+		_t44(st, x + cw / 2.0, y + 58.0, cw - 8.0, nm, 11.0, Kit45.INK44_OFF if ls["locked"] else Kit45.INK44, true, 1, true)
+		if ls["equipped"]:
+			_t44(st, x + 6.0, y + 4.0, cw - 12.0, "EQUIPPED", 9.0, Kit45.TEAL44, true)
+		elif ls["locked"]:
+			_t44(st, x + 6.0, y + 4.0, cw - 12.0, "LOCKED", 9.0, Kit45.INK44_OFF, true)
 	var ls2 := _ward_state(cat, sel, equipped)
-	# ui-home-0307: the foot row (y 281, 43 pt): the tier tabs, the info strip between them and the action key
-	var ix := cx + 250.0 if tiers > 0 else 354.0
-	st.piece("INFO-STRIP", ix, 281, 616.0 - ix, 43, "STATIC", "291x33pt")
-	st.txt(_ward_detail(cat, sel, ls2), ix + 11, 285, 616.0 - ix - 19.0, 35, 9.0, LOCK_COL if ls2["locked"] else UiKit.MUTED, false, 0, 2)
-	var ky := 281.0
+	_t44(st, x1, by + 22.0, R - 148.0 - 12.0 - x1, _ward_detail(cat, sel, ls2), 12.0, LOCK_COL if ls2["locked"] else Kit45.MUTED44, false, 0, true)
 	var item := "" if cat == "territory" else Progression.cosmetic_item(cat, sel, _army)
 	if ls2["equipped"]:
-		st.key("PRIMARY-WIDE", 622, ky, 175, 43, "EQUIPPED", Callable(), false, true, "133x33pt")   # 133 x 33 -> 175 x 43 pt
+		st.key("GOLD44", R - 148.0, by, 148, 44, "EQUIPPED", Callable(), false, true).size_pt = 15.0
 	elif ls2["locked"] and not Progression.price(item).is_empty():   # PROGRESSION: UNLOCK where it can be bought
-		st.key("PRIMARY-WIDE", 622, ky, 175, 43, "UNLOCK", func():
+		st.key("GOLD44", R - 148.0, by, 148, 44, "UNLOCK", func():
 			_buy_prompt(item, _ward_look_name(cat, sel).to_upper(), "A look only: play is unchanged.",
-					func(): show_cosmetics()), true, false, "133x33pt")
+					func(): show_cosmetics()), true).size_pt = 15.0
 	elif ls2["locked"]:
-		st.key("PRIMARY-WIDE", 622, ky, 175, 43, "LOCKED", Callable(), false, true, "133x33pt")
+		st.key("GOLD44", R - 148.0, by, 148, 44, "LOCKED", Callable(), false, true).size_pt = 15.0
 	else:
-		st.key("PRIMARY-WIDE", 622, ky, 175, 43, "EQUIP", func():
+		st.key("GOLD44", R - 148.0, by, 148, 44, "EQUIP", func():
 			if cat == "territory":
 				ArmyPresets.set_core_territory(sel)
 			else:
 				ArmyPresets.set_cosmetic_pick(_army, cat, sel)
 				_preset_changed()
 			_ward_sel.erase(cat)
-			show_cosmetics(), true, false, "133x33pt")
-
-
-func _ward_factions(y: float) -> void:
-	## The faction the looks are for: five character tiles right of the title (the open one lit in its accent).
-	var s := UiKit.tap_h(self, 50.0)
-	var gap := 8.0
-	var x := _title_right() - FACTIONS.size() * (s + gap) + gap
-	for i in range(FACTIONS.size()):
-		var tf: String = FACTIONS[i]
-		var b := UiKit.btn(self, "", Vector2(x + i * (s + gap), y), Vector2(s, s), func(): show_cosmetics(tf),
-				"selected" if tf == _army else "secondary", tf)
-		b.tooltip_text = UiKit.TAGS[tf]
-		var art := TextureRect.new()
-		art.texture = UiKit.tex(UiKit.hero_path(tf))
-		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		art.position = Vector2.ONE * 5.0
-		art.size = Vector2.ONE * (s - 10.0)
-		UiKit.hero_neon(art, tf, _viewer_col())
-		b.add_child(art)
-		UiKit.emblem_badge(b, tf, s * 0.36)
+			show_cosmetics(), true).size_pt = 15.0
 
 
 func _ward_look_name(cat: String, id: String) -> String:
@@ -5442,33 +4890,6 @@ func _fit() -> void:
 			_last_show.call_deferred()
 
 
-
-func _stage_page(crumb: String, tab: String, title: String, sub := "", back := Callable(), f := "", sub_box := Vector2(380, 797)) -> Kit45.Stage:
-	## A remake page (45B): the full header (37 pt) and nav (42 pt) on every screen (IMPORT-45B-SPEC fix 2), the remake's
-	## 812 x 375 pt canvas over the content (Kit45.Stage), the title at the top left and the kicker at the right.
-	## `back` = the page's own way back (Android back / Esc via bar_back); the remake has no BACK in the header.
-	shell_open(crumb, tab, Callable(), f)
-	shell_back = back
-	var st := Kit45.Stage.new()
-	st.setup(self, content.size)
-	content.add_child(st)
-	_stage = st
-	if title != "":
-		st.txt(title, 15, 45, 420, 26, 18.0, UiKit.INK, true)
-	if sub != "":
-		st.txt(sub, sub_box.x, 45, sub_box.y - sub_box.x, 26, 12.5, Kit45.KICK, true, 2)
-	return st
-
-
-
-func _sel45(st: Kit45.Stage, x: float, y: float, w: float, h: float, kicker: String, value: String, call: Callable, off := false) -> Kit45.Btn:
-	## A SELECTOR-CARD: kicker over value (runtime text), chevron painted, an optional thumbnail / swatch (acc_tex / acc_col).
-	var b := st.key("SELECTOR-CARD", x, y, w, h, kicker, call, false, off, "357x35pt" if w > 200.0 else "126x34pt")   # ui-home-0307: drawn grown
-	b.value = value if value != "" else "-"
-	return b
-
-
-
 func _seat44(st: Kit45.Stage, i: int, id: int, colours: Dictionary, x: float, y: float, w: float, h: float) -> void:
 	## One seat panel (menu44 13): the seat dot in its room colour, name, state (HOST / READY / AWAY / NOT READY / OPEN);
 	## full size (146 pt) adds the army and the three chosen skills. Tap = the seat's sheet.
@@ -5578,9 +4999,7 @@ func show_room_demo() -> void:
 	show_lobby()
 
 
-
 var _pg := {}                                      # 45B pagers: page -> the page index shown (no scrolling: ‹ › pages)
-
 
 
 static func _thou(n: int) -> String:
@@ -5591,7 +5010,6 @@ static func _thou(n: int) -> String:
 		out = "," + s.substr(s.length() - 3) + out
 		s = s.substr(0, s.length() - 3)
 	return ("-" if n < 0 else "") + s + out
-
 
 
 func _profile_tabs(sel: String, crumb: String, back := Callable(), sub := "YOUR SYNDICATE RECORD", _sub_box := Vector2.ZERO) -> Kit45.Stage:
@@ -5659,112 +5077,11 @@ func _col_w(cols: Array, j: int, R: float) -> float:
 	return (float(cols[j + 1][1]) - float(cols[j][1]) - 8.0) if j + 1 < cols.size() else (R - 46.0 - float(cols[j][1]))
 
 
-func _pager(st: Kit45.Stage, page: String, n_pages: int, redraw: Callable, x := 321.0, y := BOT_Y, more := Callable()) -> int:
-	## ‹ p / n › (KEY-SMALL 36 x 33 -> 48 x 45, ui-home-0307; 170 pt wide); returns the page index to show. `more`: › on the
-	## last page asks for more (history).
-	var p := clampi(int(_pg.get(page, 0)), 0, maxi(0, n_pages - 1))
-	_pg[page] = p
-	var lb := st.key("KEY-SMALL", x, y, 48, 45, "‹", func():
-		_pg[page] = p - 1
-		redraw.call(), false, p <= 0, "36x33pt")
-	lb.size_pt = 22.0
-	st.txt("%d / %d" % [p + 1, maxi(1, n_pages)], x + 52, y + 14, 66, 17, 13.0, UiKit.INK, true, 1)
-	var last := p >= n_pages - 1
-	var rb := st.key("KEY-SMALL", x + 122, y, 48, 45, "›", func():
-		if last and more.is_valid():
-			more.call()
-		else:
-			_pg[page] = p + 1
-			redraw.call(), false, last and not more.is_valid(), "36x33pt")
-	rb.size_pt = 22.0
-	return p
-
-
-
 func show_join_demo() -> void:
 	## SCREENSHOT HELPER only (--menu-page=join_demo): the JOIN page with two letters typed.
 	_join_open = true
 	_code_value = "TS"
 	show_main()
-
-
-
-func _opt45(st: Kit45.Stage, at: Array, label: String, opts: Array, off := false, redraw := true) -> void:
-	## A settings row at at = [x, y] (advanced by ROW_STEP): the label, then the option keys (KEY-SMALL, the picked one
-	## SELECTED) right-aligned in the row. ui-home-0307: keys 76 x 34 -> 99 x 45 pt (one key 155 -> 202), the label takes the rest.
-	var x: float = at[0]
-	var y: float = at[1]
-	var gap := 3.0
-	var kw := 99.0 if opts.size() > 1 else 202.0
-	var kx := x + ROW_W - kw * opts.size() - gap * (opts.size() - 1)
-	st.txt(label, x, y, kx - x - 4.0, 45, 12.5, UiKit.INK, true, 0, 2)
-	for o in opts:
-		var apply: Callable = o[2]
-		var b := st.key("KEY-SMALL", kx, y, kw, 45, str(o[0]), func():
-			apply.call()
-			if redraw:
-				show_options(), bool(o[1]), off, "76x34pt" if opts.size() > 1 else "155x34pt")
-		b.size_pt = 13.0
-		kx += kw + gap
-	at[1] = y + ROW_STEP
-
-
-
-func _step45(st: Kit45.Stage, at: Array, label: String, n: int, now: int, shown: String, set_i: Callable) -> void:
-	## A stepper row (3.0 WP4, OPTIONS > GAME > Count size): the label, a "-" key, the value, a "+" key; each tap moves one step
-	## (greyed at either end) and applies at once.
-	var x: float = at[0]
-	var y: float = at[1]
-	st.txt(label, x, y, 84, 45, 12.5, UiKit.INK, true, 0, 2)
-	var kw := 78.0                                     # ui-home-0307: 60 x 34 -> 78 x 45 pt
-	var minus := st.key("KEY-SMALL", x + 88.0, y, kw, 45, "-", func():
-		set_i.call(now - 1)
-		show_options(), false, now <= 0, "60x30pt")
-	minus.size_pt = 20.0
-	minus.name = "Step- " + label
-	st.txt(shown, x + 88.0 + kw + 4.0, y + 14, ROW_W - 88.0 - 2.0 * kw - 8.0, 17, 12.5, UiKit.INK, true, 1)
-	var plus := st.key("KEY-SMALL", x + ROW_W - kw, y, kw, 45, "+", func():
-		set_i.call(now + 1)
-		show_options(), false, now >= n - 1, "60x30pt")
-	plus.size_pt = 20.0
-	plus.name = "Step+ " + label
-	at[1] = y + ROW_STEP
-
-
-func _vol45(st: Kit45.Stage, at: Array, label: String, steps: Array, now: int, shown: String, set_v: Callable, off := false) -> void:
-	## A volume row as the remake's slider (designer 11 FIX 10): the label, the track (XP-BAR, seat-colour fill) with a 34 pt
-	## tap / drag box over it, the value at the right. Discrete steps of Rules; the value is set on release.
-	var x: float = at[0]
-	var y: float = at[1]
-	st.txt(label, x, y, 84, 45, 12.5, UiKit.INK, true, 0, 2)
-	var i := maxi(0, steps.find(now))
-	var bar := st.piece("XP-BAR", x + 92, y + 18.5, ROW_W - 92.0 - 60.0, 8)
-	bar.fill = float(i + 1) / float(steps.size()) if not off else 0.0
-	bar.tints = {"fill": Kit45.seat()}
-	st.txt(shown, x + ROW_W - 56.0, y + 14, 56, 17, 12.5, UiKit.INK if not off else UiKit.MUTED, true, 1)
-	if off:
-		at[1] = y + ROW_STEP
-		return
-	var hit := st.tap(x + 88, y, ROW_W - 88.0 - 56.0, 45, Callable())   # ui-home-0307: the drag box 34 -> 45 pt
-	hit.name = "Slider " + label
-	var pick := func(px: float) -> int:
-		return clampi(int(round(clampf(px / hit.size.x, 0.0, 1.0) * steps.size() - 0.5)), 0, steps.size() - 1)
-	hit.gui_input.connect(func(e: InputEvent):
-		var pos := Vector2(-1, -1)
-		if e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-			pos = (e as InputEventMouseButton).position
-		elif e is InputEventMouseMotion and ((e as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
-			pos = (e as InputEventMouseMotion).position
-		if pos.x < 0.0:
-			return
-		var k: int = pick.call(pos.x)
-		bar.fill = float(k + 1) / float(steps.size())
-		bar.queue_redraw()
-		if e is InputEventMouseButton and not (e as InputEventMouseButton).pressed:
-			set_v.call(int(steps[k]))
-			show_options())
-	at[1] = y + ROW_STEP
-
 
 
 const GUIDE := {
