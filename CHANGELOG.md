@@ -1,5 +1,16 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.30.6 "light, metal and vat screens" - 2026-12-02 (STAGING only; live stays 0.25.3)
+
+- Release = branch ooze3-release-0306 on ooze3 ef03d501 (tag v0.30.6-staging). Protocol unchanged (net.gd and server/ identical to 0.30.5, ooze20-net-9; no rule or number changed; rules.gd differs only by the version string). From Daniele's phone check of 0.30.5 ("too dark, screen art too big, face colour = digit colour") and his pick of material + light ("this works").
+  - Vat screens (screen-0306): count, faces, banners and words stay inside a 10 % safe margin of the glass on every side (measured over 2,640 states; 0.30.5 touched the edge, 0 %).
+  - Colour: a fresh profile plays as FACTION colour by default (an old saved "A" moves to faction once); mirror matches show two colours for each faction.
+  - Player zoom is off (pinch and wheel no longer move the camera).
+  - Lighting (light-0306, scripts/look.gd only): sun x0.8, fill and rim x1.0, ambient 0.4 and warm, plus a reflection-only sky so the metal has something to mirror.
+  - Materials (mat-0306): the vats T1-T4 and the drill had their r8 paint read from the wrong UV set (TEXCOORD_1 ignored by Godot), so it was partly lost; fixed in the kit3 GLBs. Metal factor capped at 0.3.
+  - Looks (look-0306): neutral vat goo is light grey (was near black); empty VatT2 pads grey like T1.
+  - Known: the far vat count is 9.6 pt, below the 12.5 pt probe floor; accepted for Daniele's phone check.
+
 ## 0.30.5 "bridges, belts and vat screens" - 2026-12-02 (STAGING only; live stays 0.25.3)
 
 - Release = branch ooze3-release-0305 on ooze3 c889ab5e (tag v0.30.5-staging). Protocol unchanged (net.gd and server/ identical to 0.30.4, ooze20-net-9; no rule or number changed; rules.gd differs from 0.30.4 by the version string and one comment).
