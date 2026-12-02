@@ -104,20 +104,51 @@ static func lab_world(main: Node) -> void:
 		var d := l as DirectionalLight3D
 		if d.light_color.b > 0.9 and d.light_color.r < 0.8:      # fill / rim (violet)
 			d.light_color = Color(0.86, 0.95, 0.92)
-			d.light_energy *= 0.7
+			d.light_energy *= FILL_K if v2 else 0.7             # LIGHT 0.30.6: v2 x1.0 (was x0.7): edges of the dark metal kit
 		elif d.light_color.r > 0.99 and d.light_color.b < 0.9:   # the sun (warm key; the phone profile has switched its shadows off)
-			d.light_energy *= 0.45 if v2 else 0.78               # v2: deck luma ~214 at 812 --mobile (designer: 200-215)
+			d.light_energy *= SUN_K if v2 else 0.78              # v2: x0.45 until 0.30.5 (cream lab kit, deck luma ~214); LIGHT 0.30.6: x0.8
 	for c in main.find_children("*", "WorldEnvironment", true, false):
 		var env := (c as WorldEnvironment).environment
 		if env != null:
 			env.ambient_light_color = Color(0.86, 0.9, 0.86)
 			env.fog_height_density = 0.008
 			if v2:
+				_metal_light(env)                  # LIGHT 0.30.6: warm ambient + a reflection-only sky for the painted metal kit
 				env.glow_hdr_threshold = 1.4      # v2: the cream shell stays under the bloom threshold, neon (energy 3-5) still glows
 				env.glow_bloom = 0.0              # (bloom > 0 blooms every pixel whatever the threshold: the white haze at 1920)
 				env.glow_intensity = 0.5           # the neon halo stays, the cream shell does not haze over
 				if not bool(main.get("mobile")):   # the desktop path (no RenderScale SubViewport) renders the cream ~1.5x brighter:
 					env.tonemap_exposure = 0.5     # 0.9 clipped 19 % of the 1920 board at >= 250 luma; 0.5: 2.5 % (baseline 2.9 %)
+
+
+# LIGHT 0.30.6 (Daniele 12-02 "does the game actually have lighting? everything looks extra dark"): the r8 structures are
+# painted black + gold METAL (high metallic, albedo ~36/255). A metal has almost no diffuse, so the sun / fill / ambient
+# alone barely lift it; with the canvas background (Scenery.build_environment: BG_CANVAS) it had nothing to reflect and read
+# as a black silhouette. A sky used ONLY for reflections (the background stays the canvas, nothing else draws it) gives the
+# metal a warm grey-gold world to mirror; the warm ambient keeps the gold trim gold. Light values only: no texture,
+# material or map change. Phone and desktop take the same values (desktop keeps its own exposure 0.5 below).
+const SUN_K := 0.8                                    # the warm key: 1.1 x 0.8 = 0.88 (was x 0.45 = 0.495)
+const AMBIENT_ENERGY := 0.4                           # was 0.3 (Scenery.build_environment)
+const AMBIENT_WARM := Color(1.0, 0.93, 0.82)          # was the cream kit's mint-white (0.86, 0.9, 0.86)
+const FILL_K := 1.0                                   # fill 0.45 / rim 0.55 at full (was x0.7 = 0.315 / 0.385)
+const REFLECT_SKY_ENERGY := 2.0                       # the reflection sky's strength (0 = the old black reflections)
+
+
+static func _metal_light(env: Environment) -> void:
+	env.ambient_light_color = AMBIENT_WARM
+	env.ambient_light_energy = AMBIENT_ENERGY
+	var psm := ProceduralSkyMaterial.new()
+	psm.sky_top_color = Color(0.85, 0.8, 0.72)
+	psm.sky_horizon_color = Color(0.7, 0.64, 0.55)
+	psm.ground_horizon_color = Color(0.35, 0.33, 0.3)
+	psm.ground_bottom_color = Color(0.15, 0.14, 0.13)
+	psm.energy_multiplier = REFLECT_SKY_ENERGY
+	var sky := Sky.new()
+	sky.sky_material = psm
+	sky.radiance_size = Sky.RADIANCE_SIZE_32            # tiny: a soft studio mirror, computed once
+	sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	env.sky = sky
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY   # reflections only; background_mode stays BG_CANVAS
 
 
 static func light_energy() -> float:
