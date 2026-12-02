@@ -85,3 +85,6 @@ def main():
 
 
 main()
+# 0.30.6 mat-0306: the material pass (metal cap) on the landings just written
+import subprocess
+subprocess.check_call([sys.executable, os.path.join(HERE, "mat_pass.py"), KIT3])

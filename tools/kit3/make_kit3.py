@@ -97,3 +97,6 @@ for p in srcs:
     write_glb(dst, j, bytes(nb))
     print('%-22s %6.2f MB  images %d' % (piece, os.path.getsize(dst) / 1e6, len(j.get('images', []))))
 print('unique textures %d, %.2f MB of PNG at 512' % (len(by_hash), tex_bytes / 1e6))
+# 0.30.6 mat-0306: the material pass (UV set of the vat / drill paint, metal cap) runs on every game copy written above
+import subprocess
+subprocess.check_call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mat_pass.py'), out])

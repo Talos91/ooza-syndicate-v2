@@ -60,3 +60,6 @@ for p in sorted(glob.glob(os.path.join(d, '*.glb'))):
     j['buffers'][0]['byteLength'] = len(nb)
     write_glb(p, j, bytes(nb))
     print('%-28s %7d B  images %s' % (os.path.basename(p), os.path.getsize(p), [im['uri'] for im in j.get('images', [])]))
+# 0.30.6 mat-0306: the material pass (metal cap) on the conveyor pieces just written
+import subprocess
+subprocess.check_call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mat_pass.py'), d])
