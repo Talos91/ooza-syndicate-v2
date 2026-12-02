@@ -3782,7 +3782,7 @@ func show_setup() -> void:
 	var mc := st.key("KEY44", 30, 70, 300, 180, "", _open_maps)
 	mc.text = "MAP " + str(sel.get("name", "")).replace("*", "").to_upper()   # (tests find the keys by their text)
 	Life44.card(mc, UiKit.map_thumb(MapPool.thumb(str(sel.get("code", "")))))
-	_t44(st, 44, 210, 240, "MAP · %s" % str(MODE_NAMES.get(mode, mode)), 11.0, Kit45.TEAL44)
+	_t44(st, 44, 210, 240, "MAP · %s" % mode.to_upper(), 11.0, Kit45.TEAL44)
 	_t44(st, 44, 224, 240, str(sel.get("name", "")).replace("*", "").to_upper(), 18.0, Kit45.INK44, true)
 	_t44(st, 314, 232, 20, ">", 16.0, Kit45.INK44, true, 1, true)
 	var ac := st.key("KEY44", 338, 70, 150, 180, "", func(): _pick(show_factions))
@@ -3807,7 +3807,7 @@ func show_setup() -> void:
 		show_setup())
 	var spv := LookTheme.preview(set_id)
 	if spv != null:
-		Life44.inset(st, spv, q.end.x - 58.0, q.position.y + 8.0, 50, 38)
+		Life44.inset(st, spv, q.end.x - 58.0, q.position.y + 8.0, 50, 38, 4.5, Vector2(0.0, 0.0))   # the backdrop corner of the setting's shot
 	q = small.call(3, "RULES", "STANDARD" if dflt else "CUSTOM", func(): _pick(show_setup_advanced))
 	_t44(st, q.position.x + 12.0, q.position.y + 39.0, q.size.x - 24.0, "LAST STAND · SKILLS" if Rules.last_stand and Rules.abilities_on else
 			"LAST STAND %s · SKILLS %s" % ["ON" if Rules.last_stand else "OFF", "ON" if Rules.abilities_on else "OFF"], 11.0, Kit45.MUTED44)
@@ -4482,7 +4482,7 @@ func show_lobby() -> void:
 	_life_key(st, xs[1], ys, w, 44, "SETTING", str(LookTheme.SHORT_NAMES[room_set]), func(): _open_lobby_sheet("setting"))
 	var spv := LookTheme.preview(room_set)
 	if spv != null:
-		Life44.inset(st, spv, xs[1] + w - 52.0, ys + 6.0, 44, 32)
+		Life44.inset(st, spv, xs[1] + w - 52.0, ys + 6.0, 44, 32, 4.5, Vector2(0.0, 0.0))
 	_life_key(st, xs[2], ys, w, 44, "ARMY", str(UiKit.NAMES[faction]), func():
 		_lobby_sheet = ""
 		_pick(show_factions), locked, 44.0)
@@ -5058,7 +5058,7 @@ func _seat_life(st: Kit45.Stage, i: int, id: int, x: float, y: float, w: float, 
 		state_col = Color(0.43, 0.86, 0.35)
 	b.text = seat + " " + name_t                       # (tests find the seats by their text)
 	Life44.card(b, Life44.army_tex(f, w), true, UiKit.accent(f), Vector2(0.5, 0.45))
-	_t44(st, x + 10.0, y + 84.0, w - 20.0, str(UiKit.NAMES[f]), 10.0, UiKit.accent(f), true)
+	_t44(st, x + 10.0, y + 84.0, w - 20.0, str(UiKit.NAMES[f]), 10.0, UiKit.accent(f))
 	_t44(st, x + 10.0, y + 96.0, w - 20.0, name_t, 15.0, Kit45.INK44, true)
 	Life44.glow_dot(st, x + w - 16.0, y + 16.0, 5.0, state_col)
 	_t44(st, x + w - 26.0, y + 16.0, w - 40.0, state, 10.0, Kit45.INK44, true, 2, true)
