@@ -976,34 +976,35 @@ func _join_sheet() -> void:
 	## JOIN = the remake (45B sizes.json JOIN, a page of its own): ONLINE, the cabinet with JOIN A ROOM, the four letter
 	## boxes (CHAT-FIELD, the next one FOCUS), the error / status line, BACK and JOIN ROOM. Web: the native code field
 	## (OozeRoom.placeCode, phone keyboards) sits on the boxes' row (_code_box); the boxes show what was typed.
-	var st := _stage_page("OOZE / JOIN", "home", "ONLINE", "JOIN WITH A CODE", _close_join, faction)
+	var st := _page44("OOZE / JOIN", "home", "ONLINE", "JOIN WITH A CODE", _close_join, faction)
 	_page = "online"
 	var web := OS.has_feature("web")
-	st.piece("HERO-CABINET", 186, 70, 440, 252, "STATIC", "388x246pt")   # ui-home-0307: wider, for keys 30 % bigger
-	st.piece("HERO-TITLE-BAR", 224, 88, 364, 42, "STATIC", "364x42pt")
-	st.txt("JOIN A ROOM", 238, 100, 336, 18, 15.0, UiKit.INK, true, 1)
+	## menu44 12: one panel (360 pt, centred): JOIN A ROOM, the line (status / error), four 64 pt letter fields (the next one
+	## FOCUSED), BACK and the gold JOIN ROOM. Web: the native code field (OozeRoom.placeCode) sits on the fields' row.
+	var x0 := (st.W - 360.0) / 2.0
+	_panel44(st, x0, 70, 360, 236)
+	_t44(st, st.W / 2.0, 92, 330, "JOIN A ROOM", 17.0, Kit45.INK44, true, 1, true)
 	var err := _code_error if _code_error != "" else Net.status
-	st.txt(err if err != "" else "Enter the four-letter room code.", 228, 145, 356, 32, 12.5, UiKit.STAR if err != "" else UiKit.MUTED, false, 1, 2)
+	_t44(st, st.W / 2.0, 116, 330, err if err != "" else "Enter the four-letter room code.", 13.0, UiKit.STAR if err != "" else Color(Kit45.MUTED44, 0.8), false, 1, true)
 	var code := _code_value.to_upper()
 	for k in range(4):
-		var x := 263.0 + 74.0 * k
-		var p := st.piece("CHAT-FIELD", x, 183, 64, 51, "FOCUS" if k == mini(code.length(), 3) else "NORMAL")
-		p.tints = {"seat": Kit45.seat()}
-		st.txt(code.substr(k, 1) if k < code.length() else "", x + 16, 200, 32, 18, 20.0, UiKit.INK, true, 1)
+		var x := x0 + 40.0 + 72.0 * k
+		st.piece("FIELD44", x, 134, 64, 64, "FOCUSED" if k == mini(code.length(), 3) else "NORMAL")
+		_t44(st, x + 32.0, 167, 60, code.substr(k, 1) if k < code.length() else "", 26.0, Kit45.INK44, true, 1, true)
 	var box := LineEdit.new()                          # the frame the HTML field sits on (never typed into)
 	box.editable = false
 	box.focus_mode = Control.FOCUS_NONE
 	for sn in ["normal", "read_only", "focus"]:
 		box.add_theme_stylebox_override(sn, StyleBoxEmpty.new())
-	var br := st.R(263, 183, 286, 51)
+	var br := st.R(x0 + 40.0, 134, 280, 64)
 	box.position = br.position
 	box.size = br.size
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	st.add_child(box)
 	_code_box = box
-	st.key("KEY-SMALL", 204, 268, 150, 43, "BACK", _close_join, false, false, "115x33pt")   # 115 / 181 x 33 -> 150 / 244 x 43 pt
-	var jb := st.key("PRIMARY-WIDE", 364, 268, 244, 43, "JOIN ROOM  →", _join_from_field, true, not web, "181x33pt")
-	jb.size_pt = 14.0
+	st.key("KEY44", x0 + 16.0, 246, 110, 44, "BACK", _close_join)
+	var jb := st.key("GOLD44", x0 + 360.0 - 16.0 - 168.0, 246, 168, 44, "JOIN ROOM", _join_from_field, true, not web)
+	jb.size_pt = 16.0
 	if not web:
 		jb.tooltip_text = "Online rooms run in the browser build"
 	if web:
@@ -3969,7 +3970,6 @@ func show_maps() -> void:
 		map_filter_mode = Net.mode                     # a room plays its own mode (the lobby's MODE sheet changes it)
 	elif map_filter_mode == "all" or not map_filter_mode in _pool_modes():
 		map_filter_mode = mode if mode in _pool_modes() else str(_pool_modes()[0])
-	var st := _stage_page("OOZE / MATCH SETUP / MAP", "home", "CHOOSE A MAP", "", _cancel_pick, faction)
 	var by_mode := func(md: String) -> Array:
 		return maps.filter(func(e): return md in _modes_of(e["data"]) and (not Net.in_room() or e["path"] in Net.maps_for(Net.mode)))
 	map_filter_type = "all"                            # ROUND 2b: no size tabs - 2 x 5 pages instead (Daniele)
@@ -3978,15 +3978,53 @@ func show_maps() -> void:
 		map_path = shown[0]["path"]                    # a tab without the picked map: pick its first
 	if _map_list == "" and not shown.is_empty():
 		mode = map_filter_mode                         # a mode tab sets up that mode
-	# the top row: modes, RECENT, ★, RANDOM (KEY-SMALL 60 x 30, right-aligned)
+	## menu44 02 (Daniele "Yes, lock and build" 2026-12-03): CHOOSE A MAP + the mode and count in the header; one panel of ten
+	## 86 pt cards (2 x 5 a page, the map, its name; the picked one lit); the bottom row: CANCEL, the filters (modes, RECENT,
+	## FAV n, RANDOM), the favourite star for the picked map, < p / n >, the gold CHOOSE.
+	var sub := "%s · %d MAPS" % [str(MODE_NAMES.get(map_filter_mode, map_filter_mode)), shown.size()]
+	if room_host:
+		sub += " · THE ROOM SEES IT AFTER CHOOSE"
+	var st := _page44("OOZE / MATCH SETUP / MAP", "home", "CHOOSE A MAP", sub, _cancel_pick, faction)
+	var R := st.W - 22.0
+	var by := st.H - 110.0
+	_panel44(st, 22, 62, R - 22.0, 196)
+	var per := 10
+	var pages := maxi(1, ceili(shown.size() / float(per)))
+	var sel_i := shown.map(func(e): return e["path"]).find(map_path)
+	if _map_page < 0:                                  # opening: the page with the picked map
+		_map_page = maxi(0, sel_i) / per
+	_map_page = clampi(_map_page, 0, pages - 1)
+	shown = shown.slice(_map_page * per, _map_page * per + per)
+	if shown.is_empty():
+		_t44(st, 34, 90, R - 46.0, "No favourite maps yet: tap ☆ on a map to keep it here." if _map_list == "favourites"
+				else ("No recent maps yet." if _map_list == "recent" else "No map matches."), 14.0, Kit45.MUTED44)
+	var cw := (R - 22.0 - 48.0) / 5.0
+	for k in range(shown.size()):
+		var entry: Dictionary = shown[k]
+		var m: Dictionary = entry["data"]
+		var mp: String = entry["path"]
+		var code: String = m.get("code", "")
+		var picked := mp == map_path
+		var x := 30.0 + (k % 5) * (cw + 8.0)
+		var y := 70.0 + 92.0 * (k / 5)
+		var nm := str(m.get("name", "")).replace("*", "").to_upper()
+		var b := st.key("KEY44", x, y, cw, 86, "", func():
+			map_path = mp
+			show_maps(), picked)
+		b.tooltip_text = nm
+		var tex := st.pic(null, x + 8.0, y + 6.0, cw - 16.0, 56)
+		var tp := MapPool.thumb(code)                  # the map alone; a thumbnail not loaded yet fills in later (_thumb_queue)
+		if UiKit.cached(tp):
+			tex.texture = UiKit.map_thumb(tp)
+		else:
+			_thumb_queue.append([tex, tp])
+		_t44(st, x + cw / 2.0, y + 74.0, cw - 8.0, nm, 12.0, Kit45.INK44, true, 1, true)
+	st.key("KEY44", 22, by, 90, 44, "CANCEL", _cancel_pick)
 	var keys := []
 	for md in _pool_modes():
 		keys.append(["mode", md])
 	keys += [["list", "recent"], ["list", "favourites"], ["random", ""]]
-	var kw := func(kk: Array) -> float: return 99.0 if kk[0] == "random" or kk[1] == "recent" else 78.0   # ui-home-0307: 76 / 60 -> 99 / 78 pt
-	var kx := 801.0
-	for kk in keys:
-		kx -= kw.call(kk) + 4.0
+	var kx := 120.0
 	for kk in keys:
 		var kind: String = kk[0]
 		var val: String = kk[1]
@@ -4006,7 +4044,7 @@ func show_maps() -> void:
 					_map_page = 0
 					show_maps()
 			"list":
-				label = "RECENT" if val == "recent" else "★ %d" % UiKit.map_list("favourites").size()
+				label = "RECENT" if val == "recent" else "FAV %d" % UiKit.map_list("favourites").size()
 				lit = _map_list == val
 				call = func():
 					_map_list = "" if _map_list == val else val
@@ -4020,71 +4058,29 @@ func show_maps() -> void:
 						map_path = pool[randi() % pool.size()]["path"]
 					_map_page = -1
 					show_maps()
-		var wide: bool = kw.call(kk) > 78.0
-		var b := st.key("KEY-SMALL", kx, 44 if wide else 46.5, kw.call(kk), 44 if wide else 39, label, call, lit, off, "76x34pt" if wide else "60x30pt")
-		b.size_pt = 13.5
-		kx += kw.call(kk) + 4.0
-	# the cards: 2 x 5 a page
-	var per := 10
-	var pages := maxi(1, ceili(shown.size() / float(per)))
-	var sel_i := shown.map(func(e): return e["path"]).find(map_path)
-	if _map_page < 0:                                  # opening: the page with the picked map
-		_map_page = maxi(0, sel_i) / per
-	_map_page = clampi(_map_page, 0, pages - 1)
-	shown = shown.slice(_map_page * per, _map_page * per + per)
-	if shown.is_empty():
-		st.txt("No favourite maps yet: tap ☆ on a map to keep it here." if _map_list == "favourites"
-				else ("No recent maps yet." if _map_list == "recent" else "No map matches."), 15, 90, 600, 20, 14.0, UiKit.MUTED)
-	for k in range(shown.size()):
-		var entry: Dictionary = shown[k]
-		var m: Dictionary = entry["data"]
-		var mp: String = entry["path"]
-		var code: String = m.get("code", "")
-		var picked := mp == map_path
-		var x := 22.5 + 158.0 * (k % 5)                # ui-home-0307: 150 x 100 -> 135 x 90 pt, room for the 30 % bigger keys
-		var y := 92.0 + 94.0 * (k / 5)
-		var b := st.key("MAP-THUMB-CARD", x, y, 135, 90, str(m.get("name", "")).replace("*", "").to_upper(), func():
-			map_path = mp
-			show_maps(), picked)
-		b.label_slot = true
-		b.size_pt = 12.5
-		var tex := st.pic(null, x + 5.4, y + 5.4, 124.2, 56.7)
-		var tp := MapPool.thumb(code)                  # the map alone; a thumbnail not loaded yet fills in later (_thumb_queue)
-		if UiKit.cached(tp):
-			tex.texture = UiKit.map_thumb(tp)
-		else:
-			_thumb_queue.append([tex, tp])
-	# the foot: CANCEL, ☆ + the picked map, ‹ p / n ›, CHOOSE
-	st.key("KEY-SMALL", 15, 281, 150, 43, "CANCEL", _cancel_pick, false, false, "115x33pt")   # ui-home-0307: the foot 33 -> 43 pt
-	var is_fav := map_path in UiKit.map_list("favourites")
-	var fv := st.key("KEY-SMALL", 171, 281, 48, 43, "★" if is_fav else "☆", func():
-		var fl := UiKit.map_list("favourites")
-		if map_path in fl:
-			fl.erase(map_path)
-		else:
-			fl.append(map_path)
-		UiKit.save_map_list("favourites", fl)
-		show_maps(), is_fav, false, "36x33pt")
-	fv.size_pt = 20.0
-	fv.tooltip_text = "FAVOURITE"
-	var sel := _selected_map()
-	var detail := "%s · %d NODES%s" % [" · ".join(_modes_of(sel).map(func(v): return MODE_NAMES.get(v, v))), sel["nodes"].size(),
-			_relay_kinds(sel).replace("    /    ", " · ")]
-	if room_host:
-		detail += " · THE ROOM SEES IT AFTER CHOOSE"
-	st.txt(str(sel.get("name", "")).replace("*", "").to_upper(), 227, 280, 215, 17, 14.0, UiKit.INK, true)
-	st.txt(detail, 227, 297, 215, 28, 11.5, Kit45.KICK, false, 0, 2)
-	var lb := st.key("KEY-SMALL", 448, 281, 48, 43, "‹", func():
+		st.key("KEY44", kx, by, 66, 44, label, call, lit, off).size_pt = 13.0
+		kx += 74.0
+	var px := R - 148.0 - 8.0 - 132.0
+	if kx + 44.0 <= px - 8.0:                          # the picked map's favourite star (FAV n lists them)
+		var is_fav := map_path in UiKit.map_list("favourites")
+		var fv := st.key("KEY44", kx, by, 44, 44, "★" if is_fav else "☆", func():
+			var fl := UiKit.map_list("favourites")
+			if map_path in fl:
+				fl.erase(map_path)
+			else:
+				fl.append(map_path)
+			UiKit.save_map_list("favourites", fl)
+			show_maps(), is_fav)
+		fv.size_pt = 18.0
+		fv.tooltip_text = "FAVOURITE"
+	st.key("KEY44", px, by, 44, 44, "<", func():
 		_map_page -= 1
-		show_maps(), false, _map_page <= 0, "36x33pt")
-	lb.size_pt = 22.0
-	st.txt("%d / %d" % [_map_page + 1, pages], 496, 294, 42, 16, 12.5, UiKit.INK, true, 1)
-	var rb := st.key("KEY-SMALL", 538, 281, 48, 43, "›", func():
+		show_maps(), false, _map_page <= 0).size_pt = 17.0
+	_t44(st, px + 66.0, by + 22.0, 44, "%d / %d" % [_map_page + 1, pages], 14.0, Kit45.INK44, true, 1, true)
+	st.key("KEY44", px + 88.0, by, 44, 44, ">", func():
 		_map_page += 1
-		show_maps(), false, _map_page >= pages - 1, "36x33pt")
-	rb.size_pt = 22.0
-	var cb := st.key("PRIMARY-WIDE", 590, 281, 207, 43, "CHOOSE  →", _choose_map, true)
-	cb.size_pt = 14.0
+		show_maps(), false, _map_page >= pages - 1).size_pt = 17.0
+	st.key("GOLD44", R - 148.0, by, 148, 44, "CHOOSE", _choose_map, true)
 	shell_raise()
 
 
@@ -4918,56 +4914,52 @@ func show_lobby() -> void:
 		return
 	if Net.roster.has(Net.local_id()):
 		faction = str(Net.roster[Net.local_id()]["faction"])
-	var st := _stage_page("OOZE / ROOM", "home", "ONLINE ROOM", "", _lobby_back, faction)
+	## menu44 13 (MODE dropped, Daniele "Yes, lock and build"): the map panel (host: tap = MAP PICKER), the seat panels (two
+	## 160 x 146; four = 2 x 2 compact), the room code panel (code, SHARE, the newest chat lines, the message field), five
+	## selectors (MAP, SETTING, ARMY, COLOUR, RULES: each opens its sheet), LEAVE ROOM + the status line + DEPLOY / READY.
+	var st := _page44("OOZE / ROOM", "home", "ONLINE ROOM", "CODE %s · %d / %d SEATS" % [Net.room_code if Net.room_code != "" else "····",
+			Net.roster.size(), Net.slots()], _lobby_back, faction)
 	_page = "lobby"
 	map_path = Net.map_path                           # the seats' loadout icons read the room's map (relays)
 	var host := Net.can_control()                     # the browser host, or a server room's owner (Alpha 20)
 	var locked := Net.ready_locked() or Net.active
-	# ui-home-0307: LEAVE ROOM goes to the foot (43 pt); the room 35 pt up, so the selectors and the foot grow 30 %
-	st.key("KEY-SMALL", 15, 281, 150, 43, "LEAVE ROOM", _leave_room, false, false, "115x33pt")
-	# the map
+	var R := st.W - 22.0
+	var by := st.H - 110.0
 	var sel := _selected_map()
-	st.piece("MAP-CARD", 15, 46, 220, 169)
-	st.txt(str(sel.get("name", "")).replace("*", "").to_upper(), 27.8, 62.5, 100, 15, 12.5, UiKit.INK, true)
-	st.txt("%d NODES" % sel.get("nodes", []).size(), 128.0, 62.5, 94, 15, 12.5, Kit45.KICK, true, 2)   # FIX 2: room at the floor
-	st.pic(UiKit.map_thumb(MapPool.thumb(str(sel.get("code", "")))), 23.5, 91, 203, 114)
+	_panel44(st, 22, 62, 160, 146)
+	_t44(st, 32, 70, 140, "%s · %d NODES" % [str(sel.get("name", "")).replace("*", "").to_upper(), sel.get("nodes", []).size()], 12.0, Kit45.TEAL44, true)
+	st.pic(UiKit.map_thumb(MapPool.thumb(str(sel.get("code", "")))), 32, 88, 140, 110)
 	if host and not locked:
-		st.tap(15, 46, 220, 169, _open_maps)
-	# the seats
+		st.tap(22, 62, 160, 146, _open_maps)
 	var by_slot := {}
 	for id in Net.roster:
 		by_slot[int(Net.roster[id]["slot"])] = int(id)
 	var colours := Net.room_colours()
 	var n: int = mini(Net.slots(), 4)
-	var at := [[242, 47], [418, 47], [242, 136], [418, 136]]
-	if n == 2:
-		at = [[242, 91], [418, 91]]
 	for k in range(n):
-		_seat45(st, k, by_slot.get(k, -1), colours, float(at[k][0]), float(at[k][1]))
-	# the room code + chat
-	_room_chat45(st)
-	# MODE | MAP | SETTING | ARMY | COLOUR | RULES
-	var xs := [15.0, 145.5, 275.75, 406.25, 536.5, 667.0]
-	var sy := 226.0                                     # ui-home-0307: SELECTOR-CARDs 34 -> 43 pt
-	var sh := 43.0
-	_sel45(st, xs[0], sy, 126, sh, "MODE", str(Net.MODE_LABELS[Net.mode]), func(): _open_lobby_sheet("mode"))
-	_sel45(st, xs[1], sy, 126, sh, "MAP", "CHANGE" if host else "HOST PICKS", _open_maps, not host or locked)
+		if n <= 2:
+			_seat44(st, k, by_slot.get(k, -1), colours, 190.0 + 168.0 * k, 62, 160, 146)
+		else:
+			_seat44(st, k, by_slot.get(k, -1), colours, 190.0 + 168.0 * (k % 2), 62.0 + 77.0 * (k / 2), 160, 69)
+	_room_chat44(st, 526.0, R)
+	var w := (R - 22.0 - 32.0) / 5.0
+	var xs := []
+	for i in range(5):
+		xs.append(22.0 + i * (w + 8.0))
+	_sel44(st, xs[0], 214, w, "MAP", "CHANGE" if host else "HOST PICKS", _open_maps, not host or locked)
 	_setting_owner_remembered(host)
 	var room_set := LookTheme.of_room_value(Net.room_backdrop)
-	var sb := _sel45(st, xs[2], sy, 126, sh, "SETTING", str(LookTheme.SHORT_NAMES[room_set]), func(): _open_lobby_sheet("setting"))
-	sb.acc_tex = LookTheme.preview(room_set)
-	_sel45(st, xs[3], sy, 126, sh, "ARMY", str(UiKit.NAMES[faction]), func():
+	_sel44(st, xs[1], 214, w, "SETTING", str(LookTheme.SHORT_NAMES[room_set]), func(): _open_lobby_sheet("setting"))
+	_sel44(st, xs[2], 214, w, "ARMY", str(UiKit.NAMES[faction]), func():
 		_lobby_sheet = ""
 		_pick(show_factions), locked)
 	var mine_c := Net.colour_of(Net.local_id())
-	var cb := _sel45(st, xs[4], sy, 126, sh, "COLOUR", mine_c.to_upper() if mine_c != "" else "AUTO", func(): _open_lobby_sheet("colour"), locked)
+	var cb := _sel44(st, xs[3], 214, w, "COLOUR", mine_c.to_upper() if mine_c != "" else "AUTO", func(): _open_lobby_sheet("colour"), locked)
 	if mine_c != "":
 		cb.acc_col = Rules.HUES.get(mine_c, Color.WHITE)
 	var rdef := Net.last_stand and Net.abilities
-	_sel45(st, xs[5], sy, 126, sh, "RULES", "DEFAULT" if rdef else "CUSTOM", func(): _open_lobby_sheet("rules"))
-	# the status strip + DEPLOY / READY
-	st.piece("STATUS-STRIP", 171, 281, 322, 43)
-	st.txt("%d / %d SEATS" % [Net.roster.size(), Net.slots()], 184, 285, 296, 16, 12.5, Kit45.KICK, true)
+	_sel44(st, xs[4], 214, w, "RULES", "DEFAULT" if rdef else "CUSTOM", func(): _open_lobby_sheet("rules"))
+	st.key("KEY44", 22, by, 130, 44, "LEAVE ROOM", _leave_room).size_pt = 14.0
 	var hint := ""
 	var waiting := Net.present_ids().filter(func(id): return not Net.is_ready(int(id))).size()
 	if _lobby_note != "":                              # READY: the host's last notice (e.g. "Settings changed - press READY again")
@@ -4978,16 +4970,14 @@ func show_lobby() -> void:
 		hint = ("Waiting for %d player%s to press READY." % [waiting, "" if waiting == 1 else "s"]) if waiting > 0 else "Share the room code and keep this tab open."
 	else:
 		hint = "The host deploys when everyone is ready." if Net.is_ready(Net.local_id()) else "Press READY when your picks are set."
-	st.txt(hint, 184, 302, 300, 16, 12.5, UiKit.STAR if _lobby_note != "" else UiKit.INK, false)
+	_t44(st, 168, by + 22.0, R - 148.0 - 16.0 - 168.0, hint, 13.0, UiKit.STAR if _lobby_note != "" else Kit45.MUTED44, false, 0, true)
 	if host:
-		var go := st.key("PRIMARY-WIDE", 499, 281, 298, 43, "DEPLOY  →", func(): Net.start_match(), true, not Net.can_start(), "229x33pt")
-		go.size_pt = 14.0
+		st.key("GOLD44", R - 148.0, by, 148, 44, "DEPLOY", func(): Net.start_match(), true, not Net.can_start())
 	else:
 		var me_ready := Net.is_ready(Net.local_id())
-		var rb := st.key("PRIMARY-WIDE", 499, 281, 298, 43, "UN-READY" if me_ready else "READY  ✓", func():
+		st.key("GOLD44", R - 148.0, by, 148, 44, "UN-READY" if me_ready else "READY", func():
 			_lobby_note = ""
-			Net.set_ready(not Net.is_ready(Net.local_id())), not me_ready, Net.active or not Net.connected, "229x33pt")
-		rb.size_pt = 14.0
+			Net.set_ready(not Net.is_ready(Net.local_id())), not me_ready, Net.active or not Net.connected)
 	if _lobby_sheet != "":
 		_lobby_sheet_draw(host)
 	shell_raise()
@@ -5479,87 +5469,93 @@ func _sel45(st: Kit45.Stage, x: float, y: float, w: float, h: float, kicker: Str
 
 
 
-func _seat45(st: Kit45.Stage, i: int, id: int, colours: Dictionary, x: float, y: float) -> void:
-	## One SEAT-CARD (45B 170 x 72 pt): FILLED / READY (seat rim lit) / LEAVING (away) / OPEN; the letter square and the edge
-	## bar in the seat's room colour; the army in the avatar well; name + state; the three chosen skills in the chips.
+func _seat44(st: Kit45.Stage, i: int, id: int, colours: Dictionary, x: float, y: float, w: float, h: float) -> void:
+	## One seat panel (menu44 13): the seat dot in its room colour, name, state (HOST / READY / AWAY / NOT READY / OPEN);
+	## full size (146 pt) adds the army and the three chosen skills. Tap = the seat's sheet.
 	var seat: String = Net.SEATS[i]
 	var col: Color = Rules.HUES.get(str(colours.get(seat, "")), Rules.SEATS.get(seat, Color.WHITE))
 	var me := id >= 0 and id == Net.local_id()
-	var stt := "OPEN"
-	var state := ("AI " + Net.ai_fill.to_upper()) if Net.ai_fill != "" else "Waiting…"
-	var state_col := UiKit.MUTED
+	var state := ("AI " + Net.ai_fill.to_upper()) if Net.ai_fill != "" else "OPEN"
+	var state_col := Kit45.INK44_OFF
 	var name_t := "OPEN"
 	if id >= 0:
 		name_t = "YOU" if me else Net.name_of(id).to_upper()
-		stt = "FILLED"
 		if id == Net.room_owner or (id == 1 and not Net.server_hosted()):
 			state = "HOST"
-			state_col = col
+			state_col = Color(1.0, 0.51, 0.35)
 		elif Net.is_away(id):
 			state = "AWAY"
-			stt = "LEAVING"
 			state_col = UiKit.STAR
 		elif Net.is_ready(id):
 			state = "READY"
-			stt = "READY"
-			state_col = col
+			state_col = Color(0.43, 0.86, 0.35)
 		else:
 			state = "NOT READY"
-	var p := st.piece("SEAT-CARD", x, y, 170, 72, stt)
-	p.tints = {"edge": col, "letter": col, "seat": col}
-	var ink := Kit45.ink_on("SEAT-CARD", p.key, stt, [53, 7, 108, 16])
-	st.txt(seat, x + 8, y + 4, 16, 16, 12.5, Kit45.INK_DARK, true, 1)
+			state_col = Kit45.MUTED44
+	_panel44(st, x, y, w, h)
+	var big := h >= 100.0
+	var cy := y + (26.0 if big else 22.0)
+	_dot44(st, x + 24.0, cy, 12.0 if big else 9.0, col if id >= 0 else Color(col, 0.35))
+	_t44(st, x + 44.0, cy - 10.0, w - 52.0, name_t, 15.0 if big else 14.0, Kit45.INK44 if id >= 0 else Kit45.INK44_OFF, true)
+	_t44(st, x + 44.0, cy + 10.0, w - 52.0, state, 13.0 if big else 12.0, state_col, true)
 	if id >= 0:
 		var f: String = str(Net.roster[id]["faction"])
-		st.add_child(_cutout_mark(f, st.P(x + 8, y + 23), Vector2(38, 38) * st.u))
 		var lo = Net.roster[id].get("loadout", {})
 		var eff := ArmyPresets.effective(f, lo if lo is Dictionary else {}, ArmyPresets.map_has_relays(_selected_map()))
 		var ids := [eff["active"], eff["map"], eff["ultimate"]]
-		for k in range(3):                             # Daniele 11-18: chips 22 pt (the 30 pt part, rim intact), icons 16 pt, no glow
-			st.piece("SKILL-CHIP", x + 53 + 25 * k, y + 44, 22, 22, "STATIC", "30x30pt")
-			var ic := st.pic(ArmyPresets.icon(str(ids[k])), x + 56 + 25 * k, y + 47, 16, 16, false, Color(UiKit.accent(f), 1.0 if Net.abilities else 0.35))
+		var iy := y + 84.0 if big else y + 46.0
+		var ix := x + 12.0 if big else x + w - 12.0 - 3.0 * 20.0 - 8.0
+		var d := 24.0 if big else 18.0
+		if big:
+			_t44(st, x + 12.0, y + 62.0, w - 24.0, str(UiKit.NAMES[f]).to_upper() + " · SKILLS", 12.0, Kit45.MUTED44)
+		for k in range(3):
+			var cx := ix + k * (d + 6.0) + d / 2.0
+			_ring44(st, cx, iy + d / 2.0, d / 2.0, Kit45.INK44)
+			var ic := st.pic(ArmyPresets.icon(str(ids[k])), cx - d * 0.34, iy + d * 0.16, d * 0.68, d * 0.68, false,
+					Color(UiKit.accent(f), 1.0 if Net.abilities else 0.35))
 			ic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	else:
-		st.txt("+", x + 17, y + 34, 20, 16, 16.0, UiKit.MUTED, true, 1)
-	st.txt(name_t, x + 53, y + 7, 108, 16, 13.0, ink if id >= 0 else Color(ink, 0.6), true)
-	st.txt(state, x + 53, y + 25, 108, 16, 12.5, state_col if state_col != UiKit.MUTED else Color(ink, 0.7), true)
-	var tb := st.tap(x, y, 170, 72, func(): _open_lobby_sheet("seat:%d" % i))
+	var tb := st.tap(x, y, w, h, func(): _open_lobby_sheet("seat:%d" % i))
 	tb.text = seat + " " + name_t                     # (tests find the seats by their text)
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		tb.add_theme_color_override(k, Color(0, 0, 0, 0))
 
 
+func _ring44(st: Kit45.Stage, cx: float, cy: float, r: float, col: Color) -> void:
+	var d := Control.new()
+	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rr := st.R(cx - r, cy - r, r * 2.0, r * 2.0)
+	d.position = rr.position
+	d.size = rr.size
+	d.draw.connect(func(): d.draw_arc(d.size / 2.0, d.size.x / 2.0 - 1.0, 0.0, TAU, 32, col, maxf(1.0, 1.0 * st.u), true))
+	st.add_child(d)
 
-func _room_chat45(st: Kit45.Stage) -> void:
-	## The ROOM-CODE-PANEL (197 x 177 pt at 600, 81): ROOM CODE + the code (cream, never red), SHARE, the newest chat lines
-	## that fit the log, and the message field (web: the native chat field, phone keyboards). Rebuilt when a line arrives.
-	var x := 600.0
-	var y := 46.0                                       # ui-home-0307: 35 pt up (LEAVE ROOM went to the foot)
-	st.piece("ROOM-CODE-PANEL", x, y, 197, 177)
-	st.txt("ROOM CODE", x + 10, y + 10, 111, 16, 12.5, Kit45.KICK, true)
-	st.txt(Net.room_code if Net.room_code != "" else "····", x + 10, y + 33, 94, 26, 22.0, UiKit.INK, true)
-	st.key("KEY-SMALL", x + 106, y + 10, 81, 43, "SHARE", _share_code, false, Net.room_code == "", "60x30pt")   # 62 x 33 -> 81 x 43 pt
+
+func _room_chat44(st: Kit45.Stage, x0: float, R: float) -> void:
+	## The room code panel (menu44 13): ROOM CODE + the code, SHARE, the two newest chat lines, the message field (web: tap =
+	## the native chat field, phone keyboards). Rebuilt when a line arrives.
+	_panel44(st, x0, 62, R - x0, 146)
+	_t44(st, x0 + 12.0, 70, 120, "ROOM CODE", 11.0, Kit45.TEAL44)
+	_t44(st, x0 + 12.0, 84, R - x0 - 120.0, Net.room_code if Net.room_code != "" else "····", 22.0, Kit45.INK44, true)
+	st.key("KEY44", R - 8.0 - 96.0, 70, 96, 44, "SHARE", _share_code, false, Net.room_code == "").size_pt = 14.0
 	var lines: Array = Net.chat_history
 	_chat_seen = int(lines[-1].get("id", lines.size())) if not lines.is_empty() else -1
 	_chat_btn = null
 	if lines.is_empty():
-		st.txt("No messages yet. Say hi.", x + 16, y + 69, 165, 16, 12.5, UiKit.DIM)
+		_t44(st, x0 + 12.0, 126, R - x0 - 24.0, "No messages yet. Say hi.", 12.0, Kit45.MUTED44)
 	else:
-		var shown := lines.slice(maxi(0, lines.size() - 4))
-		var ly := y + 128.0 - 16.0 * shown.size()
+		var shown := lines.slice(maxi(0, lines.size() - 2))
+		var ly := 124.0 + (14.0 if shown.size() == 1 else 0.0)
 		for m in shown:
 			var who := "YOU" if int(m.get("pid", -1)) == Net.local_id() else str(m.get("who", "?")).to_upper()
-			st.txt("%s: %s" % [who, str(m.get("text", ""))], x + 12, ly, 173, 16, 12.5, UiKit.INK)
-			ly += 16.0
+			_t44(st, x0 + 12.0, ly, R - x0 - 24.0, "%s: %s" % [who, str(m.get("text", ""))], 12.0, Kit45.MUTED44)
+			ly += 14.0
 	var off := not Net.connected or not OS.has_feature("web")
-	var cf := st.piece("CHAT-FIELD", x + 10, y + 132, 177, 40, "DISABLED" if off else "NORMAL")   # 33 -> 40 pt (the panel's floor)
-	cf.tints = {"seat": Kit45.seat()}
-	st.txt("Type a message…", x + 18, y + 144, 161, 16, 12.5, Color(UiKit.MUTED, 0.5 if off else 1.0))
+	st.piece("FIELD44", x0 + 8.0, 156, R - x0 - 16.0, 44, "DISABLED" if off else "NORMAL")
+	_t44(st, x0 + 22.0, 178, R - x0 - 40.0, "Type a message ...", 13.0, Color(Kit45.MUTED44, 0.5 if off else 0.85), false, 0, true)
 	if not off:
-		var tb := st.tap(x + 10, y + 132, 177, 40, Net.open_chat)
+		var tb := st.tap(x0 + 8.0, 156, R - x0 - 16.0, 44, Net.open_chat)
 		tb.text = "TYPE A MESSAGE…"
 		tb.add_theme_color_override("font_color", Color(0, 0, 0, 0))
-
 
 
 func show_room_demo() -> void:
