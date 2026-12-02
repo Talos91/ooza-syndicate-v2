@@ -116,6 +116,7 @@ func _run() -> void:
 	var bad_maps := {}
 	var launches := 0
 	var homes_early := {}                               # (information) runs where a home launched before another platform
+	var waits := 0
 	for path in MapPool.all():
 		var code: String = str(path).get_file().substr(0, 4)
 		if not code in MapPool.POOL3:
@@ -138,9 +139,13 @@ func _run() -> void:
 			var seen := 0
 			var bad := ""
 			var guard := 0
+			var waited := {}
 			while not sim.over and guard < 2000:
 				sim.step(0.5)
 				guard += 1
+				for n in sim.nodes:
+					if sim.launch_waits(n["id"]):
+						waited[n["id"]] = true
 				if sim.collapsed.size() != seen:
 					launches += sim.collapsed.size() - seen
 					seen = sim.collapsed.size()
@@ -148,6 +153,10 @@ func _run() -> void:
 					if why != "" and bad == "":
 						bad = "t %.1f after %d launches: %s" % [sim.time, seen, why]
 			check(sim.last_stand_active, "%s seed %d: the Last Stand ran" % [code, seed])
+			waits += waited.size()
+			var stuck: Array = waited.keys().filter(func(id): return not sim.collapsed.get(id, false))
+			check(stuck.is_empty() or sim.quota_reason == "unreachable",
+					"%s seed %d: every platform that WAITED launched later (still standing %s, end '%s')" % [code, seed, str(stuck), sim.quota_reason])
 			check(bad == "", "%s seed %d (%s): every standing platform stays reachable - %s" % [code, seed, sim.last_stand_method, bad])
 			var home_seen := false
 			for e in sim.events:
@@ -163,7 +172,7 @@ func _run() -> void:
 				bad_maps[code] = int(bad_maps.get(code, 0)) + 1
 
 	check(maps == MapPool.POOL3.size(), "every POOL3 map swept (%d of %d)" % [maps, MapPool.POOL3.size()])
-	print("SWEEP %d maps x %d seeds = %d runs, %d launches checked; %d runs cut the map%s" % [maps, SEEDS, runs, launches, bad_runs,
+	print("SWEEP %d maps x %d seeds = %d runs, %d launches checked, %d platforms waited; %d runs cut the map%s" % [maps, SEEDS, runs, launches, waits, bad_runs,
 			(": " + str(bad_maps)) if not bad_maps.is_empty() else ""])
 	print("INFO  runs where a home launched before another platform (held: its launch would have cut the map): %s" % str(homes_early))
 	print("%d checks, %d failed" % [checks, failures])

@@ -16,7 +16,8 @@ extends Node
 ##   - banners (CAPTURED, UNDER_ATTACK, UPGRADE, FULL) inside their reactions;
 ##   - notices (notice(): TAKEN / ▼T2 / SUNK / a refused order's reason / JUICER ON ...): the word for FLASH_S;
 ##   - LAST STAND: the frame in its alarm colour (red next to launch and blinking, amber after, grey the rest) and, NOTICE_S of
-##     every CYCLE_S, the seconds ("LAUNCH 6s"); the count comes back for the rest of the cycle;
+##     every CYCLE_S, the seconds ("LAUNCH 6s"); the count comes back for the rest of the cycle; 0.30.7: a platform whose
+##     launch would cut the map (Sim.launch_waits) shows a grey frame and WAITS in the same cycle, until the Very Last Stand;
 ##   - UNDER ATTACK (your side): the frame blinks warn red; the reaction plays on every owned node that is attacked;
 ##   - the corner symbol (your node): relay ready to fire (fx_relay_ready) else upgrade ready (fx_upgrade, bobbing);
 ##   - the ROUND 12 SEND RING's "-N" on the source (override).
@@ -283,6 +284,12 @@ func _show(n: Dictionary, s: Dictionary, tiers: Dictionary) -> void:
 			text = ("%s %ds" % ["LAUNCH" if Rules.quota else "DROP", secs]) if tier == 0 else "%ds" % secs
 			ink = (DANGER_COL[tier] as Color).lightened(0.45)
 			mode = "word" if tier == 0 else "count_word"
+	elif _shows("danger") and sim.launch_waits(id):   # 0.30.7 QUOTA: its launch would cut the map - it WAITS for the
+		frame = DANGER_COL[2]                         # Very Last Stand (Daniele 12-02 "A: a cutting launch waits"): grey
+		if fmod(_clock, CYCLE_S) < NOTICE_S:          # frame, and WAITS in the cycle the warned screens say "LAUNCH 6s"
+			text = "WAITS"
+			ink = (DANGER_COL[2] as Color).lightened(0.45)
+			mode = "word"
 	elif owner != "" and sim.allied(owner, human) and sim.node_under_attack(id, human) and blink:
 		frame = ATTACK_COL                             # UNDER ATTACK: the frame blinks, the count stays
 	var f: Dictionary = flashes.get(id, {})

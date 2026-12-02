@@ -3061,6 +3061,21 @@ func is_warned(id: int) -> bool:
 	return last_stand_warn.has(id) if v3 else last_stand_warn_node == id
 
 
+func launch_waits(id: int) -> bool:
+	## QUOTA (0.30.7, Daniele 2026-12-02 "A: a cutting launch waits"): a platform the ring launches passed over because its
+	## launch would have cut the map - in no wave still to come, not warned, not the order's last ring - so it launches in the
+	## Very Last Stand. Read only from fields every guest gets in the snapshot (waves, wave index, keep ring, warned set), so
+	## the vat screen shows WAITS online too. False once the Very Last Stand runs (then everything launches in its turn).
+	if not (Rules.quota and v3 and last_stand_active) or very_last_stand_active or over:
+		return false
+	if collapsed.get(id, false) or not launchable(nodes[id]) or last_stand_keep.has(id) or is_warned(id) or id in last_stand_queue:
+		return false
+	for w in range(last_stand_next, last_stand_waves.size()):
+		if id in last_stand_waves[w]:
+			return false
+	return true
+
+
 func is_final(id: int) -> bool:
 	if very_last_stand_active:
 		return false                                       # nothing is safe any more once it starts

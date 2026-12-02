@@ -2432,6 +2432,8 @@ func _status_line(n: Dictionary, hidden_pop: bool) -> String:
 		return "FALLS IN %d s" % int(ceil(sim.drop_in(n["id"]))) if sim.is_warned(n["id"]) else "COULD FALL NEXT"
 	if sim.last_stand_active and sim.is_warned(n["id"]):
 		return "FALLS IN %d s" % int(ceil(sim.drop_in(n["id"]) if sim.v3 else sim.last_stand_warn_t))
+	if sim.launch_waits(n["id"]):                           # 0.30.7 QUOTA (Daniele 12-02 "A: a cutting launch waits")
+		return "WAITS · ITS LAUNCH WOULD CUT THE MAP"
 	if n["relay"] == "launcher" and owner != "" and not hidden_pop:   # LAUNCHER TURRET (proto merge): loads / LOADING / cooldown
 		var ls := launcher_line(n).to_upper()
 		var lup := sim.upgrade_cost(n)
