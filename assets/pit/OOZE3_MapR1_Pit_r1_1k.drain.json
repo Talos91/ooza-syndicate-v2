@@ -1,0 +1,1150 @@
+{
+ "glb": "OOZE3_MapR1_Pit_r1_1k.glb",
+ "source": "C:\\Users\\itisf\\projects\\Ooze Syndicate\\Models\\2.0\\map-r1\\MAP_r1_PLAY_2factions_drain_2026-11-27_v8_baked.blend",
+ "textures_px": 1024,
+ "units": "Blender metres (game = x 0.78927)",
+ "axes": "Blender Z-up -> glTF Y-up; Blender +X = Godot +X, Blender +Y = Godot -Z",
+ "parts": {
+  "BG_pit3 GOO lake (drains)": {
+   "tris": 2,
+   "origin_blender_m": [
+    0.0019,
+    4.4123,
+    -2.9
+   ],
+   "origin_godot_m": [
+    0.0019,
+    -2.9,
+    -4.4123
+   ],
+   "scale": [
+    115.5577,
+    85.5933,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    -115.5558,
+    -35.5389,
+    -2.9
+   ],
+   "bbox_max_blender_m": [
+    115.4784,
+    89.9066,
+    -2.9
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 47": {
+   "tris": 30,
+   "origin_blender_m": [
+    111.5647,
+    -18.536,
+    -7.4584
+   ],
+   "origin_godot_m": [
+    111.5647,
+    -7.4584,
+    18.536
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    107.9926,
+    -22.0226,
+    -7.4584
+   ],
+   "bbox_max_blender_m": [
+    115.0913,
+    -14.7686,
+    -7.4584
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 64": {
+   "tris": 30,
+   "origin_blender_m": [
+    56.4933,
+    43.4612,
+    -1.7216
+   ],
+   "origin_godot_m": [
+    56.4933,
+    -1.7216,
+    -43.4612
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    46.379,
+    33.7832,
+    -1.7216
+   ],
+   "bbox_max_blender_m": [
+    66.0196,
+    53.1892,
+    -1.7216
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 77": {
+   "tris": 30,
+   "origin_blender_m": [
+    -13.5253,
+    79.5676,
+    -7.3411
+   ],
+   "origin_godot_m": [
+    -13.5253,
+    -7.3411,
+    -79.5676
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    -18.1321,
+    74.5873,
+    -7.3411
+   ],
+   "bbox_max_blender_m": [
+    -8.6379,
+    83.8006,
+    -7.3411
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 LEFT wall": {
+   "tris": 7294,
+   "origin_blender_m": [
+    -58.5558,
+    4.4123,
+    0.0
+   ],
+   "origin_godot_m": [
+    -58.5558,
+    0.0,
+    -4.4123
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    -115.5821,
+    -34.9068,
+    -12.2158
+   ],
+   "bbox_max_blender_m": [
+    -56.7591,
+    89.851,
+    31.069
+   ],
+   "material": "OOZE3_PIT_rock_LEFT"
+  },
+  "BG_pit3 pool 68": {
+   "tris": 30,
+   "origin_blender_m": [
+    8.2678,
+    58.399,
+    -1.8154
+   ],
+   "origin_godot_m": [
+    8.2678,
+    -1.8154,
+    -58.399
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    3.1091,
+    53.4019,
+    -1.8154
+   ],
+   "bbox_max_blender_m": [
+    13.2575,
+    63.9378,
+    -1.8154
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 33": {
+   "tris": 30,
+   "origin_blender_m": [
+    10.6424,
+    -33.3258,
+    -4.6212
+   ],
+   "origin_godot_m": [
+    10.6424,
+    -4.6212,
+    33.3258
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    1.8175,
+    -42.2137,
+    -4.6212
+   ],
+   "bbox_max_blender_m": [
+    19.0353,
+    -24.6347,
+    -4.6212
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 48": {
+   "tris": 30,
+   "origin_blender_m": [
+    1.6397,
+    -12.8562,
+    -8.5963
+   ],
+   "origin_godot_m": [
+    1.6397,
+    -8.5963,
+    12.8562
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    -6.807,
+    -21.7569,
+    -8.5963
+   ],
+   "bbox_max_blender_m": [
+    9.4438,
+    -3.1353,
+    -8.5963
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 52": {
+   "tris": 30,
+   "origin_blender_m": [
+    65.7873,
+    -0.1578,
+    -9.8933
+   ],
+   "origin_godot_m": [
+    65.7873,
+    -9.8933,
+    0.1578
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    58.0648,
+    -9.2134,
+    -9.8933
+   ],
+   "bbox_max_blender_m": [
+    73.884,
+    7.8861,
+    -9.8933
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 65": {
+   "tris": 30,
+   "origin_blender_m": [
+    -75.1632,
+    56.1758,
+    -8.9899
+   ],
+   "origin_godot_m": [
+    -75.1632,
+    -8.9899,
+    -56.1758
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    -80.782,
+    49.8993,
+    -8.9899
+   ],
+   "bbox_max_blender_m": [
+    -68.6575,
+    61.7804,
+    -8.9899
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 79": {
+   "tris": 30,
+   "origin_blender_m": [
+    8.9611,
+    78.2958,
+    -8.6177
+   ],
+   "origin_godot_m": [
+    8.9611,
+    -8.6177,
+    -78.2958
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    1.3435,
+    71.3998,
+    -8.6177
+   ],
+   "bbox_max_blender_m": [
+    17.1634,
+    85.6678,
+    -8.6177
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 80": {
+   "tris": 30,
+   "origin_blender_m": [
+    32.332,
+    76.9859,
+    -6.3942
+   ],
+   "origin_godot_m": [
+    32.332,
+    -6.3942,
+    -76.9859
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    23.7406,
+    67.9407,
+    -6.3942
+   ],
+   "bbox_max_blender_m": [
+    41.7188,
+    86.1406,
+    -6.3942
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 34": {
+   "tris": 30,
+   "origin_blender_m": [
+    20.5726,
+    -28.5502,
+    -2.454
+   ],
+   "origin_godot_m": [
+    20.5726,
+    -2.454,
+    28.5502
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    10.6034,
+    -37.6388,
+    -2.454
+   ],
+   "bbox_max_blender_m": [
+    31.2437,
+    -19.721,
+    -2.454
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 53": {
+   "tris": 30,
+   "origin_blender_m": [
+    77.2192,
+    1.4554,
+    -3.7098
+   ],
+   "origin_godot_m": [
+    77.2192,
+    -3.7098,
+    -1.4554
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    68.9565,
+    -8.1868,
+    -3.7098
+   ],
+   "bbox_max_blender_m": [
+    85.9153,
+    9.4802,
+    -3.7098
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 69": {
+   "tris": 30,
+   "origin_blender_m": [
+    -85.2303,
+    65.312,
+    -7.78
+   ],
+   "origin_godot_m": [
+    -85.2303,
+    -7.78,
+    -65.312
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    -90.3219,
+    61.3269,
+    -7.78
+   ],
+   "bbox_max_blender_m": [
+    -80.618,
+    70.2529,
+    -7.78
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 82": {
+   "tris": 30,
+   "origin_blender_m": [
+    52.8186,
+    75.3968,
+    -5.1428
+   ],
+   "origin_godot_m": [
+    52.8186,
+    -5.1428,
+    -75.3968
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    43.7403,
+    65.6944,
+    -5.1428
+   ],
+   "bbox_max_blender_m": [
+    61.4683,
+    84.7568,
+    -5.1428
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 RIGHT wall": {
+   "tris": 6658,
+   "origin_blender_m": [
+    58.5596,
+    4.4123,
+    0.0
+   ],
+   "origin_godot_m": [
+    58.5596,
+    0.0,
+    -4.4123
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    56.2436,
+    -33.3649,
+    -12.1197
+   ],
+   "bbox_max_blender_m": [
+    115.4683,
+    89.8433,
+    25.7505
+   ],
+   "material": "OOZE3_PIT_rock_RIGHT"
+  },
+  "BG_pit3 pool 38": {
+   "tris": 30,
+   "origin_blender_m": [
+    111.4567,
+    -28.4671,
+    -6.4166
+   ],
+   "origin_godot_m": [
+    111.4567,
+    -6.4166,
+    28.4671
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    106.241,
+    -32.9601,
+    -6.4166
+   ],
+   "bbox_max_blender_m": [
+    116.6912,
+    -23.8162,
+    -6.4166
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 57": {
+   "tris": 30,
+   "origin_blender_m": [
+    -96.6529,
+    24.9757,
+    -9.3361
+   ],
+   "origin_godot_m": [
+    -96.6529,
+    -9.3361,
+    -24.9757
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    -102.0376,
+    18.8556,
+    -9.3361
+   ],
+   "bbox_max_blender_m": [
+    -91.0476,
+    30.0998,
+    -9.3361
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 70": {
+   "tris": 30,
+   "origin_blender_m": [
+    -64.2813,
+    64.1121,
+    -7.7255
+   ],
+   "origin_godot_m": [
+    -64.2813,
+    -7.7255,
+    -64.1121
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    -71.0504,
+    56.6383,
+    -7.7255
+   ],
+   "bbox_max_blender_m": [
+    -57.8289,
+    71.6765,
+    -7.7255
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 39": {
+   "tris": 30,
+   "origin_blender_m": [
+    -44.9903,
+    -17.8831,
+    -3.6508
+   ],
+   "origin_godot_m": [
+    -44.9903,
+    -3.6508,
+    17.8831
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    -48.2724,
+    -21.0846,
+    -3.6508
+   ],
+   "bbox_max_blender_m": [
+    -41.514,
+    -14.5917,
+    -3.6508
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 58": {
+   "tris": 30,
+   "origin_blender_m": [
+    67.9914,
+    21.9055,
+    -8.062
+   ],
+   "origin_godot_m": [
+    67.9914,
+    -8.062,
+    -21.9055
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    57.4963,
+    12.3275,
+    -8.062
+   ],
+   "bbox_max_blender_m": [
+    77.86,
+    31.7269,
+    -8.062
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 71": {
+   "tris": 30,
+   "origin_blender_m": [
+    -51.8016,
+    67.0867,
+    -3.931
+   ],
+   "origin_godot_m": [
+    -51.8016,
+    -3.931,
+    -67.0867
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    -56.2447,
+    62.2472,
+    -3.931
+   ],
+   "bbox_max_blender_m": [
+    -47.2335,
+    72.0346,
+    -3.931
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 43": {
+   "tris": 30,
+   "origin_blender_m": [
+    54.0188,
+    -21.1781,
+    -6.3421
+   ],
+   "origin_godot_m": [
+    54.0188,
+    -6.3421,
+    21.1781
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    47.3499,
+    -28.0424,
+    -6.3421
+   ],
+   "bbox_max_blender_m": [
+    59.9871,
+    -13.9956,
+    -6.3421
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 59": {
+   "tris": 30,
+   "origin_blender_m": [
+    79.5162,
+    21.1496,
+    -1.5294
+   ],
+   "origin_godot_m": [
+    79.5162,
+    -1.5294,
+    -21.1496
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    73.8857,
+    15.8678,
+    -1.5294
+   ],
+   "bbox_max_blender_m": [
+    84.7734,
+    26.5329,
+    -1.5294
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 72": {
+   "tris": 30,
+   "origin_blender_m": [
+    -24.6508,
+    64.9184,
+    -2.4752
+   ],
+   "origin_godot_m": [
+    -24.6508,
+    -2.4752,
+    -64.9184
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    -31.6592,
+    57.7756,
+    -2.4752
+   ],
+   "bbox_max_blender_m": [
+    -17.7079,
+    71.9693,
+    -2.4752
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 BACK wall": {
+   "tris": 8744,
+   "origin_blender_m": [
+    0.0019,
+    33.0056,
+    0.0
+   ],
+   "origin_godot_m": [
+    0.0019,
+    0.0,
+    -33.0056
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    -59.8801,
+    30.6927,
+    -6.5813
+   ],
+   "bbox_max_blender_m": [
+    60.9957,
+    89.9065,
+    31.054
+   ],
+   "material": "OOZE3_PIT_rock_BACK"
+  },
+  "BG_pit3 pool 45": {
+   "tris": 30,
+   "origin_blender_m": [
+    85.4698,
+    -17.9293,
+    -2.1722
+   ],
+   "origin_godot_m": [
+    85.4698,
+    -2.1722,
+    17.9293
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    75.9311,
+    -26.5079,
+    -2.1722
+   ],
+   "bbox_max_blender_m": [
+    94.4893,
+    -7.8291,
+    -2.1722
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 60": {
+   "tris": 30,
+   "origin_blender_m": [
+    13.0436,
+    32.8065,
+    -3.436
+   ],
+   "origin_godot_m": [
+    13.0436,
+    -3.436,
+    -32.8065
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    4.1866,
+    23.6284,
+    -3.436
+   ],
+   "bbox_max_blender_m": [
+    21.0707,
+    41.5077,
+    -3.436
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 73": {
+   "tris": 30,
+   "origin_blender_m": [
+    20.2428,
+    64.3381,
+    -1.6182
+   ],
+   "origin_godot_m": [
+    20.2428,
+    -1.6182,
+    -64.3381
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    14.5655,
+    58.2591,
+    -1.6182
+   ],
+   "bbox_max_blender_m": [
+    26.2836,
+    69.7229,
+    -1.6182
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 FLOOR (centre pit bed)": {
+   "tris": 8761,
+   "origin_blender_m": [
+    0.0019,
+    4.4123,
+    0.0
+   ],
+   "origin_godot_m": [
+    0.0019,
+    0.0,
+    -4.4123
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    -60.4377,
+    -35.002,
+    -15.1074
+   ],
+   "bbox_max_blender_m": [
+    59.7194,
+    34.4683,
+    2.9565
+   ],
+   "material": "OOZE3_PIT_rock_FLOOR"
+  },
+  "BG_pit3 pool 46": {
+   "tris": 30,
+   "origin_blender_m": [
+    98.3483,
+    -23.7748,
+    -3.7626
+   ],
+   "origin_godot_m": [
+    98.3483,
+    -3.7626,
+    23.7748
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    93.4806,
+    -28.4833,
+    -3.7626
+   ],
+   "bbox_max_blender_m": [
+    103.0832,
+    -19.126,
+    -3.7626
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 61": {
+   "tris": 30,
+   "origin_blender_m": [
+    33.0457,
+    36.929,
+    -2.8058
+   ],
+   "origin_godot_m": [
+    33.0457,
+    -2.8058,
+    -36.929
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    24.5417,
+    27.0883,
+    -2.8058
+   ],
+   "bbox_max_blender_m": [
+    43.3564,
+    46.4469,
+    -2.8058
+   ],
+   "material": "OOZE3_PIT_goo"
+  },
+  "BG_pit3 pool 74": {
+   "tris": 30,
+   "origin_blender_m": [
+    -53.1621,
+    77.791,
+    -2.9591
+   ],
+   "origin_godot_m": [
+    -53.1621,
+    -2.9591,
+    -77.791
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "bbox_min_blender_m": [
+    -60.4307,
+    69.8926,
+    -2.9591
+   ],
+   "bbox_max_blender_m": [
+    -45.3277,
+    85.5338,
+    -2.9591
+   ],
+   "material": "OOZE3_PIT_goo"
+  }
+ },
+ "drain": {
+  "full_z": -2.9,
+  "dry_z": -15.5,
+  "dry_at_s": 240,
+  "linear": true,
+  "pools": {
+   "BG_pit3 pool 33": {
+    "appear_s": 33,
+    "appear_lake_z": -4.633,
+    "node": "pool 33"
+   },
+   "BG_pit3 pool 34": {
+    "appear_s": 0,
+    "appear_lake_z": -2.9,
+    "node": "pool 34"
+   },
+   "BG_pit3 pool 38": {
+    "appear_s": 67,
+    "appear_lake_z": -6.418,
+    "node": "pool 38"
+   },
+   "BG_pit3 pool 39": {
+    "appear_s": 14,
+    "appear_lake_z": -3.635,
+    "node": "pool 39"
+   },
+   "BG_pit3 pool 43": {
+    "appear_s": 66,
+    "appear_lake_z": -6.365,
+    "node": "pool 43"
+   },
+   "BG_pit3 pool 45": {
+    "appear_s": 0,
+    "appear_lake_z": -2.9,
+    "node": "pool 45"
+   },
+   "BG_pit3 pool 46": {
+    "appear_s": 16,
+    "appear_lake_z": -3.74,
+    "node": "pool 46"
+   },
+   "BG_pit3 pool 47": {
+    "appear_s": 87,
+    "appear_lake_z": -7.468,
+    "node": "pool 47"
+   },
+   "BG_pit3 pool 48": {
+    "appear_s": 109,
+    "appear_lake_z": -8.623,
+    "node": "pool 48"
+   },
+   "BG_pit3 pool 52": {
+    "appear_s": 133,
+    "appear_lake_z": -9.882,
+    "node": "pool 52"
+   },
+   "BG_pit3 pool 53": {
+    "appear_s": 15,
+    "appear_lake_z": -3.688,
+    "node": "pool 53"
+   },
+   "BG_pit3 pool 57": {
+    "appear_s": 123,
+    "appear_lake_z": -9.358,
+    "node": "pool 57"
+   },
+   "BG_pit3 pool 58": {
+    "appear_s": 98,
+    "appear_lake_z": -8.045,
+    "node": "pool 58"
+   },
+   "BG_pit3 pool 59": {
+    "appear_s": 0,
+    "appear_lake_z": -2.9,
+    "node": "pool 59"
+   },
+   "BG_pit3 pool 60": {
+    "appear_s": 10,
+    "appear_lake_z": -3.425,
+    "node": "pool 60"
+   },
+   "BG_pit3 pool 61": {
+    "appear_s": 0,
+    "appear_lake_z": -2.9,
+    "node": "pool 61"
+   },
+   "BG_pit3 pool 64": {
+    "appear_s": 0,
+    "appear_lake_z": -2.9,
+    "node": "pool 64"
+   },
+   "BG_pit3 pool 65": {
+    "appear_s": 116,
+    "appear_lake_z": -8.99,
+    "node": "pool 65"
+   },
+   "BG_pit3 pool 68": {
+    "appear_s": 0,
+    "appear_lake_z": -2.9,
+    "node": "pool 68"
+   },
+   "BG_pit3 pool 69": {
+    "appear_s": 93,
+    "appear_lake_z": -7.783,
+    "node": "pool 69"
+   },
+   "BG_pit3 pool 70": {
+    "appear_s": 92,
+    "appear_lake_z": -7.73,
+    "node": "pool 70"
+   },
+   "BG_pit3 pool 71": {
+    "appear_s": 20,
+    "appear_lake_z": -3.95,
+    "node": "pool 71"
+   },
+   "BG_pit3 pool 72": {
+    "appear_s": 0,
+    "appear_lake_z": -2.9,
+    "node": "pool 72"
+   },
+   "BG_pit3 pool 73": {
+    "appear_s": 0,
+    "appear_lake_z": -2.9,
+    "node": "pool 73"
+   },
+   "BG_pit3 pool 74": {
+    "appear_s": 1,
+    "appear_lake_z": -2.953,
+    "node": "pool 74"
+   },
+   "BG_pit3 pool 77": {
+    "appear_s": 85,
+    "appear_lake_z": -7.363,
+    "node": "pool 77"
+   },
+   "BG_pit3 pool 79": {
+    "appear_s": 109,
+    "appear_lake_z": -8.623,
+    "node": "pool 79"
+   },
+   "BG_pit3 pool 80": {
+    "appear_s": 67,
+    "appear_lake_z": -6.418,
+    "node": "pool 80"
+   },
+   "BG_pit3 pool 82": {
+    "appear_s": 43,
+    "appear_lake_z": -5.158,
+    "node": "pool 82"
+   }
+  }
+ },
+ "tris": 32329,
+ "glb_bytes": 9903948
+}

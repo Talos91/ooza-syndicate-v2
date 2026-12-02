@@ -2,28 +2,31 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://blyna3xiyik71"
-path="res://.godot/imported/crust.png-c89a616a140e3294d8e7497a5b62cb84.ctex"
+uid="uid://dm3iu07tirdmq"
+path="res://.godot/imported/OOZE3_MapR1_Pit_r1_1k_rockC_FLOOR_normal_1k.png-6ceb3ef09fa25ae4b120771b72ec5cac.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "7af59c162ee68cf0b273d8db03705047"
 }
 
 [deps]
 
-source_file="res://assets/art/bg44b4/crust.png"
-dest_files=["res://.godot/imported/crust.png-c89a616a140e3294d8e7497a5b62cb84.ctex"]
+source_file="res://assets/pit/OOZE3_MapR1_Pit_r1_1k_rockC_FLOOR_normal_1k.png"
+dest_files=["res://.godot/imported/OOZE3_MapR1_Pit_r1_1k_rockC_FLOOR_normal_1k.png-6ceb3ef09fa25ae4b120771b72ec5cac.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
@@ -37,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

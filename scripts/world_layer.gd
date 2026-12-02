@@ -128,7 +128,7 @@ var _zaps: Array = []            # pooled beams: {mi, t0}
 var zaps_done := 0
 var _floor: MeshInstance3D
 var flat := false                 # ROUND 44 B4 FLAT: the painted pit + one goo plane, no old floor world (setup)
-var goo_plane: MeshInstance3D     # (flat) the goo surface at floor_y
+var pit3d: Pit3D                  # (flat, 0.30.7) the 3D draining pit; its 0:00 lake = floor_y
 var _tubes: Array = []           # [{id, mi, mat, r, top_off, owner, base, base_old, inv, inv_col, inv_seat, pushing, riders, alive, x, z, dirty}]
 var _t := 0.0
 var _pending: Array = []         # [land time, event]
@@ -203,15 +203,18 @@ func setup(_main: Node3D, s: Sim, v: Dictionary, mobile := false) -> void:
 	active = self
 	# ROUND 44 B4 FLAT (b4-staging 0.25.1, Daniele 2026-11-18: "use only the original flat version ... remove the old background
 	# parts: pits, walkways, walking locals"): the painted pit is the background and ONE goo plane at the goo level hides the
-	# bottom of the node columns (PitBackdrop.build_goo_plane). Not built then: the floor, the lab surround / side backdrop / fog
+	# bottom of the node columns (0.30.7: the 3D pit's lake, PitBackdrop.build_pit). Not built then: the floor, the lab surround / side backdrop / fog
 	# tweak, the floor mist, the pit -> column pipes (WorldTubes), the pits / walkways / Locals (WorldLocals), the lab dressing
 	# (props + decals). Kept: the node columns, falls -> splats / blobs on the goo surface, the VAT COLUMN blueprint.
+	# 0.30.7 (pit-0307): the background is the 3D MAP r1 DRAINING PIT (Pit3D, built by PitBackdrop.build_pit at the Board3 frame
+	# centre); floor_y = its 0:00 goo surface (the columns, drills and falls meet the lake there; the lake then drains below).
 	flat = PitBackdrop.on
 	var sc = _main.get("scenery")
 	if flat and sc != null and sc.get("pit") != null:
-		floor_y = minf(lo.y, 0.0) - PitBackdrop.GOO_DROP
+		var mp = _main.get("map")
+		pit3d = (sc.pit as PitBackdrop).build_pit(self, str(mp.get("code", "")) if mp is Dictionary else "")
+		floor_y = pit3d.full_y()
 		floor_haze = 0.0
-		goo_plane = (sc.pit as PitBackdrop).build_goo_plane(self, centre, radius, floor_y)
 	else:
 		flat = false
 		_build_floor(centre, radius)
@@ -239,8 +242,10 @@ func setup(_main: Node3D, s: Sim, v: Dictionary, mobile := false) -> void:
 	if flat and floor_lab5:                           # (flat) the lab air _lab_backdrop gave 0.25.0, without its side backdrop (designer 11:
 		_lab_air(_main)                               # decks / bridges / seat colours must read as in 0.25.0)
 	Look.lab_world(_main)                            # LAB LOOK TEST: the lab's lights / ambient / fog / glow (kept flat: it is the air, not the floor)
-	if flat:
-		(sc.pit as PitBackdrop).sync_post()           # the goo plane follows the air's exposure / adjustments
+	if flat and pit3d != null:                        # 0.30.7: no height fog over the 3D pit (it hazed the drained rock violet;
+		for c in _main.get_children():                # MAP r1 was made without it), after Look.lab_world set the air
+			if c is WorldEnvironment and (c as WorldEnvironment).environment != null:
+				(c as WorldEnvironment).environment.fog_enabled = false
 
 
 func _lab_backdrop(main: Node) -> void:

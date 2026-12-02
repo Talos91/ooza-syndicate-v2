@@ -1,0 +1,181 @@
+{
+ "made": "pit-0307 tools/pit_maps.py",
+ "game_m_per_pit_m": 0.78927,
+ "limit_rock_y": -1.0,
+ "lakes": {
+  "emerald": "#22e057",
+  "cobalt": "#2f6bff",
+  "orchid": "#b02cf0"
+ },
+ "faction_hues": {
+  "vex": 0.518,
+  "null": 0.894,
+  "bloom": 0.236,
+  "ember": 0.085,
+  "solar": 0.12
+ },
+ "maps": {
+  "Y-01": {
+   "flip": "none",
+   "lake": "emerald",
+   "scale": 1.3,
+   "rock_top": -1.65
+  },
+  "Y-02": {
+   "flip": "X",
+   "lake": "cobalt",
+   "scale": 1.22,
+   "rock_top": -1.63
+  },
+  "Y-03": {
+   "flip": "Y",
+   "lake": "orchid",
+   "scale": 1.54,
+   "rock_top": -1.38
+  },
+  "Y-04": {
+   "flip": "XY",
+   "lake": "emerald",
+   "scale": 1.56,
+   "rock_top": -1.4
+  },
+  "Y-05": {
+   "flip": "none",
+   "lake": "orchid",
+   "scale": 1.34,
+   "rock_top": -1.02
+  },
+  "Y-06": {
+   "flip": "X",
+   "lake": "emerald",
+   "scale": 1.24,
+   "rock_top": -2.07
+  },
+  "Y-07": {
+   "flip": "Y",
+   "lake": "cobalt",
+   "scale": 1.24,
+   "rock_top": -1.25
+  },
+  "Y-08": {
+   "flip": "XY",
+   "lake": "orchid",
+   "scale": 1.42,
+   "rock_top": -1.08
+  },
+  "Y-09": {
+   "flip": "none",
+   "lake": "cobalt",
+   "scale": 1.26,
+   "rock_top": -1.6
+  },
+  "Y-10": {
+   "flip": "X",
+   "lake": "orchid",
+   "scale": 1.28,
+   "rock_top": -1.29
+  },
+  "Y-11": {
+   "flip": "Y",
+   "lake": "emerald",
+   "scale": 1.22,
+   "rock_top": -1.23
+  },
+  "Y-12": {
+   "flip": "XY",
+   "lake": "cobalt",
+   "scale": 1.46,
+   "rock_top": -1.21
+  },
+  "Y-13": {
+   "flip": "none",
+   "lake": "emerald",
+   "scale": 1.28,
+   "rock_top": -1.34
+  },
+  "Y-14": {
+   "flip": "X",
+   "lake": "cobalt",
+   "scale": 1.1,
+   "rock_top": -1.12
+  },
+  "Y-15": {
+   "flip": "Y",
+   "lake": "orchid",
+   "scale": 1.22,
+   "rock_top": -1.23
+  },
+  "Y-16": {
+   "flip": "XY",
+   "lake": "emerald",
+   "scale": 1.36,
+   "rock_top": -1.13
+  },
+  "Y-17": {
+   "flip": "none",
+   "lake": "orchid",
+   "scale": 1.22,
+   "rock_top": -1.63
+  },
+  "Y-18": {
+   "flip": "X",
+   "lake": "emerald",
+   "scale": 1.22,
+   "rock_top": -1.63
+  },
+  "Y-19": {
+   "flip": "Y",
+   "lake": "cobalt",
+   "scale": 1.2,
+   "rock_top": -1.6
+  },
+  "Z-01": {
+   "flip": "XY",
+   "lake": "orchid",
+   "scale": 1.32,
+   "rock_top": -1.76
+  },
+  "Z-02": {
+   "flip": "none",
+   "lake": "cobalt",
+   "scale": 1.24,
+   "rock_top": -1.65
+  },
+  "Z-03": {
+   "flip": "X",
+   "lake": "orchid",
+   "scale": 1.12,
+   "rock_top": -1.2
+  },
+  "Z-04": {
+   "flip": "Y",
+   "lake": "emerald",
+   "scale": 1.46,
+   "rock_top": -1.05
+  },
+  "Z-05": {
+   "flip": "XY",
+   "lake": "cobalt",
+   "scale": 1.38,
+   "rock_top": -1.45
+  },
+  "Z-06": {
+   "flip": "none",
+   "lake": "emerald",
+   "scale": 1.2,
+   "rock_top": -2.04
+  },
+  "Z-07": {
+   "flip": "X",
+   "lake": "cobalt",
+   "scale": 1.24,
+   "rock_top": -1.65
+  },
+  "Z-08": {
+   "flip": "Y",
+   "lake": "orchid",
+   "scale": 1.58,
+   "rock_top": -1.41
+  }
+ }
+}

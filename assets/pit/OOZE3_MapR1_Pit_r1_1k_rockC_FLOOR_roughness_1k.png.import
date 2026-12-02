@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b21ari12fje6a"
-path="res://.godot/imported/goo_tile.png-7de451fd89c30dfc1dc0e0c5db9f5209.ctex"
+uid="uid://c3l1h230rgiod"
+path="res://.godot/imported/OOZE3_MapR1_Pit_r1_1k_rockC_FLOOR_roughness_1k.png-28fc2881005b68d3fac19dca2158560f.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "dca44bbb50d5d6ae13ff0a4bfb2e9377"
 }
 
 [deps]
 
-source_file="res://assets/art/bg44b4/goo_tile.png"
-dest_files=["res://.godot/imported/goo_tile.png-7de451fd89c30dfc1dc0e0c5db9f5209.ctex"]
+source_file="res://assets/pit/OOZE3_MapR1_Pit_r1_1k_rockC_FLOOR_roughness_1k.png"
+dest_files=["res://.godot/imported/OOZE3_MapR1_Pit_r1_1k_rockC_FLOOR_roughness_1k.png-28fc2881005b68d3fac19dca2158560f.ctex"]
 
 [params]
 
@@ -37,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

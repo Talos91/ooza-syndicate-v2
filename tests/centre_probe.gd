@@ -78,8 +78,7 @@ func _run() -> void:
 	print("CAMERA frame centre %+.2f pt" % d_cam)
 	if m.scenery and m.scenery.pit:
 		var pit = m.scenery.pit
-		var st: Array = pit._stadium()
-		var lake_x: float = pit._o.x + (st[0] as Vector2).x * pit._s.x
+		var lake_x: float = pit.lake_centre_px().x       # 0.30.7: the 3D pit's centre on screen (was B4's painted stadium)
 		print("LAKE centre %+.2f pt" % ((lake_x - cx) * ppt))
 	else:
 		print("LAKE off")
