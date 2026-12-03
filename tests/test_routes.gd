@@ -6,7 +6,8 @@ extends SceneTree
 ##   RADIALLY (heading = port angle, 0.5 deg), arcs only on the bridge kit's radii, ports on a platform >= 40 deg apart (and
 ##   >= 35 from a joint's contact point);
 ## - TRAVEL: every deck's nominal (nomL) = its 0.30.6 length (tests/fixtures/deck_lengths_0306.json): 0 diffs; Sim's path over the
-##   link spends exactly that many metres (seconds x move speed) on the span, and a unit sampled on the span stands on the route;
+##   link spends its DRAWN metres on the span at the one Rules.deck_speed() (BRIDGE SPEED, Daniele 2026-12-03: longer bridge =
+##   longer crossing, same speed), edge_cost = drawn / speed, and a unit sampled on the span stands on the route;
 ## - RELAYS ON CURVES (the real main scene, headless, on a retract map and a switch map): the routed relay decks are laid in
 ##   pieces with ghosts, the r1 mechanism is bent along the route; firing the relay slides / lifts the pieces (retract: along the
 ##   route, the mechanism's stages hide; switch: the honeycomb dissolves); the ownership trims follow the curve.
@@ -151,16 +152,21 @@ func _data(code: String, m: Dictionary, before: Dictionary) -> Dictionary:
 				if int(sp["edge"]) == k:
 					span = sp
 			var got: float = float(span.get("s1", 0.0)) - float(span.get("s0", 0.0))
-			check(not bf.is_empty() and absf(got - float(bf[0])) < 0.01,
-					"%s: crossing deck %d (%s) takes its 0.30.6 seconds (%.3f m vs %.3f m)" % [code, k, "a->b" if dirn == 0 else "b->a", got, float(bf[0]) if not bf.is_empty() else -1.0])
+			# BRIDGE SPEED (Daniele 2026-12-03): the span is the DRAWN length, walked at the one speed; its seconds = edge_cost
+			check(absf(got - sim.travel_len(k)) < 0.01,
+					"%s: crossing deck %d (%s) spends its drawn metres on the span (%.3f m vs %.3f m)" % [code, k, "a->b" if dirn == 0 else "b->a", got, sim.travel_len(k)])
+			check(absf(got / maxf(sim.edge_cost(k), 0.001) - Rules.deck_speed()) < 0.01,
+					"%s: deck %d (%s) is crossed at the one deck speed (%.3f m/s vs %.3f)" % [code, k, "a->b" if dirn == 0 else "b->a", got / maxf(sim.edge_cost(k), 0.001), Rules.deck_speed()])
 			if (e["geo"] as Dictionary).has("path"):
 				var h := {"pts": path["pts"], "cum": path["cum"], "fast": path["fast"]}
 				for t in [0.2, 0.5, 0.8]:
 					var s: float = lerpf(float(span["s0"]), float(span["s1"]), t)
 					var q: Vector3 = Sim.sample(h, s)[0]
 					check(_near_path(e["geo"]["path"], Vector2(q.x, q.z)) < 0.05, "%s: a unit on deck %d stands on the route (t %.1f)" % [code, k, t])
-		check(absf(sim.edge_cost(k) * Rules.move_speed() - (float(bf[0]) if not bf.is_empty() else -1.0)) < 0.01,
-				"%s: deck %d's route cost is its nominal" % [code, k])
+		check(absf(sim.edge_cost(k) * Rules.deck_speed() - sim.travel_len(k)) < 0.01, "%s: deck %d's route cost is its drawn length" % [code, k])
+		if (e["geo"] as Dictionary).has("path"):
+			check(absf(sim.travel_len(k) - float(e["geo"]["L"])) < 0.05,
+					"%s: deck %d's drawn length is its route's L (%.3f vs %.3f)" % [code, k, sim.travel_len(k), float(e["geo"]["L"])])
 	return st
 
 

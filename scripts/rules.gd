@@ -102,6 +102,15 @@ static func move_speed() -> float:
 	return BRAWL_SPEED * unit_speed()
 
 
+static func deck_speed() -> float:
+	## BRIDGE SPEED (Daniele 2026-12-03: "units on bridges move based on length of bridge while the speed at which units move
+	## should be consistent"): ONE speed on every bridge, whatever its length or curve; crossing time = drawn length / this.
+	## It is the Alpha 11 line speed (BRAWL_SPEED x UNIT_SPEED = 3.63 m/s), the speed the honest 4 / 8 / 12 m decks of 0.30.6
+	## were timed at (1.10 / 2.20 / 3.31 s, shown x5 like every Alpha 11 number), so a straight deck keeps its tier seconds and a
+	## routed one takes longer by exactly its extra metres. Platforms walk at the same speed (platform_mult 1.0).
+	return move_speed()
+
+
 static func unit_speed() -> float:
 	## OOZE 3.0 UNIT_SPEED (was LAB option unit_speed, lab4 job 2): x BRAWL unit speed and door rate together, so a line keeps
 	## its spacing (metres_per_unit).

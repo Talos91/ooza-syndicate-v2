@@ -3,7 +3,8 @@ class_name BridgeRoute
 ## may carry a route (References/Ooze Syndicate maps 3.0/generator/route3.py): it leaves its platform RADIALLY at a port, bends
 ## only on the bridge kit's radii and plugs radially into the other rim. Layout edge fields: route {start, h, segs, portA, portB},
 ## path [[x, y] ...] rim to rim (0.5 m samples; Sim walks it), L = the route's length, nomL / nomDeck = the link's NOMINAL metres
-## (the 0.30.6 rim-to-rim / deck length: Sim keeps nomL's seconds, so units move faster along the longer art).
+## (the 0.30.6 rim-to-rim / deck length, kept as data and for test_maps4 tier honesty). BRIDGE SPEED (Daniele 2026-12-03): Sim
+## times a crossing by the DRAWN length at the one Rules.deck_speed(), so a longer route takes longer (no warp).
 ## Layout (x, y) = Godot (x, z); layout headings are degrees CCW in that (x, y) frame; segs ["line", m] / ["arc", r, deg].
 ## The bridge kit sweeps in its own frame: a layout point (x, y) is kit (x, -y), headings and turns change sign.
 

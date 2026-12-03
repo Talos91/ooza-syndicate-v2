@@ -83,7 +83,7 @@ var debug_prod: Dictionary = {}      # PROTO DEBUG: seat -> production multiplie
 var effects: Array = []              # active skill effects, see _add_effect()
 var demolished: Dictionary = {}      # edge index -> seconds until the demolished deck rebuilds
 var _route_pts: Dictionary = {}      # ROUTED BRIDGES: edge index -> its baked path (Vector3s, a to b)
-var _warp: Dictionary = {}           # ROUTED BRIDGES: edge index -> nominal / drawn metres (_deck_warp)
+var _drawn: Dictionary = {}          # BRIDGE SPEED: edge index -> drawn metres rim to rim (travel_len)
 var has_relays := false              # the map has at least one relay (Bypass / Relay Hack need one)
 var _kill_credit: Dictionary = {}    # seat -> enemy units killed this step (ultimate charge)
 var _fx_idx: Dictionary = {}         # "on:target" -> [effects] (rebuilt by _index_effects)
@@ -100,7 +100,7 @@ func setup(map: Dictionary, positions: Dictionary, seats: Dictionary, seat_facti
 	factions = resolve_factions(seat_factions, seats.values() if not seats.is_empty() else seat_factions.keys(), match_seed)
 	_map_last_stand = map.get("lastStand", {})
 	_route_pts.clear()
-	_warp.clear()
+	_drawn.clear()
 	var quota_rings: Dictionary = {}
 	if Rules.quota and _map_last_stand.get("quota") is Dictionary:   # QUOTA (lab): the map's launch order (rings + orders)
 		quota_rings = _map_last_stand["quota"].get("rings", {})
@@ -1545,30 +1545,25 @@ func edge_cost(ei: int) -> float:
 		return e["modules"] * Rules.MODULE_SECONDS
 	if e["plaza"] and edge_kind_of(e) != "joint":     # (LAB JOINT: its baked L, 0 m rim to rim: the walk is on the platforms)
 		return (nodes[e["a"]]["pos"] as Vector3).distance_to(nodes[e["b"]]["pos"]) / Rules.move_speed()
-	return travel_len(ei) / Rules.move_speed()
+	return travel_len(ei) / Rules.deck_speed()
 
 
 func travel_len(ei: int) -> float:
-	## ROUTED BRIDGES (0.30.7, Daniele 2026-12-02 "Keep travel times"): the metres a link's crossing is timed at, rim to rim. A
-	## 0.30.7 bake stamps every deck's nominal (`nomL`: its 0.30.6 length, before the spread and the routes); the art may be
-	## longer (BridgeRoute), units then move faster along it (_build_path3 warps the span). Older maps: the drawn length L.
-	var g: Dictionary = edges[ei]["geo"]
-	return float(g["nomL"]) if g.has("nomL") else float(g["L"])
-
-
-func _deck_warp(ei: int) -> float:
-	## metres of path (cum) per metre of drawn deck, rim to rim: nomL / the drawn line's length (1 without a nominal)
+	## BRIDGE SPEED (Daniele 2026-12-03, after a phone test of 0.31.0: "units on bridges move based on length of bridge while
+	## the speed at which units move should be consistent"; replaces 12-02 "Keep travel times"): a link's crossing is timed at
+	## its DRAWN length rim to rim (the routed art, the same line _build_path3 walks), at the one constant Rules.deck_speed().
+	## A longer bridge takes longer; nothing moves faster on the art. The 0.30.6 nominal (geo nomL) is kept only as data.
 	var e: Dictionary = edges[ei]
-	if e["plaza"] or not (e["geo"] as Dictionary).has("nomL"):
-		return 1.0
-	if _warp.has(ei):
-		return _warp[ei]
+	if e["plaza"]:
+		return float(e["geo"]["L"])
+	if _drawn.has(ei):
+		return _drawn[ei]
 	var line := deck_line(ei)
 	var drawn := 0.0
 	for k in range(1, line.size()):
 		drawn += (line[k] as Vector3).distance_to(line[k - 1])
-	_warp[ei] = float(e["geo"]["nomL"]) / drawn if drawn > 0.01 else 1.0
-	return _warp[ei]
+	_drawn[ei] = drawn if drawn > 0.01 else float(e["geo"]["L"])
+	return _drawn[ei]
 
 
 func node_cost(id: int) -> float:
@@ -1772,11 +1767,10 @@ func _build_path3(route: Array) -> Dictionary:
 	var fast := []
 	var spans := []
 	var node_spans := []
-	var cl := [0.0]                                   # cum: path metres; a deck's span is warped to its nominal (travel_len)
-	var w := [1.0]
+	var cl := [0.0]                                   # cum: path metres, drawn (BRIDGE SPEED: no warp, one speed everywhere)
 	var add := func(p: Vector3, f: int) -> void:
 		if not pts.is_empty():
-			cl.append(float(cl[-1]) + p.distance_to(pts[-1]) * float(w[0]))
+			cl.append(float(cl[-1]) + p.distance_to(pts[-1]))
 		pts.append(p)
 		fast.append(f)
 	var ring: float = Rules.BRAWL_RING
@@ -1797,13 +1791,11 @@ func _build_path3(route: Array) -> Dictionary:
 		var e: Dictionary = edges[ei]
 		var s0: float = cl[-1]
 		if not e["plaza"]:
-			w[0] = _deck_warp(ei)                     # ROUTED BRIDGES: the span takes its nominal seconds (travel_len)
 			var deck := deck_points(ei, route[i])     # one speed everywhere (Daniele: "units speed is always constant")
 			for k in range(deck.size()):
 				add.call(deck[k], 0 if k < deck.size() - 1 else 1)
 		var ex_in := exit_of(ei, route[i + 1])
 		add.call(ex_in, 1)
-		w[0] = 1.0
 		spans.append({"edge": ei, "s0": s0, "s1": float(cl[-1]), "forward": e["a"] == route[i]})
 		var node_s0: float = cl[-1]
 		var yb := Vector3.UP * node_y(route[i + 1])
