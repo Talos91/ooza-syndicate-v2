@@ -4039,6 +4039,7 @@ func _s44(title: String, sub: String, w: float, h: float, y: float, on_back: Cal
 	shell_raise()                                     # the header and the nav go under the dim too (the targets dim the whole page)
 	var dim := UiKit.rect(Vector2(-safe.x, -safe.y), content.size + Vector2(safe.x + safe.z, safe.y + safe.w), Color(0.016, 0.024, 0.031, 0.65))
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.set_meta("modal", true)                       # (menu_key_probe: the page under it is not measured)
 	var tap_out: Callable = on_dim if on_dim.is_valid() else on_done
 	if tap_out.is_valid():
 		dim.gui_input.connect(func(e):

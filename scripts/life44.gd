@@ -308,6 +308,7 @@ static func overlay(parent: Control, area: Vector2, m = null, dim_a := 0.65) -> 
 		dim.position = Vector2(-200, -200)
 		dim.size = area + Vector2(400, 400)
 		dim.mouse_filter = Control.MOUSE_FILTER_STOP
+		dim.set_meta("modal", true)                    # (menu_key_probe: what is under it is not measured)
 		parent.add_child(dim)
 	var st := Kit45.Stage.new()
 	st.setup(m, area, true)

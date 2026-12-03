@@ -7,7 +7,9 @@ extends Node
 ## each key with the same label on the same page (ratio h / w) and FAILs any under --kp-min=1.3. Exit 0 = no FAIL.
 
 const PAGES := ["main", "online", "help", "options", "factions", "maps", "setup", "setup_advanced", "seats", "armies", "skills", "cosmetics",
-		"tutorial", "profile", "challenges", "leaderboard", "history", "account", "privacy", "room_demo"]   # (room_demo: the screenshot helper's made-up room, last: it fakes Net)   # (CAMPAIGN is off: COMING SOON, no way in)
+		"tutorial", "profile", "challenges", "leaderboard", "history", "account", "privacy",
+		"sheet_ai", "sheet_setting", "delete_demo", "buy_demo", "skill_demo", "notice_demo", "gate_demo",   # round 04 (old-screens)
+		"room_demo", "room_rules", "room_colour", "room_setting", "room_seat", "room_ai_seat"]   # (room_demo: the screenshot helper's made-up room, last: it fakes Net)   # (CAMPAIGN is off: COMING SOON, no way in)
 const CARDS := ["MAP-THUMB-CARD", "CUST-SKIN-CARD", "CUST-CATEGORY-TILE", "SKILL-CARD", "SEAT-CARD", "MAP-CARD"]   # cards, not keys
 const ROWS := ["SUB-TAB", "SELECTOR-CARD"]          # rows that span their page: height only
 var main: Node
@@ -60,9 +62,15 @@ func _screen_rect(c: Control, local: Rect2) -> Rect2:
 
 func _keys(ppx: float) -> Array:
 	var out := []
+	var modal: Node = null                           # round 04: a sheet's dim (meta "modal") hides the page under it - only
+	for c in m.find_children("*", "Control", true, false):   # the keys drawn after the topmost one are measured
+		if c.has_meta("modal") and (c as Control).is_visible_in_tree() and (modal == null or c.is_greater_than(modal)):
+			modal = c
 	for b in m.find_children("*", "BaseButton", true, false):
 		var bb := b as BaseButton
 		if not bb.is_visible_in_tree() or bb.size.x <= 2.0 or bb.size.y <= 2.0:
+			continue
+		if modal != null and not bb.is_greater_than(modal):
 			continue
 		var local := Rect2(Vector2.ZERO, bb.size)
 		var drawn := local

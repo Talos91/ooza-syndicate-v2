@@ -8,7 +8,9 @@ extends Node
 ## (NOT --headless: the headless display server routes no input.) Exit code 0 = all passed.
 
 const TAB_PAGE := {"home": "home", "play": "play", "armies": "armies", "campaign": "campaign", "profile": "profile", "guide": "guide"}
-const FROM := ["main", "play", "armies", "chapters", "factions", "maps", "setup", "setup_advanced", "seats", "profile", "challenges",
+# Round 04 (old-screens): setup_advanced (RULES) is a modal sheet over MATCH SETUP now - its dim covers the tab bar
+# (OLD-03), so the tabs are not tapped from it.
+const FROM := ["main", "play", "armies", "chapters", "factions", "maps", "setup", "seats", "profile", "challenges",
 		"leaderboard", "history", "account", "options", "help", "online"]
 var m
 var failures := 0
