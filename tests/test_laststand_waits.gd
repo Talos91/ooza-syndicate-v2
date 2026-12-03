@@ -48,13 +48,10 @@ func _ready() -> void:
 	check(not both, "a waiting platform is never warned at the same time")
 	check(waiting >= 0, "a platform with a screen waits (its launch would cut the map) at %.0f s" % sim.time)
 	if waiting >= 0:
-		vc._clock = 0.0                                   # the cycle's notice part
-		vc.sync()
-		check(str(vc.screens[waiting]["text"]) == "WAITS", "its screen says WAITS ('%s')" % vc.screens[waiting]["text"])
-		vc._clock = 2.0                                   # past VatCount.NOTICE_S: the count again
-		vc.sync()
+		vc.sync()                                         # VAT SCREEN STATES (Daniele 12-03): state 10 = WAIT + the count
+		check(int(vc.screens[waiting]["vs"]) == 10, "its screen is in state 10 WAIT (%s)" % vc.screens[waiting].get("vs"))
 		var said: String = vc.screens[waiting]["text"]
-		check(said == vc.count_text(sim.nodes[waiting]), "then its count comes back ('%s')" % said)
+		check(said == vc.count_text(sim.nodes[waiting]), "its count stays on the screen with WAIT ('%s')" % said)
 		var line: String = main.hud._status_line(sim.nodes[waiting], false)
 		check(line.begins_with("WAITS"), "its inspector line says why ('%s')" % line)
 	sim.time = Rules.VERY_LAST_STAND_TIME

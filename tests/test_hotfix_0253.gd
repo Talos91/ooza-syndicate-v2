@@ -82,15 +82,13 @@ func _ready() -> void:
 			break
 	check(warned >= 0, "WP4b (a): a node is warned (time %.0f s)" % sim.time)
 	if warned >= 0:
-		vc._clock = 0.0                                               # the cycle's notice part: the seconds
-		vc.sync()
+		vc.sync()                                                     # VAT SCREEN STATES (Daniele 12-03): the bar is the countdown
+		var vs := int(vc.screens[warned]["vs"])
+		var look: Dictionary = (vc.screens[warned]["vp"] as VatScreen).look
+		check(vs in [7, 8, 9], "WP4b (a): the warned node's screen is in a Last Stand state (%d)" % vs)
+		check(vs == 8 or float(look.get("frac", -1.0)) > 0.0, "WP4b (a): its bar counts the launch down (frac %s, drop in %.1f s)" % [look.get("frac"), sim.drop_in(warned)])
 		var said: String = vc.screens[warned]["text"]
-		check(said.ends_with("s") and said.contains(str(int(ceil(sim.drop_in(warned))))),
-				"WP4b (a): the warned node's screen counts its drop down ('%s', drop in %.1f s)" % [said, sim.drop_in(warned)])
-		vc._clock = 2.0                                               # past VatCount.NOTICE_S (1.6 of 2.4 s): the count again
-		vc.sync()
-		said = vc.screens[warned]["text"]
-		check(said == vc.count_text(sim.nodes[warned]), "WP4b (a): then the count comes back on that screen ('%s')" % said)
+		check(said == vc.count_text(sim.nodes[warned]), "WP4b (a): the count stays on that screen with the bar ('%s')" % said)
 	while sim.time < Rules.VERY_LAST_STAND_TIME - 5.0 and not (sim.last_stand_queue.is_empty() and sim.last_stand_next >= sim.last_stand_waves.size()):
 		sim._step_last_stand(0.05)
 		sim.time += 0.05

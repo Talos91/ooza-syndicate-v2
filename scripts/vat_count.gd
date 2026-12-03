@@ -15,11 +15,13 @@ extends Node
 ##     back after; idle peeks at most once every IDLE_MIN-IDLE_MAX s per node and never on two nodes at once;
 ##   - banners (CAPTURED, UNDER_ATTACK, UPGRADE, FULL) inside their reactions;
 ##   - notices (notice(): TAKEN / ▼T2 / SUNK / a refused order's reason / JUICER ON ...): the word for FLASH_S;
-##   - LAST STAND: the frame in its alarm colour (red next to launch and blinking, amber after, grey the rest) and, NOTICE_S of
-##     every CYCLE_S, the seconds ("LAUNCH 6s"); the count comes back for the rest of the cycle; 0.30.7: a platform whose
-##     launch would cut the map (Sim.launch_waits) shows a grey frame and WAITS in the same cycle, until the Very Last Stand;
-##   - UNDER ATTACK (your side): the frame blinks warn red; the reaction plays on every owned node that is attacked;
-##   - the corner symbol (your node): relay ready to fire (fx_relay_ready) else upgrade ready (fx_upgrade, bobbing);
+##   - THE 10 SCREEN STATES (Daniele LOCKED 2026-12-03, BUILD-HANDOFF-VAT-SCREENS.md; screen_state() picks, VatScreen draws):
+##     1 yours (seat neon) · 2 rival / neutral · 3 UPGRADE READY (gold pulsing frame + double chevron; replaced fx_upgrade) ·
+##     4 UPGRADING (the screen stays ON: count + gold build bar) · 5 FULL · 6 UNDER ATTACK (red blinking frame + siren) ·
+##     7 LAST STAND next (red hazard stripes, rocket, +N quota points, red bar draining to launch) · 8 its last 3 s (big red
+##     3 / 2 / 1) · 9 a later wave (amber stripes + bar) · 10 WAITS (grey stripes, WAIT + count; 0.30.7 rule A). The Last Stand
+##     bar replaced the "LAUNCH 6s" word cycle; faces / banners / notices still play over any state, then the state comes back;
+##   - the corner symbol (your node): relay ready to fire (fx_relay_ready);
 ##   - the ROUND 12 SEND RING's "-N" on the source (override).
 ## The tutorial's reveal set still gates the notices (Hud.shows: danger, upgrade_arrow, relay, floaters).
 ## TRIGGERS are read from the sim every TICK (owner / tier / units / attack / Last Stand / the end: the same in a match, the
@@ -38,6 +40,9 @@ const IDLE_MAX := 40.0
 const IDLE_GAP := 3.0              # ... and never two idle peeks anywhere closer than this
 const DANGER_COL := [Color(1.0, 0.17, 0.22), Color(1.0, 0.82, 0.12), Color(0.64, 0.69, 0.77)]   # (the old ui-neon alarm signs)
 const ATTACK_COL := Color(1.0, 0.24, 0.2)
+const RED_INK := Color("ff2d37")       # = VatScreen.RED: the UNDER_ATTACK banner
+const FINAL_S := 3.0               # s: state 8, the big red 3 / 2 / 1 on the platform that launches next
+const GOLD_HZ := 0.6               # state 3: the gold frame's slow pulse
 const NEUTRAL_INK := Color(0.4, 0.44, 0.48)       # dim grey (the catalogue: neutral = a dim grey number, no face)
 const RELAY_ACCENT := Color("ffb238")   # = Hud.RELAY_ACCENT (not via Hud: tests load this script without the HUD)
 ## REACTION TABLE (the catalogue): id -> face state (full-a), anim, dur s, prio (higher cuts lower), cd s (per node), banner
@@ -159,6 +164,7 @@ func _process(dt: float) -> void:
 		flashes[id]["t"] = float(flashes[id]["t"]) - dt
 		if float(flashes[id]["t"]) <= 0.0:
 			flashes.erase(id)
+	_reattach()
 	if _t >= TICK:
 		_t = 0.0
 		if Rules.count_scale() != scale_k:            # OPTIONS > Count size changed: the digits at the new size
@@ -187,6 +193,20 @@ func sync(force := false) -> void:
 			s["vat"] = vat
 			_attach(n, s, vat)
 		_show(n, s, tiers)
+
+
+func _reattach() -> void:
+	## Every frame (not only at the 10 Hz sync): a structure swapped in (an upgrade starts / ends, a skin) gets the screen in the
+	## same frame - the screen never blanks between two ticks (VAT SCREEN STATES rule 1, Daniele 2026-12-03).
+	if main.get("vis") == null:
+		return
+	for id in screens:
+		var s: Dictionary = screens[id]
+		var vat = main.vis.get(id, {}).get("vat_node")
+		if vat != s["vat"] or (s["face"] != null and not is_instance_valid(s["face"])):
+			s["vat"] = vat
+			_attach(main.sim.nodes[id], s, vat)
+			_show(main.sim.nodes[id], s, _tiers)
 
 
 func _attach(n: Dictionary, s: Dictionary, vat) -> void:
@@ -268,30 +288,12 @@ func _show(n: Dictionary, s: Dictionary, tiers: Dictionary) -> void:
 	var sim = main.sim
 	var id: int = n["id"]
 	var owner: String = n["owner"]
-	var seat_col: Color = Rules.seat_color(owner) if owner != "" else Rules.NEUTRAL
-	var frame := seat_col if owner != "" else Color(Rules.NEUTRAL, 0.35)
 	var ink := face_ink(owner)
 	var text := count_text(n)
-	var mode := "count"
-	var blink := fmod(_clock * BLINK_HZ, 1.0) < 0.5
+	var st := screen_state(n, s, tiers)                # the LOCKED 10 states (VatScreen._draw_state): what is going on here
+	var mode := "state"
 	var human: String = hud.human if hud != null else "A"
 	var look := {}
-	if tiers.has(id) and _shows("danger"):            # LAST STAND: the launch countdown in the alarm colour
-		var tier: int = tiers[id]
-		frame = DANGER_COL[tier] if (tier > 0 or blink) else seat_col
-		if fmod(_clock, CYCLE_S) < NOTICE_S:
-			var secs := maxi(int(ceil(sim.drop_in(id) if sim.v3 else sim.last_stand_warn_t)), 0)
-			text = ("%s %ds" % ["LAUNCH" if Rules.quota else "DROP", secs]) if tier == 0 else "%ds" % secs
-			ink = (DANGER_COL[tier] as Color).lightened(0.45)
-			mode = "word" if tier == 0 else "count_word"
-	elif _shows("danger") and sim.launch_waits(id):   # 0.30.7 QUOTA: its launch would cut the map - it WAITS for the
-		frame = DANGER_COL[2]                         # Very Last Stand (Daniele 12-02 "A: a cutting launch waits"): grey
-		if fmod(_clock, CYCLE_S) < NOTICE_S:          # frame, and WAITS in the cycle the warned screens say "LAUNCH 6s"
-			text = "WAITS"
-			ink = (DANGER_COL[2] as Color).lightened(0.45)
-			mode = "word"
-	elif owner != "" and sim.allied(owner, human) and sim.node_under_attack(id, human) and blink:
-		frame = ATTACK_COL                             # UNDER ATTACK: the frame blinks, the count stays
 	var f: Dictionary = flashes.get(id, {})
 	if not f.is_empty():
 		text = f["text"]
@@ -303,21 +305,16 @@ func _show(n: Dictionary, s: Dictionary, tiers: Dictionary) -> void:
 	var sym := ""
 	var sym_col := Color.WHITE
 	var lift := 0.0
-	if owner == human and f.is_empty():
+	if owner == human and f.is_empty() and _shows("relay") and relay_ready(id):   # (state 3's gold chevron replaced fx_upgrade)
 		var bob := 0.5 + 0.5 * sin(_clock * 2.4 + float(id))
-		if _shows("relay") and relay_ready(id):
-			sym = "fx_relay_ready"
-			sym_col = Color(RELAY_ACCENT, 0.55 + 0.45 * bob)
-		elif _shows("upgrade_arrow") and upgrade_ready(id):
-			sym = "fx_upgrade"
-			sym_col = seat_col.lerp(Color.WHITE, 0.2)
-			lift = 3.0 * bob
+		sym = "fx_relay_ready"
+		sym_col = Color(RELAY_ACCENT, 0.55 + 0.45 * bob)
 	var p: Dictionary = playing.get(id, {})
-	if not p.is_empty() and owner != "" and f.is_empty() and not override.has(id) and mode != "word":
+	if not p.is_empty() and owner != "" and f.is_empty() and not override.has(id):   # REACT faces / banners over any state
 		var r: Dictionary = REACT[p["id"]]
 		var age := _clock - float(p["t0"])
 		if age >= float(p.get("dur", r["dur"])):
-			playing.erase(id)
+			playing.erase(id)                          # ... and the state comes back after
 		else:
 			var faction := str(sim.factions.get(owner, "vex"))
 			var gin := float(r.get("glitch_in", 0.0))
@@ -333,28 +330,74 @@ func _show(n: Dictionary, s: Dictionary, tiers: Dictionary) -> void:
 			elif r.has("banner") and age < gin + float(r["bdur"]):
 				look["mode"] = "banner"
 				look["banner"] = r["banner"]
-				look["banner_col"] = ATTACK_COL if r["banner"] == "UNDER_ATTACK" else face_ink(owner)
+				look["banner_col"] = RED_INK if r["banner"] == "UNDER_ATTACK" else face_ink(owner)
 			else:
 				look["mode"] = "face"
 			if str(p.get("symbol", "")) != "":
 				sym = p["symbol"]
 				sym_col = face_ink(owner)     # 0.30.7 ONE MAIN COLOUR: banners, tears and the corner symbol in the seat ink too
 	if look.is_empty():
-		look = {"mode": "count" if mode == "count_word" or mode == "count" else mode, "text": text, "ink": ink,
+		look = {"mode": mode, "text": text, "ink": ink,
 				"pulse": maxf(0.0, float(s.get("pulse_t", -9.0)) + 0.3 - _clock) / 0.3}
-		if mode == "count_word":
-			look["text"] = text.trim_suffix("s")
 		look["moving"] = float(look["pulse"]) > 0.0
-	look["frame"] = frame
+		if mode == "state":
+			for k in ["vs", "frac", "pts", "secs"]:
+				if st.has(k):
+					look[k] = st[k]
+	look["frame"] = st["frame"]
+	look["frame_w"] = st["frame_w"]
+	look["stripes"] = st.get("stripes", 0.0)
 	look["scale"] = scale_k
 	look["symbol"] = sym
 	look["symbol_col"] = sym_col
 	look["symbol_lift"] = snappedf(lift, 0.25)
-	if sym != "" and lift != 0.0:
-		look["moving"] = true
 	s["text"] = text
 	s["owner"] = owner
+	s["vs"] = int(st["vs"])
 	(s["vp"] as VatScreen).set_look(look)
+
+
+func screen_state(n: Dictionary, s: Dictionary, tiers: Dictionary) -> Dictionary:
+	## Which of the 10 LOCKED states node n's screen is in (BUILD-HANDOFF-VAT-SCREENS.md, Daniele 2026-12-03), read from the
+	## sim like the triggers (the same in a match, the demo and online): {"vs", "frame", "frame_w" / "stripes" (glass art px),
+	## + "frac" (a bar), "pts" (+N quota points), "secs" (3 / 2 / 1)}. Last Stand first (any owner), then your side's
+	## upgrading > under attack > upgrade ready > full > idle; a rival / neutral shows its count.
+	var sim = main.sim
+	var id: int = n["id"]
+	var owner: String = n["owner"]
+	var human: String = hud.human if hud != null else "A"
+	var seat_col: Color = Rules.seat_color(owner) if owner != "" else Color(Rules.NEUTRAL, 0.35)
+	var blink := fmod(_clock * BLINK_HZ, 1.0) < 0.5
+	if tiers.has(id) and _shows("danger"):            # LAST STAND: the bar is the countdown, always with the count
+		var secs := maxf(float(sim.drop_in(id)) if sim.v3 else float(sim.last_stand_warn_t), 0.0)
+		var full := maxf(float(s.get("ls_full", 0.0)), secs)   # the longest wait seen since it was warned = a full bar
+		s["ls_full"] = full
+		var frac := snappedf(secs / full, 0.01) if full > 0.0 else 0.0
+		if int(tiers[id]) == 0:
+			if secs <= FINAL_S:
+				return {"vs": 8, "frame": VatScreen.RED, "frame_w": 4.0, "stripes": 16.0, "secs": str(maxi(int(ceil(secs)), 1))}
+			return {"vs": 7, "frame": VatScreen.RED, "frame_w": 4.0, "stripes": 16.0, "frac": frac,
+					"pts": Sim.launch_points(n) if Rules.quota else 0}
+		return {"vs": 9, "frame": VatScreen.AMBER, "frame_w": 4.0, "stripes": 10.0, "frac": frac}
+	s.erase("ls_full")
+	if _shows("danger") and sim.launch_waits(id):     # 0.30.7 QUOTA rule A: a launch that would cut the map WAITS (VLS)
+		return {"vs": 10, "frame": VatScreen.GREY, "frame_w": 4.0, "stripes": 10.0}
+	if owner != "" and sim.allied(owner, human):
+		var attacked: bool = sim.node_under_attack(id, human)
+		var atk := VatScreen.RED if blink else Color(VatScreen.RED, 0.4)
+		if str(n.get("build_kind", "")) != "":         # UPGRADING: the screen stays on, the gold bar fills to done
+			return {"vs": 4, "frame": atk if attacked else seat_col, "frame_w": 12.0 if attacked else 6.0,
+					"frac": snappedf(Sim.build_progress(n), 0.01)}
+		if attacked:
+			return {"vs": 6, "frame": atk, "frame_w": 12.0}
+		if owner == human and _shows("upgrade_arrow") and upgrade_ready(id):
+			var pulse := 0.5 + 0.5 * sin(_clock * TAU * GOLD_HZ)   # slow pulse (stepped: redrawn at the 10 Hz tick)
+			return {"vs": 3, "frame": Color(VatScreen.GOLD, snappedf(0.55 + 0.45 * pulse, 0.05)), "frame_w": 10.0}
+		var cap: float = sim.node_cap(n)
+		if cap > 0.0 and float(n["units"]) >= cap - 0.01:
+			return {"vs": 5, "frame": seat_col, "frame_w": 6.0}
+		return {"vs": 1, "frame": seat_col, "frame_w": 6.0}
+	return {"vs": 2, "frame": seat_col, "frame_w": 6.0}
 
 
 static func face_ink(owner: String) -> Color:

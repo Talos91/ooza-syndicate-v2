@@ -315,6 +315,7 @@ func _copy(src: Node3D, m: Material) -> Node3D:
 func _copy_into(parent: Node, src: Node3D, m: Material) -> Node3D:
 	var c := src.duplicate() as Node3D
 	MapBatch.show_copy(c)                          # a copy of a batched piece draws itself
+	_no_screen(c)
 	for mi in [c] + c.find_children("*", "MeshInstance3D", true, false):
 		if mi is MeshInstance3D:
 			(mi as MeshInstance3D).material_override = m
@@ -363,9 +364,40 @@ func _vat_copy(up: Dictionary, entry: Dictionary) -> void:
 
 
 func _hide_solid(up: Dictionary) -> void:
+	## The solid structure gives way to the blueprint - all but its SCREEN (VAT SCREEN STATES, Daniele 2026-12-03: the AI
+	## screens "shouldn't shut down when you upgrade"): the new tier's own glass stays solid and on (state 4 UPGRADING draws the
+	## build bar on it, VatCount); its blueprint / reveal copies draw no glass (_no_screen). Every other mesh is hidden one by
+	## one (MapBatch polls each piece's visibility) and shown again by _end.
 	var v = up["vat_src"]
-	if v is Node3D and is_instance_valid(v) and (v as Node3D).visible:
-		(v as Node3D).visible = false
+	if not is_instance_valid(v) or not (v is Node3D):  # (validity first: `is` on a freed model is an error)
+		return
+	if not (v as Node3D).visible:                     # (an older build hid the whole node: show it, hide its parts)
+		(v as Node3D).visible = true
+	if up.get("hid_for") == v:
+		for g in up["hidden"]:
+			if is_instance_valid(g) and (g as Node3D).visible:
+				(g as Node3D).visible = false
+		return
+	_show_hidden(up)
+	up["hid_for"] = v
+	for g in (v as Node).find_children("*", "GeometryInstance3D", true, false):
+		if not String(g.name).contains("screen_face") and (g as Node3D).visible:
+			(g as Node3D).visible = false
+			(up["hidden"] as Array).append(g)
+
+
+func _show_hidden(up: Dictionary) -> void:
+	for g in up.get("hidden", []):
+		if is_instance_valid(g):
+			(g as Node3D).visible = true
+	up["hidden"] = []
+	up["hid_for"] = null
+
+
+static func _no_screen(c: Node) -> void:
+	## A blueprint / reveal copy draws no glass: the solid structure's screen stays on through the build (_hide_solid).
+	for g in c.find_children("*screen_face*", "GeometryInstance3D", true, false):
+		(g as Node3D).visible = false
 
 
 func _fill_step(up: Dictionary, tb: Dictionary, n: Dictionary) -> void:
@@ -514,6 +546,7 @@ func _real_copy(src: Node3D, up: Dictionary, parent: Node = null) -> Node3D:
 	## the new tier's model in its own materials, clipped at the ring (the goo surfaces empty)
 	var c := src.duplicate() as Node3D
 	MapBatch.show_copy(c)
+	_no_screen(c)
 	var made := {}
 	var src_mis: Array = [src] + src.find_children("*", "MeshInstance3D", true, false)
 	var dst_mis: Array = [c] + c.find_children("*", "MeshInstance3D", true, false)
@@ -569,6 +602,7 @@ func _end(i: int, up: Dictionary, tb: Dictionary, done: bool) -> void:
 			(c as Node).queue_free()
 	for pk in up["pooled"]:
 		_release(pk)
+	_show_hidden(up)
 	var v = vis[tb["id"]].get("vat_node")
 	if v is Node3D and is_instance_valid(v):
 		(v as Node3D).visible = true

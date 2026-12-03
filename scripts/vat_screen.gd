@@ -37,6 +37,25 @@ const FACE_FIT := 0.74             # the face canvas (308 x 200 art px, the tube
 const DIGIT_INK := 145.0 / 151.0   # ink / cell height of a half-size digit cell (84 x 151)
 const DIGIT_PITCH := 174.0 / 325.0 # cell pitch / cell height (round 8 review screens)
 const FONT := preload("res://assets/fonts/Rajdhani-SemiBold.ttf")
+# SCREEN STATES (Daniele LOCKED the 10 states 2026-12-03, "Yes, lock them", after his 0.31.0 note: the screens "don't represent
+# well what's going on in game, very hard to understand when last stand is happening, when to upgrade or else, also they
+# shouldn't shut down when you upgrade"). References/UI direction 2026-12 - 3.0 remake/round-05-hud-vat-bezels/vat-screens/
+# BUILD-HANDOFF-VAT-SCREENS.md + VS-01..10.png; every place / size below is the mock's (vat_states.py) in GLASS ART px
+# (308 x 200), drawn at S. look["vs"] = the state VatCount picked (1 yours, 2 rival / neutral, 3 upgrade ready, 4 upgrading,
+# 5 full, 6 under attack, 7 Last Stand next, 8 the last 3 s, 9 a later wave, 10 waits); frame / frame_w / stripes come with it.
+const GOLD := Color("ffcd3c")      # upgrade
+const RED := Color("ff2d37")       # Last Stand next / under attack
+const AMBER := Color("ffaa1e")     # Last Stand later wave
+const GREY := Color("969eaa")      # Last Stand waits
+const LIGHT := Color8(242, 230, 208)
+const BAR_BACK := Color8(40, 36, 34)
+const RUSSO := preload("res://assets/fonts/RussoOne-Regular.ttf")
+const STATE_K := 1.25              # the mock's 120 art px count (state 1) is drawn at the 0.30.6 size (DIGIT_FRAC: 150 art px
+                                   # cells) - kept for readability (vat_screen_probe floor); the other states' counts scale alike
+                                   # and then fit their own area
+const ART_SAFE := Rect2(308.0 * SAFE_MARGIN, 200.0 * SAFE_MARGIN, 308.0 * SAFE, 200.0 * SAFE)   # SAFE_RECT in art px
+static var _stripes := {}          # band width px -> the clipped hazard stripe polygons (computed once)
+static var _sb: StyleBoxFlat
 const STATES := {                  # full-a face states (compose_fulla.py, the locked review sheet)
 	"neutral": ["eyes_open", "mouth_neutral"], "happy": ["eyes_happy", "mouth_smile_big"],
 	"worried": ["eyes_worried", "mouth_wavy"], "angry": ["eyes_angry", "mouth_determined"],
@@ -162,6 +181,8 @@ func _draw_screen() -> void:
 			_draw_banner(c, shake)
 		"word":
 			_draw_word(c, str(look.get("text", "")), look.get("ink", Color.WHITE))
+		"state":
+			_draw_state(c)
 		"off":
 			pass
 		_:
@@ -176,8 +197,196 @@ func _draw_screen() -> void:
 	if sym != "":
 		_draw_symbol(c, sym, look.get("symbol_col", Color.WHITE), float(look.get("symbol_lift", 0.0)))
 	var fc: Color = look.get("frame", Color(0, 0, 0, 0))
-	if fc.a > 0.0:
-		c.draw_rect(Rect2(1.0, 1.0, W - 2.0, H - 2.0), fc, false, 2.0)
+	if fc.a > 0.0:                                       # the state's frame (seat neon / gold / red / hazard stripes) under any face
+		_frame(c, fc, float(look.get("frame_w", 4.0)), float(look.get("stripes", 0.0)))
+
+
+# ------------------------------------------------------------------ the 10 states (glass art px, the mock's places)
+func _draw_state(c: Control) -> void:
+	var vs := int(look.get("vs", 1))
+	var text := str(look.get("text", ""))
+	var ink: Color = look.get("ink", Color.WHITE)
+	var frac := float(look.get("frac", 0.0))
+	match vs:
+		3:                                               # UPGRADE READY: count left, gold double chevron right
+			_count_at(c, text, ink, Vector2(123, 100), 112.0, Rect2(ART_SAFE.position.x, ART_SAFE.position.y, 182, ART_SAFE.size.y))
+			_chevron(c, Vector2(242, 100), 28.0, GOLD)
+		4:                                               # UPGRADING: the screen stays ON - count top, gold build bar, chevron
+			_count_at(c, text, ink, Vector2(154, 72), 96.0, Rect2(ART_SAFE.position.x, ART_SAFE.position.y, ART_SAFE.size.x, 112))
+			_bar(c, Rect2(30, 140, 196, 34), frac, GOLD)
+			_chevron(c, Vector2(250, 157), 20.0, GOLD)
+		5:                                               # FULL: count + FULL
+			_count_at(c, text, ink, Vector2(154, 80), 104.0, Rect2(ART_SAFE.position.x, ART_SAFE.position.y, ART_SAFE.size.x, 118))
+			_text(c, Vector2(154, 160), "FULL", 40.0, LIGHT, 200.0)
+		6:                                               # UNDER ATTACK: count left + siren right
+			_count_at(c, text, ink, Vector2(129, 100), 112.0, Rect2(ART_SAFE.position.x, ART_SAFE.position.y, 178, ART_SAFE.size.y))
+			var t := tex("shared/fx_siren")
+			if t:
+				c.draw_texture_rect(t, Rect2(Vector2(212, 58) * S, Vector2(62, 83) * S), false, RED.lerp(Color.WHITE, 0.15))
+		7:                                               # LAST STAND, launches next: rocket + "+N" left, count right, red bar
+			_rocket(c, Vector2(66, 72), 32.0, RED)
+			var pts := int(look.get("pts", 0))
+			if pts > 0:
+				_text(c, Vector2(66, 148), "+%d" % pts, 40.0, LIGHT, 64.0)
+			_count_at(c, text, ink, Vector2(192, 86), 104.0, Rect2(112, ART_SAFE.position.y, ART_SAFE.end.x - 112, 112))
+			_bar(c, Rect2(108, 146, 166, 26), frac, RED)
+		8:                                               # LAST STAND, the last 3 s: rocket + big red 3 / 2 / 1
+			_rocket(c, Vector2(76, 100), 42.0, RED)
+			_count_at(c, str(look.get("secs", "")), RED.lerp(Color.WHITE, 0.15), Vector2(196, 100), 140.0,
+					Rect2(124, ART_SAFE.position.y, ART_SAFE.end.x - 124, ART_SAFE.size.y))
+		9:                                               # LAST STAND, a later wave: small amber rocket + count + amber bar
+			_rocket(c, Vector2(66, 92), 28.0, AMBER)
+			_count_at(c, text, ink, Vector2(192, 86), 104.0, Rect2(112, ART_SAFE.position.y, ART_SAFE.end.x - 112, 112))
+			_bar(c, Rect2(108, 146, 166, 26), frac, AMBER)
+		10:                                              # LAST STAND, waits (its launch would cut the map): WAIT + count
+			_text(c, Vector2(76, 100), "WAIT", 40.0, GREY, 84.0)
+			_count_at(c, text, ink, Vector2(196, 96), 96.0, Rect2(124, ART_SAFE.position.y, ART_SAFE.end.x - 124, ART_SAFE.size.y))
+		_:                                               # 1 yours / 2 rival or neutral: the count (the 0.30.6 size)
+			_draw_count(c, text, ink, float(look.get("pulse", 0.0)))
+
+
+static func _cells(text: String) -> Array:
+	var cells := []
+	for ch in text:
+		match ch:
+			"-": cells.append("minus")
+			"+": cells.append("plus")
+			"?": cells.append("question")
+			_:
+				if ch >= "0" and ch <= "9":
+					cells.append(ch)
+	return cells
+
+
+func _count_at(c: Control, text: String, ink: Color, at: Vector2, cell_art: float, area: Rect2) -> void:
+	## The count in the round 8 digits centred on `at` (art px), cell height cell_art x STATE_K x the OPTIONS count size, shrunk
+	## to fit `area` (art px, inside the safe area) and moved inside it.
+	var cells := _cells(text)
+	if cells.is_empty():
+		return
+	var reg := Rect2(area.position * S, area.size * S)
+	var ch := cell_art * STATE_K * S * float(look.get("scale", 1.0))
+	ch = minf(ch, reg.size.y / DIGIT_INK)
+	var cw := ch * 84.0 / 151.0
+	var pitch := ch * DIGIT_PITCH
+	var total := pitch * (cells.size() - 1) + cw
+	if total > reg.size.x:
+		var k := reg.size.x / total
+		ch *= k
+		cw *= k
+		pitch *= k
+		total *= k
+	var pad := ch * (1.0 - DIGIT_INK) * 0.5
+	var x := clampf(at.x * S - total * 0.5, reg.position.x, reg.end.x - total)
+	var y := clampf(at.y * S - ch * 0.5, reg.position.y - pad, reg.end.y - ch + pad)
+	for cell in cells:
+		var t := tex("digits/" + cell)
+		if t:
+			c.draw_texture_rect(t, Rect2(x, y, cw, ch), false, ink)
+		x += pitch
+
+
+func _text(c: Control, at: Vector2, s: String, pt: float, col: Color, max_art: float) -> void:
+	## A word centred on `at` (art px), at most max_art art px wide (the font shrinks to fit).
+	var fs := int(round(pt * S))
+	var w := RUSSO.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	if w > max_art * S:
+		fs = int(fs * max_art * S / w)
+		w = RUSSO.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var base := at.y * S + (RUSSO.get_ascent(fs) - RUSSO.get_descent(fs)) * 0.5
+	var p := Vector2(at.x * S - w * 0.5, base)
+	c.draw_string(RUSSO, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col, 0.35))   # (a soft glow under the letters)
+	c.draw_string_outline(RUSSO, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 2, Color(col, 0.3))
+	c.draw_string(RUSSO, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+
+static func _box() -> StyleBoxFlat:
+	if _sb == null:
+		_sb = StyleBoxFlat.new()
+		_sb.anti_aliasing = true
+	return _sb
+
+
+func _bar(c: Control, r_art: Rect2, frac: float, col: Color) -> void:
+	## A rounded bar: the dark track, the fill from the left (at least a round end), a soft glow.
+	var r := Rect2(r_art.position * S, r_art.size * S)
+	var sb := _box()
+	sb.draw_center = true
+	sb.set_border_width_all(0)
+	sb.set_corner_radius_all(int(r.size.y * 0.5))
+	sb.bg_color = BAR_BACK
+	c.draw_style_box(sb, r)
+	var fw := maxf(r.size.y, r.size.x * clampf(frac, 0.0, 1.0))
+	sb.bg_color = Color(col, 0.35)
+	c.draw_style_box(sb, Rect2(r.position - Vector2(1, 1), Vector2(fw + 2.0, r.size.y + 2.0)))
+	sb.bg_color = col
+	c.draw_style_box(sb, Rect2(r.position, Vector2(fw, r.size.y)))
+
+
+func _chevron(c: Control, at: Vector2, s: float, col: Color) -> void:
+	## The double chevron (upgrade): two V's, glow then the line.
+	var p := at * S
+	var k := s * S
+	for pass_i in range(2):
+		var w := k * 0.32 + (k * 0.15 if pass_i == 0 else 0.0)
+		var cc := Color(col, 0.3) if pass_i == 0 else col
+		for j in [0, 1]:
+			var y := p.y + (float(j) - 0.5) * k * 0.75
+			c.draw_polyline(PackedVector2Array([Vector2(p.x - k, y + k * 0.45), Vector2(p.x, y - k * 0.25), Vector2(p.x + k, y + k * 0.45)]),
+					cc, w, true)
+
+
+func _rocket(c: Control, at: Vector2, s: float, col: Color) -> void:
+	## The launch rocket (Last Stand): body, two fins, a dark window, the flame.
+	var o := at * S
+	var k := s * S
+	var body := PackedVector2Array([o + Vector2(0, -k), o + Vector2(k * 0.42, -k * 0.2), o + Vector2(k * 0.42, k * 0.55),
+			o + Vector2(-k * 0.42, k * 0.55), o + Vector2(-k * 0.42, -k * 0.2)])
+	var fl := PackedVector2Array([o + Vector2(-k * 0.42, k * 0.1), o + Vector2(-k * 0.8, k * 0.75), o + Vector2(-k * 0.42, k * 0.55)])
+	var fr := PackedVector2Array([o + Vector2(k * 0.42, k * 0.1), o + Vector2(k * 0.8, k * 0.75), o + Vector2(k * 0.42, k * 0.55)])
+	var flame := PackedVector2Array([o + Vector2(-k * 0.25, k * 0.6), o + Vector2(k * 0.25, k * 0.6), o + Vector2(0, k * 1.05)])
+	c.draw_polyline(body + PackedVector2Array([body[0]]), Color(col, 0.3), 3.0, true)
+	for poly in [body, fl, fr]:
+		c.draw_colored_polygon(poly, col)
+	c.draw_circle(o + Vector2(0, -k * 0.18), k * 0.17, Color(0.08, 0.055, 0.05))
+	c.draw_colored_polygon(flame, Color8(255, 220, 120))
+
+
+func _frame(c: Control, col: Color, w_art: float, stripes_art: float) -> void:
+	## The glass frame: hazard stripes round the edge (Last Stand), then the rounded neon line with a soft glow.
+	if stripes_art > 0.0:
+		for poly in _stripe_polys(maxf(1.0, round(stripes_art * S))):
+			c.draw_colored_polygon(poly, col)
+	var w := maxf(1.0, round(w_art * S))
+	var sb := _box()
+	sb.draw_center = false
+	sb.bg_color = Color(0, 0, 0, 0)
+	sb.set_corner_radius_all(7)
+	sb.set_border_width_all(int(w + 2.0))
+	sb.border_color = Color(col, col.a * 0.3)
+	c.draw_style_box(sb, Rect2(0, 0, W, H))
+	sb.set_border_width_all(int(w))
+	sb.border_color = col
+	c.draw_style_box(sb, Rect2(0, 0, W, H))
+
+
+static func _stripe_polys(band: float) -> Array:
+	## Diagonal stripes (the mock's 14 on / 14 off art px, slanted one glass height) clipped to the band round the edge.
+	if _stripes.has(band):
+		return _stripes[band]
+	var out := []
+	var rects := [Rect2(0, 0, W, band), Rect2(0, H - band, W, band), Rect2(0, band, band, H - 2.0 * band), Rect2(W - band, band, band, H - 2.0 * band)]
+	var x := -float(H)
+	while x < W + H:
+		var stripe := PackedVector2Array([Vector2(x, 0), Vector2(x + 7.0, 0), Vector2(x + 7.0 + H, H), Vector2(x + H, H)])
+		for r in rects:
+			var rp := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+			for poly in Geometry2D.intersect_polygons(stripe, rp):
+				if poly.size() >= 3:
+					out.append(poly)
+		x += 14.0
+	_stripes[band] = out
+	return out
 
 
 func _draw_count(c: Control, text: String, ink: Color, pulse: float) -> void:
