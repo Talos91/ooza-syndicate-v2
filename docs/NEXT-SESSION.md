@@ -1,5 +1,22 @@
 # Next session - start here
 
+## NEWEST STATE - 3.0 build, STAGING 0.31.0 (2026-12-03), branch ooze3 ahead of it (2026-12-04). Where these lines and the sections below disagree, these win.
+
+Sources: Game/2.0/CHANGELOG.md 0.31.0, `05 Handoff/STATE.md` "3.0 DECISIONS", worker reports `laststand-0307-report.md` and `bridge-speed-report.md` (handoffs/worker-reports 2026-12), `opt-031-report.md`.
+
+- **Channels.** LIVE = 0.25.3 (main a5939967, tag v0.25.3). STAGING = **0.31.0** (ooze3 e3eea614, tag v0.31.0-staging, room pack ooze20-net-9 / 0.31.0, index.pck 82,927,808 B), waiting for Daniele's phone check. `ooze3` has moved on, not staged yet: constant bridge speed cf1d89b2 + opt-031 (5fa5b14e, index.pck 62,485,792 B, headroom to the 85 MB limit 22.5 MB), then the vat-screens and old-screens work (ooze3 tip c4824464 on 2026-12-03).
+- **Last Stand, rule A: "a cutting launch waits"** (Daniele 2026-12-02). The Last Stand quota never cuts the map: a platform whose launch would leave another launching platform unreachable WAITS, and launches with a later ring's wave once that is safe, else in the Very Last Stand. A relay's decks hold the map only while every state it can rest in leads to a standing platform. The homes still launch only in the Very Last Stand, but no longer always last. The waiting platform's own screen shows a grey frame and WAITS; the inspector says "WAITS - ITS LAUNCH WOULD CUT THE MAP". No protocol change.
+- **Constant bridge speed** (Daniele 2026-12-03, supersedes 12-02 "keep travel times"). Units move at ONE constant speed on every deck: the Alpha 11 line speed x0.75 = **3.63 m/s** (`Rules.deck_speed()`); faction speed stats still apply. A bridge's crossing time is its drawn length / that speed, so long and curved bridges take longer. (Older lines below that say 4.8 m/s are history.)
+- **Routed bridges** (12-02): spread, curved bridges. Known nit: relays look faceted on tight curves.
+- **ONE MAIN COLOUR per player** (Daniele 2026-12-02): goo, units, AI, troop count and halo all in the one seat colour; AI faces tinted to the seat colour.
+- **Rims.** Platform and bridge rims are dark; an owned rim glows in the owner's colour.
+- **Goo pool under heroes removed** (Daniele 2026-12-03).
+- **44 pt menu**: 14 screens at a 44 pt tap floor, HOME layout G1, S3 bronze keys, life pass (heroes, map shots). Send ring: hold 0.3 s to open, remembers the last value, cancel cue.
+- **Skins out**: CUSTOMIZE shows COMING SOON.
+- **Other 0.31.0 look**: painted pit under all maps, softer light.
+- **Still true from 3.0**: BRAWL 1v1 only; tutorial and campaign COMING SOON; unit speed x0.75; Googatling reach = its own platform, power x1.0, ammo 1 per 3 kills; nodes normal / SPECIAL T4 (placeholders) / relay / relay special; pck limit 85 MB.
+- **Open, for Daniele**: balance pass (T4 / SPECIAL placeholders, BRAWL_TRIAL_15 0.85, Googatling numbers, Last Stand timing, LAST STAND OFF toggle, 9 maps whose decks take more than 2x the old time: bridge-speed-report.md); opt-031 lossy WebP colour maps need his eye (Hub Desk check-webp-031). Known: far vat count 9.6 pt below the 12.5 pt probe floor.
+
 ## Live state (2026-11-23)
 **LIVE 0.25.2** since 2026-11-23 (Daniele: "Yes, go live" after his staging phone check; was 0.25.1): main tag v0.25.2 = 229fd590, gh-pages 5e1c966c, live index.pck 82,995,348 = staging, live room ooze20-net-8 / 0.25.2 (test_dedicated + test_relay PASS). Cleanup release: export filters, dead HUD parts, archived maps (except the 2v2 set test_ai_coop samples), SIEGE + 5-6 seat modes removed; old main on tag archive-2026-11-23. Headless / curl only. /staging/ = 0.25.2 (free for Ooze 3.0); main stays on 0.25.x for hotfixes. /lab/ belongs to the lab session.
 **LIVE 0.25.1** 2026-11-23 (promoted from staging on Daniele's word; was 0.23.21): main = tag v0.25.1 = 1a716645, live index.pck 88,822,112, room ooze20-net-8 / 0.25.1. (Older live notes below, to 2026-11-02, are history.)
