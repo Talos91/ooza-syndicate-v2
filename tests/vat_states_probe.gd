@@ -257,6 +257,9 @@ func _state(want: int, id: int) -> void:
 	RenderingServer.force_draw(false)
 	var frame := root.get_texture().get_image()
 	var r: Rect2 = vc.screen_rect(id, m.cam)
+	var vsz: Vector2 = m.get_viewport().get_visible_rect().size   # (the stretch: viewport units -> image px)
+	var kx := Vector2(frame.get_size()) / vsz
+	r = Rect2(r.position * kx, r.size * kx)
 	var sheet := Image.create(frame.get_width(), frame.get_height() + 460, false, Image.FORMAT_RGBA8)
 	sheet.fill(Color(0.06, 0.07, 0.08))
 	frame.convert(Image.FORMAT_RGBA8)
@@ -273,7 +276,7 @@ func _state(want: int, id: int) -> void:
 				for x in [int(gg.position.x), int(gg.end.x)]:
 					if x >= 0 and y >= 0 and x < frame.get_width() and y < frame.get_height():
 						sheet.set_pixel(x, y, Color(1, 1, 1))
-		var c := r.grow(r.size.x * 0.25).intersection(Rect2(Vector2.ZERO, frame.get_size()))
+		var c := r.grow(maxf(r.size.x, r.size.y) * 0.3).intersection(Rect2(Vector2.ZERO, frame.get_size()))
 		var crop := frame.get_region(Rect2i(c))
 		var k := 420.0 / crop.get_height()
 		crop.resize(int(crop.get_width() * k), 420, Image.INTERPOLATE_LANCZOS)

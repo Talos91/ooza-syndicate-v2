@@ -227,7 +227,7 @@ func _draw_state(c: Control) -> void:
 			_rocket(c, Vector2(66, 72), 32.0, RED)
 			var pts := int(look.get("pts", 0))
 			if pts > 0:
-				_text(c, Vector2(66, 148), "+%d" % pts, 40.0, LIGHT, 64.0)
+				_text(c, Vector2(66, 148), "+%d" % pts, 44.0, LIGHT, 72.0)
 			_count_at(c, text, ink, Vector2(192, 86), 104.0, Rect2(112, ART_SAFE.position.y, ART_SAFE.end.x - 112, 112))
 			_bar(c, Rect2(108, 146, 166, 26), frac, RED)
 		8:                                               # LAST STAND, the last 3 s: rocket + big red 3 / 2 / 1
