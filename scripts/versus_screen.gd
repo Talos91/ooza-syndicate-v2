@@ -292,29 +292,23 @@ func _sides() -> Array:
 
 
 func _build() -> void:
+	## Round 04 (old-screens, OLD-10 VERSUS / LOADING, Daniele LOCKED 2026-12-03): a 44 stage over the dimmed room plate -
+	## two hero cards (yours left, the rival right; the department line in the faction colour, the name), the gold VS, the
+	## map card (its shot, ring, name · mode), the gold ENTER BATTLE, the loading bar (PROGRESS44) and the line under it.
+	## No goo pool under the heroes (Daniele 2026-12-03). A tap anywhere still goes on (offline).
 	if _gone:
 		return
 	if is_instance_valid(content):
 		content.queue_free()
 	var vp := get_viewport().get_visible_rect().size
-	var s := minf(vp.x / 1280.0, vp.y / 720.0)
 	var ins := UiKit.safe_insets(vp)                   # inside the notch / home-indicator bands
 	content = Control.new()
 	content.position = Vector2(ins.x, ins.y)
-	content.size = (vp - Vector2(ins.x + ins.z, ins.y + ins.w)) / s
-	content.scale = Vector2(s, s)
+	content.size = vp - Vector2(ins.x + ins.z, ins.y + ins.w)
 	content.mouse_filter = Control.MOUSE_FILTER_STOP     # a tap anywhere goes on (and nothing reaches the board)
 	content.gui_input.connect(_on_input)
 	add_child(content)
-	var W := content.size.x
-	var H := content.size.y
-	var you := str(main.HUMAN)
-	var yf := str(main.SEAT_FACTIONS[you])
-	var acc := UiKit.accent(yf)
-	var full := Rect2(-Vector2(ins.x, ins.y) / s, vp / s)   # the art still fills the whole screen (bands too)
-	var sides := _sides()
-	# 45B (GAP-LIST §6): the room plate behind both sides (one room for every menu), not the faction stages
-	var hw := full.size.x / 2.0
+	var full := Rect2(-Vector2(ins.x, ins.y), vp)       # the art still fills the whole screen (bands too)
 	var room := TextureRect.new()
 	room.texture = UiKit.tex(Armies43.DIR + "ARMIES-PLATE.jpg")
 	room.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -322,74 +316,66 @@ func _build() -> void:
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	room.position = full.position
 	room.size = full.size
+	room.modulate = Color(0.35, 0.35, 0.35)
 	content.add_child(room)
-	var shade := UiKit.rect(full.position, full.size, Color(UiKit.BASE, 0.0))
+	var shade := UiKit.rect(full.position, full.size, Color(0, 0, 0, 0.0))
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP     # a tap in a band goes on too (never to the board)
 	shade.gui_input.connect(_on_input)
 	content.add_child(shade)
-	_wash(Rect2(full.position.x + hw - 150.0, full.position.y, 300.0, full.size.y), true)   # the seam, under VS
-	_wash(Rect2(full.position.x, full.end.y - 210.0, full.size.x, 210.0), false)           # the foot
-	var x := maxf(26.0, W * 0.024)
-	var top := 26.0 if mobile else 40.0
-	var bh := UiKit.tap_h(self, 50.0)
-	var info_h := UiKit.line_h(self, 15, true)
-	var hint_h := UiKit.line_h(self, 12)
-	var foot := bh + info_h + hint_h + 44.0           # FIX 8: the countdown off the bottom edge
-	var col_h := H - top - foot - 20.0
-	var half := (W - x * 2.0) * 0.4
-	_side(sides[0], Vector2(x, top), Vector2(half, col_h), true)
-	_side(sides[1], Vector2(W - x - half, top), Vector2(half, col_h), false)
-	# VS, its glow, between the two
-	var vs_c := Vector2(W / 2.0, top + col_h * 0.45)
-	var glow := TextureRect.new()
-	var grad := Gradient.new()
-	grad.set_color(0, Color(acc, 0.42))
-	grad.set_color(1, Color(acc, 0.0))
-	var gt := GradientTexture2D.new()
-	gt.gradient = grad
-	gt.fill = GradientTexture2D.FILL_RADIAL
-	gt.fill_from = Vector2(0.5, 0.5)
-	gt.fill_to = Vector2(0.5, 0.0)
-	glow.texture = gt
-	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glow.size = Vector2(260, 260)
-	glow.position = vs_c - glow.size / 2.0
-	content.add_child(glow)
-	var vs := UiKit.label(self, "VS", 76, acc, true)
-	vs.add_theme_color_override("font_outline_color", Color(acc.darkened(0.6), 0.9))
-	vs.add_theme_constant_override("outline_size", 10)
-	vs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vs.size = Vector2(240, UiKit.line_h(self, 76, true))
-	vs.position = vs_c - vs.size / 2.0
+	var st := Life44.overlay(content, content.size, self, 0.0)
+	var W := st.W
+	var you := str(main.HUMAN)
+	var yf := str(main.SEAT_FACTIONS[you])
+	var sides := _sides()
+	var cards := [[sides[0][0] if not (sides[0] as Array).is_empty() else you, 60.0],
+			[sides[1][0] if not (sides[1] as Array).is_empty() else "", W - 60.0 - 200.0]]
+	for c in cards:
+		var seat := str(c[0])
+		if seat == "":
+			continue
+		var f := str(main.sim.factions.get(seat, main.SEAT_FACTIONS.get(seat, yf)))
+		var cx: float = c[1]
+		var k := st.key("KEY44", cx, 24, 200, 234, "", Callable())
+		k.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		Life44.card(k, Life44.hero_tex(f), true, Vector2(0.5, 0.42))
+		var t := _title_of(seat, f)
+		Life44.t44(st, cx + 14.0, 24.0 + 178.0, 172, str(t[1]).to_upper(), 11.0, UiKit.accent(f))
+		Life44.t44(st, cx + 14.0, 24.0 + 193.0, 172, ("YOU" if seat == you and str(t[0]) == "PLAYER" else str(t[0])).to_upper(), 16.0, Kit45.INK44, true)
+		if (sides[0 if cx < W / 2.0 else 1] as Array).size() > 1:   # (a side of several seats: the others named under)
+			var more := []
+			for s2 in (sides[0 if cx < W / 2.0 else 1] as Array).slice(1):
+				more.append(_compact_of(str(s2), str(main.sim.factions.get(s2, ""))))
+			Life44.t44(st, cx + 14.0, 24.0 + 214.0, 172, " · ".join(more), 11.0, Kit45.MUTED44)
+	var vs := Life44.t44(st, W / 2.0, 104.0, 200, "VS", 54.0, Color("f0c846"), true, 1, true)
 	vs.pivot_offset = vs.size / 2.0
-	content.add_child(vs)
-	# the line, ENTER BATTLE, the countdown
-	var y := H - foot
-	var line := UiKit.label(self, _info_line(), 15, UiKit.INK, true, 2)
-	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	line.size = Vector2(W, info_h)
-	line.position = Vector2(0, y)
-	content.add_child(line)
-	y += info_h + 12.0
-	var bt := "ENTER BATTLE  →"
-	var bw := UiKit.text_w(self, bt, 17, true) + 56.0
-	var b := UiKit.make_btn(self, bt, Vector2(bw, 50), _go, "primary", yf, 17)
-	b.position = Vector2((W - bw) / 2.0, y)
-	content.add_child(b)
-	y += b.size.y + 8.0
-	_count = UiKit.label(self, "", 12, UiKit.INK, true, 2)   # FIX 8: cream, readable
+	var mx := W / 2.0 - 110.0
+	var code := str(main.map.get("code", ""))
+	var shot := UiKit.map_thumb(MapPool.thumb(code)) if code != "" else null
+	var mk := st.key("KEY44", mx, 148, 220, 96, "", Callable())
+	mk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Life44.card(mk, shot, true)                       # the map card: its shot, shaded under the name, the ring
+	Life44.t44(st, mx + 10.0, 148.0 + 78.0, 200, _info_line(), 12.0, Kit45.INK44, true)
+	var b := st.key("GOLD44", W / 2.0 - 100.0, 262, 200, 44, "ENTER BATTLE", _go)
+	Life44.gold(b)
+	var track := st.piece("PROGRESS44", W / 2.0 - 200.0, 318, 400, 8)
+	track.name = "LoadTrack"
+	var fr := st.R(W / 2.0 - 198.0, 320, 396, 4)
+	_bar_fill = UiKit.rect(fr.position, Vector2(0.0, fr.size.y), UiKit.accent(_bar_faction()))
+	_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	st.add_child(_bar_fill)
+	_bar_w = fr.size.x
+	track.visible = online and not lobby
+	_bar_fill.visible = online and not lobby
+	_count = Label.new()
+	_count.add_theme_font_override("font", UiKit.BODY)
+	_count.add_theme_font_size_override("font_size", int(maxf(13.0 * st.u, float(UiKit.px(self, 0.0)))))
+	_count.add_theme_color_override("font_color", Kit45.MUTED44)
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_count.size = Vector2(W, hint_h)
-	_count.position = Vector2(0, y)
-	content.add_child(_count)
-	if online and not lobby:                          # STAGED LOAD: a thin bar under the line while the battlefield loads
-		_bar_w = minf(260.0, W * 0.4)
-		var track := UiKit.rect(Vector2((W - _bar_w) / 2.0, y - 5.5), Vector2(_bar_w, 3.0), Color(UiKit.FRAME, 0.6))   # (between ENTER BATTLE and the line)
-		track.name = "LoadTrack"
-		content.add_child(track)
-		_bar_fill = UiKit.rect(track.position, Vector2(0.0, 3.0), UiKit.accent(_bar_faction()))
-		content.add_child(_bar_fill)
+	var cr := st.R(0, 330, W, 20)
+	_count.position = cr.position
+	_count.size = cr.size
+	_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	st.add_child(_count)
 	_tick_text()
 	if _t == 0.0:                                     # the entrance, once: VS lands, the sides slide in
 		vs.scale = Vector2(1.6, 1.6)

@@ -4363,6 +4363,12 @@ func show_gate_demo() -> void:
 	g.panel.visible = true
 
 
+func show_launch_demo() -> void:
+	## SCREENSHOT HELPER (round 04): the room's launch card (LaunchCard) over HOME.
+	show_main()
+	(func(): LaunchCard.raise(get_tree().root, {"players": {"A": faction, "B": "null"}}, "STRAIT 2")).call_deferred()
+
+
 func _open_setup_sheet(which: String) -> void:
 	## A MATCH SETUP sheet: the setup remembered first (_pick), so its BACK puts it back and DONE keeps it.
 	if Net.in_room():

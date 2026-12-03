@@ -32,35 +32,30 @@ static func drop(root: Node) -> void:
 
 
 func _build(info: Dictionary, map_name: String) -> void:
+	## Round 04 (old-screens, OLD-10's frame): the same 44 VERSUS frame as the match's card - the two hero cards, the gold
+	## VS, the map name, the loading line - drawn at once on the dark base (no tap reaches the lobby while it reloads).
 	var bg := ColorRect.new()
 	bg.color = UiKit.BASE
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP      # no tap reaches the lobby underneath while it reloads
 	add_child(bg)
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 14)
-	bg.add_child(box)
-	var sides := []
+	var st := Life44.overlay(bg, get_viewport().get_visible_rect().size, null, 0.0)
+	var W := st.W
 	var players: Dictionary = info.get("players", {})
 	var seats := players.keys()
 	seats.sort()
-	for s in seats:
-		var f := str(players[s])
-		sides.append([str((Rules.FACTION_NAMES.get(f, [f.to_upper()]) as Array)[0]), Rules.seat_color(str(s))])
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 22)
-	for i in range(sides.size()):
-		if i > 0:
-			row.add_child(_text("VS", 30, UiKit.MUTED))
-		row.add_child(_text(str(sides[i][0]), 40, sides[i][1]))
-	box.add_child(row)
-	box.add_child(_text(map_name.to_upper(), 22, UiKit.INK))
-	box.add_child(_text("LOADING THE BATTLEFIELD…", 16, UiKit.CYAN))
-	await get_tree().process_frame                    # centre once the sizes are known
-	box.position = (get_viewport().get_visible_rect().size - box.size) * 0.5
+	for i in range(mini(2, seats.size())):
+		var f := str(players[seats[i]])
+		var cx := 60.0 if i == 0 else W - 60.0 - 200.0
+		var k := st.key("KEY44", cx, 24, 200, 234, "", Callable())
+		k.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		Life44.card(k, Life44.hero_tex(f), true, Vector2(0.5, 0.42))
+		Life44.t44(st, cx + 14.0, 24.0 + 178.0, 172, str(UiKit.SUBS.get(f, "")), 11.0, UiKit.accent(f))
+		Life44.t44(st, cx + 14.0, 24.0 + 193.0, 172, str((Rules.FACTION_NAMES.get(f, [f.to_upper()]) as Array)[0]).to_upper(), 16.0, Kit45.INK44, true)
+	Life44.t44(st, W / 2.0, 104.0, 200, "VS", 54.0, Color("f0c846"), true, 1, true)
+	Life44.t44(st, W / 2.0, 190.0, 300, map_name.to_upper(), 16.0, Kit45.INK44, true, 1, true)
+	st.piece("PROGRESS44", W / 2.0 - 200.0, 318, 400, 8)
+	Life44.t44(st, W / 2.0, 340.0, 400, "LOADING THE BATTLEFIELD …", 13.0, Kit45.MUTED44, false, 1, true)
 
 
 func _text(s: String, size: int, col: Color) -> Label:

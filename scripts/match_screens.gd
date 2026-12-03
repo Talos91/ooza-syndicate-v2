@@ -7,6 +7,8 @@ extends RefCounted
 ## show_out_panel) and MissionOverlay (the mission result) build their pages through it:
 ##   open(layer, mobile, f)   clears `layer` for a page in faction f's accent (again for a resize or another page)
 ##   result(d)                VICTORY / DEFEAT: kicker, headline, name, the hero, stars, three metrics, the actions
+## Round 04 (old-screens, Daniele LOCKED 2026-12-03): card / result / details draw on a 44 stage (PANEL44, KEY44, the gold
+## GOLD44, life44 heroes); the Alpha 21 versions stay as card_v21 / result_v21 / details_v21 (unused).
 ##   details(d, table)        MATCH DETAILS: the per-seat stats of seat_table(), CONTINUE / BACK
 ##   card(d)                  PAUSE / YOU'RE OUT: a centred card - kicker, headline, a line, the hero, the actions
 ##   seat_table(sim, human)   every per-seat stat the Sim / Progression.seat_stats record (pure; test_match_report)
@@ -141,7 +143,7 @@ func reward_scale(base: float) -> float:
 	return clampf(UiKit.px(self, 14) / 14.0, base, maxf(base, result_width() / 450.0))
 
 
-func result(d: Dictionary) -> Dictionary:
+func result_v21(d: Dictionary) -> Dictionary:
 	## d: won, draw, kicker, headline, name, sub (a line under the name), stars (-1: not a mission), star_note,
 	## metrics [[value, caption] x 3], primary [text, Callable], details (Callable; invalid: no MATCH DETAILS),
 	## quiet [[text, Callable]...], extras [Control...] (Progression's strip, the rematch line: placed as they are).
@@ -307,7 +309,7 @@ class ResultFx extends Control:
 
 
 # ------------------------------------------------------------------ 20: MATCH DETAILS
-func details(d: Dictionary, table: Dictionary) -> void:
+func details_v21(d: Dictionary, table: Dictionary) -> void:
 	## d: name, sub ("1v1 · 03:42"), outcome ("VICTORY"), back (Callable), primary [text, Callable] (or none),
 	## notes [[kind "star"|"check"|"cross", text, ok]...] (a mission's stars and optional objective, over the table).
 	clear()
@@ -417,7 +419,7 @@ func details(d: Dictionary, table: Dictionary) -> void:
 
 
 # ------------------------------------------------------------------ 17: PAUSE, and YOU'RE OUT
-func card(d: Dictionary) -> Dictionary:
+func card_v21(d: Dictionary) -> Dictionary:
 	## d: kicker, headline, body, actions [[text, Callable, kind]...] (the first is the primary), pairs [[text, Callable]]
 	## (two side by side: the pause's toggles; placed after the first action), pairs2 (a second row of them under the
 	## first: the pause's MUSIC toggles), glow (the hero's accent glow), dim.
@@ -503,6 +505,230 @@ func card(d: Dictionary) -> Dictionary:
 							p[1], "secondary", f, 14))
 				by += bh + row_gap
 	return out
+
+
+# ------------------------------------------------------------------ ROUND 04 (old-screens, pattern C; Daniele LOCKED
+# 2026-12-03, targets OLD-07..09): the match cards on a 44 stage over the dimmed live match - one PANEL44, Russo titles,
+# KEY44 / gold GOLD44 keys, life44 hero cards and avatars. No goo pool under any hero (Daniele 2026-12-03).
+
+const GOLD44 := Color("f0c846")                     # VICTORY's title
+const RED44 := Color("f06e5a")                      # DEFEAT's title
+
+
+func _stage44(dim := 0.66) -> Kit45.Stage:
+	## The dim over the whole screen (bands included) + a wide 44 stage over the safe area; `self` is the font-floor host.
+	clear()
+	backdrop(dim)
+	return Life44.overlay(layer, vp(), self, 0.0)
+
+
+func _keys44(st: Kit45.Stage, x: float, y: float, w: float, items: Array, per: int, gap := 8.0) -> Array:
+	## items [[label, Callable, kind]] in rows of `per` (the last row shares its width); a "primary" item = the gold key.
+	var out := []
+	var i := 0
+	while i < items.size():
+		var n := mini(per, items.size() - i)
+		var kw := (w - gap * (n - 1)) / n
+		for j in range(n):
+			var a: Array = items[i + j]
+			var gold := a.size() > 2 and str(a[2]) == "primary"
+			var b := st.key("GOLD44" if gold else "KEY44", x + j * (kw + gap), y, kw, 44, str(a[0]).replace("  →", "").replace(" →", ""), a[1])
+			if gold:
+				Life44.gold(b)
+			out.append(b)
+		i += n
+		y += 44.0 + gap
+	return out
+
+
+func card(d: Dictionary) -> Dictionary:
+	## d: kicker, headline, body, actions [[text, Callable, kind]...] (the first is the primary, gold), pairs / pairs2
+	## [[text, Callable]] (rows of toggles after the first action: PAUSE > SETTINGS), players [[faction, name, nodes]]
+	## (PAUSE, OLD-07: both players with avatar + node count). No actions: a message card. Returns {"buttons": [...]}.
+	var st := _stage44(float(d.get("dim", 0.62)) + 0.08)
+	var actions: Array = d.get("actions", [])
+	var pairs: Array = d.get("pairs", [])
+	var pairs2: Array = d.get("pairs2", []) if not pairs.is_empty() else []
+	var players: Array = d.get("players", [])
+	var wide := not pairs.is_empty() or actions.size() > 4
+	var w := 600.0 if wide else 360.0
+	var body := str(d.get("body", ""))
+	var body_lines := 0 if body == "" else mini(4, body.split("\n").size() + int(body.length() / (w / 6.2)))
+	var rest := actions.slice(1) if not actions.is_empty() else []
+	for k in range(rest.size()):
+		if (rest[k] as Array).size() < 3:
+			rest[k] = (rest[k] as Array) + ["secondary"]
+	var per := 3 if wide else 2
+	var key_rows := (1 if not actions.is_empty() else 0) + ceili(rest.size() / float(per)) + (1 if not pairs.is_empty() else 0) \
+			+ (1 if not pairs2.is_empty() else 0)
+	var h := 58.0 + players.size() * 40.0 + body_lines * 18.0 + (6.0 if body_lines > 0 else 0.0) + key_rows * 52.0 + 8.0
+	var x := floorf((st.W - w) / 2.0)
+	var y := maxf(6.0, floorf((st.H - h) / 2.0))
+	Life44.panel(st, x, y, w, h, str(d.get("headline", "")).trim_suffix("."), str(d.get("kicker", "")))
+	var yy := y + 56.0
+	for p in players:                                  # avatar, name, faction, nodes
+		var pf := str(p[0])
+		Life44.avatar(st, pf, x + 16.0, yy, 32)
+		Life44.t44(st, x + 58.0, yy + 9.0, w - 200.0, str(p[1]), 13.0, Kit45.INK44, true, 0, true)
+		Life44.t44(st, x + 58.0, yy + 25.0, w - 200.0, str(UiKit.NAMES.get(pf, pf.to_upper())), 11.0, UiKit.accent(pf), false, 0, true)
+		Life44.t44(st, x + w - 16.0, yy + 16.0, 140, ("%d NODE" if int(p[2]) == 1 else "%d NODES") % int(p[2]), 13.0, Kit45.INK44, true, 2, true)
+		yy += 40.0
+	if body_lines > 0:
+		Life44.t44(st, x + 16.0, yy, w - 32.0, body, 13.0, Kit45.MUTED44, false, 0, false, body_lines)
+		yy += body_lines * 18.0 + 6.0
+	var out := {"buttons": []}
+	if actions.is_empty():
+		return out
+	var first: Array = actions[0]
+	var fk := str(first[2]) if first.size() > 2 else "primary"
+	out["buttons"].append_array(_keys44(st, x + 16.0, yy, w - 32.0, [[first[0], first[1], fk]], 1))
+	yy += 52.0
+	for row in [pairs, pairs2]:                        # the toggles, under the primary
+		if (row as Array).is_empty():
+			continue
+		out["buttons"].append_array(_keys44(st, x + 16.0, yy, w - 32.0, row, (row as Array).size()))
+		yy += 52.0
+	out["buttons"].append_array(_keys44(st, x + 16.0, yy, w - 32.0, rest, per))
+	return out
+
+
+func result(d: Dictionary) -> Dictionary:
+	## OLD-08 / OLD-09 VICTORY / DEFEAT (DRAW the same): the hero card (yours when you won, the winner's when you lost),
+	## the panel - the title (gold / red), the joke, who and where, the reward chips, the level bar, the match numbers,
+	## Dr. Vesk (or the room's rematch line) - and the keys: DETAILS, the quiet ways on, the gold primary.
+	## d: won, draw, kicker, headline, name, sub, metrics [[value, caption]], primary [text, Callable], details (Callable),
+	## quiet [[text, Callable]], extras [Control] (the online rematch Label is placed), hero [faction, kicker, name],
+	## rewards (main.rewards). Returns {"primary": Button}.
+	var st := _stage44(0.6)
+	var won := bool(d.get("won", false))
+	var draw := bool(d.get("draw", false))
+	var L := 22.0
+	var R := st.W - 22.0
+	var hero: Array = d.get("hero", [f, "WINNER" if won else ("DRAW" if draw else "BEATEN BY"), str(UiKit.NAMES.get(f, ""))])
+	var hf := str(hero[0])
+	var hc := st.key("KEY44", L + 10.0, 40, 220, 216, "", Callable())
+	hc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Life44.card(hc, Life44.hero_tex(hf), true, Vector2(0.5, 0.42))
+	Life44.t44(st, L + 24.0, 40.0 + 162.0, 192, str(hero[1]), 11.0, UiKit.accent(hf))
+	Life44.t44(st, L + 24.0, 40.0 + 177.0, 192, str(hero[2]), 16.0, Kit45.INK44, true)
+	var x := L + 246.0
+	var w := R - x
+	Life44.panel(st, x, 40, w, 216, "")
+	var title := "DRAW" if draw else ("VICTORY" if won else "DEFEAT")
+	Life44.t44(st, x + 18.0, 48.0, 230, title, 40.0, Kit45.INK44 if draw else (GOLD44 if won else RED44), true)
+	Life44.t44(st, x + 250.0, 58.0, w - 268.0, str(d.get("kicker", "")), 11.0, Kit45.TEAL44)
+	Life44.t44(st, x + 250.0, 72.0, w - 268.0, str(d.get("headline", "")), 15.0, Kit45.INK44, true)
+	var sub: Array = str(d.get("sub", "")).split("\n")
+	Life44.t44(st, x + 20.0, 100.0, w - 40.0, " · ".join(sub.slice(0, 2)), 12.0, Kit45.TEAL44)
+	var cx := x + 20.0                                 # the reward chips: SCRAP, XP, CHIPS
+	var rw = d.get("rewards", {})
+	var tot := {"soft": 0, "xp": 0, "premium": 0}
+	if rw is Dictionary:
+		for l in (rw as Dictionary).get("lines", []):
+			for k in tot.keys():
+				tot[k] = int(tot[k]) + int((l as Dictionary).get(k, 0))
+	for ch in [["CUR-1", "soft", "+%d SCRAP"], ["", "xp", "+%d XP"], ["CUR-2", "premium", "+%d CHIPS"]]:
+		if int(tot[ch[1]]) <= 0 and ch[1] != "xp":
+			continue
+		st.piece("WELL44", cx, 120, 110, 26)
+		var tx := cx + 10.0
+		if str(ch[0]) != "":
+			st.pic(Kit45.art(str(ch[0])), cx + 6.0, 124, 18, 18)
+			tx = cx + 28.0
+		Life44.t44(st, tx, 133.0, 110.0 - (tx - cx) - 6.0, str(ch[2]) % int(tot[ch[1]]), 12.0, Kit45.INK44, true, 0, true)
+		cx += 118.0
+	Progression.level()
+	var lf: Dictionary = Progression.level_for(Progression.xp)
+	Life44.t44(st, x + 20.0, 156.0, 80, "LEVEL %d" % int(lf.get("level", 1)), 13.0, Kit45.INK44, true)
+	var bar := st.piece("PROGRESS44", x + 96.0, 160, w - 136.0, 8)
+	bar.fill = clampf(float(lf.get("into", 0)) / maxf(1.0, float(lf.get("need", 1))), 0.0, 1.0)
+	bar.tints = {"fill": Kit45.TEAL44}
+	var mx := x + 20.0                                 # the match numbers (time, nodes held, captures)
+	var metrics: Array = d.get("metrics", [])
+	var mw := (w - 40.0) / maxf(1.0, metrics.size())
+	for m in metrics:
+		Life44.t44(st, mx, 176.0, mw - 8.0, str(m[0]), 15.0, Kit45.INK44, true)
+		Life44.t44(st, mx, 194.0, mw - 8.0, str(m[1]).to_upper(), 10.0, Kit45.MUTED44)
+		mx += mw
+	var label_placed := false
+	for e in d.get("extras", []):                      # the online rematch line, where Dr. Vesk speaks offline
+		if e is Label:
+			var r := st.R(x + 20.0, 212, w - 40.0, 40)
+			(e as Label).position = r.position
+			(e as Label).size = r.size
+			(e as Label).clip_text = true
+			st.add_child(e)
+			label_placed = true
+		elif e is Node:
+			(e as Node).queue_free()                   # (the old reward strip: the chips above say it)
+	if not label_placed:
+		Life44.t44(st, x + 20.0, 214.0, 200, "DR. VESK", 11.0, Kit45.TEAL44)
+		Life44.t44(st, x + 20.0, 229.0, w - 40.0, str(Life44.VESK["draw" if draw else ("win" if won else "loss")]), 13.0, Kit45.INK44)
+	var by := st.H - 110.0
+	var kx := L
+	var det: Callable = d.get("details", Callable())
+	if det.is_valid():
+		st.key("KEY44", kx, by, 120, 44, "DETAILS", det)
+		kx += 128.0
+	for q in d.get("quiet", []):
+		var qw := clampf(UiKit.text_w(self, str(q[0]), 15.0, true) / st.u + 40.0, 90.0, 160.0)
+		st.key("KEY44", kx, by, qw, 44, str(q[0]), q[1])
+		kx += qw + 8.0
+	var out := {}
+	var prim: Array = d.get("primary", [])
+	if not prim.is_empty():
+		var pb := st.key("GOLD44", R - 170.0, by, 170, 44, str(prim[0]).replace("  →", "").replace(" →", ""), prim[1])
+		Life44.gold(pb)
+		out["primary"] = pb
+	return out
+
+
+func details(d: Dictionary, table: Dictionary) -> void:
+	## MATCH DETAILS on the same panel: the per-seat numbers of seat_table() in two halves side by side (no scrolling),
+	## BACK, the gold primary. d: name, sub, outcome, back, primary [text, Callable], notes (a mission's stars: lines).
+	var st := _stage44(0.66)
+	var L := 22.0
+	var R := st.W - 22.0
+	Life44.panel(st, L, 14, R - L, 238, "MATCH DETAILS", "%s · %s · %s" % [str(d.get("outcome", "")), str(d.get("name", "")).to_upper(),
+			str(d.get("sub", "")).to_upper()])
+	var cols: Array = table.get("cols", [])
+	var rows: Array = table.get("rows", [])
+	var notes: Array = d.get("notes", [])
+	var y0 := 66.0
+	if not notes.is_empty():
+		var ns := []
+		for n in notes:
+			ns.append(("✓ " if bool(n[2]) else "✗ ") + str(n[1]))
+		Life44.t44(st, L + 16.0, y0, R - L - 32.0, "   ".join(ns), 12.0, Kit45.MUTED44)
+		y0 += 18.0
+	var half := ceili(rows.size() / 2.0)
+	var hw := (R - L - 48.0) / 2.0
+	var vw := minf(80.0, (hw - 150.0) / maxf(1.0, cols.size()))
+	var pitch := minf(22.0, (246.0 - y0 - 18.0) / maxf(1.0, half))
+	for g in range(2):
+		var gx := L + 16.0 + g * (hw + 16.0)
+		for c in range(cols.size()):                   # the column heads: the seat's avatar line
+			var col: Dictionary = cols[c]
+			var cf := str(col.get("faction", ""))
+			Life44.t44(st, gx + hw - (cols.size() - c) * vw + vw / 2.0, y0, vw, str(col.get("head", "")), 11.0,
+					UiKit.accent(cf) if UiKit.ACCENTS.has(cf) else Kit45.TEAL44, true, 1)
+		for i in range(half):
+			var ri := g * half + i
+			if ri >= rows.size():
+				break
+			var row: Array = rows[ri]
+			var ry := y0 + 18.0 + i * pitch
+			Life44.t44(st, gx, ry, hw - cols.size() * vw - 8.0, str(row[0]), 12.0, Kit45.INK44)
+			var vals: Array = row[1]
+			for c in range(vals.size()):
+				Life44.t44(st, gx + hw - (vals.size() - c) * vw + vw / 2.0, ry, vw, str(vals[c]), 13.0, Kit45.INK44, true, 1)
+	var by := st.H - 110.0
+	var back: Callable = d.get("back", Callable())
+	if back.is_valid():
+		st.key("KEY44", L, by, 110, 44, "BACK", back)
+	var prim: Array = d.get("primary", [])
+	if not prim.is_empty():
+		Life44.gold(st.key("GOLD44", R - 170.0, by, 170, 44, str(prim[0]).replace("  →", "").replace(" →", ""), prim[1]))
 
 
 # ------------------------------------------------------------------ the verdict (Daniele 2026-09-28: "something more

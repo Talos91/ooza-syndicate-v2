@@ -2959,7 +2959,7 @@ func pause_menu() -> void:
 	var s := MatchScreens.open(pause_panel, mobile, _my_faction())
 	var where := "%s · %s" % [str(main.map.get("name", "")).to_upper(), MatchScreens.clock(sim.time)]
 	if main.online:                                   # a room never pauses (Alpha 11): the menu only
-		s.card({"kicker": "ROOM %s" % Net.room_code, "headline": "MATCH MENU.",
+		s.card({"kicker": "ROOM %s" % Net.room_code, "headline": "MATCH MENU.", "players": _pause_players(),
 				"body": "%s · the match keeps running\n%s" % [where, Net.net_stats_line()],
 				"actions": [["RESUME  →", func(): pause_panel.visible = false], ["SETTINGS", _pause_settings],
 				["LEAVE ROOM", main.to_menu, "secondary"]]})   # UI (0.22.1): a framed button, like the others (Daniele)
@@ -2968,15 +2968,31 @@ func pause_menu() -> void:
 	main.paused = true
 	var resume := ["RESUME  →", func(): main.paused = false; pause_panel.visible = false]
 	if main.get("director") != null:                  # TUTORIAL: PAUSE keeps working and gains LESSONS (§6)
-		s.card({"kicker": where, "headline": "PAUSED.",
+		s.card({"kicker": where, "headline": "PAUSED.", "players": _pause_players(),
 				"actions": [resume, [TutorialDirector.line("paused_lessons"), main.to_lessons], ["RESTART MATCH", main.restart],
 				["SETTINGS", _pause_settings], ["MAIN MENU", main.to_menu, "secondary"]]})   # UI (0.22.1): framed
 		_show_screen(pause_panel)
 		return
-	s.card({"kicker": where, "headline": "PAUSED.",
+	s.card({"kicker": where, "headline": "PAUSED.", "players": _pause_players(),
 			"actions": [resume, ["RESTART MATCH", main.restart], ["SETTINGS", _pause_settings],
 			["CAMPAIGN" if main.get("mission") != null else "EXIT MATCH", main.to_menu, "secondary"]]})   # CAMPAIGN: a mission leaves to its page (UI 0.22.1: framed)
 	_show_screen(pause_panel)
+
+
+func _pause_players() -> Array:
+	## Round 04 (OLD-07): PAUSE shows every seat - [faction, who, nodes held] (you first).
+	var out := []
+	var seats: Array = sim.factions.keys()
+	seats.sort()
+	seats.erase(human)
+	seats.push_front(human)
+	for seat in seats:
+		var who := "YOU" if seat == human else str(UiKit.NAMES.get(str(sim.factions[seat]), seat))
+		if main.has_method("seat_who"):
+			var w: Dictionary = main.seat_who(seat)
+			who = "YOU" if bool(w["you"]) else (str(w["name"]) if bool(w["human"]) and str(w["name"]) != "" else str(w["tag"]) if str(w["tag"]) != "" else who)
+		out.append([str(sim.factions[seat]), who, MatchScreens.nodes_held(sim, seat)])
+	return out
 
 
 var _end_winner := ""
@@ -3085,11 +3101,20 @@ func _build_end() -> void:
 			"name": str(main.map.get("name", "")), "sub": sub,
 			"metrics": [[MatchScreens.clock(sim.time), "Match time"],
 					["%d / %d" % [MatchScreens.nodes_held(sim, human), sim.nodes.size()], "Nodes held"], third],
-			"primary": primary, "details": show_end_details, "quiet": quiet, "extras": extras})
+			"primary": primary, "details": show_end_details, "quiet": quiet, "extras": extras,
+			"hero": _end_hero(won, draw), "rewards": main.get("rewards")})
 	if main.online:
 		_end_rematch_btn = out.get("primary") as Button
 		_rematch_texts()
 	_show_screen(end_panel)
+
+
+func _end_hero(won: bool, draw: bool) -> Array:
+	## Round 04 (OLD-08 / OLD-09): the result's hero card - yours when you won (or drew), the winner's when you lost.
+	var mine := _my_faction()
+	if won or draw or _end_winner == "":
+		return [mine, "DRAW" if draw else "WINNER", "YOU · " + str(UiKit.NAMES.get(mine, mine.to_upper()))]
+	return [str(sim.factions.get(_end_winner, mine)), "BEATEN BY", _who_line(_end_winner)]
 
 
 func _reward_strip(scale := 1.0) -> Control:
