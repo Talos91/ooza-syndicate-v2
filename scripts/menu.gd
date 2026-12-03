@@ -1571,14 +1571,14 @@ func show_profile() -> void:
 	var lf := Progression.level_for(Progression.xp)
 	var PR := Rules.PROGRESSION
 	var R := st.W - 22.0
-	## LIFE PASS 07 (Daniele LOCKED 2026-12-03): the favourite army (most played; tap = ARMIES) as a hero card with its goo beside
+	## LIFE PASS 07 (Daniele LOCKED 2026-12-03): the favourite army (most played; tap = ARMIES) as a hero card beside
 	## the level (LEVEL n, the XP track, SCRAP and CHIPS with their glyphs); each faction row leads with its avatar in a ring of
 	## its colour, played / won, and the vat's progress as a bar in the faction colour.
 	_panel44(st, 22, 114, 300, 195)
 	var fav := _fav_army()
 	var fc := st.key("KEY44", 30, 122, 120, 179, "", func(): show_armies(fav))
 	fc.text = "FAVOURITE " + str(UiKit.NAMES[fav])
-	Life44.card(fc, Life44.army_tex(fav, 120.0), true, UiKit.accent(fav))
+	Life44.card(fc, Life44.army_tex(fav, 120.0), true)
 	_t44(st, 40, 256, 100, "FAVOURITE", 10.0, Kit45.TEAL44)
 	_t44(st, 40, 268, 100, str(UiKit.NAMES[fav]), 15.0, Kit45.INK44, true)
 	var lx := 162.0
@@ -2767,14 +2767,14 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 			_custom_soon44(st)
 		shell_raise()
 		return
-	## LIFE PASS Part 2 (LIFE-03): the army's hero as a picture card with its goo (sub-line + name on it), the trait, and four
+	## LIFE PASS Part 2 (LIFE-03): the army's hero as a picture card (no goo pool; sub-line + name on it), the trait, and four
 	## stat rows (the game's speed / health / attack / garrison icons, a bar in the faction colour, the value).
 	_panel44(st, 22, 114, 170, 195)
 	var subn := str(UiKit.SUBS.get(_army, ""))
 	var hc := st.key("KEY44", 30, 122, 154, 108, "", Callable())
 	hc.text = "HERO " + str(UiKit.NAMES[_army])
 	hc.focus_mode = Control.FOCUS_NONE
-	Life44.card(hc, Life44.hero_tex(_army), true, UiKit.accent(_army), Vector2(0.5, 0.42))
+	Life44.card(hc, Life44.hero_tex(_army), true, Vector2(0.5, 0.42))
 	_t44(st, 40, 190, 136, subn if subn != "" else "OOZE", 11.0, Kit45.TEAL44)
 	_t44(st, 40, 202, 136, str(UiKit.NAMES[_army]), 16.0, Kit45.INK44, true)
 	var ftrait: Array = Rules.faction_trait(_army)
@@ -3928,7 +3928,7 @@ func show_setup() -> void:
 	var st := _page44("OOZE / PLAY VS AI", "home", "MATCH SETUP", "PLAY VS AI", show_main, faction)
 	var R := st.W - 22.0
 	## LIFE PASS 01 (Daniele LOCKED 2026-12-03; round-03-life/BUILD-HANDOFF-LIFE.md, lifepass.py page()): the map as a picture
-	## card (MAP · 1V1, its name, > ; tap = MAP PICKER), the army as a hero card with its faction goo (tap = ARMY), and five 54 pt
+	## card (MAP · 1V1, its name, > ; tap = MAP PICKER), the army as a hero card (no goo pool; tap = ARMY), and five 54 pt
 	## keys showing their values as pictures - AI LEVEL pips, the rival's faction dots, the SETTING crop, RULES, the COLOUR dot.
 	_panel44(st, 22, 62, R - 22.0, 196)
 	var dflt := Rules.last_stand and Rules.abilities_on and not Rules.hide_enemy_counts
@@ -3943,7 +3943,7 @@ func show_setup() -> void:
 	_t44(st, 314, 232, 20, ">", 16.0, Kit45.INK44, true, 1, true)
 	var ac := st.key("KEY44", 338, 70, 150, 180, "", func(): _pick(show_factions))
 	ac.text = "ARMY " + str(UiKit.NAMES[faction])
-	Life44.card(ac, Life44.army_tex(faction, 150.0), true, UiKit.accent(faction))
+	Life44.card(ac, Life44.army_tex(faction, 150.0), true)
 	_t44(st, 352, 204, 120, "ARMY", 11.0, Kit45.TEAL44)
 	_t44(st, 352, 218, 120, str(UiKit.NAMES[faction]), 18.0, Kit45.INK44, true)
 	var x0 := 496.0
@@ -5213,7 +5213,7 @@ func _seat_life(st: Kit45.Stage, i: int, id: int, x: float, y: float, w: float, 
 		state = "READY"
 		state_col = Color(0.43, 0.86, 0.35)
 	b.text = seat + " " + name_t                       # (tests find the seats by their text)
-	Life44.card(b, Life44.army_tex(f, w), true, UiKit.accent(f), Vector2(0.5, 0.45))
+	Life44.card(b, Life44.army_tex(f, w), true, Vector2(0.5, 0.45))
 	_t44(st, x + 10.0, y + 84.0, w - 20.0, str(UiKit.NAMES[f]), 10.0, UiKit.accent(f))
 	_t44(st, x + 10.0, y + 96.0, w - 20.0, name_t, 15.0, Kit45.INK44, true)
 	Life44.glow_dot(st, x + w - 16.0, y + 16.0, 5.0, state_col)

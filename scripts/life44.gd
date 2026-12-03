@@ -2,7 +2,7 @@ class_name Life44
 ## LIFE PASS (round 03, Daniele LOCKED 2026-12-03 "Yes, lock and build"; References/UI direction 2026-12 - 3.0 remake/
 ## round-03-life/BUILD-HANDOFF-LIFE.md): the pieces that give the 44 pt menu its pictures, on top of Kit45's KEY44 / GOLD44.
 ##   card(btn, tex, ...)       a picture card: the key face, the picture inset 3 pt (rounded 4.5 pt, centred cover crop, the
-##                             bottom ~55 % darkened for the label), the faction goo pool (faction cards only), the S3 bronze
+##                             bottom ~55 % darkened for the label), the S3 bronze
 ##                             ring again over the edge, and the key's own SELECTED lamp + glow back on top (rule 6).
 ##   inset(st, tex, ...)       a small value picture on a key (map shot, setting crop, army avatar), rounded, no shade.
 ##   avatar(st, f, ...)        a faction avatar with its ring in the faction colour (PROFILE's faction rows).
@@ -186,8 +186,8 @@ static func ring(parent: Control, r: Rect2, u: float, top := RING_TOP, bot := RI
 	return c
 
 
-static func card(b: Kit45.Btn, t: Texture2D, shade := true, goo_col := Color(0, 0, 0, 0), focus := Vector2(0.5, 0.5)) -> TextureRect:
-	## Rule 1 (+ 2 with goo_col): the picture card over a KEY44 key `b` (its label empty). Children of the key, so they
+static func card(b: Kit45.Btn, t: Texture2D, shade := true, focus := Vector2(0.5, 0.5)) -> TextureRect:
+	## Rule 1: the picture card (no goo pool: rule 2 struck, Daniele 2026-12-03 "doesn't look good") over a KEY44 key `b` (its label empty). Children of the key, so they
 	## follow its press. The key's SELECTED lamp + glow are drawn again on top (rule 6: the selected state unchanged).
 	var u := b.u
 	var inner := Rect2(b.art.position + Vector2(3, 3) * u, b.art.size - Vector2(6, 6) * u)
@@ -196,14 +196,6 @@ static func card(b: Kit45.Btn, t: Texture2D, shade := true, goo_col := Color(0, 
 	tr.size = inner.size
 	_cover(tr, t, inner.size, 4.5 * u, shade, focus)
 	b.add_child(tr)
-	if goo_col.a > 0.0:
-		var g := Goo.new()
-		g.col = goo_col
-		g.u = u
-		g.k = clampf(inner.size.y / u / 110.0, 0.75, 1.0)
-		g.position = inner.position
-		g.size = inner.size
-		b.add_child(g)
 	ring(b, b.art, u)
 	var lamp := Lamp.new()
 	lamp.b = b
@@ -306,52 +298,6 @@ static func vesk(menu, st: Kit45.Stage, x: float, y: float, w: float, key: Strin
 
 
 # ------------------------------------------------------------------ nodes
-class Goo extends Control:
-	## Rule 2: the faction goo pooled along the bottom of a picture card (static), with a soft glow; its bottom corners
-	## follow the picture's 4.5 pt radius.
-	var col := Color.WHITE
-	var u := 1.0
-	var k := 1.0
-
-	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _shape(grow: float) -> PackedVector2Array:
-		var W := size.x
-		var H := size.y
-		var base := H - 5.0 * k * u
-		var rad := 4.5 * u
-		var pts := PackedVector2Array()
-		var n := maxi(8, int(W / (2.0 * u)))
-		for i in range(n + 1):
-			var x := W * i / float(n)
-			var bump := 2.2 * k * u * (sin(x / (11.0 * u)) * 0.6 + sin(x / (4.3 * u) + 1.7) * 0.4)
-			pts.append(Vector2(x, minf(base - bump - grow, H - rad - 0.5 * u)))   # (never below the corner arcs: a simple polygon)
-		for i in range(9):                           # the bottom-right corner, then the bottom-left
-			var a := PI * 0.5 * i / 8.0
-			pts.append(Vector2(W - rad + rad * cos(a), H - rad + rad * sin(a)))
-		for i in range(9):
-			var a := PI * 0.5 + PI * 0.5 * i / 8.0
-			pts.append(Vector2(rad + rad * cos(a), H - rad + rad * sin(a)))
-		return pts
-
-	func _draw() -> void:
-		var base := size.y - 5.0 * k * u
-		for g in [3.0, 2.0, 1.0]:                     # the glow: three soft layers over the pool
-			draw_colored_polygon(_shape(g * 1.6 * u), Color(col, 0.10))
-		draw_colored_polygon(_shape(0.0), Color(col, 0.92))
-		var q := maxf(0.6, k)
-		for fl in [[0.18, 7.0], [0.63, 11.0], [0.86, 5.0]]:   # the drips
-			var cx: float = size.x * float(fl[0])
-			var ln: float = float(fl[1]) * k * u
-			draw_rect(Rect2(cx - 2.5 * q * u, base - ln, 5.0 * q * u, ln + 1.0), Color(col, 0.92))
-			draw_circle(Vector2(cx, base - ln), 3.5 * q * u, Color(col, 0.92))
-		draw_line(Vector2(rad_x(), base + 1.2 * u), Vector2(size.x - rad_x(), base + 1.2 * u), Color(1, 1, 1, 0.35), maxf(1.0, u))
-
-	func rad_x() -> float:
-		return 4.5 * u
-
-
 class Lamp extends Control:
 	## The key's SELECTED lamp + glow masks, drawn again over its picture (rule 6).
 	var b: Kit45.Btn
