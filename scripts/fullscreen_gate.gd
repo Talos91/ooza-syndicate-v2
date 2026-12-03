@@ -55,44 +55,26 @@ func _ready() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.modulate = Color(0.45, 0.5, 0.55)
 	panel.add_child(bg)
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	box.grow_vertical = Control.GROW_DIRECTION_BOTH
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 16)
-	panel.add_child(box)
-	var logo := TextureRect.new()
-	logo.texture = load("res://assets/ui/Ooze-Syndicate-Logo.svg")
-	logo.custom_minimum_size = Vector2(420, 170)
-	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	box.add_child(logo)
-	var title := _label(Rules.version_label(), 26, HEAD_FONT)
-	box.add_child(title)
+	## Round 04 (old-screens, pattern A): the gate as a 44 sheet over the plate - the logo, PANEL44 with the version, the
+	## steps (iOS) or the gold PLAY FULLSCREEN, and a 44 pt key to stay in the browser (was a small text link).
+	var area := get_viewport().get_visible_rect().size
+	var st := Life44.overlay(panel, area, null, 0.45)
+	var logo := st.pic(load("res://assets/ui/Ooze-Syndicate-Logo.svg"), st.W / 2.0 - 150.0, 20, 300, 96)
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var w := 520.0
+	var x := floorf((st.W - w) / 2.0)
+	var y := 126.0
+	Life44.panel(st, x, y, w, 176, "PLAY FULLSCREEN", Rules.version_label())
 	if ios:
-		box.add_child(_label("Ooze Syndicate plays fullscreen. On iPhone and iPad:", 24, UI_FONT))
-		box.add_child(_label("Safari  →  Share  →  Add to Home Screen\nthen open the new icon, phone sideways.", 30, HEAD_FONT, Color("7fe9f5")))
+		Life44.t44(st, x + 16.0, y + 56.0, w - 32.0, "Ooze Syndicate plays fullscreen. On iPhone and iPad:", 14.0, Kit45.INK44)
+		Life44.t44(st, x + 16.0, y + 78.0, w - 32.0, "Safari → Share → Add to Home Screen,", 16.0, Kit45.TEAL44, true)
+		Life44.t44(st, x + 16.0, y + 98.0, w - 32.0, "then open the new icon, phone sideways.", 16.0, Kit45.TEAL44, true)
 	else:
-		var b := Button.new()
-		b.text = "PLAY FULLSCREEN"
-		b.custom_minimum_size = Vector2(520, 96)
-		b.add_theme_font_override("font", UI_FONT)
-		b.add_theme_font_size_override("font_size", 34)
-		UiSkin.button(b, "vex", true)
-		b.pressed.connect(_go_fullscreen)
-		box.add_child(b)
-		box.add_child(_label("Turn your phone sideways.", 22, UI_FONT))
-	var skip := Button.new()
-	skip.text = "continue in the browser window (not recommended)"
-	skip.flat = true
-	skip.add_theme_font_override("font", UI_FONT)
-	skip.add_theme_font_size_override("font_size", 18)
-	skip.add_theme_color_override("font_color", Color("839da9"))
-	skip.pressed.connect(func():
+		Life44.t44(st, x + 16.0, y + 60.0, w - 32.0, "Turn your phone sideways, then tap PLAY FULLSCREEN.", 14.0, Kit45.INK44)
+		Life44.gold(st.key("GOLD44", x + w - 16.0 - 220.0, y + 118.0, 220, 44, "PLAY FULLSCREEN", _go_fullscreen))
+	st.key("KEY44", x + 16.0, y + 118.0, 220, 44, "STAY IN THE BROWSER", func():
 		dismissed = true
-		panel.visible = false)
-	box.add_child(skip)
+		panel.visible = false).size_pt = 13.0
 	panel.visible = not _is_fullscreen()
 
 

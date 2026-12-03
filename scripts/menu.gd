@@ -695,7 +695,7 @@ func _pick(page: Callable) -> void:
 	## Open a picker from MATCH SETUP: remember the setup, so the picker's BACK cancels and CHOOSE / SAVE keeps.
 	_draft = {"faction": faction, "map": map_path, "mode": mode, "ai": ai_level, "colour": colour, "rivals": rival_picks.duplicate(),
 			"last_stand": Rules.last_stand, "abilities": Rules.abilities_on, "hidden": Rules.hide_enemy_counts,
-			"filter_mode": map_filter_mode, "filter_type": map_filter_type}
+			"filter_mode": map_filter_mode, "filter_type": map_filter_type, "setting": UiKit.setting_choice()}
 	page.call()
 
 
@@ -721,6 +721,8 @@ func _cancel_pick() -> void:
 		rival_picks = (_draft["rivals"] as Dictionary).duplicate()
 		map_filter_mode = str(_draft["filter_mode"])
 		map_filter_type = str(_draft["filter_type"])
+		if _draft.has("setting") and str(_draft["setting"]) != UiKit.setting_choice():
+			UiKit.save_setting_choice(str(_draft["setting"]))
 		if Rules.last_stand != bool(_draft["last_stand"]) or Rules.abilities_on != bool(_draft["abilities"]) \
 				or Rules.hide_enemy_counts != bool(_draft["hidden"]):
 			Rules.last_stand = bool(_draft["last_stand"])
@@ -1980,51 +1982,74 @@ func _set_share(on: bool) -> void:
 
 
 func show_privacy(back: Callable = Callable()) -> void:
-	## PRIVACY (from SETTINGS and ACCOUNT): the full notice - the same text as privacy.html beside the game - in a
-	## scrolling column, the switch, DONE back to where it was opened.
+	## PRIVACY (from SETTINGS and ACCOUNT): the full notice - the same text as privacy.html beside the game. Round 04
+	## (old-screens, pattern A): a 44 page, the text in one PANEL44 in pages (< p / n >, never a scroll), the switch at
+	## the left, the gold DONE back to where it was opened.
 	var ret: Callable = back if back.is_valid() else show_options
 	_last_show = func(): show_privacy(ret)
 	var tab := _meta_open("privacy", ret)
-	var done := func(): ret.call()
-	var area := shell_open("OOZE / PRIVACY", tab, done, faction)
+	var st := _page44("OOZE / PRIVACY", tab, "PRIVACY", "SHARE PLAY & CRASH DATA: " + ("ON" if Telemetry.sharing() else "OFF"), ret, faction)
 	_page = "privacy"
-	var x := shell_x()
-	var top := page_title(area, "PRIVACY  ·  SHARE PLAY & CRASH DATA: " + ("ON" if Telemetry.sharing() else "OFF"),
-			"WHAT THE GAME KEEPS.")
-	var bh := UiKit.tap_h(self, 48.0)
-	var fy := area.end.y - bh - 12.0
-	var sw := UiKit.text_w(self, _share_label(), 15, true) + 44.0
-	UiKit.btn(self, _share_label(), Vector2(x, fy), Vector2(sw, 48), func():
-		_toggle_share()
-		show_privacy(ret), "secondary", shell_f, 15)
-	UiKit.btn(self, "DONE  →", Vector2(content.size.x - x - 200.0, fy), Vector2(200, 48), done, "primary", shell_f, 16)
-	var col := _column(Vector2(x, top), Vector2(content.size.x - x * 2.0, fy - 12.0 - top))
-	var w: float = col["w"]
-	var n0 := content.get_child_count()
-	var y := 4.0
+	var R := st.W - 22.0
+	_panel44(st, 22, 62, R - 22.0, 196)
+	var cw := R - 22.0 - 32.0
+	var per := maxi(20, int(cw / 5.8))                 # characters per Rajdhani 14 line (a safe estimate)
+	var cap := 9
+	var parts := []
 	for para in Telemetry.privacy_text().split("\n\n"):
-		var heading := para == para.to_upper()
-		y += _say(para, Vector2(0, y), 15 if heading else 14, UiKit.accent(shell_f) if heading else UiKit.MUTED, w, heading)
-		y += 6.0 if heading else 16.0
-	_column_end(col, n0, y)
+		var head: bool = para == para.to_upper()
+		if head or ceili(para.length() / float(per)) <= cap - 1:
+			parts.append(para)
+			continue
+		var chunk := ""                                # a long paragraph: cut between sentences
+		for sen in para.split(". "):
+			var add: String = sen if sen.ends_with(".") else sen + "."
+			if chunk != "" and ceili((chunk.length() + add.length() + 1) / float(per)) > cap - 1:
+				parts.append(chunk)
+				chunk = ""
+			chunk = add if chunk == "" else chunk + " " + add
+		if chunk != "":
+			parts.append(chunk)
+	var pages := [[]]
+	var used := 0
+	for para in parts:
+		var n: int = 1 if para == para.to_upper() else ceili(para.length() / float(per))
+		var last_head: bool = not pages[-1].is_empty() and pages[-1][-1] == str(pages[-1][-1]).to_upper()
+		if used + n > cap and not pages[-1].is_empty():
+			var carry = pages[-1].pop_back() if last_head else null   # never a heading alone at a page's foot
+			pages.append([] if carry == null else [carry])
+			used = 0 if carry == null else 1
+		pages[-1].append(para)
+		used += n
+	var by := st.H - 110.0
+	var p := _pager44(st, "privacy", pages.size(), func(): show_privacy(ret), (st.W - 132.0) / 2.0, by)
+	var y := 74.0
+	for para in pages[p]:
+		var head: bool = para == para.to_upper()
+		var n: int = 1 if head else ceili(para.length() / float(per))
+		st.txt(para, 38, y, cw, n * 14.0 * 1.45, 14.0, Kit45.TEAL44 if head else Kit45.INK44, head, 0, n)
+		y += n * 14.0 * 1.45 + (2.0 if head else 6.0)
+	st.key("KEY44", 22, by, 220, 44, _share_label(), func():
+		_toggle_share()
+		show_privacy(ret)).size_pt = 13.0
+	Life44.gold(st.key("GOLD44", R - 148.0, by, 148, 44, "DONE", ret))
+	shell_raise()
 
 
 func _delete_prompt() -> void:
-	## DELETE ACCOUNT's confirm sheet over ACCOUNT: what goes, what stays, DELETE / CANCEL.
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.72)
-	dim.position = Vector2(-3000, -3000)
-	dim.size = Vector2(9000, 9000)
-	content.add_child(dim)
-	var pp := P(386, 230)
-	var pd := P(900, 480)
-	content.add_child(neon_panel(pp, pd, Color("ff5a4e"), true, Color("0a1216f4")))
-	label_at("DELETE ACCOUNT?", pp + P(32, 24), 34, Color.WHITE, false)
-	_wrapped("This deletes your account, cloud save, match history, leaderboard entries and shared play data. "
-			+ "It can't be undone. The progress saved on this device stays.", pp + P(32, 90), 21, Color("c5d2da"), 836)
+	## OLD-05 (round 04): DELETE ACCOUNT's confirm sheet over ACCOUNT - what goes, what stays, CANCEL / DELETE (red).
+	var o := _s44("DELETE ACCOUNT?", "", 420, 214, 80, Callable(), Callable(), "", show_account, false)
+	var st: Kit45.Stage = o[0]
+	var x: float = o[1]
+	var y: float = o[2]
+	_t44(st, x + 16.0, y + 42.0, 388, "Your account, cloud save, match history,", 14.0, Kit45.INK44)
+	_t44(st, x + 16.0, y + 60.0, 388, "leaderboard entries and shared play data go.", 14.0, Kit45.INK44)
+	_t44(st, x + 16.0, y + 80.0, 388, "This cannot be undone. This device keeps its save.", 14.0, DANGER44)
+	Life44.vesk(self, st, x + 16.0, y + 104.0, 388, "delete")
 	var a := _account()
 	var busy := [false]
-	nav_button("DELETE", pp + P(32, 330), P(360, 66), func():
+	st.key("KEY44", x + 16.0, y + 156.0, 150, 44, "CANCEL", show_account)
+	var d := st.key("KEY44", x + 420.0 - 166.0, y + 156.0, 150, 44, "DELETE", func():
 		if busy[0]:
 			return
 		busy[0] = true
@@ -2033,14 +2058,14 @@ func _delete_prompt() -> void:
 		else:
 			_account_note = "Not deleted: " + a.last_error
 		show_account())
-	nav_button("CANCEL", pp + P(420, 330), P(300, 66), show_account, true)
-
+	d.ink = DANGER44
 
 # The web build's name field: a native DOM <input> laid over ACCOUNT's NAME box (like web/room-ui.js's room code, the
 # player taps the DOM element itself, so Android / iOS raise the keyboard). Defined at runtime, so the export's script
 # list stays as it is. place() makes it or only moves it (a rebuild never steals focus from a field being typed in).
+# Round 04 (old-screens): the input is transparent and borderless, so the FIELD44 frame drawn under it is the field (no native box).
 const NAME_UI_JS := """(()=>{if(window.OozeName)return;let result='';
-const st=document.createElement('style');st.textContent=`#ooze-name-input{position:fixed;z-index:1100;box-sizing:border-box;margin:0;padding:0 10px;background:#020c12;color:#fff;border:2px solid #4e98ad;font-family:system-ui;font-weight:700;letter-spacing:1px;text-align:center;touch-action:manipulation;user-select:text;-webkit-user-select:text;outline:none}#ooze-name-input:focus{border-color:#19dce8}#ooze-name-input:disabled{opacity:.55}`;document.head.appendChild(st);
+const st=document.createElement('style');st.textContent=`#ooze-name-input{position:fixed;z-index:1100;box-sizing:border-box;margin:0;padding:0 10px;background:transparent;color:#f2e6d0;border:none;font-family:system-ui;font-weight:700;letter-spacing:1px;text-align:center;touch-action:manipulation;user-select:text;-webkit-user-select:text;outline:none}#ooze-name-input:focus{border:none}#ooze-name-input:disabled{opacity:.55}`;document.head.appendChild(st);
 function place(fx,fy,fw,fh,v,on){const c=document.getElementById('canvas');if(!c)return;const b=c.getBoundingClientRect();let el=document.getElementById('ooze-name-input');
 if(!el){el=document.createElement('input');el.id='ooze-name-input';el.type='text';el.inputMode='text';el.enterKeyHint='done';el.autocomplete='off';el.autocapitalize='characters';el.spellcheck=false;el.maxLength=16;el.setAttribute('aria-label','Your name');el.value=v||'';
 el.addEventListener('input',()=>{const p=el.selectionStart;el.value=el.value.toUpperCase().replace(/[^A-Z0-9 _-]/g,'').slice(0,16);try{el.setSelectionRange(p,p)}catch(e){}});
@@ -2180,46 +2205,35 @@ func _share_glyph(pos: Vector2, size_value: float) -> Control:
 
 
 func _install_guide_panel() -> void:
-	## MAIN's overlay (drawn last, so it sits on top): the right steps for this platform first, an
-	## "INSTALL NOW" direct prompt where Chrome offered one (beforeinstallprompt), and "don't show again"
-	## (localStorage, wrapped in try/catch on the JS side).
+	## OLD-SCREENS (round 04, pattern A): MAIN's INSTALL guide as a 44 sheet (drawn last, on top) - the right steps for
+	## this platform, INSTALL NOW where Chrome offered one (beforeinstallprompt), DON'T SHOW AGAIN (localStorage), CLOSE.
 	var ui = _install_ui()
 	if ui == null:                                    # shouldn't happen (the button that opens this needs it)
 		_install_guide_open = false
 		return
-	var pos := P(490, 210)
-	var dims := P(700, 420)
-	content.add_child(neon_panel(pos, dims, Color("18dae8"), true, Color("030c12f0")))
-	label_at("INSTALL THE GAME", pos + P(28, 20), 30, Color.WHITE, false)
-	_wrapped("Chat and the keyboard work properly only in the installed app.", pos + P(28, 58), 17, Color("839da9"), dims.x - 56.0)
-	var ios := _install_platform == "ios"
-	var y := 104.0
-	if ios:
-		_share_glyph(pos + P(28, y), 40.0)
-		_wrapped("1. In Safari's toolbar, tap the Share icon (a square with an arrow).", pos + P(84, y + 6.0), 19, Color("e6f4f8"), dims.x - 112.0)
-		y += 66.0
-		_wrapped("2. Scroll down and tap \"Add to Home Screen\".", pos + P(28, y), 19, Color("e6f4f8"), dims.x - 56.0)
-		y += 46.0
-		_wrapped("3. Tap \"Add\" - the game then opens full-screen from your Home Screen.", pos + P(28, y), 19, Color("e6f4f8"), dims.x - 56.0)
-	else:
-		_wrapped("1. Open Chrome's menu (the ⋮  in the top right).", pos + P(28, y), 19, Color("e6f4f8"), dims.x - 56.0)
-		y += 46.0
-		_wrapped("2. Tap \"Add to Home screen\" or \"Install app\".", pos + P(28, y), 19, Color("e6f4f8"), dims.x - 56.0)
-		y += 46.0
-		_wrapped("3. Confirm \"Install\" / \"Add\".", pos + P(28, y), 19, Color("e6f4f8"), dims.x - 56.0)
-		y += 54.0
-		if bool(ui.canPrompt()):
-			nav_button("INSTALL NOW", pos + P(28, y), P(260, 58), func():
-				_install_ui().install()
-				_install_guide_open = false
-				show_main(), true)
-	nav_button("DON'T SHOW AGAIN", pos + P(28, dims.y - 78.0), P(300, 52), func():
+	var close := func():
+		_install_guide_open = false
+		show_main()
+	var o := _s44("INSTALL THE GAME", "CHAT AND THE KEYBOARD WORK PROPERLY ONLY IN THE INSTALLED APP", 520, 214, 60, Callable(),
+			Callable(), "", close, false)
+	var st: Kit45.Stage = o[0]
+	var x: float = o[1]
+	var y: float = o[2]
+	var steps := ["1. In Safari's toolbar, tap Share (a square with an arrow).", "2. Scroll down and tap \"Add to Home Screen\".",
+			"3. Tap \"Add\": the game opens full-screen from there."] if _install_platform == "ios" else \
+			["1. Open Chrome's menu (the ⋮ in the top right).", "2. Tap \"Add to Home screen\" or \"Install app\".",
+			"3. Confirm \"Install\" / \"Add\"."]
+	for i in range(steps.size()):
+		_t44(st, x + 16.0, y + 56.0 + i * 22.0, 488, steps[i], 14.0, Kit45.INK44)
+	var ky := y + 214.0 - 58.0
+	st.key("KEY44", x + 16.0, ky, 190, 44, "DON'T SHOW AGAIN", func():
 		_install_ui().hide()
-		_install_guide_open = false
-		show_main())
-	nav_button("CLOSE", pos + P(dims.x - 200.0, dims.y - 78.0), P(172, 52), func():
-		_install_guide_open = false
-		show_main())
+		close.call()).size_pt = 13.0
+	st.key("KEY44", x + 214.0, ky, 110, 44, "CLOSE", close)
+	if _install_platform != "ios" and bool(ui.canPrompt()):
+		Life44.gold(st.key("GOLD44", x + 520.0 - 16.0 - 172.0, ky, 172, 44, "INSTALL NOW", func():
+			_install_ui().install()
+			close.call()))
 
 
 func show_leaderboard() -> void:
@@ -2380,37 +2394,31 @@ static func _date_text(t: int) -> String:
 
 
 func _buy_prompt(item: String, title: String, line: String, back: Callable) -> void:
-	## UNLOCK sheet over the page: the price in SCRAP (and in CHIPS when it is sold for them), what you have, CANCEL.
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.72)
-	dim.position = Vector2(-3000, -3000)
-	dim.size = Vector2(9000, 9000)
-	content.add_child(dim)
-	var pp := P(436, 250)
-	var pd := P(800, 440)
-	content.add_child(neon_panel(pp, pd, Color("ffd15c"), true, Color("0a1216f4")))
-	label_at("UNLOCK " + title, pp + P(32, 24), 34, Color.WHITE, false)
-	var d := label_at(line, pp + P(32, 84), 19, Color("c5d2da"), false)
-	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	d.custom_minimum_size = Vector2(pd.x - 64 * K, 0)
-	d.size = d.custom_minimum_size
+	## OLD-05 (round 04): the UNLOCK sheet over the page - the price in SCRAP (and in CHIPS when it is sold for them), what
+	## you have, CANCEL. BUY with SCRAP is the gold key.
 	var price := Progression.price(item)
-	var y := 170.0
-	for cur in ["soft", "premium"]:
-		if not price.has(cur):
-			continue
+	var curs := ["soft", "premium"].filter(func(c): return price.has(c))
+	var h := 112.0 + curs.size() * 52.0
+	var o := _s44("UNLOCK " + title, "", 460, h, maxf(40.0, 160.0 - h / 2.0), Callable(), Callable(), "", back, false)
+	var st: Kit45.Stage = o[0]
+	var x: float = o[1]
+	var y: float = o[2]
+	_t44(st, x + 16.0, y + 40.0, 428, line, 14.0, Kit45.MUTED44)
+	var yy := y + 62.0
+	for cur in curs:
 		var cost: int = price[cur]
 		var have := Progression.balance(cur)
 		var c: String = cur
-		var b := nav_button("BUY  ·  " + Progression.amount_text(cost, cur, false), pp + P(32, y), P(420, 66), func():
+		var b := st.key("GOLD44" if cur == "soft" else "KEY44", x + 16.0, yy, 210, 44, "BUY · " + Progression.amount_text(cost, cur, false), func():
 			if Progression.spend(item, c):
-				back.call(), cur == "soft")
-		b.disabled = have < cost
-		label_at("YOU HAVE " + Progression.amount_text(have, cur, false) if have >= cost else "YOU HAVE %s - %s SHORT" % [
-				Progression.amount_text(have, cur, false), Progression.amount_text(cost - have, cur, false)],
-				pp + P(476, y + 22), 17, Color("9cb2bf") if have >= cost else Color("ffb12b"), false)
-		y += 86.0
-	nav_button("CANCEL", pp + P(32, 350), P(220, 60), back)
+				back.call(), false, have < cost)
+		if cur == "soft" and have >= cost:
+			Life44.gold(b)
+		_t44(st, x + 238.0, yy + 22.0, 206, ("YOU HAVE " + Progression.amount_text(have, cur, false)) if have >= cost else
+				"YOU HAVE %s · %s SHORT" % [Progression.amount_text(have, cur, false), Progression.amount_text(cost - have, cur, false)],
+				12.0, Kit45.MUTED44 if have >= cost else DANGER44, false, 0, true)
+		yy += 52.0
+	st.key("KEY44", x + 16.0, y + h - 58.0, 150, 44, "CANCEL", back)
 
 
 func _cosmetic_path(family: String, id: String) -> String:
@@ -2954,53 +2962,38 @@ func _name_lines(t: String, fs: float, room: float) -> int:
 
 
 func _skill_popup(id: String, at: Rect2, slot: String) -> void:
-	## The description popup beside a tile: name, cooldown / charge, NEEDS RELAYS, the full sentence, its state (UNLOCK
-	## for a locked skill). A tap outside closes it.
-	var catcher := UiKit.rect(Vector2(-safe.x, -safe.y), content.size + Vector2(safe.x + safe.z, safe.y + safe.w), Color(0, 0, 0, 0.25))
-	catcher.mouse_filter = Control.MOUSE_FILTER_STOP
-	catcher.gui_input.connect(func(e):
-		if e is InputEventMouseButton and e.pressed:
-			_skill_tip = ""
-			show_skills.call_deferred(slot))
-	content.add_child(catcher)
+	## OLD-SCREENS (round 04, pattern A): a skill's detail as a 44 sheet over ARMIES - name, cooldown / charge, NEEDS RELAYS,
+	## the full sentence, its state; BACK closes (so does a tap outside), the gold key UNLOCKs a locked skill (else DONE).
 	var sk: Dictionary = Rules.SKILLS[id]
-	var acc := UiKit.accent(_army)
 	var is_ult: bool = id == Rules.FACTION_ULTIMATE_ID[_army]
 	var locked: bool = not is_ult and not Progression.is_unlocked("skill:" + id)
 	var lo := ArmyPresets.loadout_for(_army)
 	var equipped: bool = is_ult or lo.get("active", "") == id or lo.get("map", "") == id
-	var pw := minf(content.size.x - 40.0, maxf(at.size.x * 2.2, 520.0))
-	var iw := pw - 36.0
-	var desc := str(sk["desc"])
-	var sub := ("~%d s CHARGE, ENEMY KILLS SPEED IT UP" % int(Rules.ult_charge_time(id))) if is_ult else ("%s CD" % ArmyPresets.cd_text(id))
+	var sub := ("~%d S CHARGE · ENEMY KILLS SPEED IT UP" % int(Rules.ult_charge_time(id))) if is_ult else ("%s CD" % ArmyPresets.cd_text(id))
 	if sk.get("needs_relays", false):
-		sub += "  ·  NEEDS RELAYS"
-	var state := "ULTIMATE  ·  FIXED" if is_ult else ("EQUIPPED" if equipped else ("LOCKED  ·  " + Progression.amount_text(int(Rules.PRICES["skill"]["soft"]), "soft", false) if locked else ""))
-	var bh := UiKit.tap_h(self, 44.0)
-	var ph := 16.0 + UiKit.line_h(self, 18, true) + UiKit.line_h(self, 13, true) + 8.0 + UiKit.text_h(self, desc, 14, iw) + 10.0 \
-			+ (bh if locked else UiKit.line_h(self, 13, true)) + 16.0
-	var px := clampf(at.position.x + at.size.x / 2.0 - pw / 2.0, 20.0, content.size.x - 20.0 - pw)
-	var py := at.end.y + 8.0                            # under the tile, or over it when it doesn't fit
-	if py + ph > content.size.y - 10.0:
-		py = maxf(10.0, at.position.y - 8.0 - ph)
-	var panel := UiKit.panel(self, Vector2(px, py), Vector2(pw, ph), _army, true)
-	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	var y := py + 16.0
-	_say(ArmyPresets.skill_name(id).to_upper(), Vector2(px + 18.0, y), 18, UiKit.INK, 0.0, true)
-	y += UiKit.line_h(self, 18, true)
-	_say(sub, Vector2(px + 18.0, y), 13, UiKit.STAR if is_ult else acc, 0.0, true)
-	y += UiKit.line_h(self, 13, true) + 8.0
-	y += _say(desc, Vector2(px + 18.0, y), 14, UiKit.INK, iw) + 10.0
-	if locked:
-		var ut := "UNLOCK  ·  " + Progression.amount_text(int(Rules.PRICES["skill"]["soft"]), "soft", false)
-		var uw := UiKit.text_w(self, ut, 14, true) + 40.0
-		UiKit.btn(self, ut, Vector2(px + 18.0, y), Vector2(uw, 44), func():
-			_skill_tip = ""
-			_buy_prompt("skill:" + id, ArmyPresets.skill_name(id).to_upper(),
-					"Unlocks %s for every faction's loadout. Skills are earned with SCRAP only." % ArmyPresets.skill_name(id),
-					func(): show_skills(slot)), "primary", _army, 14)
-	elif state != "":
-		_say(state, Vector2(px + 18.0, y), 13, acc, 0.0, true, 2)
+		sub += " · NEEDS RELAYS"
+	var state := "ULTIMATE · FIXED" if is_ult else ("EQUIPPED" if equipped else ("LOCKED" if locked else ""))
+	var close := func():
+		_skill_tip = ""
+		show_skills(slot)
+	var price := Progression.amount_text(int(Rules.PRICES["skill"]["soft"]), "soft", false)
+	var unlock := func():
+		_skill_tip = ""
+		_buy_prompt("skill:" + id, ArmyPresets.skill_name(id).to_upper(),
+				"Unlocks %s for every faction's loadout. SCRAP only." % ArmyPresets.skill_name(id), func(): show_skills(slot))
+	var o := _s44(ArmyPresets.skill_name(id).to_upper(), sub.to_upper(), 520, 176, 64, close, unlock if locked else close,
+			("UNLOCK · " + price) if locked else "DONE", close)
+	var st: Kit45.Stage = o[0]
+	var x: float = o[1]
+	var y: float = o[2]
+	var t := Life44.skill_tex(id)
+	var tx := x + 16.0
+	if t != null:
+		Life44.inset(st, t, x + 16.0, y + 56.0, 64, 64, 6.0)
+		tx = x + 92.0
+	st.txt(str(sk["desc"]), tx, y + 54.0, x + 520.0 - 16.0 - tx, 86, 14.0, Kit45.INK44, false, 0, 4)
+	if state != "":
+		_t44(st, tx, y + 148.0, 300, state, 12.0, Kit45.TEAL44 if not locked else DANGER44, true)
 
 
 func _check(parent: Control, pos: Vector2, s: float, col: Color) -> void:
@@ -3920,7 +3913,8 @@ func show_setup() -> void:
 	## MATCH SETUP = menu44 01 (Daniele "Yes, lock and build" 2026-12-03; SCREENS/painted/01): one panel of 44 pt selectors in
 	## three columns (MAP, SETTING, RULES | AI LEVEL, ARMY, COLOUR | RIVAL), each opening its sheet / page; MODE is gone (1V1
 	## only, UX #6); BACK, the hint, and PLAY (gold) saves the setup and starts the match (CONFIRM SETUP is gone).
-	_draft = {}
+	if _lobby_sheet == "":
+		_draft = {}
 	var sel := _selected_map()
 	var modes := _modes_of(sel)
 	if not mode in modes:
@@ -3950,24 +3944,22 @@ func show_setup() -> void:
 	var cw := (R - 8.0 - x0 - 8.0) / 2.0
 	var small := func(i: int, kicker: String, value: String, call: Callable) -> Rect2:
 		return _life_key(st, x0 + (i % 2) * (cw + 8.0), 70.0 + (i / 2) * 62.0, cw, 54.0, kicker, value, call, false, 56.0 if i in [2, 4] else 0.0)
-	var q := small.call(0, "AI LEVEL", ai_level.to_upper(), func(): _open_lobby_sheet("seat:" + first)) as Rect2
+	var q := small.call(0, "AI LEVEL", ai_level.to_upper(), func(): _open_setup_sheet("seat:" + first)) as Rect2
 	Life44.pips(st, q.position.x + 14.0, q.position.y + 45.0, Rules.AI_LEVELS.keys().map(func(k): return str(k).to_lower()).find(ai_level.to_lower()) + 1)
-	q = small.call(1, "RIVAL " + first, str(UiKit.NAMES.get(rf, "RANDOM")), func(): _open_lobby_sheet("seat:" + first))
+	q = small.call(1, "RIVAL " + first, str(UiKit.NAMES.get(rf, "RANDOM")), func(): _open_setup_sheet("seat:" + first))
 	var rcols := []
 	for f in (FACTIONS.filter(func(x): return x != faction) if not UiKit.NAMES.has(rf) else [rf]):
 		rcols.append(UiKit.accent(f))
 	Life44.dots(st, q.position.x + 16.0, q.position.y + 45.0, rcols, 4.5, 14.0)
 	var set_id := UiKit.setting_choice()
-	q = small.call(2, "SETTING", str(LookTheme.SHORT_NAMES[set_id]), func():
-		_bg_sheet = true
-		show_setup())
+	q = small.call(2, "SETTING", str(LookTheme.SHORT_NAMES[set_id]), func(): _open_setup_sheet("setting"))
 	var spv := LookTheme.preview(set_id)
 	if spv != null:
 		Life44.inset(st, spv, q.end.x - 58.0, q.position.y + 8.0, 50, 38, 4.5, Vector2(0.0, 0.0))   # the backdrop corner of the setting's shot
-	q = small.call(3, "RULES", "STANDARD" if dflt else "CUSTOM", func(): _pick(show_setup_advanced))
+	q = small.call(3, "RULES", "STANDARD" if dflt else "CUSTOM", func(): _open_setup_sheet("rules"))
 	_t44(st, q.position.x + 12.0, q.position.y + 39.0, q.size.x - 24.0, "LAST STAND · SKILLS" if Rules.last_stand and Rules.abilities_on else
 			"LAST STAND %s · SKILLS %s" % ["ON" if Rules.last_stand else "OFF", "ON" if Rules.abilities_on else "OFF"], 11.0, Kit45.MUTED44)
-	q = small.call(4, "COLOUR", str(COLOUR_NAMES[colour]), func(): _pick(show_colours))
+	q = small.call(4, "COLOUR", str(COLOUR_NAMES[colour]), func(): _open_setup_sheet("colour"))
 	Life44.glow_dot(st, q.end.x - 22.0, q.position.y + 27.0, 7.0, Rules.FACTIONS[faction][1] if colour == "faction" else Rules.SEATS[colour])
 	var q5 := Rect2(x0 + cw + 8.0, 194, cw, 54)
 	_t44(st, q5.position.x + 10.0, q5.position.y + 14.0, q5.size.x - 20.0, "YOU + %d AI" % enemies.size(), 13.0, Kit45.INK44_OFF, true)
@@ -3980,10 +3972,10 @@ func show_setup() -> void:
 		deploy())
 	Life44.gold(pb)
 	shell_raise()
+	if _bg_sheet and _lobby_sheet == "":
+		_lobby_sheet = "setting"
 	if _lobby_sheet != "":
 		_setup_sheet_draw()
-	elif _bg_sheet:
-		_setting_sheet(sel)
 
 
 # --- menu44: the shared page frame and pieces (Daniele "Yes, lock and build" 2026-12-03; BUILD-HANDOFF.md) ---
@@ -4036,6 +4028,165 @@ func _t44(st: Kit45.Stage, x: float, y: float, w: float, t: String, pt: float, c
 
 func _rule44(st: Kit45.Stage, x0: float, x1: float, y: float) -> void:
 	st.piece("DIVIDER-H44", x0, y, x1 - x0, 1)
+
+
+# --- OLD-SCREENS (round 04, Daniele LOCKED 2026-12-03 "Yes, lock them"; References/UI direction 2026-12 - 3.0 remake/
+# round-04-old-screens/BUILD-HANDOFF-OLD-SCREENS.md, targets OLD-01..05 drawn by uiremake-r1-tools/lifepass3.py): pattern A,
+# a SHEET over a 44 page - the page dimmed (black ~65 %), one PANEL44 with its title (Russo 17) + teal sub-line, 44 pt keys
+# inside; BACK and the gold DONE sit exactly on the page's own bottom keys (BACK 90 x 44 at the left, gold 148 x 44 at the
+# right). No goo pool anywhere (Daniele 2026-12-03). The same frame serves MATCH SETUP's sheets and the online room's.
+
+const DANGER44 := Color("f06e5a")                  # a destructive label (DELETE) and DEFEAT's red
+
+
+func _s44(title: String, sub: String, w: float, h: float, y: float, on_back: Callable, on_done: Callable, gold := "DONE",
+		on_dim := Callable(), bottom := true) -> Array:
+	## Opens a sheet over the page drawn so far; returns [stage, panel x, panel y]. A tap on the dim = on_dim (else on_done).
+	shell_raise()                                     # the header and the nav go under the dim too (the targets dim the whole page)
+	var dim := UiKit.rect(Vector2(-safe.x, -safe.y), content.size + Vector2(safe.x + safe.z, safe.y + safe.w), Color(0.016, 0.024, 0.031, 0.65))
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	var tap_out: Callable = on_dim if on_dim.is_valid() else on_done
+	if tap_out.is_valid():
+		dim.gui_input.connect(func(e):
+			if e is InputEventMouseButton and e.pressed:
+				tap_out.call_deferred())
+	content.add_child(dim)
+	var st := Kit45.Stage.new()
+	st.setup(self, content.size, true)
+	content.add_child(st)
+	_stage = st
+	var x := floorf((st.W - w) / 2.0)
+	var box := Control.new()                           # the panel swallows its own taps (only the dim closes)
+	box.mouse_filter = Control.MOUSE_FILTER_STOP
+	var r := st.R(x, y, w, h)
+	box.position = r.position
+	box.size = r.size
+	st.add_child(box)
+	_panel44(st, x, y, w, h)
+	_t44(st, x + 16.0, y + 12.0, w - 32.0, title, 17.0, Kit45.INK44, true)
+	if sub != "":
+		_t44(st, x + 16.0, y + 34.0, w - 32.0, sub, 12.0, Kit45.TEAL44)
+	if bottom:
+		var by := st.H - 110.0
+		if on_back.is_valid():
+			st.key("KEY44", 22, by, 90, 44, "BACK", on_back)
+		if on_done.is_valid():
+			Life44.gold(st.key("GOLD44", st.W - 22.0 - 148.0, by, 148, 44, gold, on_done))
+	return [st, x, y]
+
+
+func _s44_key(st: Kit45.Stage, x: float, y: float, w: float, h: float, label: String, call: Callable, sel := false, off := false,
+		fs := 0.0) -> Kit45.Btn:
+	var b := st.key("KEY44", x, y, w, h, label, call, sel, off)
+	if fs > 0.0:
+		b.size_pt = fs
+	return b
+
+
+func _s44_ai(title: String, cur_f: String, cur_lv: String, on_f: Callable, on_lv: Callable, on_back: Callable, on_done: Callable,
+		enabled := true, who := []) -> void:
+	## OLD-01 AI LEVEL / RIVAL: five level keys with their 1-5 pips, then RANDOM (the five faction dots) + the five faction
+	## avatar keys. `who` (the room's empty seat): [player_sel, on_player, on_ai, can] adds WHO PLAYS keys on top.
+	var extra := 0.0 if who.is_empty() else 58.0
+	var o := _s44(title, "AI LEVEL AND ARMY · APPLIES AT ONCE", 572, 194 + extra, 64.0 - extra * 0.85, on_back, on_done)
+	var st: Kit45.Stage = o[0]
+	var x: float = o[1]
+	var y: float = o[2]
+	if not who.is_empty():
+		_t44(st, x + 16.0, y + 52.0, 300, "WHO PLAYS", 11.0, Kit45.TEAL44)
+		_s44_key(st, x + 16.0, y + 64.0, 266, 44, "PLAYER · SHARE THE CODE", who[1], bool(who[0]), not bool(who[3]), 13.0)
+		_s44_key(st, x + 290.0, y + 64.0, 266, 44, "AI · UNTIL A PLAYER JOINS", who[2], not bool(who[0]), not bool(who[3]), 13.0)
+		y += extra
+	_t44(st, x + 16.0, y + 52.0, 200, "AI LEVEL", 11.0, Kit45.TEAL44)
+	var levels: Array = Rules.AI_LEVELS.keys()
+	for i in range(levels.size()):
+		var lv := str(levels[i])
+		var kx := x + 16.0 + i * 109.0
+		var k := _s44_key(st, kx, y + 64.0, 101, 48, "", func(): on_lv.call(lv), lv.to_lower() == cur_lv.to_lower(), not enabled)
+		k.text = lv.to_upper()                         # (tests find the keys by their text)
+		_t44(st, kx + 50.5, y + 82.0, 95, lv.to_upper(), 12.0, Kit45.INK44_OFF if not enabled else Kit45.INK44, true, 1, true)
+		Life44.pips(st, kx + 22.5, y + 98.0, i + 1)
+	_t44(st, x + 16.0, y + 118.0, 200, "ARMY", 11.0, Kit45.TEAL44)
+	var rk := _s44_key(st, x + 16.0, y + 132.0, 92, 52, "", func(): on_f.call("random"), cur_f == "random" or not UiKit.NAMES.has(cur_f), not enabled)
+	rk.text = "RANDOM"
+	_t44(st, x + 62.0, y + 150.0, 86, "RANDOM", 12.0, Kit45.INK44, true, 1, true)
+	Life44.dots(st, x + 34.0, y + 168.0, FACTIONS.map(func(f): return UiKit.accent(f)), 4.0, 12.0)
+	for i in range(FACTIONS.size()):
+		var f: String = FACTIONS[i]
+		var kx := x + 116.0 + i * 90.0
+		var k := _s44_key(st, kx, y + 132.0, 84, 52, "", func(): on_f.call(f), f == cur_f, not enabled)
+		k.text = str(UiKit.NAMES[f])
+		Life44.avatar(st, f, kx + 27.0, y + 136.0, 30)
+		_t44(st, kx + 42.0, y + 176.0, 80, str(UiKit.NAMES[f]), 10.0, UiKit.accent(f), true, 1, true)
+
+
+func _s44_colour(sub: String, opts: Array, cur: String, on_pick: Callable, on_back: Callable, on_done: Callable, wide_keys: Array,
+		note: Array) -> void:
+	## OLD-02 TEAM COLOUR: one 54 pt key per colour (a glowing seat-colour dot; taken = off), then the wide keys (FACTION / AUTO).
+	## opts: [[key, colour, enabled]], wide_keys: [[label, key, enabled]].
+	var o := _s44("TEAM COLOUR", sub, 512, 182, 74, on_back, on_done)
+	var st: Kit45.Stage = o[0]
+	var x: float = o[1]
+	var y: float = o[2]
+	var step := minf(60.0, (480.0 + 6.0) / maxf(1.0, opts.size()))
+	for i in range(opts.size()):
+		var it: Array = opts[i]
+		var key := str(it[0])
+		var kx := x + 16.0 + i * step
+		var k := _s44_key(st, kx, y + 62.0, step - 6.0, 54, "", func(): on_pick.call(key), key == cur, not bool(it[2]))
+		k.text = key.to_upper()
+		Life44.glow_dot(st, kx + (step - 6.0) / 2.0, y + 87.0, 11.0, it[1] if bool(it[2]) or key == cur else Color(it[1], 0.35))
+	for i in range(wide_keys.size()):
+		var wk: Array = wide_keys[i]
+		var key := str(wk[1])
+		_s44_key(st, x + 16.0 + i * 138.0, y + 126.0, 130, 44, str(wk[0]), func(): on_pick.call(key), key == cur, not bool(wk[2]), 14.0)
+	var nx := x + 16.0 + wide_keys.size() * 138.0 + 8.0
+	for i in range(note.size()):
+		_t44(st, nx, y + 134.0 + i * 16.0, x + 512.0 - 16.0 - nx, str(note[i]), 12.0, Kit45.MUTED44)
+
+
+func _s44_rules(sub: String, rows: Array, on_back: Callable, on_done: Callable, defaults := Callable()) -> void:
+	## OLD-03 RULES: one row per rule - its name (Russo 14) over its line (Rajdhani 12), ON / OFF keys at the right.
+	## rows: [[name, line, on, set_on: Callable(bool), enabled]]. DEFAULTS sits by BACK while anything is off the default.
+	var pitch := 60.0 if rows.size() <= 2 else 50.0
+	var h := 58.0 + rows.size() * pitch + (10.0 if rows.size() <= 2 else 4.0)
+	var o := _s44("RULES", sub, 512, h, minf(70.0, 257.0 - h), on_back, on_done)
+	var st: Kit45.Stage = o[0]
+	var x: float = o[1]
+	var y: float = o[2]
+	for i in range(rows.size()):
+		var rw: Array = rows[i]
+		var yy := y + 54.0 + i * pitch
+		var set_on: Callable = rw[3]
+		_t44(st, x + 16.0, yy + 6.0, 300, str(rw[0]), 14.0, Kit45.INK44, true)
+		_t44(st, x + 16.0, yy + 25.0, 300, str(rw[1]), 12.0, Kit45.MUTED44)
+		var on := bool(rw[2])
+		var k1 := _s44_key(st, x + 512.0 - 16.0 - 170.0, yy, 82, 44, "ON", func(): set_on.call(true), on, not bool(rw[4]), 14.0)
+		var k2 := _s44_key(st, x + 512.0 - 16.0 - 82.0, yy, 82, 44, "OFF", func(): set_on.call(false), not on, not bool(rw[4]), 14.0)
+		k1.tooltip_text = str(rw[0]) + " ON"
+		k2.tooltip_text = str(rw[0]) + " OFF"
+		if i < rows.size() - 1:
+			_rule44(st, x + 16.0, x + 512.0 - 16.0, yy + pitch - 7.0)
+	if defaults.is_valid():
+		st.key("KEY44", 120, st.H - 110.0, 150, 44, "DEFAULTS", defaults).size_pt = 14.0
+
+
+func _s44_setting(sub: String, cur: String, on_pick: Callable, on_back: Callable, on_done: Callable, enabled := true) -> void:
+	## OLD-04 SETTING: the five settings as backdrop picture cards (LookTheme.preview), the name on the card; selected = the
+	## lamp, the bottom 7 pt left free of the picture.
+	var o := _s44("SETTING", sub, 672, 188, 70, on_back, on_done)
+	var st: Kit45.Stage = o[0]
+	var x: float = o[1]
+	var y: float = o[2]
+	var n := LookTheme.IDS.size()
+	var cw := floorf((672.0 - 32.0 - 8.0 * (n - 1)) / n)
+	for i in range(n):
+		var id: String = LookTheme.IDS[i]
+		var kx := x + 16.0 + i * (cw + 8.0)
+		var k := _s44_key(st, kx, y + 54.0, cw, 120, "", func(): on_pick.call(id), id == cur, not enabled)
+		k.text = str(LookTheme.SHORT_NAMES[id])
+		Life44.card(k, LookTheme.preview(id), true, Vector2(0.5, 0.5), id == cur)
+		_t44(st, kx + 10.0, y + 54.0 + 88.0, cw - 20.0, str(LookTheme.SHORT_NAMES[id]), 14.0, Kit45.INK44, true)
 
 
 # --- ROUND 4: the shared lobby grid (PLAY VS AI and the online room) ---
@@ -4112,102 +4263,122 @@ func _setup_sheet_draw() -> void:
 			_lobby_sheet = ""
 			_pick(show_factions)
 			return
-		var r := _sheet_frame("PLAY VS AI / SEAT %s" % seat, "AI RIVAL.", Vector2(900, 360))
-		_seat_rows(r, str(rival_picks.get(seat, "random")), ai_level, func(f):
+		_s44_ai("RIVAL " + seat, str(rival_picks.get(seat, "random")), ai_level, func(f):
 			rival_picks[seat] = f
-			_close_lobby_sheet(), func(lv):
+			show_setup(), func(lv):
 			ai_level = lv
-			show_setup())
+			show_setup(), _sheet_back(), _back_to_setup)
+		return
+	elif which == "colour":
+		var opts := []
+		for k in COLOUR_NAMES.keys():
+			if k != "faction":
+				opts.append([k, Rules.SEATS[k], true])
+		var note := ["COLOUR-BLIND MODE: the match", "picks colour-blind-safe colours."] if Rules.colour_blind() else \
+				["Goo stays your faction colour;", "the seat colour is the neon."]
+		_s44_colour("YOUR SEAT LIGHTS · NEON, LAMPS, YOUR NUMBERS", opts, colour, func(k):
+			colour = k
+			show_setup(), _sheet_back(), _back_to_setup, [["FACTION", "faction", true]], note)
+		return
+	elif which == "rules":
+		var setr := func(which_rule: String, on: bool) -> void:
+			match which_rule:
+				"ls": Rules.last_stand = on
+				"ab": Rules.abilities_on = on
+				"hc": Rules.hide_enemy_counts = on
+			main.keep_own_settings()
+			show_setup()
+		var reset := Callable()
+		if not (Rules.last_stand and Rules.abilities_on and not Rules.hide_enemy_counts):
+			reset = func():
+				Rules.last_stand = true
+				Rules.abilities_on = true
+				Rules.hide_enemy_counts = false
+				main.keep_own_settings()
+				show_setup()
+		_s44_rules("THIS MATCH ONLY", [
+			["LAST STAND", "Your last vat fights back.", Rules.last_stand, func(on): setr.call("ls", on), true],
+			["ABILITIES", "Active + map skills in play.", Rules.abilities_on, func(on): setr.call("ab", on), true],
+			["HIDDEN COUNTS", "No unit numbers on enemy nodes.", Rules.hide_enemy_counts, func(on): setr.call("hc", on), true]],
+			_sheet_back(), _back_to_setup, reset)
+		return
+	elif which == "setting":
+		_s44_setting("THE ROOM BEHIND THE MAP · LOOKS ONLY", UiKit.setting_choice(), func(id):
+			UiKit.save_setting_choice(id)
+			show_setup(), _sheet_back(), _back_to_setup)
+		return
 	_sheet_fit()
 
 
 func show_setup_advanced() -> void:
-	## 03 SETUP > ADVANCED (Daniele 2026-11-01: "move to a separate advanced tab, not deleted"): the two switches that
-	## change the match's rules - LAST STAND and ABILITIES - out of SETUP's main flow. Defaults both ON; each row is the
-	## switch and what it does; RESET TO DEFAULTS shows only while something is off. The values are the same
-	## Rules.last_stand / Rules.abilities_on as before (main.keep_own_settings: yours, put back after a room's round).
-	## BACK -> SETUP.
-	_last_show = show_setup_advanced
-	var area := shell_open("OOZE / MATCH SETUP / RULES", "home", _cancel_pick, faction)
-	var x := shell_x()
-	var w := content.size.x - x * 2.0
-	var y := area.position.y + 10.0 if shell_slim else page_title(area, "MATCH SETUP / RULES", "THE MATCH RULES.")
-	var th := UiKit.tap_h(self, 46.0)
-	var pad := 16.0
-	var card := UiKit.panel(self, Vector2(x, y), Vector2(w, 10.0), faction)   # sized once the rows are laid out
-	x += pad
-	w -= pad * 2.0
-	y += pad
-	var tw := clampf(w * 0.4, 200.0, 340.0)
-	var rows := [
-		["LAST STAND", Rules.last_stand,
-			"From %d:%02d the map collapses ring by ring toward the centre; the danger signs show the next node to fall. Off: every platform stands to the end."
-			% [int(Rules.LAST_STAND_TIME) / 60, int(Rules.LAST_STAND_TIME) % 60],
-			func():
-				Rules.last_stand = not Rules.last_stand
-				main.keep_own_settings()
-				show_setup_advanced()],
-		["ABILITIES", Rules.abilities_on,
-			"Every army fights with its loadout - an active skill, a map skill and the faction's ultimate (ARMIES). Off: no skills for anyone, vats and relays only.",
-			func():
-				Rules.abilities_on = not Rules.abilities_on
-				main.keep_own_settings()
-				show_setup_advanced()],
-		["HIDDEN COUNTS", Rules.hide_enemy_counts,
-			"No unit numbers on enemy nodes, so you scout. Off: every count is shown.",
-			func():
-				Rules.hide_enemy_counts = not Rules.hide_enemy_counts
-				main.keep_own_settings()
-				show_setup_advanced()],
-	]
-	var side := w - tw - 18.0 >= 220.0                 # the text beside the switch, or under it on a narrow phone
-	for row in rows:
-		_toggle(row[0], row[1], Vector2(x, y), Vector2(tw, 46), row[3])
-		var d := UiKit.label(self, str(row[2]), 13, UiKit.MUTED)
-		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		if side:
-			var dw := w - tw - 18.0
-			d.custom_minimum_size = Vector2(dw, 0)
-			d.size = Vector2(dw, UiKit.text_h(self, d.text, 13, dw))
-			_shell_add(d, Vector2(x + tw + 18.0, y + maxf((th - d.size.y) / 2.0, 0.0)))
-			y += maxf(th, d.size.y) + 8.0
-		else:
-			d.custom_minimum_size = Vector2(w, 0)
-			d.size = Vector2(w, UiKit.text_h(self, d.text, 13, w))
-			_shell_add(d, Vector2(x, y + th + 4.0))
-			y += th + 4.0 + d.size.y + 14.0
-	var bh := UiKit.tap_h(self, 44.0)
-	var fy := y - 2.0                                  # the card's foot row: the default note, RESET while anything is off
-	var note := UiKit.label(self, "DEFAULT: LAST STAND + ABILITIES ON, HIDDEN COUNTS OFF", 12, UiKit.DIM, true, 2)
-	_shell_add(note, Vector2(x, fy + (bh - UiKit.line_h(self, 12, true)) / 2.0))
-	var sv := "SAVE  →"
-	var svw := maxf(UiKit.text_w(self, sv, 17, true) + 48.0, 170.0)
-	UiKit.btn(self, sv, Vector2(content.size.x - shell_x() - svw, area.end.y - UiKit.tap_h(self, 48.0) - 10.0), Vector2(svw, 48),
-			_back_to_setup, "primary", faction, 17)
-	if not (Rules.last_stand and Rules.abilities_on and not Rules.hide_enemy_counts):
-		var rt := "RESET TO DEFAULTS"
-		var rw := UiKit.text_w(self, rt, 15, true) + 44.0
-		UiKit.btn(self, rt, Vector2(x + w - rw, fy), Vector2(rw, 44), func():
-			Rules.last_stand = true
-			Rules.abilities_on = true
-			Rules.hide_enemy_counts = false
-			main.keep_own_settings()
-			show_setup_advanced(), "tertiary", faction, 15)
-	card.size.y = minf(fy + bh + pad - card.position.y, area.end.y - UiKit.tap_h(self, 48.0) - 20.0 - card.position.y)
+	## OLD-SCREENS (round 04, OLD-03): MATCH SETUP > RULES is a sheet over MATCH SETUP now (was its own page). The three
+	## switches are the same Rules.last_stand / abilities_on / hide_enemy_counts (main.keep_own_settings).
+	_open_setup_sheet("rules")
 
 
 func show_colours() -> void:
-	## MATCH SETUP > TEAM COLOUR (UX pass): the hex chips in a sheet; a pick shows at once, SAVE returns, BACK cancels.
-	_last_show = show_colours
-	var area := shell_open("OOZE / MATCH SETUP / COLOUR", "home", _cancel_pick, faction)
-	var x := shell_x()
-	var w := content.size.x - x * 2.0
-	var y := area.position.y + 14.0 if shell_slim else page_title(area, "MATCH SETUP / COLOUR", "YOUR TEAM COLOUR.")
-	_setup_colours(Vector2(x, y), minf(w, 760.0))
-	var sv := "SAVE  →"
-	var svw := maxf(UiKit.text_w(self, sv, 17, true) + 48.0, 170.0)
-	UiKit.btn(self, sv, Vector2(content.size.x - x - svw, area.end.y - UiKit.tap_h(self, 48.0) - 10.0), Vector2(svw, 48),
-			_back_to_setup, "primary", faction, 17)
+	## OLD-SCREENS (round 04, OLD-02): MATCH SETUP > TEAM COLOUR is a sheet over MATCH SETUP now (was its own page).
+	_open_setup_sheet("colour")
+
+
+func show_sheet_ai() -> void:
+	## SCREENSHOT / PROBE HELPER (round 04): MATCH SETUP's AI LEVEL / RIVAL sheet.
+	_open_setup_sheet("seat:B")
+
+
+func show_sheet_setting() -> void:
+	## SCREENSHOT / PROBE HELPER (round 04): MATCH SETUP's SETTING sheet.
+	_open_setup_sheet("setting")
+
+
+func show_delete_demo() -> void:
+	## SCREENSHOT / PROBE HELPER (round 04): DELETE ACCOUNT's confirm over ACCOUNT.
+	show_account()
+	_delete_prompt()
+
+
+func show_buy_demo() -> void:
+	## SCREENSHOT / PROBE HELPER (round 04): the UNLOCK sheet over ARMIES > SKILLS.
+	show_skills()
+	_buy_prompt("skill:" + str(Rules.SKILLS.keys()[0]), ArmyPresets.skill_name(str(Rules.SKILLS.keys()[0])).to_upper(),
+			"Unlocks it for every faction's loadout. SCRAP only.", func(): show_skills())
+
+
+func show_skill_demo() -> void:
+	## SCREENSHOT / PROBE HELPER (round 04): a skill's detail sheet over ARMIES > SKILLS.
+	show_skills()
+	if _army == "":
+		_army = faction
+	_skill_popup(str(Rules.SKILLS.keys()[0]), Rect2(), "active")
+
+
+func show_notice_demo() -> void:
+	## SCREENSHOT / PROBE HELPER (round 04): the first-launch privacy notice over HOME (the tree not paused).
+	show_main()
+	var n := PrivacyNotice.new()
+	n.set_meta("demo", true)
+	add_child(n)
+
+
+func show_gate_demo() -> void:
+	## SCREENSHOT / PROBE HELPER (round 04): the fullscreen gate (Android wording) over HOME.
+	show_main()
+	var g := FullscreenGate.new()
+	add_child(g)
+	g.dismissed = true                                # (no fullscreen check on a desktop run)
+	g.panel.visible = true
+
+
+func _open_setup_sheet(which: String) -> void:
+	## A MATCH SETUP sheet: the setup remembered first (_pick), so its BACK puts it back and DONE keeps it.
+	if Net.in_room():
+		_open_lobby_sheet(which)
+		return
+	_pick(func(): _open_lobby_sheet(which))
+
+
+func _sheet_back() -> Callable:
+	return _cancel_pick if not _draft.is_empty() else _close_lobby_sheet
 
 
 func _setup_map(pos: Vector2, dims: Vector2) -> void:
@@ -4672,9 +4843,9 @@ func show_lobby() -> void:
 			_lobby_note = ""
 			Net.set_ready(not Net.is_ready(Net.local_id())), not me_ready, Net.active or not Net.connected)
 	Life44.gold(gb)
+	shell_raise()
 	if _lobby_sheet != "":
 		_lobby_sheet_draw(host)
-	shell_raise()
 
 
 var _chat_seen := -1                               # ROUND 4: the last chat line the room's chat panel shows
@@ -4813,8 +4984,106 @@ func _sheet_fit() -> void:
 
 
 func _lobby_sheet_draw(host: bool) -> void:
-	_lobby_sheet_body(host)
-	_sheet_fit()
+	## OLD-SCREENS (round 04): the room's RULES / SETTING / COLOUR / SEAT sheets in the 44 frame (pattern A, OLD-01..04);
+	## MODE and FACTION (hidden: 1V1 only, ARMY opens the army pick page) keep the older sheet.
+	var which := _lobby_sheet
+	var back := _close_lobby_sheet
+	var me := Net.local_id()
+	if which == "rules":
+		var en := host and not Net.active
+		var rows := [
+			["LAST STAND", "Your last vat fights back.", Net.last_stand, func(on):
+				if on != Net.last_stand:
+					Net.toggle_last_stand()
+				show_lobby(), en],
+			["ABILITIES", "Active + map skills in play.", Net.abilities, func(on):
+				if on != Net.abilities:
+					ArmyPresets.room_toggle_abilities(Net)
+				show_lobby(), en],
+			["EMPTY SEATS: AI", "Off: the seats wait for players.", Net.ai_fill != "", func(on):
+				Net.set_ai_fill(("Standard" if Net.ai_fill == "" else Net.ai_fill) if on else "")
+				show_lobby(), en]]
+		_s44_rules("THIS ROOM · EVERYONE SEES IT · READY RESETS" if host else "THE HOST SETS THE RULES", rows, back, back)
+	elif which == "setting":
+		_s44_setting("THE ROOM BEHIND THE MAP · LOOKS ONLY" if host else "THE HOST PICKS THE SETTING",
+				LookTheme.of_room_value(Net.room_backdrop), func(id):
+					UiKit.save_setting_choice(id)
+					Net.set_room_backdrop(LookTheme.room_value(id))
+					show_lobby(), back, back, host and not Net.active)
+	elif which == "colour":
+		var mine := Net.colour_of(me)
+		var free := not (Net.ready_locked() or Net.active)
+		var opts := []
+		for k in HUE_NAMES:
+			opts.append([k, Rules.HUES[k], free and (Net.colour_allowed(me, k) or k == mine)])
+		var note := ["COLOUR-BLIND MODE is on:", "your screen shows safe colours."] if Rules.colour_blind() else \
+				["One colour per seat, the same", "on every screen. Taken = dim."]
+		_s44_colour("YOUR SEAT LIGHTS · NEON, LAMPS, YOUR NUMBERS", opts, mine, func(k):
+			Net.set_colour(k)
+			show_lobby(), back, back, [], note)
+	elif which.begins_with("seat:"):
+		_room_seat_sheet(host, int(which.substr(5)))
+	else:
+		_lobby_sheet_body(host)
+		_sheet_fit()
+
+
+func _room_seat_sheet(host: bool, slot: int) -> void:
+	## A room seat: a player (the hero picture, faction, state words, the loadout; your own COLOUR / ARMY keys) or an empty
+	## seat (OLD-01: WHO PLAYS, then the AI's level and army).
+	var id := -1
+	for pid in Net.roster:
+		if int(Net.roster[pid]["slot"]) == slot:
+			id = int(pid)
+	var seat: String = Net.SEATS[slot]
+	var back := _close_lobby_sheet
+	if id < 0:
+		var ai_on := Net.ai_fill != ""
+		var can := host and not Net.active
+		_s44_ai("SEAT %s · %s" % [seat, ("AI " + Net.ai_fill.to_upper()) if ai_on else "OPEN SEAT"], str(Net.ai_picks.get(seat, "random")),
+				Net.ai_fill if ai_on else "Standard", func(f):
+					Net.set_ai_pick(seat, f)
+					show_lobby(), func(lv):
+					Net.set_ai_fill(lv)
+					show_lobby(), back, back, can and ai_on,
+				[not ai_on, func():
+					Net.set_ai_fill("")
+					show_lobby(), func():
+					Net.set_ai_fill("Standard" if Net.ai_fill == "" else Net.ai_fill)
+					show_lobby(), can])
+		return
+	var me := id == Net.local_id()
+	var locked := Net.ready_locked() or Net.active
+	var f: String = str(Net.roster[id]["faction"])
+	var words := ["HOST" if id == Net.room_owner or (id == 1 and not Net.server_hosted()) else "JOINED"]
+	if Net.is_away(id):
+		words.append("RECONNECTING")
+	elif id != Net.room_owner:
+		words.append("READY" if Net.is_ready(id) else "NOT READY")
+	var hue := Net.colour_of(id)
+	if hue != "":
+		words.append(hue.to_upper())
+	var o := _s44("SEAT %s · %s" % [seat, "YOU" if me else Net.name_of(id).to_upper()], " · ".join(words), 460, 196, 62, back, back)
+	var st: Kit45.Stage = o[0]
+	var x: float = o[1]
+	var y: float = o[2]
+	Life44.inset(st, Life44.hero_tex(f), x + 16.0, y + 54.0, 104, 128, 4.5, Vector2(0.5, 0.42))
+	Life44.ring(st, st.R(x + 16.0, y + 54.0, 104, 128), st.u)
+	_t44(st, x + 134.0, y + 56.0, 310, str(UiKit.NAMES[f]), 18.0, UiKit.accent(f), true)
+	_t44(st, x + 134.0, y + 78.0, 310, str(UiKit.TAGS[f]), 12.0, Kit45.MUTED44)
+	_t44(st, x + 134.0, y + 98.0, 200, "LOADOUT", 11.0, Kit45.TEAL44)
+	var lo = Net.roster[id].get("loadout", {})
+	var eff := ArmyPresets.effective(f, lo if lo is Dictionary else {}, ArmyPresets.map_has_relays(_selected_map()))
+	var ids := [eff["active"], eff["map"], eff["ultimate"]]
+	for k in range(3):
+		var t := Life44.skill_tex(str(ids[k]))
+		if t != null:
+			Life44.inset(st, t, x + 134.0 + k * 42.0, y + 112.0, 36, 36, 4.5)
+	if me:
+		_s44_key(st, x + 134.0, y + 152.0, 150, 44, "COLOUR", func(): _open_lobby_sheet("colour"), false, locked, 14.0)
+		_s44_key(st, x + 292.0, y + 152.0, 150, 44, "ARMY", func():
+			_lobby_sheet = ""
+			_pick(show_factions), false, locked, 14.0)
 
 
 func _lobby_sheet_body(host: bool) -> void:
@@ -5277,6 +5546,35 @@ func show_room_demo() -> void:
 	Net.chat_history = [{"id": 1, "pid": 2, "who": "Player 2", "text": "gl hf"}, {"id": 2, "pid": 1, "who": "you", "text": "ready when you are"}]
 	Net.map_path = map_path
 	show_lobby()
+
+
+func _room_sheet_demo(which: String, empty_b := false) -> void:
+	## SCREENSHOT / PROBE HELPER (round 04): a room sheet over the made-up room (show_room_demo).
+	show_room_demo()
+	if empty_b:
+		Net.roster.erase(2)
+	_lobby_sheet = which
+	show_lobby()
+
+
+func show_room_rules() -> void:
+	_room_sheet_demo("rules")
+
+
+func show_room_colour() -> void:
+	_room_sheet_demo("colour")
+
+
+func show_room_setting() -> void:
+	_room_sheet_demo("setting")
+
+
+func show_room_seat() -> void:
+	_room_sheet_demo("seat:0")
+
+
+func show_room_ai_seat() -> void:
+	_room_sheet_demo("seat:1", true)
 
 
 var _pg := {}                                      # 45B pagers: page -> the page index shown (no scrolling: ‹ › pages)

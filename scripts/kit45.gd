@@ -619,6 +619,8 @@ static func draw_text(ci: CanvasItem, m, t: String, r: Rect2, size_cu: float, co
 		return
 	var f: Font = UiKit.HEAD if head else UiKit.BODY
 	var lo := maxf(floor_px(m) * lo_frac, 1.0)
+	if max_lines > 1:                                  # round 04: a box of several lines wraps before it shrinks (never tiny)
+		lo = maxf(lo, size_cu * 0.85)
 	var fs := maxf(size_cu, lo)
 	var lines: Array = t.split("\n")
 	var w := func(s: String, z: float) -> float: return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, int(round(z))).x

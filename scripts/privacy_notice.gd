@@ -19,48 +19,33 @@ func _ready() -> void:
 	layer = 95                                      # over the menu / HUD / coach, under the fullscreen gate (100)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var net := get_node_or_null("/root/Net")        # by path: headless --script runs have no autoloads
-	if (net == null or not net.in_room()) and not FullscreenGate.needed():   # the tutorial's first card waits under it (never a room,
+	if (net == null or not net.in_room()) and not FullscreenGate.needed() and not has_meta("demo"):   # the tutorial's first card waits under it (never a room,
 														# never over the in-game fullscreen gate, which must stay tappable)
 		get_tree().paused = true
 		_paused_tree = true
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.78)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(dim)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	panel = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("0a1216f4")
-	sb.border_color = Color("19dce8")
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(34)
-	panel.add_theme_stylebox_override("panel", sb)
-	center.add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 18)
-	panel.add_child(box)
+	## Round 04 (old-screens, pattern A): a 44 sheet - the dim, one PANEL44 (title + the notice), two 44 pt keys at its foot.
+	panel = Control.new()
+	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(panel)
+	var area := get_viewport().get_visible_rect().size
+	var st := Life44.overlay(panel, area, null, 0.78)
 	var eu := Telemetry.opt_in()
-	box.add_child(_label("SHARE PLAY & CRASH DATA?" if eu else "YOUR DATA", 40, HEAD_FONT, Color.WHITE))
-	var body := _label(Telemetry.notice_text(), 27, UI_FONT, Color("c5d2da"))
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.custom_minimum_size = Vector2(_width() - 68, 0)
-	box.add_child(body)
-	box.add_child(_label("Switch starts OFF where you are - it's your choice." if eu
-			else "It's ON now - TURN OFF keeps everything on this device.", 26, UI_FONT, Color("ffd15c")))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 24)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_child(row)
-	if eu:
-		row.add_child(_button("SHARE", func(): _close(true), false))
-		row.add_child(_button("NO THANKS", func(): _close(false), false))
+	var w := 600.0
+	var h := 250.0
+	var x := floorf((st.W - w) / 2.0)
+	var y := floorf((st.H - h) / 2.0)
+	Life44.panel(st, x, y, w, h, "SHARE PLAY & CRASH DATA?" if eu else "YOUR DATA", "PRIVACY · CHANGE IT ANY TIME IN SETTINGS")
+	Life44.t44(st, x + 16.0, y + 56.0, w - 32.0, Telemetry.notice_text(), 14.0, Kit45.INK44, false, 0, false, 6)
+	Life44.t44(st, x + 16.0, y + h - 82.0, w - 32.0, "Switch starts OFF where you are - it's your choice." if eu
+			else "It's ON now - TURN OFF keeps everything on this device.", 12.0, Color("f0c846"))
+	var kw := (w - 40.0) / 2.0
+	if eu:                                          # the same size and weight: no nudging
+		st.key("KEY44", x + 16.0, y + h - 58.0, kw, 44, "SHARE", func(): _close(true))
+		st.key("KEY44", x + 24.0 + kw, y + h - 58.0, kw, 44, "NO THANKS", func(): _close(false))
 	else:
-		row.add_child(_button("OK", func(): _close(true), true))
-		row.add_child(_button("TURN OFF", func(): _close(false), false))
+		st.key("KEY44", x + 16.0, y + h - 58.0, kw, 44, "TURN OFF", func(): _close(false))
+		Life44.gold(st.key("GOLD44", x + 24.0 + kw, y + h - 58.0, kw, 44, "OK", func(): _close(true)))
 
 
 func _width() -> float:

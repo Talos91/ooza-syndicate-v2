@@ -25,6 +25,12 @@ const VESK := {
 	"room_wait": "\"Share the code. I'll keep the vats warm.\"",
 	"home": "\"Quotas are up 4 %. Morale is optional.\"",
 	"join": "\"Four letters. Even you can count to four.\"",
+	"delete": "\"HR will be thrilled. Paperwork is eternal.\"",               # round 04 (OLD-05)
+	"factions": "\"Choose wisely. Or quickly. Quickly is cheaper.\"",          # round 04 (OLD-06)
+	"win": "\"Adequate. Barely. Do it again.\"",                               # round 04 (OLD-08)
+	"loss": "\"A learning experience. Mostly for them.\"",                     # round 04 (OLD-09)
+	"draw": "\"Nobody wins. The paperwork doubles.\"",
+	"pause": "\"Take your time. The goo won't.\"",
 }
 
 ## Part 2 (HOME + 9 screens, Daniele LOCKED 2026-12-03): the skill keys use the armies43 skill art (already in the pack).
@@ -186,17 +192,19 @@ static func ring(parent: Control, r: Rect2, u: float, top := RING_TOP, bot := RI
 	return c
 
 
-static func card(b: Kit45.Btn, t: Texture2D, shade := true, focus := Vector2(0.5, 0.5)) -> TextureRect:
+static func card(b: Kit45.Btn, t: Texture2D, shade := true, focus := Vector2(0.5, 0.5), lift := false) -> TextureRect:
 	## Rule 1: the picture card (no goo pool: rule 2 struck, Daniele 2026-12-03 "doesn't look good") over a KEY44 key `b` (its label empty). Children of the key, so they
 	## follow its press. The key's SELECTED lamp + glow are drawn again on top (rule 6: the selected state unchanged).
 	var u := b.u
 	var inner := Rect2(b.art.position + Vector2(3, 3) * u, b.art.size - Vector2(6, 6) * u)
+	if lift:                                          # round 04: a selected card leaves its bottom 7 pt so the lamp shows
+		inner.size.y -= 7.0 * u
 	var tr := TextureRect.new()
 	tr.position = inner.position
 	tr.size = inner.size
 	_cover(tr, t, inner.size, 4.5 * u, shade, focus)
 	b.add_child(tr)
-	ring(b, b.art, u)
+	ring(b, Rect2(b.art.position, b.art.size - Vector2(0, 7.0 * u if lift else 0.0)), u)
 	var lamp := Lamp.new()
 	lamp.b = b
 	lamp.position = Vector2.ZERO
@@ -289,6 +297,46 @@ static func _press(b: Control, s: float) -> void:
 		return
 	var tw := b.create_tween()
 	tw.tween_property(b, "scale", Vector2(s, s), 0.08)
+
+
+static func overlay(parent: Control, area: Vector2, m = null, dim_a := 0.65) -> Kit45.Stage:
+	## Round 04: a full-screen dim (black ~65 %, swallows taps) + a wide 44 stage over `parent`, for the screens drawn
+	## without the Menu (the privacy notice, the fullscreen gate, the match cards). `m` = the font-floor host (or null).
+	if dim_a > 0.0:
+		var dim := ColorRect.new()
+		dim.color = Color(0.016, 0.024, 0.031, dim_a)
+		dim.position = Vector2(-200, -200)
+		dim.size = area + Vector2(400, 400)
+		dim.mouse_filter = Control.MOUSE_FILTER_STOP
+		parent.add_child(dim)
+	var st := Kit45.Stage.new()
+	st.setup(m, area, true)
+	parent.add_child(st)
+	return st
+
+
+static func t44(st: Kit45.Stage, x: float, y: float, w: float, t: String, pt: float, col: Color, head := false, align := 0,
+		mid := false, lines := 1) -> Kit45.Txt:
+	## Menu._t44 for the screens without a Menu: (x, y) = the top of the line (mid: its middle); align 0 / 1 centre / 2 right.
+	var h := pt * 1.45 * lines
+	var y0 := y - h / 2.0 if mid else y - pt * 0.2
+	var x0 := x - w / 2.0 if align == 1 else (x - w if align == 2 else x)
+	return st.txt(t, x0, y0, w, h, pt, col, head, align, lines)
+
+
+static func panel(st: Kit45.Stage, x: float, y: float, w: float, h: float, title: String, sub := "") -> void:
+	## Pattern A's PANEL44 (it swallows its own taps) with the title (Russo 17) and the teal sub-line.
+	var box := Control.new()
+	box.mouse_filter = Control.MOUSE_FILTER_STOP
+	var r := st.R(x, y, w, h)
+	box.position = r.position
+	box.size = r.size
+	st.add_child(box)
+	st.piece("PANEL44", x, y, w, h)
+	if title != "":
+		t44(st, x + 16.0, y + 12.0, w - 32.0, title, 17.0, Kit45.INK44, true)
+	if sub != "":
+		t44(st, x + 16.0, y + 34.0, w - 32.0, sub, 12.0, Kit45.TEAL44)
 
 
 static func vesk(menu, st: Kit45.Stage, x: float, y: float, w: float, key: String) -> void:
