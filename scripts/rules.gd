@@ -190,7 +190,7 @@ static var RELAY_SET := true         # RELAY_ARCHIVED kinds (lift, tilt, remote,
 static var GAT_REACH: float = R      # Googatling reach from its node centre = its own platform, 7.6 m (0.25: MACHINEGOON_RANGE 10 m)
 static var GAT_POWER := 1.0          # x Googatling fire rate (MACHINEGOON_RATE[tier] x this)
 static var GAT_AMMO := 1.0 / 3.0     # own garrison units spent per unit killed: 1 unit per 3 kills (0.25: 1.0, one per kill)
-static var UNIT_SPEED := 0.75        # x BRAWL unit speed and door rate: 3.0 trial, Daniele 11-27 "x0.75 (try)" (0.25: 1.0)
+static var UNIT_SPEED := 0.75        # x BRAWL unit speed and door rate: DECIDED, Daniele 11-27 x0.75 (tried as "(try)", kept; status-031 §8) (0.25: 1.0)
 
 
 # RELAY SET (3.0 rule, was the lab option relay_set; Daniele 2026-11-23: "keep rotate, retract, switch and launcher; turn ferry and conveyor to hazard
