@@ -1234,37 +1234,31 @@ func _audio_refresh() -> void:
 
 
 func show_factions() -> void:
-	## 01 FACTION (screen system 03): the roster - five tiles, the picked one lit (a tap picks it: `faction`, and the
-	## page's accent) - the picked faction large (its character, name, tagline, persistent trait, stats) and its army
-	## preset (01 active / 02 map / 03 ultimate: each row opens ARMIES on it, as does EDIT IN ARMIES); NEXT: BATTLEFIELD.
+	## OLD-SCREENS (round 04, OLD-06 ARMY PICK, Daniele LOCKED 2026-12-03): five hero cards at full height (the picture card,
+	## the department line in the faction colour, the name), NO goo pool (Daniele 2026-12-03); selected = the lamp (the
+	## card's bottom 7 pt left free); BACK cancels, Dr. Vesk's line, the gold CONFIRM keeps it. (No faction is locked
+	## today, so no level badge shows; the loadout is edited in ARMIES.)
 	_last_show = show_factions                  # a resize that changes the phone sizing rebuilds it (_fit)
-	var area := shell_open("OOZE / ARMY", "home", _cancel_pick, faction)
-	var x := shell_x()
-	var w := content.size.x - x * 2.0
-	var y := page_title(area, "LOBBY / ARMY", "PICK YOUR ARMY.")
-	var gap := 10.0
-	var th := UiKit.tap_h(self, 58.0)
-	var tw := (w - gap * 4.0) / 5.0
+	var seat := Net.local_seat() if Net.in_room() else "A"
+	var st := _page44("OOZE / ARMY", "home", "ARMIES", "PICK YOUR ARMY · SEAT " + str(seat), _cancel_pick, faction)
+	var R := st.W - 22.0
+	var cw := (R - 22.0 - 32.0) / 5.0
 	for i in range(FACTIONS.size()):
-		_roster_tile(FACTIONS[i], Vector2(x + i * (tw + gap), y), Vector2(tw, th))
-	y += th + 14.0
-	# the foot: the note (where it fits), EDIT IN ARMIES, NEXT
-	var bh := UiKit.tap_h(self, 48.0)
-	var fy := area.end.y - bh - 12.0
-	var nt := "CHOOSE  →"
-	var nw := maxf(UiKit.text_w(self, nt, 17, true) + 48.0, 180.0)
-	UiKit.btn(self, nt, Vector2(content.size.x - x - nw, fy), Vector2(nw, 48), _choose_faction, "primary", faction, 17)
-	var et := "EDIT LOADOUT  ›"
-	var ew := UiKit.text_w(self, et, 15, true) + 40.0
-	var ex := content.size.x - x - nw - 12.0 - ew
-	UiKit.btn(self, et, Vector2(ex, fy), Vector2(ew, 48), func(): show_armies(faction, show_factions), "secondary", faction, 15)
-	var note := "Faction identity is separate from your team colour."
-	if UiKit.text_w(self, note, 15) < ex - x - 16.0:
-		_shell_add(UiKit.label(self, note, 15, UiKit.MUTED), Vector2(x, fy + (bh - UiKit.line_h(self, 15)) / 2.0))
-	var ch := fy - 14.0 - y
-	var lw := floorf(w * 0.52)
-	_faction_card(Vector2(x, y), Vector2(lw, ch))
-	_preset_rows(Vector2(x + lw + 14.0, y), Vector2(w - lw - 14.0, ch))
+		var f: String = FACTIONS[i]
+		var kx := 22.0 + i * (cw + 8.0)
+		var k := st.key("KEY44", kx, 62, cw, 196, "", func():
+			faction = f
+			main.SEAT_FACTIONS[main.HUMAN] = f
+			show_factions(), f == faction)
+		k.text = str(UiKit.NAMES[f])                   # (tests find the keys by their text)
+		Life44.card(k, Life44.hero_tex(f), true, Vector2(0.5, 0.42), f == faction)
+		_t44(st, kx + 12.0, 62.0 + 136.0, cw - 24.0, str(UiKit.SUBS[f]), 10.0, UiKit.accent(f))
+		_t44(st, kx + 12.0, 62.0 + 148.0, cw - 24.0, str(UiKit.NAMES[f]), 18.0, Kit45.INK44, true)
+	var by := st.H - 110.0
+	st.key("KEY44", 22, by, 110, 44, "BACK", _cancel_pick)
+	Life44.vesk(self, st, 148, by, R - 148.0 - 148.0 - 16.0, "factions")
+	Life44.gold(st.key("GOLD44", R - 148.0, by, 148, 44, "CONFIRM", _choose_faction))
+	shell_raise()
 
 
 func _choose_faction() -> void:
