@@ -72,7 +72,9 @@ static func px(vp: Vector2) -> float:
 
 
 static func plate_size(vp: Vector2) -> Vector2:
-	## 70 x 86 pt at 375 pt tall, 72 x 88 at 393 (measurements.json), +2 pt per 18 pt of height; never smaller.
+	## 70 x 86 pt at 375 pt tall, 72 x 88 at 393 (measurements.json), +2 pt per 18 pt of height; never smaller. P1: 82 x 86 fixed.
+	if HudP1.on():
+		return HudP1.PLATE
 	var h := vp.y * UiKit.pt_per_px(vp)
 	var d := maxf(0.0, (h - 375.0) / 9.0)
 	return PLATE + Vector2(d, d)
@@ -94,6 +96,8 @@ static func zones(vp: Vector2) -> Dictionary:
 		d["skill%d" % i] = Rect2(r - (EDGE + ps.x) * k, (TOP + i * (ps.y + RAIL_GAP)) * k, ps.x * k, ps.y * k)
 	d["ai_l"] = Rect2(cx - AI_DX * k, 7.0 * k, AI.x * k, AI.y * k)
 	d["ai_r"] = Rect2(cx + (AI_DX - AI.x) * k, 7.0 * k, AI.x * k, AI.y * k)
+	if HudP1.on():                                  # style P1 (12-04): the bar 420 x 56, keys 44 at y 10, rail 82 x 86 from y 66
+		HudP1.zones(vp, d)
 	d["pit"] = pit(vp)
 	return d
 
@@ -103,7 +107,7 @@ static func pit(vp: Vector2) -> Rect2:
 	## (812 x 375, notch 47: 47, 66, 692 x 309 = measurements.json map_rect_pt; 852 x 393, notch 62: 62, 66, 715 x 327).
 	var k := px(vp)
 	var ins := UiKit.safe_insets(vp)
-	var x1 := vp.x - ins.z - (EDGE + plate_size(vp).x) * k
+	var x1 := vp.x - ins.z - ((HudP1.RAIL_EDGE if HudP1.on() else EDGE) + plate_size(vp).x) * k
 	return Rect2(ins.x, TOP * k, maxf(x1 - ins.x, 100.0), maxf(vp.y - ins.w - TOP * k, 100.0))
 
 
@@ -205,6 +209,9 @@ static func goo_of(seat: String, sim) -> Color:
 
 static func topkey_face(b: Button, name: String, off := false) -> void:
 	## PAUSE / SOUND / DEBUG / CHAT on the round-12 shells (SOUND's shell for DEBUG and CHAT), the glyph in the icon socket.
+	if HudP1.on():
+		HudP1.topkey_face(b, name, off)
+		return
 	var r := Rect2(Vector2.ZERO, b.size)
 	var k := b.size.x / KEY
 	var pressed := b.button_pressed or b.is_hovered()
@@ -238,6 +245,9 @@ static func draw_key(sl) -> void:
 	## One skill plate: the grey shell (its goo vials tinted the faction colour, filled to the charge), the skill icon in the
 	## socket, the charge window (seconds while cooling, READY / xN / the ult's %), the name window. READY = the seat neon round
 	## the plate breathing, ARMED = solid in the slot colour, LOCKED = dimmed + padlock, a refused tap flashes it red.
+	if HudP1.on():
+		HudP1.draw_plate(sl)
+		return
 	var dock = sl.dock
 	var t: float = dock._t
 	var k: float = sl.size.x / PLATE.x
@@ -377,6 +387,9 @@ class Nav extends Control:
 	func _draw() -> void:
 		if size.x < 8.0:                               # not laid out yet (the first frame)
 			return
+		if HudP1.on():
+			HudP1.draw_bar(self)
+			return
 		var s := k()
 		var r := Rect2(Vector2.ZERO, size)
 		var sim = hud.sim
@@ -459,6 +472,9 @@ class AiFrames extends Control:
 			queue_redraw()
 
 	func _draw() -> void:
+		if HudP1.on():
+			HudP1.draw_ai(self)
+			return
 		for i in range(2):
 			var r: Rect2 = rects[i]
 			if r.size.x <= 0.0:

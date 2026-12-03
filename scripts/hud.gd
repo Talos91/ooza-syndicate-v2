@@ -579,6 +579,7 @@ var score43: Hud43.Score
 var ai_screens: AiScreens
 var nav12: Hud12.Nav                                  # round 12 (no left HUD): the centred nav capsule
 var ai12: Hud12.AiFrames                              # round 12: the optional AI screens beside it
+var p1_force_status := ""                             # style P1 shots: "catchup" or a status line to show in the bar (dev only)
 
 
 func _h12_layout(vp: Vector2) -> void:
@@ -610,6 +611,8 @@ func _h12_layout(vp: Vector2) -> void:
 	var fsz := int(round(Hud12.FLOOR_PT * k))
 	for lb in [map_title, version_label]:              # cream, outlined, at the floor size: readable on any floor
 		lb.add_theme_font_size_override("font_size", fsz)
+		if HudP1.on():                                 # style P1: Rajdhani, bottom corners
+			lb.add_theme_font_override("font", HudP1.RAJ)
 		lb.add_theme_color_override("font_color", Color("f4e7d4"))
 		lb.add_theme_constant_override("outline_size", maxi(3, int(round(3.0 * k))))
 		lb.add_theme_color_override("font_outline_color", Color(0.1, 0.04, 0.08, 0.9))
@@ -620,7 +623,17 @@ func _h12_layout(vp: Vector2) -> void:
 	version_label.position = Vector2(vp.x - UiKit.safe_insets(vp).z - Hud12.EDGE * k - version_label.size.x, bottom - version_label.size.y - 2.0 * k)
 	if version_label.position.x < rail_x - 40.0 * k:   # a long version string: right-aligned under the rail, never over the pit's middle
 		version_label.position.x = rail_x - 40.0 * k
-	if nav12:
+	if nav12 and HudP1.on():                          # style P1: the bar draws the status line itself (CATCH-UP / LAST STAND)
+		nav12.lay(z["nav"])
+		var r0: Rect2 = z["nav"]
+		status_label.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+		status_label.add_theme_font_size_override("font_size", int(round(Hud12.FLOOR_PT * k)))
+		status_label.add_theme_color_override("font_color", Color(0, 0, 0, 0))
+		status_label.add_theme_constant_override("outline_size", 0)
+		_status_secs.visible = false
+		status_label.size = Vector2(120.0 * k, 14.0 * k)
+		status_label.position = Vector2(r0.get_center().x - 60.0 * k, r0.position.y + 40.0 * k)
+	elif nav12:
 		nav12.lay(z["nav"])
 		var mr := nav12.msg_rect()
 		status_label.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
@@ -1258,6 +1271,13 @@ func inspect(id: int, cam: Camera3D) -> void:
 		info_bg.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		info_bg.custom_minimum_size = HudLab.CARD_PT * HudLab.u_of(self)
 		info_bg.draw.connect(func(): HudLab.draw_card(self, info_bg))
+	if HudP1.on():                                    # style P1 (12-04): the dark NODE-CARD 210 x 72 pt (no ivory)
+		info_bg.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		info_bg.custom_minimum_size = HudP1.card_size(self)
+		for cn in info_bg.get_signal_connection_list("draw"):
+			info_bg.draw.disconnect(cn["callable"])
+		info_bg.draw.connect(func(): HudP1.draw_card(self, info_bg))
+		lab = true                                    # its labels stay out of the card (they only feed the words)
 	inspector.set_meta("card", info_bg)
 	var info_box := VBoxContainer.new()
 	info_box.add_theme_constant_override("separation", int(5 * ui_scale))
@@ -2326,7 +2346,7 @@ func _draw_inspector_guides(col: Color) -> void:
 func _refresh_inspector(cam: Camera3D) -> void:
 	if not is_instance_valid(inspector) or inspector_id < 0:
 		return
-	if HudLab.on():
+	if HudLab.on() or HudP1.on():
 		(inspector.get_meta("card") as Control).queue_redraw()
 	var n: Dictionary = sim.nodes[inspector_id]
 	if sim.collapsed.get(inspector_id, false):
@@ -2795,6 +2815,9 @@ func _sync_catchup(dt: float) -> void:
 	var a := move_toward(catchup_tag.modulate.a, 1.0 if on else 0.0, dt / Rules.HUD_CALLOUT_FADE)
 	catchup_tag.modulate.a = a
 	catchup_tag.visible = a > 0.0
+	if HudP1.on():                                     # style P1: the bar's status line shows it (HudP1.status reads the fade)
+		catchup_tag.visible = false
+		return
 	if catchup_tag.visible:
 		_place_catchup()
 
