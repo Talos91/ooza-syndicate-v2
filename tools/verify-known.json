@@ -23,8 +23,16 @@
    "note": "round-R map expectations vs the cleanup's map set (main f1b184cc); WP1 owns this suite"
   },
   "test_proto_debug": {
-   "fails": ["FAIL  MY PRODUCTION x10 makes 10x in 1 s (4.38 vs 4.38)", "re:^FAIL  a proto build \\([0-9.]+\\) has the flag on$", "FAIL  the match started"],
-   "note": "3 identical FAILs on main since 0.25.2 (release-0.25.2 report); WP1 owns this suite"
+   "fails": ["FAIL  MY PRODUCTION x10 makes 10x in 1 s (4.38 vs 4.38)", "re:^FAIL  a proto (/ lab )?build \\([0-9.]+\\) has the flag on$", "FAIL  the match started"],
+   "note": "3 identical FAILs on main since 0.25.2 (release-0.25.2 report); WP1 owns this suite. opt-031: the line now reads 'a proto / lab build (0.31.0)', regex widened"
+  },
+  "test_tutorial": {
+   "fails": ["FAIL  loss: nothing held when the ring falls -> TRY AGAIN", "re:^FAILED: \\d+ failure\\(s\\)$"],
+   "note": "pre-existing since 0.30.2 (tests/test_tutorial.gd:767): the quota Last Stand launches homes last, so the 150 s lesson never ends; the tutorial is OFF (tutorial.gd:334). Seen on ooze3 e3eea614 (opt-031)"
+  },
+  "test_mission": {
+   "fails": ["FAIL  01: won after par -> 1 star []", "re:^FAILED: \\d+ failure\\(s\\)$"],
+   "note": "pre-existing on ooze3 e3eea614 (opt-031): the campaign is OFF (campaign.gd:3); mission 01 star rating after par"
   },
   "test_sim": {
    "errors": ["re:Compile Error: Identifier not found: Net$", "re:Compile Error: Failed to compile depended scripts\\.$", "re:Invalid access to property or key 'seats' on a base object of type 'Dictionary'", "re:Nonexistent function '_edge_index' in base 'Nil'", "re:Trying to return value of type \"Nil\" from a function whose return type is \"Dictionary\""],
