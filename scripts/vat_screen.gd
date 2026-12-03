@@ -19,9 +19,12 @@ extends SubViewport
 ## only when it changed (UPDATE_ONCE), every frame only while something moves.
 
 const W := 154                     # px: the glass (616 x 400 delivery) at 1/4 - the screen is ~16-24 pt tall on a phone
-const H := 100
+const H := 107                     # SLIM BEZEL (2026-12-04, Daniele LOCKED): the glass grew to 4.30 x 3.00 m (aspect 1.433;
+                                   # 3.5 x 2.29 = 1.53 before), so 154 x 107 keeps the art undistorted (was 100)
 const ART := "res://assets/art/vat_screen/"
 const S := float(W) / 308.0        # art px (half-size layers, layers.json) -> viewport px
+const ART_O := Vector2((W - 308.0 * S) * 0.5, (H - 200.0 * S) * 0.5)   # the 308 x 200 art canvas centred on the glass (slim bezel)
+const ART_MID := Vector2(154.0, 100.0) * S                              # the art canvas centre in viewport px (before ART_O)
 # SAFE AREA (0.30.6, Daniele 2026-12-02 after his phone check of 0.30.5: the faces and counts sat on the glass border, "too
 # big"). Everything drawn on the screen - count, face, banner, words, symbol - stays inside one centred rectangle of SAFE x the
 # glass (a SAFE_MARGIN band on every side); only the seat-colour frame and the glitch tears use the border.
@@ -207,6 +210,7 @@ func _draw_state(c: Control) -> void:
 	var text := str(look.get("text", ""))
 	var ink: Color = look.get("ink", Color.WHITE)
 	var frac := float(look.get("frac", 0.0))
+	c.draw_set_transform(ART_O, 0.0, Vector2.ONE)       # art px places -> the centred art canvas
 	match vs:
 		3:                                               # UPGRADE READY: count left, gold double chevron right
 			_count_at(c, text, ink, Vector2(123, 100), 112.0, Rect2(ART_SAFE.position.x, ART_SAFE.position.y, 182, ART_SAFE.size.y))
@@ -242,6 +246,7 @@ func _draw_state(c: Control) -> void:
 			_text(c, Vector2(76, 100), "WAIT", 40.0, GREY, 84.0)
 			_count_at(c, text, ink, Vector2(196, 96), 96.0, Rect2(124, ART_SAFE.position.y, ART_SAFE.end.x - 124, ART_SAFE.size.y))
 		_:                                               # 1 yours / 2 rival or neutral: the count (the 0.30.6 size)
+			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)   # (centred on the whole glass)
 			_draw_count(c, text, ink, float(look.get("pulse", 0.0)))
 
 
@@ -458,7 +463,7 @@ func _draw_face(c: Control, shake: Vector2) -> void:
 	for part in st:
 		var bx := box(ai + "/" + part)
 		if bx.size != Vector2.ZERO:
-			var r := Rect2(bx.position * S - mid, bx.size * S)
+			var r := Rect2(bx.position * S - ART_MID, bx.size * S)
 			ext = r if ext.size == Vector2.ZERO else ext.merge(r)
 	if ext.size != Vector2.ZERO:                         # the motion never carries the face out of the safe area
 		var lo := SAFE_RECT.position - mid - ext.position * sc
@@ -477,9 +482,9 @@ func _draw_face(c: Control, shake: Vector2) -> void:
 			col = Color.WHITE
 		if tx:
 			var b := box(name)
-			c.draw_texture_rect(tx, Rect2(b.position * S - mid, b.size * S), false, col)
+			c.draw_texture_rect(tx, Rect2(b.position * S - ART_MID, b.size * S), false, col)
 			if tinted and col != Color.WHITE:            # the white master x the ink reads dimmer than the digits (the 0.30.7 shot
-				c.draw_texture_rect(tx, Rect2(b.position * S - mid, b.size * S), false, Color(col.lerp(Color.WHITE, 0.3), 0.45))   # check): a second
+				c.draw_texture_rect(tx, Rect2(b.position * S - ART_MID, b.size * S), false, Color(col.lerp(Color.WHITE, 0.3), 0.45))   # check): a second
 				# pass a little whiter, as the banners do, so the tubes glow like the count
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

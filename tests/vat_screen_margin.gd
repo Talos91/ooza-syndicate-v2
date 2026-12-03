@@ -1,6 +1,6 @@
 extends SceneTree
 ## VAT SCREEN SAFE-AREA PROBE (0.30.6, Daniele 2026-12-02: the faces and counts sat on the glass border). Renders ONE VatScreen
-## (154 x 100 px) through every state - counts (1..4 glyphs, count sizes x1.0 / x1.15 / x1.3, the arrival pulse at its peak, ??),
+## (VatScreen.W x H px) through every state - counts (1..4 glyphs, count sizes x1.0 / x1.15 / x1.3, the arrival pulse at its peak, ??),
 ## every AI x every face state x every animation at several times, every banner through its landing, one- and two-line words,
 ## the corner symbols through their bob - and measures the box of pixels that differ from the bare glass. Frame and glitch tears
 ## are switched off (they are the border by design). Prints the smallest margin per side in % of the glass and FAILs a state
@@ -8,8 +8,8 @@ extends SceneTree
 ## Windowed only (needs a renderer); run it on the hidden desktop:
 ##   Godot --path . --script res://tests/vat_screen_margin.gd --audio-driver Dummy --position -6000,-6000 -- [margin=10]
 ##       [script=<path to another vat_screen.gd, e.g. the 0.30.5 one, class_name line removed>]
-const W := 154
-const H := 100
+const W := VatScreen.W
+const H := VatScreen.H                 # 154 x 107 since the slim bezel (2026-12-04)
 
 var vs: SubViewport
 var base: Image
