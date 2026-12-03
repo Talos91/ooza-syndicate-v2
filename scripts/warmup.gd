@@ -132,6 +132,7 @@ func _loads(sim: Sim) -> Array[Callable]:
 				if Slots3.kit3_piece(Slots3.slot_of(key), key) != "":
 					continue                            # KIT3 (0.30.4): the slot shows kit3 art; the old kit piece is not in the Web pack
 				keys[key] = str(seat)
+	jobs.append(VatScreen.preload_art.bind(sim.factions.values()))   # the vat screens' face / digit / banner layers (opt-031)
 	for frag in ["girder_l", "girder_r", "plate_a", "plate_b", "plate_c", "truss"]:   # Fx._collapse's fall pieces
 		keys["Deck_S_Frag_" + frag] = ""
 	for key in keys:

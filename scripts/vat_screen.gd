@@ -78,6 +78,29 @@ static func tex(name: String) -> Texture2D:
 	return _tex[name]
 
 
+static func preload_art(factions: Array) -> void:
+	## FIRST-USE HITCH (opt-031, 2026-12-03): tex() loads a layer the first time a screen draws it, and each load cost 3-15 ms
+	## of script on a desktop (26 loads, 142 ms in a 70 s Y-06 demo; a new face state or banner = one stall mid-match).
+	## Warmup calls this behind the VERSUS card: the glass, the digits, every face part of the seated AIs (the tinted white
+	## master, else the painted original, as _draw_face picks for the tinted faces VatCount asks for), the shared banners
+	## and symbols. Draws are unchanged.
+	var names: Array[String] = ["glass"]
+	for d in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "minus", "plus", "question"]:
+		names.append("digits/" + d)
+	for f in factions:
+		var ai := art_ai(str(f))
+		for st in STATES.values():
+			for part in st:
+				if tex("white/%s/%s" % [ai, part]) == null:
+					names.append("%s/%s" % [ai, part])
+	for f in ResourceLoader.list_directory(ART + "shared"):
+		if f.get_extension() == "png":
+			names.append("shared/" + f.get_basename())
+	for n in names:
+		tex(n)
+	box("glass")                                         # layers.json read once here, not on the first face
+
+
 static func box(name: String) -> Rect2:
 	if _boxes.is_empty():
 		var f := FileAccess.open(ART + "layers.json", FileAccess.READ)
