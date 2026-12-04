@@ -1,5 +1,10 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.2 "approved names" - 2026-12-04 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel0312-release on ooze3 e11c6e25 (tag v0.31.2-staging). Protocol unchanged (net.gd and server/ identical to 0.31.1, ooze20-net-9); the room pack is re-keyed to 0.31.2. Names / UI change only (names-apply 3a636b83, aa808207, e11c6e25).
+  - Approved skill names; Last Stand stages read COLLECTION DAY / FINAL NOTICE.
+
 ## 0.31.1 "one bridge speed, one HUD, balance" - 2026-12-04 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel0311-release on ooze3 42cf9439 (tag v0.31.1-staging). Protocol unchanged (net.gd and server/ identical to 0.31.0, ooze20-net-9); the room pack is re-keyed to 0.31.1 and carries the new timings. From Daniele's 0.31.0 phone check (12-03) and the 12-04 locks.
