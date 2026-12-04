@@ -327,7 +327,7 @@ func test_lines() -> void:
 	var words := []
 	for ch in range(4):
 		words.append(TutorialDirector.line("T1.chapter.%d" % ch))
-	check(words == ["BASICS", "YOUR TURN", "RELAY", "LAST STAND"], "the goal strip: four chapters %s" % str(words))
+	check(words == ["BASICS", "YOUR TURN", "RELAY", "COLLECTION DAY"], "the goal strip: four chapters %s" % str(words))
 	var rows := TutorialDirector.lesson_rows()
 	check(rows.size() == 5 and rows[0]["title"] == "QUICK START" and rows[4]["title"] == "TEAM PLAY", "the TRAINING page lists five rows, QUICK START first")
 	check(not rows[0]["soon"] and rows[1]["soon"] and rows[2]["soon"] and rows[3]["soon"] and rows[4]["soon"], "only the QUICK START is playable")
