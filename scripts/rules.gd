@@ -76,12 +76,13 @@ const PATCH_SPACING := 1.8           # metres between sample points along a line
 # Alpha 11 px = 0.077 m: 115 px/s = 8.9 m/s, the same 2.5 s per hop, and 12 px = 0.93 m per shown
 # unit. Exit = entrance = 9.6 shown units/s (x SCALE internally).
 # (Those figures predate Alpha 17's and Alpha 18's -20 % each: 5.7 m/s, ~0.59 m per shown unit; the 2026-11-01 staging
-# trial takes another 15 % off speed and vat production: 4.84 m/s, ~0.50 m per shown unit, door rate unchanged.)
-# Daniele 2026-11-01: 15 % slower, staging trial - one knob for unit movement (BRAWL_SPEED) and vat production (PROD).
-const BRAWL_TRIAL_15 := 0.85
+# trial took another 15 % off speed and vat production: 4.84 m/s, ~0.50 m per shown unit, door rate unchanged.)
+# Daniele 2026-12-04 (Desk bal-trial-15 = b): the 15 % trial is OVER; this one knob for unit movement (BRAWL_SPEED) and vat
+# production (PROD) is back at 1.0. Left as a knob, not a rule: change it and speed, bridge speed and production follow.
+const BRAWL_TRIAL_15 := 1.0
 const BRAWL_SPEED := 8.9 * 0.8 * 0.8 * BRAWL_TRIAL_15      # m/s, decks and platforms alike (Daniele, Alpha 17: "20% slower";
                                                            # 0.18.4: "deck speed on brawl a bit slower ... reduce by 20%";
-                                                           # Daniele 2026-11-01: 15 % slower, staging trial -> 4.84 m/s)
+                                                           # Daniele 2026-12-04: the 2026-11-01 15 % trial ended -> 5.69 m/s before UNIT_SPEED)
 const BRAWL_DOOR_RATE := 115.0 / 12.0 * 5.0               # internal units/s out of the door (and in)
 # Alpha 11's route (simulation.gd route/arc): out of the vat's FRONT (the side facing the camera),
 # round the platform on its route ring to the bridge, and at the target round the ring back to the
@@ -105,7 +106,7 @@ static func move_speed() -> float:
 static func deck_speed() -> float:
 	## BRIDGE SPEED (Daniele 2026-12-03: "units on bridges move based on length of bridge while the speed at which units move
 	## should be consistent"): ONE speed on every bridge, whatever its length or curve; crossing time = drawn length / this.
-	## It is the Alpha 11 line speed (BRAWL_SPEED x UNIT_SPEED = 3.63 m/s), the speed the honest 4 / 8 / 12 m decks of 0.30.6
+	## It is the Alpha 11 line speed (BRAWL_SPEED x UNIT_SPEED = 4.27 m/s since the trial ended, 2026-12-04), the speed the honest 4 / 8 / 12 m decks of 0.30.6
 	## were timed at (1.10 / 2.20 / 3.31 s, shown x5 like every Alpha 11 number), so a straight deck keeps its tier seconds and a
 	## routed one takes longer by exactly its extra metres. Platforms walk at the same speed (platform_mult 1.0).
 	return move_speed()
@@ -466,7 +467,7 @@ const AI_GUARD_LATE := 4.0             # s: a node is reinforced only if help la
 # whole order is revealed; every node gets a 10 s warning before it falls; everything on a falling
 # node or its decks dies. The final node is never dropped. Wave interval per map so the collapse
 # is over well before the hard end.
-const LAST_STAND_TIME := 240.0       # Daniele (2026-09-28): "last stand starts too early push it to 4 minutes" (was 3:00; VLS stays 6:00)
+const LAST_STAND_TIME := 300.0       # Daniele (2026-12-04, Desk bal-ls-timing = c): Last Stand 5:00, Very Last Stand 7:00, end 8:00 (was 4:00 / 6:00 / 7:00)
 const LAST_STAND_WARNING := 10.0
 const LAST_STAND_WAVE_MIN := 12.0
 const LAST_STAND_WAVE_MAX := 30.0
@@ -481,10 +482,10 @@ const LAST_STAND_FIT_SPARE := 3.0    # s of slack the adaptive ring gap keeps be
 # warning and drops end before the Very Last Stand (VERY_LAST_STAND_TIME). If even _MIN can't fit, _MIN it is and
 # the leftovers go to the Very Last Stand.
 const LAST_STAND_DROP_GAP_MAX := 20.0
-const LAST_STAND_DROP_GAP_MIN := 6.0    # Daniele (2026-09-29, Decisions "ls-big-maps = gap6"): 6 s so big maps' ring collapse fits the 4:00-6:00 window (was 8)
+const LAST_STAND_DROP_GAP_MIN := 6.0    # Daniele (2026-09-29, Decisions "ls-big-maps = gap6"): 6 s so big maps' ring collapse fits the 5:00-7:00 window (was 8)
 const LAST_STAND_DROP_GAP := 5.0     # the old fixed ring gap - no longer the rule (see Sim.last_stand_gap); the
                                      # tutorial's staged Very Last Stand (tutorial.gd vls_gap "warning+gap") reads it
-const MATCH_HARD_END := 420.0        # 7:00 end: the side owning the Very Last Stand's last platform wins (Sim._force_end)
+const MATCH_HARD_END := 480.0        # 8:00 end: the side owning the Very Last Stand's last platform wins (Sim._force_end)
 # THE WAVE (Daniele, 2026-09-29: "when a node drops sockets and bridges don't fall all at the same time but starting from
 # the node ... they break as if in a wave starting from the node every 1/2 sec (I let you decide) so gives a few sec more
 # for troops to reach the end and not all instantly die"): a dropped platform goes at once (its garrison and stored
@@ -515,7 +516,7 @@ const DRAW_LINES := [
 # number: it spreads the drops evenly so the last one lands exactly at MATCH_HARD_END. Tweak only
 # this start time for a shorter/longer window (Daniele: "only tweak if we want them to be 1 min or
 # 1.5 min").
-const VERY_LAST_STAND_TIME := 360.0   # runs on every map, LAST STAND ON or OFF (Daniele, 2026-09-27: "Very Last Stand anyway")
+const VERY_LAST_STAND_TIME := 420.0   # runs on every map, LAST STAND ON or OFF (Daniele, 2026-09-27: "Very Last Stand anyway")
 
 # economy - Alpha 11 logic x SCALE (Daniele, Alpha 12: "start from the logic of Alpha 11... upgrades
 # are free" - they are not any more). Alpha 11: caps 30/40/80/160, upgrades 10/20/30 units paid from

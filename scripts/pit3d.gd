@@ -9,7 +9,7 @@ extends Node3D
 ## - ROCK: the GLB's baked maps through pit_rock_r1.gdshader (tide rings / drips / wet sheen follow ONE uniform, lake_level).
 ## - LAKE + POOLS: pit_goo_r1.gdshader, the map's lake colour (pit_maps.json, tools/pit_maps.py).
 ## - DRAIN (set_time, from the match clock): the lake falls linearly from full (-2.9 pit m) to dry (-15.5) over
-##   Rules.LAST_STAND_TIME (4:00), spill pools show from their appear_s (the GLB's drain table) - as the MAP r1 PLAY file.
+##   Rules.LAST_STAND_TIME, spill pools show from their appear_s (the GLB's drain table) - as the MAP r1 PLAY file.
 ## - VARIANT per map (pit_maps.json): flip none / X / Y / XY (X mirrors the whole pit left-right; Y mirrors the floor bed and its
 ##   pools front-back - the back wall stays at the back, a full Y mirror would put it behind the camera) and a uniform scale
 ##   (>= 1) at which no rock rises under any platform higher than under MAP r1's own platforms.
@@ -108,7 +108,7 @@ func build(map_code: String) -> void:
 				for key in drain.get("pools", {}):
 					var tail := String(key).replace("BG_pit3 ", "")
 					if label.contains(tail + " ") or label.ends_with(tail):
-						pools[m] = float(drain["pools"][key]["appear_s"])
+						pools[m] = float(drain["pools"][key]["appear_s"]) * _drain_k()
 						bed.append(m)
 						break
 	if flip.contains("Y"):
@@ -121,9 +121,14 @@ func build(map_code: String) -> void:
 	print("PIT3D %s flip %s lake %s scale %.2f: %d rock parts, %d pools, lake %s" % [code, flip, lake_name, scale_k, rock_mats.size(), pools.size(), "ok" if lake else "MISSING"])
 
 
+func _drain_k() -> float:
+	## the drain table was authored for a 240 s drain; the pit runs on the rules' Last Stand time
+	return Rules.LAST_STAND_TIME / maxf(float(drain.get("dry_at_s", 240.0)), 1.0)
+
+
 func lake_z_at(t: float) -> float:
-	## pit metres: full -> dry, linear over dry_at_s (240 s = Rules.LAST_STAND_TIME)
-	var f := clampf(t / maxf(float(drain.get("dry_at_s", 240.0)), 1.0), 0.0, 1.0)
+	## pit metres: full -> dry, linear over Rules.LAST_STAND_TIME (the drain table's dry_at_s is just its authoring clock)
+	var f := clampf(t / maxf(Rules.LAST_STAND_TIME, 1.0), 0.0, 1.0)
 	return lerpf(float(drain.get("full_z", -2.9)), float(drain.get("dry_z", -15.5)), f)
 
 

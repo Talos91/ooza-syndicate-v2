@@ -1138,11 +1138,11 @@ func _audit_fixes() -> void:
 	check(end_n >= 0 and links0 > links1, "the Very Last Stand counts an open relay deck as a link (%d open, %d with it gone)" % [links0, links1])
 	# the Very Last Stand paces on this match's end (match_hard_end), its batches one interval apart
 	var sh := _tp()
-	sh.match_hard_end = 400.0
+	sh.match_hard_end = Rules.VERY_LAST_STAND_TIME + 40.0
 	sh.time = Rules.VERY_LAST_STAND_TIME
 	sh.start_very_last_stand_now()
 	var left := sh._vls_surviving().size()
-	check(absf(sh.very_last_stand_gap - (400.0 - Rules.VERY_LAST_STAND_TIME) / float(left - 1)) < 0.01,
+	check(absf(sh.very_last_stand_gap - (sh.match_hard_end - Rules.VERY_LAST_STAND_TIME) / float(left - 1)) < 0.01,
 			"the Very Last Stand spreads its drops to this match's end (%.1f s apart)" % sh.very_last_stand_gap)
 	sh.last_stand_queue = [1, 2]
 	sh.last_stand_gap = 20.0
