@@ -1,5 +1,18 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.1 "one bridge speed, one HUD, balance" - 2026-12-04 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel0311-release on ooze3 42cf9439 (tag v0.31.1-staging). Protocol unchanged (net.gd and server/ identical to 0.31.0, ooze20-net-9); the room pack is re-keyed to 0.31.1 and carries the new timings. From Daniele's 0.31.0 phone check (12-03) and the 12-04 locks.
+  - Constant bridge speed (Daniele 12-03): units cross every deck at one speed (3.63 m/s when made; 4.27 m/s since the 15 % trial ended, see balance).
+  - Balance 12-04: the 15 % trial is over (BRAWL_TRIAL_15 1.0); Last Stand 5:00, Very Last Stand 7:00, match end 8:00; the pit drain follows LAST_STAND_TIME.
+  - HUD P1: the ONE in-game HUD in style P1 (LOCKED 12-04), skill plates 82 x 86 pt.
+  - Slim screen bezels on the 12 kit3 screen models (LOCKED 12-04).
+  - SETTINGS shows COMING SOON, dead settings removed, LAST STAND switch hidden, HOME challenge fits.
+  - opt-031: pck 82.93 -> 62.5 MB (headroom ~22.5 MB under 85 MB); colour maps lossy WebP q0.95 (need Daniele's eye); vat-screen textures preloaded.
+  - Vat screens: 10 states (LOCKED 12-03), the screen stays on while the vat upgrades.
+  - Old screens: 20 screens rebuilt on the 44 pt kit (LOCKED 12-03); hero goo pool under the heroes removed.
+  - Known: far vat count 9.6 pt below the 12.5 pt probe floor; test_proto_debug, test_tutorial, test_laststand_waits (verify-known).
+
 ## 0.31.0 "painted pit, one colour, new menu" - 2026-12-03 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel0310-release on ooze3 5845d6d0 (tag v0.31.0-staging). Daniele 12-03: "version 31, so much is in it: background, HUD etc". Protocol unchanged (net.gd and server/ identical to 0.30.6, ooze20-net-9); the room pack is re-keyed to 0.31.0. Includes the whole 0.30.7 content.
