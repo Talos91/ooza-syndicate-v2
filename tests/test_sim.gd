@@ -2001,8 +2001,8 @@ func _skills_tests() -> void:
 	check(arch.loadouts["A"]["map"] == "portal",
 			"an archived pick plays as the faction's default map skill")
 	Rules.archived_on = true
-	check(not Rules.SKILLS.has("rewire") and Rules.SKILLS["overdrive"]["name"] == "Overdrive" and Rules.FACTION_ULTIMATE_ID["vex"] == "overdrive", "Rewire is now Overdrive (0.23.21)")
-	check(Rules.FACTION_ULTIMATE.values().map(func(v): return v[0]) == ["Overdrive", "Echo Split", "Superbloom", "Core Meltdown", "Relay Aegis"],
+	check(not Rules.SKILLS.has("rewire") and Rules.SKILLS["overdrive"]["name"] == "Blitz" and Rules.FACTION_ULTIMATE_ID["vex"] == "overdrive", "Rewire is now Overdrive, shown BLITZ (0.23.21; 0.31.2 names)")
+	check(Rules.FACTION_ULTIMATE.values().map(func(v): return v[0]) == ["Blitz", "Echoes", "Bonanza", "Burnout", "Halo"],
 			"FACTION_ULTIMATE carries the approved names")
 	# ---------------------------------------------------------------- 0.19.2: skills start on their full cooldown
 	var fresh := Sim.new()
@@ -2578,7 +2578,7 @@ func _dock_tests() -> void:
 	var d: SkillDock = r[0]
 	var fm: DockMain = r[1]
 	var fh: DockHud = r[2]
-	check(d.swapped == "bypass" and s.skill_id("A", "map") == "fog" and "Fog of War" in d.start_note(),
+	check(d.swapped == "bypass" and s.skill_id("A", "map") == "fog" and "Smog" in d.start_note(),
 			"dock: a relay preset on a map without relays shows the fallback (%s)" % d.start_note())
 	d.sync(0.1)
 	check((d.slots[0] as SkillDock.Slot).id == "surge" and (d.slots[0] as SkillDock.Slot).is_ready and not (d.slots[2] as SkillDock.Slot).is_ready,
@@ -2625,7 +2625,7 @@ func _dock_tests() -> void:
 			"dock: ... then the destination casts [src, dst, fraction]")
 	# enemy casts: a toast when a rival's skill touches you; private events stay private
 	d.on_event({"type": "skill", "id": "scorch", "seat": "B", "slot": "active", "affects": ["A"]})
-	check("seat B cast SCORCH" in fh.toasts[-1], "dock: a rival's skill on you toasts (%s)" % fh.toasts[-1])
+	check("seat B cast TORCH" in fh.toasts[-1], "dock: a rival's skill on you toasts (%s)" % fh.toasts[-1])
 	var nt := fh.toasts.size()
 	d.on_event({"type": "skill", "id": "ghost_line", "seat": "B", "slot": "active", "affects": ["A"], "private": "B"})
 	d.on_event({"type": "skill", "id": "mire", "seat": "B", "slot": "map", "affects": []})
