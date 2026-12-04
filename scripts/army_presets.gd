@@ -244,7 +244,7 @@ static func line(id: String) -> String:
 		"mire":
 			return "Enemy lines on a deck %d %% slower for %d s" % [roundi((1.0 - float(s["slow"])) * 100.0), int(s["dur"])]
 		"anchor":
-			return "Lock a deck %d s: no relay moves it, no Demolish" % int(s["dur"])
+			return "Lock a deck %d s: no relay moves it, no Wreck" % int(s["dur"])
 		"bypass":
 			return "A relay holds both of its states for %d s" % int(s["dur"])
 		"relay_hack":
@@ -255,7 +255,7 @@ static func line(id: String) -> String:
 			return "%d moving lines spawn decoys that jam %d s" % [int(s["echoes"]), int(s["disrupt"])]
 		"superbloom":
 			if float(s["cap_shown"]) <= 0.0:          # ULTIMATES REWORK: uncapped, stacks with Spore Burst
-				return "Every vat %sx for %d s, on top of Spore Burst" % [_x(s["mult"]), int(s["dur"])]
+				return "Every vat %sx for %d s, on top of Overtime" % [_x(s["mult"]), int(s["dur"])]
 			return "Every vat %sx for %d s (at most +%d units)" % [_x(s["mult"]), int(s["dur"]), int(s["cap_shown"])]
 		"core_meltdown":                               # POWERS (0.22.2): armed from the start of the trip
 			return "Arm an attacking line: on arrival %d %% melts, %d kills a unit" % [roundi(float(s["share"]) * 100.0), int(s["kills_per"])]

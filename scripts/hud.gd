@@ -1160,13 +1160,17 @@ func sync(dt: float, cam: Camera3D) -> void:
 				(c["panel"] as Control).add_theme_stylebox_override("panel", _score_box(seat, "score_pill_out"))
 	if not shows("status_line"):
 		status_label.text = ""
+	elif not sim.over and sim.vls_enabled and not sim.very_last_stand_active and sim.time > Rules.VERY_LAST_STAND_TIME - 15.0 and sim.time < Rules.VERY_LAST_STAND_TIME:
+		# 0.31.2 names (Daniele 12-04, all recommended): the Very Last Stand is FINAL NOTICE, warned 15 s ahead like
+		# Collection Day (the conservative reading of the approved banner "FINAL NOTICE IN 15 S"); mirrors sim._step_very_last_stand
+		status_label.text = "FINAL NOTICE in %d s" % int(ceil(Rules.VERY_LAST_STAND_TIME - sim.time))
 	elif sim.very_last_stand_active or sim.last_stand_active:
 		# WP4b (Daniele 2026-11-27: "no more last stand alert message as it's on screen"): no line while it runs - each warned
 		# node's screen counts its launch down (VatCount), the quota is on the AI screens' plates.
 		status_label.text = ""
 	elif Rules.last_stand and not sim.over and sim.time > Rules.LAST_STAND_TIME - 15.0 and sim.time < Rules.LAST_STAND_TIME and not (sim.v3 and (sim._map_last_stand.get("methods", []) as Array).is_empty()):
 		# mirrors sim._step_last_stand: no countdown when the Last Stand is off, over, or the map has none
-		status_label.text = ("QUOTA LAST STAND in %d s" if Rules.quota else "LAST STAND in %d s") % int(ceil(Rules.LAST_STAND_TIME - sim.time))
+		status_label.text = "COLLECTION DAY in %d s" % int(ceil(Rules.LAST_STAND_TIME - sim.time))   # 0.31.2: was (QUOTA) LAST STAND
 	else:
 		status_label.text = ""
 	_fit_status()
@@ -3095,7 +3099,7 @@ func _build_end() -> void:
 		return
 	var line := MatchScreens.verdict(won, draw, int(main.seed_value))   # the syndicate's joke for it (Daniele)
 	var kicker: String = line[0]
-	var sub := where + "  ·  " + ("decided in the Last Stand" if sim.last_stand_active else "decided before the Last Stand")   # 0.25.3: no INWARD / OUTWARD
+	var sub := where + "  ·  " + ("decided on Collection Day" if sim.last_stand_active else "decided before Collection Day")   # 0.25.3: no INWARD / OUTWARD
 	sub = _versus_line(seats) + "\n" + sub           # HUD pass: who played - a human by name, an AI by faction and level
 	if draw and sim.draw_line != "":                   # 7:00, a neutral last platform: the funny call-out (0.19.0)
 		sub = str(sim.draw_line) + "\n" + sub
@@ -3386,7 +3390,7 @@ func _build_proto_debug(box: VBoxContainer) -> void:
 	row.add_child(button("REFILL SKILLS", _debug_refill, 150, h, 17))
 	_debug_add_button = button("+%d" % Rules.DEBUG_ADD_UNITS, _debug_add, 190, h, 17)
 	row.add_child(_debug_add_button)
-	row.add_child(button("LAST STAND NOW", _debug_last_stand, 170, h, 17))
+	row.add_child(button("COLLECTION DAY NOW", _debug_last_stand, 170, h, 17))
 	if Rules.debug_prod != 1.0:                       # the multiplier carries over from the last match (resets on reload)
 		sim.debug_prod[human] = Rules.debug_prod
 	debug_tag = text_label("", 18, Color("ffd23f"))
@@ -3412,7 +3416,7 @@ func _debug_add() -> void:
 
 func _debug_last_stand() -> void:
 	if sim.last_stand_active:
-		toast("DEBUG: the Last Stand is already on")
+		toast("DEBUG: Collection Day is already on")
 	else:
 		sim.start_last_stand_now()
 

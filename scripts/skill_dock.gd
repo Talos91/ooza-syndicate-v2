@@ -615,7 +615,7 @@ func _draw() -> void:
 	draw_style_box(_housing, Rect2(-hm.x, -hm.y, size.x + hm.x + hm.z, size.y + hm.y + hm.w))
 
 
-const PLATE_NAMES := {"CORE MELTDOWN": "MELTDOWN", "EMERGENCY EVAC": "EVAC"}   # Daniele 2026-11-05: short names on the plate only
+const PLATE_NAMES := {}   # 0.31.2 (Daniele 12-04): every name is one word that fits the plate; was CORE MELTDOWN -> MELTDOWN
 
 
 static func plate_name(full: String) -> String:
@@ -1319,7 +1319,7 @@ func on_event(ev: Dictionary) -> void:
 		"backwash": what = "your lines are shoved back"
 		"sinkhole": what = "your structure sinks"
 		"fog": what = "a fog hides their moves"
-		"portal": what = "a portal opens"
+		"portal": what = "a tunnel opens"
 		"evac": what = "your garrison is forced out"   # (offensive since 2026-10-07)
 	# HUD pass: at the place the skill landed (the event's pos), the caster's emblem as the icon
 	if hud and hud.has_method("callout_at") and ev.get("pos") is Vector3:

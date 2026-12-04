@@ -2854,7 +2854,7 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 	shell_raise()
 
 
-const SKILL_SHORT44 := {"RELAY HACK": "RELAY", "EMERGENCY EVAC": "EVAC"}   # menu44 03: the key's one word, else the first (the popup / tooltip keep the full name)
+const SKILL_SHORT44 := {}   # 0.31.2: one-word names (was RELAY HACK -> RELAY)   # menu44 03: the key's one word, else the first (the popup / tooltip keep the full name)
 
 
 var _army_tab := "skills"                          # ARMIES: the open tab ("skills" | "customize")
@@ -3958,8 +3958,8 @@ func show_setup() -> void:
 	if spv != null:
 		Life44.inset(st, spv, q.end.x - 58.0, q.position.y + 8.0, 50, 38, 4.5, Vector2(0.0, 0.0))   # the backdrop corner of the setting's shot
 	q = small.call(3, "RULES", "STANDARD" if dflt else "CUSTOM", func(): _open_setup_sheet("rules"))
-	_t44(st, q.position.x + 12.0, q.position.y + 39.0, q.size.x - 24.0, "LAST STAND · SKILLS" if Rules.last_stand and Rules.abilities_on else
-			"LAST STAND %s · SKILLS %s" % ["ON" if Rules.last_stand else "OFF", "ON" if Rules.abilities_on else "OFF"], 11.0, Kit45.MUTED44)
+	_t44(st, q.position.x + 12.0, q.position.y + 39.0, q.size.x - 24.0, "COLLECTION DAY · SKILLS" if Rules.last_stand and Rules.abilities_on else
+			"COLLECTION DAY %s · SKILLS %s" % ["ON" if Rules.last_stand else "OFF", "ON" if Rules.abilities_on else "OFF"], 11.0, Kit45.MUTED44)
 	q = small.call(4, "COLOUR", str(COLOUR_NAMES[colour]), func(): _open_setup_sheet("colour"))
 	Life44.glow_dot(st, q.end.x - 22.0, q.position.y + 27.0, 7.0, Rules.FACTIONS[faction][1] if colour == "faction" else Rules.SEATS[colour])
 	var q5 := Rect2(x0 + cw + 8.0, 194, cw, 54)

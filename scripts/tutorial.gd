@@ -59,13 +59,13 @@ const LINES := {
 	"skipped": "SKIPPED - replay to complete", "skipped_note": "Skipped a goal: replay it to complete it and earn its SCRAP.",
 	"soon": "SOON",
 	# titles and one-line goals of the five tutorials (the TRAINING page)
-	"T1.title": "QUICK START", "T1.goal": "Take, reinforce, upgrade, Googatling, a relay kill, the Last Stand",
+	"T1.title": "QUICK START", "T1.goal": "Take, reinforce, upgrade, Googatling, a relay kill, Collection Day",
 	"T2.title": "RELAYS", "T2.goal": "Retract, switch, ferry, conveyor, launcher and laser relays",   # 0.24.0: the relay set in play
 	"T3.title": "STRUCTURES", "T3.goal": "Laser tower, Forge, Monster hub",
-	"T4.title": "SKILLS", "T4.goal": "Surge, Demolish and your ultimate",
+	"T4.title": "SKILLS", "T4.goal": "Rush, Wreck and your ultimate",
 	"T5.title": "TEAM PLAY", "T5.goal": "Shared garrison, handover, EJECT",
 	# the quick start (TUTORIAL-REWRITE-DESIGN.md §3a): four chapters in order - the goal strip's chips
-	"T1.chapter.0": "BASICS", "T1.chapter.1": "YOUR TURN", "T1.chapter.2": "RELAY", "T1.chapter.3": "LAST STAND",
+	"T1.chapter.0": "BASICS", "T1.chapter.1": "YOUR TURN", "T1.chapter.2": "RELAY", "T1.chapter.3": "COLLECTION DAY",
 	# chapter 1, guided basics: each card is the instruction, the hand shows it from the start
 	"T1.take": "Drag from your home to the grey node. Send more units than its badge: {garrison}.",
 	"T1.take_send": "The SEND panel sets how much of a node goes. 50 % is plenty here.",
@@ -90,7 +90,7 @@ const LINES := {
 	"T1.relay_miss": "Too late - they got across. Here comes another line. They never learn.",
 	"T1.relay_practice": "Timing takes practice. You'll get more chances. The void is very patient.",
 	# chapter 4, the Last Stand explained
-	"T1.ls_intro": "It's {ls}: the Last Stand. The city now collapses, ring by ring.",
+	"T1.ls_intro": "It's {ls}: Collection Day. The city now collapses, ring by ring.",
 	"T1.ls_marks": "Red danger marks show the nodes that fall next. Anything on them drops.",
 	"T1.ls_rings": "The outer ring falls first. The centre ring stays - be on it.",
 	"T1.ls_move": "Drag your units off the marked nodes onto the centre ring. Relocation package!",

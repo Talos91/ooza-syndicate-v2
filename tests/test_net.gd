@@ -497,10 +497,10 @@ func _run() -> void:
 	host.bridge.sent = []
 	_to_host("g1", {"op": "order", "round": 1, "action": "cast", "a": 0, "args": {"target": home_b}})
 	check(hs.cooldown("B", "active") > 30.0 and hs.effects_on("node", home_b).size() == 1, "a guest's cast order runs on the host (Fortify on B's home)")
-	check(_payloads("g1", "feedback") == ["Fortify cast"], "the host answers the cast with a feedback line")
+	check(_payloads("g1", "feedback") == ["Brace cast"], "the host answers the cast with a feedback line")
 	host.bridge.sent = []
 	_to_host("g1", {"op": "order", "round": 1, "action": "cast", "a": 0, "args": {"target": home_b}})
-	check(str(_payloads("g1", "feedback")[0]).begins_with("Fortify ready in"), "a second cast on cooldown is refused with the reason")
+	check(str(_payloads("g1", "feedback")[0]).begins_with("Brace ready in"), "a second cast on cooldown is refused with the reason")
 	var n_fx := hs.effects.size()
 	_to_host("g1", {"op": "order", "round": 1, "action": "cast", "a": 1, "args": {"target": 999}})
 	_to_host("g1", {"op": "order", "round": 1, "action": "cast", "a": 7, "args": {}})

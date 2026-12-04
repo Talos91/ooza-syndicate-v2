@@ -4667,12 +4667,12 @@ func _target_check(seat: String, id: String, target) -> String:
 				return "No route to that node"
 		"echo_split":
 			if _echo_plan(seat).is_empty():
-				return "Echo Split needs your lines on the move"
+				return "Echoes needs your lines on the move"
 		"quake", "sever", "backwash", "sinkhole", "fog", "portal", "evac":
 			return _power_check(seat, id, target)
 		"superbloom":
 			if Rules.SUPERBLOOM_MODE == "under_attack" and not nodes.any(func(n): return n["owner"] == seat and node_under_attack(n["id"], seat)):
-				return "Superbloom needs one of your nodes under attack"
+				return "Bonanza needs one of your nodes under attack"
 	return ""
 
 
@@ -4685,10 +4685,10 @@ func _ghost_fraction(target) -> float:
 func _check_overdrive_fire(seat: String, target) -> String:
 	var i := _as_int(target)
 	if not _node_ok(i) or nodes[i]["relay"] == "" or relay_states(nodes[i]).is_empty():
-		return "Overdrive: pick a relay to fire"
+		return "Blitz: pick a relay to fire"
 	for e in _fx_seat.get(seat, []):
 		if e["id"] == "overdrive" and i in e["fired"]:
-			return "Overdrive already fired that relay"
+			return "Blitz already fired that relay"
 	if is_relay_locked(i):
 		return "That relay is locked"
 	if nodes[i]["relay_phase"] != "":
@@ -5353,11 +5353,11 @@ func _power_check(seat: String, id: String, target) -> String:
 			if not _node_ok(a):
 				return "Pick an entrance"
 			if _portal_exit(a) >= 0:
-				return "That node already has a portal"
+				return "That node already has a tunnel"
 			if not _node_ok(b) or b == a:
 				return "Pick an exit"
 			if _portal_exit(b) >= 0:
-				return "That exit already has a portal"
+				return "That exit already has a tunnel"
 			var r := find_route(a, b)
 			if r.size() < 2 or _bridges(r) > int(sk["reach"]):
 				return "The exit must be within %d bridges" % int(sk["reach"])

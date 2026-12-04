@@ -907,11 +907,11 @@ static func faction_trait(faction: String) -> Array:
 	line = (line.substr(0, 1).to_upper() + line.substr(1) + ".") if line != "" else "No stat leans."
 	return [FACTION_TRAIT_NAMES.get(faction, ""), line]
 # the approved ultimates (SKILLS-2.0-DRAFT sec5 / sec5.2, Daniele 2026-09-26); [name, one short line]
-const FACTION_ULTIMATE := {"vex": ["Overdrive", "every line 2x speed, fire any 3 relays"],
-		"null": ["Echo Split", "moving lines spawn jamming decoys"],
-		"bloom": ["Superbloom", "every vat 2x for 12 s"],
-		"ember": ["Core Meltdown", "sacrifice part of a line to gut a garrison"],
-		"solar": ["Relay Aegis", "a node and its neighbours shielded"]}
+const FACTION_ULTIMATE := {"vex": ["Blitz", "every line 2x speed, fire any 3 relays"],
+		"null": ["Echoes", "moving lines spawn jamming decoys"],
+		"bloom": ["Bonanza", "every vat 2x for 12 s"],
+		"ember": ["Burnout", "sacrifice part of a line to gut a garrison"],
+		"solar": ["Halo", "a node and its neighbours shielded"]}
 
 # ------------------------------------------------------------------ SKILLS 2.0 (0.18.7)
 # Daniele (0.18.7): "time to add armies presets and skills (its own new menu item where you select
@@ -938,61 +938,61 @@ const SKILLS := {
 	# ---- active pool (combat), every map
 	# 0.19.2 (Daniele, 2026-09-27): +75 % speed (was +50 %) and its units leave and enter doors twice as fast
 	# ("door": the door-rate multiplier, Sim.door_mult)
-	"surge": {"name": "Surge", "slot": "active", "cd": 22.0, "target": "own_line",
+	"surge": {"name": "Rush", "slot": "active", "cd": 22.0, "target": "own_line",
 			"desc": "One of your lines moves 75 % faster for 8 s, and pours out of and into doors twice as fast.",
 			"mult": 1.75, "door": 2.0, "dur": 8.0},
 	# 0.23.21 (set R1, Daniele 2026-11-01): mult 1.8 -> 1.5 (AI lift +22 -> +17, bal-audit)
-	"spore_burst": {"name": "Spore Burst", "slot": "active", "cd": 35.0, "target": "own_vat",
+	"spore_burst": {"name": "Overtime", "slot": "active", "cd": 35.0, "target": "own_vat",
 			"desc": "One vat produces 1.5x for 10 s, within its cap.", "mult": 1.5, "dur": 10.0},
-	"fortify": {"name": "Fortify", "slot": "active", "cd": 35.0, "target": "own_node",
+	"fortify": {"name": "Brace", "slot": "active", "cd": 35.0, "target": "own_node",
 			"desc": "One node's garrison takes 1.65x less damage for 10 s.", "div": 1.65, "dur": 10.0},
 	# Alpha 11 Scorch: 25 HP/s per unit caught (100 HP a unit), at most 1000 HP (10 units) per cast
 	# 0.23.21 (set R1): cd 32 -> 45 (lift +20 -> +13)
-	"scorch": {"name": "Scorch", "slot": "active", "cd": 45.0, "target": "deck",
+	"scorch": {"name": "Torch", "slot": "active", "cd": 45.0, "target": "deck",
 			"desc": "A deck burns for 5 s: enemy lines on it lose units (up to 10).", "dur": 5.0,
 			"rate": 0.25, "cap_shown": 10.0},
 	# the decoy's length is the send fraction of the source vat (the fraction the player has set); no units spent
-	"ghost_line": {"name": "Ghost Line", "slot": "active", "cd": 24.0, "target": "vat_to_node",
+	"ghost_line": {"name": "Decoy", "slot": "active", "cd": 24.0, "target": "vat_to_node",
 			"desc": "A decoy line that looks real and draws Laser tower and Googatling fire, but never fights.", "fraction": 0.5},
 	# ---- map pool (network skills)
 	# 0.23.21 (set R1): cd 60 -> 80 (lift +25 -> +16)
-	"demolish": {"name": "Demolish", "slot": "map", "cd": 80.0, "target": "fixed_deck",
+	"demolish": {"name": "Wreck", "slot": "map", "cd": 80.0, "target": "fixed_deck",
 			"desc": "A bridge and both its connectors collapse after 1.5 s; lines pour off it; it rebuilds after 20 s.", "warn": 1.5, "down": 20.0},   # warn 1.5 s: 0.19.2 (was 3 s)
 	# speed x0.6 = 40 % slower
 	"mire": {"name": "Mire", "slot": "map", "cd": 32.0, "target": "deck",
 			"desc": "Enemy lines on one deck are 40 % slower for 8 s.", "slow": 0.6, "dur": 8.0},
 	"anchor": {"name": "Anchor", "slot": "map", "cd": 45.0, "target": "deck",
-			"desc": "A deck is locked for 10 s: no relay moves it, Demolish fails, half the Laser tower and Googatling kills on your lines.",
+			"desc": "A deck is locked for 10 s: no relay moves it, Wreck fails, half the Laser tower and Googatling kills on your lines.",
 			"dur": 10.0, "cannon_mult": 0.5},
 	"bypass": {"name": "Bypass", "slot": "map", "cd": 45.0, "target": "relay", "needs_relays": true,
 			"desc": "A relay holds both of its states for 8 s.", "dur": 8.0},
 	# target: the relay id fires it once (its normal warning); [relay id, "jam"] adds `jam` s to its cooldown
-	"relay_hack": {"name": "Relay Hack", "slot": "map", "cd": 45.0, "target": "enemy_relay", "needs_relays": true,
+	"relay_hack": {"name": "Hijack", "slot": "map", "cd": 45.0, "target": "enemy_relay", "needs_relays": true,
 			"desc": "Fire an enemy or neutral relay once, or jam it (+10 s cooldown).", "jam": 10.0},
 	# ---- POWERS (0.22.2, Daniele 2026-09-28: "we need more powers like demolish as its very fun and very op";
 	# spec + first numbers: 01 Rules/NEW-POWERS-2026-09-28.md, all to tune by play). "warn": the Demolish-style
 	# warning before a deck goes (the spec is silent; 1.5 s like Demolish, so a deck never vanishes unannounced).
 	# 0.23.21 (set R1): cd 90 -> 105 (lift +17 -> +14); Sever cd 70 -> 90 (+21 -> +12)
-	"quake": {"name": "Quake", "slot": "map", "cd": 105.0, "target": "platform",
+	"quake": {"name": "Tremor", "slot": "map", "cd": 105.0, "target": "platform",
 			"desc": "A platform shakes: every deck touching it drops after 1.5 s, riders fall; back after 6 s.",
 			"warn": 1.5, "down": 6.0},
-	"sever": {"name": "Sever", "slot": "map", "cd": 90.0, "target": "deck",
+	"sever": {"name": "Snip", "slot": "map", "cd": 90.0, "target": "deck",
 			"desc": "Cut any bridge and its connectors after 1.5 s, relay bridges too: riders fall; back after 6 s.",
 			"warn": 1.5, "down": 6.0},
-	"backwash": {"name": "Backwash", "slot": "map", "cd": 32.0, "target": "deck",
+	"backwash": {"name": "Bounce", "slot": "map", "cd": 32.0, "target": "deck",
 			"desc": "A wave shoves every enemy line on a deck back to the end it came from. No losses."},
 	# a vat / Machinegoon drops one tier; a T1 or single-tier structure (Laser, Forge, Monster hub) is destroyed.
 	# Like a capture it never touches a T4, and a home keeps at least a T1 vat (conservative readings, OPEN-QUESTIONS).
-	"sinkhole": {"name": "Sinkhole", "slot": "active", "cd": 75.0, "target": "enemy_structure",
+	"sinkhole": {"name": "Demote", "slot": "active", "cd": 75.0, "target": "enemy_structure",
 			"desc": "An enemy structure sinks one tier; a T1 or single-tier one is destroyed."},
 	# every seat outside the caster's side sees nothing inside the circle (radius_m around the tapped node):
 	# nodes, counts, lines, structures (client-side hiding for now; online the data still travels)
-	"fog": {"name": "Fog of War", "slot": "map", "cd": 60.0, "target": "point",
+	"fog": {"name": "Smog", "slot": "map", "cd": 60.0, "target": "point",
 			"desc": "A dark goo cloud hides everything in a circle from your enemies for 15 s.",
 			"radius_m": 24.0, "dur": 15.0},   # 24 m (~1.5 nodes): 32 m darkened nearly all of a small map (A-01, Orbital Nexus)
 	# any player's line that enters one end comes out of the other and walks on to its target - both ways (Daniele,
 	# 2026-09-29, Decisions page: "twoway")
-	"portal": {"name": "Portal", "slot": "map", "cd": 55.0, "target": "node_pair",
+	"portal": {"name": "Tunnel", "slot": "map", "cd": 55.0, "target": "node_pair",
 			"desc": "Link two nodes up to 3 bridges apart for 12 s: every line entering one comes out of the other.",
 			"dur": 12.0, "reach": 3},
 	# share of the garrison leaves at once (door rate x burst) for the nearest own node not under attack, by route.
@@ -1000,7 +1000,7 @@ const SKILLS := {
 	# monsters and falls hit it like any line.
 	# OFFENSIVE (Daniele, 2026-10-07: "emergency evac isn't a defensive power but an offensive one so that the defender has
 	# his troops force evac"): cast on a rival's node, its owner's garrison is forced out toward THEIR nearest safe node.
-	"evac": {"name": "Evac",   # (shown name: Daniele 11-18 "change emergency evac to evac so it fits in 1 line")
+	"evac": {"name": "Evict",   # (shown name: Daniele 11-18 "change emergency evac to evac so it fits in 1 line")
 				 "slot": "active", "cd": 32.0, "target": "enemy_node",
 			"desc": "Two thirds of an enemy node's garrison is forced out at once and runs for their nearest safe node.",
 			"share": 0.65, "burst": 8.0},
@@ -1010,31 +1010,31 @@ const SKILLS := {
 	# ULTIMATES REWORK (proposal, 2026-10-27; was dur 10, mult 1.5, no door): every line gets Surge's speed and doors, longer
 	# 0.23.21 (bal-rewire (a)): dur 12 -> 15, mult 1.75 -> 2.0, door 2 -> 3, and its own charge: "charge" 75 s natural
 	# (ULT_CHARGE_TIME 120 for the others), "charge_min" 60 s (ULT_MIN_TIME 90). AI lift +5 -> +17 (bal-audit).
-	"overdrive": {"name": "Overdrive", "slot": "ultimate", "faction": "vex", "cd": 75.0, "target": "none",
+	"overdrive": {"name": "Blitz", "slot": "ultimate", "faction": "vex", "cd": 75.0, "target": "none",
 			"desc": "15 s: all your lines move twice as fast and pour through doors 3x as fast; fire up to 3 relays anywhere, enemy ones too.",
 			"dur": 15.0, "mult": 2.0, "door": 3.0, "fires": 3, "charge": 75.0, "charge_min": 60.0},
-	"echo_split": {"name": "Echo Split", "slot": "ultimate", "faction": "null", "cd": 120.0, "target": "none",
+	"echo_split": {"name": "Echoes", "slot": "ultimate", "faction": "null", "cd": 120.0, "target": "none",
 			"desc": "Up to 3 moving lines spawn decoy echoes; an echo landing on an enemy node stops its vat, Laser tower and Googatling for 8 s.",
 			"echoes": 3, "disrupt": 8.0},
 	# Daniele (0.18.7): "i don't like that super bloom can be casted only under attack but i like the cap"
 	# ULTIMATES REWORK (proposal, 2026-10-27; was mult 1.5, cap_shown 40, no stacking): double, uncapped (cap_shown 0 = no
 	# cap), and on top of Spore Burst / Relay Aegis ("stack": the multipliers multiply)
-	"superbloom": {"name": "Superbloom", "slot": "ultimate", "faction": "bloom", "cd": 120.0, "target": "none",
-			"desc": "Every vat produces 2x for 12 s, on top of Spore Burst.", "mult": 2.0, "dur": 12.0, "cap_shown": 0.0,
+	"superbloom": {"name": "Bonanza", "slot": "ultimate", "faction": "bloom", "cd": 120.0, "target": "none",
+			"desc": "Every vat produces 2x for 12 s, on top of Overtime.", "mult": 2.0, "dur": 12.0, "cap_shown": 0.0,
 			"stack": true},
 	# sacrifice `share` of the line (at least min_shown, no upper cap), kills_per defenders each (at most
 	# cap_shown); a garrison at zero -> the rest of the line captures. The line must be attacking: headed for
 	# a node that isn't yours or an ally's. POWERS (0.22.2, Daniele 2026-09-28): 4 per unit (was 3), cap 90 (was
 	# 60), castable from the START of the trip - the line is armed and it goes off when the head is within
 	# `range` metres of the target (or pouring in); a line that dies, falls or loses its target first wastes it.
-	"core_meltdown": {"name": "Core Meltdown", "slot": "ultimate", "faction": "ember", "cd": 120.0, "target": "own_line",
+	"core_meltdown": {"name": "Burnout", "slot": "ultimate", "faction": "ember", "cd": 120.0, "target": "own_line",
 			"desc": "Arm an attacking line: on arrival 25 % of it melts down, 4 defenders die per unit; a garrison at zero is captured.",
 			"share": 0.25, "min_shown": 4.0, "kills_per": 4.0, "cap_shown": 90.0, "range": 12.0},   # 0.23.21 (set R1): 3 / 70 -> 4 / 90 (the 0.23.14 numbers)
 	# the node + its adjacent own nodes: garrison damage / div, production x prod, the decks between them anchored
 	# and any relay among them locked (nobody can fire it)
 	# ULTIMATES REWORK (proposal, 2026-10-27; was div 1.8, prod 1.2, 12 s). "rings" = how many bridges out it reaches (1; 2 rings
 	# was measured and lost value: it also locks more of your own relays and decks)
-	"relay_aegis": {"name": "Relay Aegis", "slot": "ultimate", "faction": "solar", "cd": 120.0, "target": "own_node",
+	"relay_aegis": {"name": "Halo", "slot": "ultimate", "faction": "solar", "cd": 120.0, "target": "own_node",
 			"desc": "A node and its neighbours: 2.5x less garrison damage, +50 % production, decks locked, 15 s.",
 			"div": 2.5, "dur": 15.0, "prod": 1.5, "rings": 1},
 }

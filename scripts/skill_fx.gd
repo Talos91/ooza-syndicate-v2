@@ -354,7 +354,7 @@ func _on_cast(ev: Dictionary) -> void:
 		_star_at(r["pos"] + up * 6.0, col.lerp(Color.WHITE, 0.3), 12.0, 0.45)
 		_ring_at(r["pos"], col, Rules.R * 2.4, 0.55)
 		_glitch_burst(r["pos"], col, 36)
-		_label_at("OVERDRIVE", r["pos"] + up * 9.0, col, 1.1, 0.04)
+		_label_at("BLITZ", r["pos"] + up * 9.0, col, 1.1, 0.04)
 		return
 	var pos = ev.get("pos", null)
 	if not pos is Vector3:
@@ -727,8 +727,8 @@ func _portal(slot: Dictionary, e: Dictionary, dt: float, col: Color, life: float
 	var lab2: Label3D = slot["lab2"]
 	if slot["txt"] != 1:
 		slot["txt"] = 1
-		lab.text = "PORTAL"                           # (two-way: no IN / OUT)
-		lab2.text = "PORTAL"
+		lab.text = "TUNNEL"                           # (two-way: no IN / OUT)
+		lab2.text = "TUNNEL"
 	for pair_i in range(2):
 		var l: Label3D = lab if pair_i == 0 else lab2
 		var n: Dictionary = a if pair_i == 0 else b
@@ -1218,7 +1218,7 @@ func _update(slot: Dictionary, e: Dictionary, dt: float) -> void:
 				got = clampi(int(round(cap - Rules.shown_f(lf))), 0, cap)
 			if slot["txt"] != got:
 				slot["txt"] = got
-				lab.text = ("+%d / %d" % [got, cap]) if got >= 0 else "SUPERBLOOM"
+				lab.text = ("+%d / %d" % [got, cap]) if got >= 0 else "BONANZA"
 			lab.visible = hb != Vector3.INF
 			Mats.label_look(lab, Color(col.lerp(PETAL, 0.25), life), 0.95 * life)
 			if hb != Vector3.INF:
