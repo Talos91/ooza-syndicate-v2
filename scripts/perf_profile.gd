@@ -321,14 +321,6 @@ static func label() -> String:
 	return "GRAPHICS: %s" % MODE_NAMES[mode()]
 
 
-static func fps_label() -> String:
-	if level() == "low":
-		return "FPS: 30 (LOW RES)"
-	if fps_mode() == "auto":
-		return "FPS: AUTO (%d)" % play_fps()
-	return "FPS: %s" % fps_mode()
-
-
 static func goo_shader(full: Shader) -> Shader:
 	## The goo territory shader, or on LOW RES its lite build (GOO_LITE: no clearcoat).
 	if not lite():

@@ -35,7 +35,7 @@ func _ready() -> void:
 	var h := 250.0
 	var x := floorf((st.W - w) / 2.0)
 	var y := floorf((st.H - h) / 2.0)
-	Life44.panel(st, x, y, w, h, "SHARE PLAY & CRASH DATA?" if eu else "YOUR DATA", "PRIVACY · CHANGE IT ANY TIME IN SETTINGS")
+	Life44.panel(st, x, y, w, h, "SHARE PLAY & CRASH DATA?" if eu else "YOUR DATA", "PRIVACY · CHANGE IT ANY TIME IN PROFILE · ACCOUNT")   # (SETTINGS is COMING SOON, 2026-12-04)
 	Life44.t44(st, x + 16.0, y + 56.0, w - 32.0, Telemetry.notice_text(), 14.0, Kit45.INK44, false, 0, false, 6)
 	Life44.t44(st, x + 16.0, y + h - 82.0, w - 32.0, "Switch starts OFF where you are - it's your choice." if eu
 			else "It's ON now - TURN OFF keeps everything on this device.", 12.0, Color("f0c846"))

@@ -3,62 +3,27 @@ extends RefCounted
 ## Alpha 24 (UI round 3, Daniele 2026-11-02: "UI first", DARK and LIGHT with a switch in settings): the theme layer over
 ## Daniele's coordinate-ready pack (References/UI direction 2026-11-02 round-3/generated, imported by
 ## tools/ui_round3_import.py into assets/ui/round3/ and scripts/ui_round3_data.gd).
-##   mode() / set_mode()   "dark" (default) | "light" - SETTINGS > DISPLAY > THEME, saved in user://settings.cfg [display]
-##                         theme (with COLOUR-BLIND); --theme=light|dark on the command line wins (screenshots, tests)
+##   mode()                "dark", always (the THEME setting, its saved [display] theme key, --theme= and match_dark were
+##                         removed 2026-12-04 as dead settings: nothing set them since the light theme went, 2026-11-23)
 ##   box(id, ...)          a sprite (A1 panel, A5 primary, G1 list_row...) of the current mode as a SkinBox
 ##   icon(name)            a D / E / F icon (white, 160 px canvas) - tint it with modulate / self_modulate
 ##   theme()               one Godot Theme per mode for the plain controls a page makes (LineEdit, Panel, ScrollBar...)
 ## UiKit's colour tokens follow the mode (UiKit.apply_tokens); the HUD keeps its own colours (Alpha 24 step 2).
 ## 0.23.22 (Daniele 2026-11-04: "menu interface i want it roll back and abandon light theme and all about round 3 design for
 ## now"): the menus are back to their 0.23.21 code (UiKit has no tokens again, no THEME row); this layer only serves the HUD's
-## B sheet and icons and is DARK only - mode() ignores the saved / --theme choice. The light branches stay for later.
+## B sheet and icons and is DARK only.
 
 const DIR := "res://assets/ui/round3/"
 const DATA := preload("res://scripts/ui_round3_data.gd")
-const MODES := ["dark"]                            # light deleted 2026-11-23 (tag archive-2026-11-23 keeps it)
 const SCALE := 0.36                                # source px -> canvas units: a 128 px primary is ~46 units tall
 const PILLS := ["A5", "A6", "A7", "A8", "A9", "A10", "A11"]   # the pill buttons scale with their height (round ends stay round)
 
-static var _mode := ""                             # "" until read
-static var _match_dark := false                    # a match is on: dark only (match_dark)
 static var _themes := {}                           # mode -> Theme
 static var _by_name := {}                          # icon name -> id
 
 
-static func _arg_mode() -> String:
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--theme="):
-			var v := a.substr(8)
-			if v in MODES:
-				return v
-	return ""
-
-
-static func match_dark(on: bool) -> void:
-	## Alpha 24 Neon Noir (Daniele 2026-11-02: the in-match HUD is dark only): while a match runs (Hud.setup ... Hud exits) every
-	## page built - pause, settings, results - is dark; the saved choice is untouched and comes back after the match.
-	if _match_dark == on:
-		return
-	_match_dark = on
-
-
 static func mode() -> String:
 	return "dark"                                  # 0.23.22: DARK only (see the header); the light sheets were deleted 2026-11-23
-
-
-static func light() -> bool:
-	return mode() == "light"
-
-
-static func set_mode(v: String) -> bool:
-	## Switches the theme now (the next page built uses it) and saves it with the other display settings.
-	if not v in MODES:
-		return false
-	_mode = v
-	var c := ConfigFile.new()
-	c.load(Rules.settings_path)                        # keep the rest of [display] / [audio]
-	c.set_value("display", "theme", v)
-	return c.save(Rules.settings_path) == OK
 
 
 static func atlas(sheet: String, m := "") -> Texture2D:

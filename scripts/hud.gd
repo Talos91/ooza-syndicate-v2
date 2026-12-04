@@ -235,10 +235,6 @@ func _score_box(seat: String, id: String) -> StyleBox:
 	return HudNoir.box(id, Rules.seat_color(seat), m)
 
 
-func _exit_tree() -> void:
-	UiTheme.match_dark(false)                         # Neon Noir: the menus follow the player's theme again
-
-
 # ------------------------------------------------------------------ build
 func setup(m: Node3D) -> void:
 	var ui_font: FontFile = UI_FONT                        # shared resource: every HUD label gets the fallback
@@ -254,7 +250,6 @@ func setup(m: Node3D) -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
 	# Alpha 24 Neon Noir (Daniele 2026-11-02): the match is dark only, its chrome in your faction's colour
-	UiTheme.match_dark(true)
 	HudNoir.setup(str(sim.factions.get(human, "vex")), ui_scale)
 	var accent := HudNoir.accent
 	skill_targets = SkillDock.new_layer()

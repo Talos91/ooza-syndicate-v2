@@ -102,6 +102,14 @@ func _ready() -> void:
 			want = "home"
 		check(m._page == want, "%s: %s lands on %s (got %s)" % [" > ".join(path), "one tap on BACK" if back != null else "back", want, m._page])
 	await _count_size_stepper()
+	# SETTINGS COMING SOON (Daniele 2026-12-04): the top bar's gear is a disabled SOON key; a tap leaves HOME where it is
+	m.show_main()
+	await _settle()
+	var gear := _key("SettingsSoon") as Button
+	check(gear != null and gear.disabled and gear.tooltip_text.contains("COMING SOON"), "HOME: the SETTINGS gear is a disabled COMING SOON key")
+	if gear != null:
+		await _tap(gear)
+		check(m._page != "options", "HOME: a tap on the SETTINGS gear opens nothing (page %s)" % m._page)
 	# OOZE 3.0 (WP4): BRAWL 1v1 only, no LAB screen
 	check(m.MODES_OFFERED == ["1v1"], "3.0: the menu offers 1v1 only (%s)" % [m.MODES_OFFERED])
 	check(m._pool_modes() == ["1v1"], "3.0: the map picker's mode chips = 1v1 only (%s)" % [m._pool_modes()])

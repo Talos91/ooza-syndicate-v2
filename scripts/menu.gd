@@ -886,11 +886,18 @@ func _home_column(_area: Rect2, _hero: String) -> void:
 		for c in Progression.current_challenges(kind):
 			if top.is_empty() and not bool(c.get("claimed", false)):
 				top = c
-	if top.is_empty():
-		_t44(st, 666, cy + 27.0, cw - 8.0, "All done. Come back tomorrow.", 13.0, Kit45.MUTED44)
+	# (orchestrator 2026-12-04, menu_key_probe OVER at 812-852 pt: "Win on a map with relays" was cut in the ~120 pt column)
+	# the challenge's short form (Rules.CHALLENGES "short", <= 2 lines at 120 pt); a line that fits stays as locked (13 pt,
+	# the bar under it); a longer one wraps onto two lines and the bar drops to 2 pt over the keys
+	var ch_t := "All done. Come back tomorrow." if top.is_empty() else str(top.get("short", top.get("text", "")))
+	var ch_c := Kit45.MUTED44 if top.is_empty() else Kit45.INK44
+	var two := UiKit.BODY.get_string_size(ch_t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x > cw - 8.0
+	if two:
+		st.txt(ch_t, 666, cy + 23.0, cw - 8.0, 32, 13.0, ch_c, false, 0, 2)
 	else:
-		_t44(st, 666, cy + 27.0, cw - 8.0, str(top.get("text", "")), 13.0, Kit45.INK44)
-		_bar44(st, 666, cy + 47.0, cw - 24.0, float(top.get("progress", 0)) / maxf(1.0, float(top.get("target", 1))), Kit45.seat())
+		_t44(st, 666, cy + 27.0, cw - 8.0, ch_t, 13.0, ch_c)
+	if not top.is_empty():
+		_bar44(st, 666, cy + (56.0 if two else 47.0), cw - 24.0, float(top.get("progress", 0)) / maxf(1.0, float(top.get("target", 1))), Kit45.seat())
 	var ready_n := Progression.claimable()
 	var cb := st.key("KEY44", 654, ky, cw, 44, "CHALLENGES", show_challenges, ready_n > 0)
 	if ready_n > 0:
@@ -1979,7 +1986,7 @@ func show_privacy(back: Callable = Callable()) -> void:
 	## PRIVACY (from SETTINGS and ACCOUNT): the full notice - the same text as privacy.html beside the game. Round 04
 	## (old-screens, pattern A): a 44 page, the text in one PANEL44 in pages (< p / n >, never a scroll), the switch at
 	## the left, the gold DONE back to where it was opened.
-	var ret: Callable = back if back.is_valid() else show_options
+	var ret: Callable = back if back.is_valid() else show_account   # (SETTINGS is COMING SOON: ACCOUNT is the way in)
 	_last_show = func(): show_privacy(ret)
 	var tab := _meta_open("privacy", ret)
 	var st := _page44("OOZE / PRIVACY", tab, "PRIVACY", "SHARE PLAY & CRASH DATA: " + ("ON" if Telemetry.sharing() else "OFF"), ret, faction)
@@ -4291,8 +4298,9 @@ func _setup_sheet_draw() -> void:
 				Rules.hide_enemy_counts = false
 				main.keep_own_settings()
 				show_setup()
+		# LAST STAND ON/OFF hidden in 3.0 (Daniele, Desk bal-ls-off = a, 2026-12-04): the game always plays with Last Stand ON;
+		# the switch's code path stays (setr "ls", Rules.last_stand, Net.toggle_last_stand) for when it comes back.
 		_s44_rules("THIS MATCH ONLY", [
-			["LAST STAND", "Your last vat fights back.", Rules.last_stand, func(on): setr.call("ls", on), true],
 			["ABILITIES", "Active + map skills in play.", Rules.abilities_on, func(on): setr.call("ab", on), true],
 			["HIDDEN COUNTS", "No unit numbers on enemy nodes.", Rules.hide_enemy_counts, func(on): setr.call("hc", on), true]],
 			_sheet_back(), _back_to_setup, reset)
@@ -4565,31 +4573,6 @@ func _difficulty(pos: Vector2, width: float) -> void:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.size = Vector2(mid.size.x, UiKit.line_h(self, 15, true))
 	_shell_add(l, mid.position + Vector2(0, (sw - l.size.y) / 2.0))
-
-
-func _toggle(text: String, on: bool, pos: Vector2, dims: Vector2, call: Callable) -> Button:
-	## An ON / OFF switch: a check box (ticked when ON) and its name; the frame lit while ON.
-	var b := UiKit.btn(self, text, pos, dims, call, "selected" if on else "secondary", faction, 15)
-	b.add_theme_font_override("font", UiKit.BODY)
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var bs := minf(22.0, b.size.y - 16.0)
-	for st in ["normal", "hover", "pressed", "hover_pressed"]:
-		var sb := b.get_theme_stylebox(st).duplicate() as StyleBox   # (a MenuSkin StyleBoxTexture since 0.24.5: no StyleBoxFlat cast)
-		sb.content_margin_left = 12.0 + bs + 10.0
-		b.add_theme_stylebox_override(st, sb)
-	b.tooltip_text = "%s: %s" % [text, "ON" if on else "OFF"]
-	var box := Control.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.position = Vector2(12.0, (b.size.y - bs) / 2.0)
-	box.size = Vector2(bs, bs)
-	var acc := UiKit.accent(faction)
-	box.draw.connect(func():
-		box.draw_style_box(UiKit.sb(acc if on else Color(UiKit.BASE, 0.9), acc if on else UiKit.MUTED, 2, 3), Rect2(Vector2.ZERO, box.size))
-		if on:
-			box.draw_polyline(PackedVector2Array([Vector2(bs * 0.24, bs * 0.52), Vector2(bs * 0.43, bs * 0.72), Vector2(bs * 0.78, bs * 0.3)]),
-					UiKit.BASE, maxf(2.0, bs * 0.13), true))
-	b.add_child(box)
-	return b
 
 
 func show_seats() -> void:
@@ -4992,11 +4975,7 @@ func _lobby_sheet_draw(host: bool) -> void:
 	var me := Net.local_id()
 	if which == "rules":
 		var en := host and not Net.active
-		var rows := [
-			["LAST STAND", "Your last vat fights back.", Net.last_stand, func(on):
-				if on != Net.last_stand:
-					Net.toggle_last_stand()
-				show_lobby(), en],
+		var rows := [                                  # (LAST STAND hidden: always ON, bal-ls-off = a, 2026-12-04)
 			["ABILITIES", "Active + map skills in play.", Net.abilities, func(on):
 				if on != Net.abilities:
 					ArmyPresets.room_toggle_abilities(Net)
@@ -5111,8 +5090,7 @@ func _lobby_sheet_body(host: bool) -> void:
 		var tw := floorf((r.size.x - 10.0) / 2.0)
 		var big := UiKit.tap_h(self, 64.0)
 		var y := r.position.y
-		var items := [
-			["LAST STAND  ·  %s" % ("ON" if Net.last_stand else "OFF"), Net.last_stand, func(): Net.toggle_last_stand()],
+		var items := [                                 # (LAST STAND hidden: always ON, bal-ls-off = a, 2026-12-04)
 			["ABILITIES  ·  %s" % ("ON" if Net.abilities else "OFF"), Net.abilities, func(): ArmyPresets.room_toggle_abilities(Net)],
 			["EMPTY SEATS  ·  %s" % ("AI " + Net.ai_fill.to_upper() if Net.ai_fill != "" else "PLAYERS"), Net.ai_fill != "",
 				func(): Net.set_ai_fill(Net.AI_FILL[(Net.AI_FILL.find(Net.ai_fill) + 1) % Net.AI_FILL.size()])]]

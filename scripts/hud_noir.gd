@@ -2,7 +2,7 @@ class_name HudNoir
 extends RefCounted
 ## Alpha 24 step 2, Neon Noir (Daniele 2026-11-02 picked board C of his art director's HUD boards; STYLE MASTER in
 ## References/UI direction 2026-11-02 round-3/hud-redo/HUD-PROMPTS.md): the in-match HUD's look, by named part.
-##   dark only            the match forces UiTheme dark (UiTheme.match_dark); the light theme stays for the menus
+##   dark only            UiTheme is dark only (its THEME setting was removed 2026-12-04)
 ##   accent channel       the player's own faction colour (ACCENT): rims, haze, container drips, the SEND pick
 ##   fixed channel        never recoloured: ENEMY red, NEUTRAL grey, GOOD green, AMBER (seconds), the skill rings per slot
 ##                        (RING: ACTIVE icy cyan, MAP violet, ULTIMATE amber with a white-hot core), skill icons white

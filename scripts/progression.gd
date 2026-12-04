@@ -510,9 +510,11 @@ static func current_challenges(kind: String) -> Array:
 	for c in challenges[kind]["list"]:
 		var d := _def(kind, c["id"])
 		var text := str(d.get("text", c["id"]))
+		var short := str(d.get("short", text))         # HOME's narrow CHALLENGES column (2 lines at 120 pt; 2026-12-04)
 		if d.get("faction", false):
 			text = text % str(c.get("faction", "vex")).to_upper()
-		out.append({"id": c["id"], "text": text, "target": int(c["target"]), "progress": mini(int(c["progress"]), int(c["target"])),
+			short = short % str(c.get("faction", "vex")).to_upper()
+		out.append({"id": c["id"], "text": text, "short": short, "target": int(c["target"]), "progress": mini(int(c["progress"]), int(c["target"])),
 				"claimed": bool(c["claimed"]), "done": int(c["progress"]) >= int(c["target"]),
 				"soft": Rules.PROGRESSION[kind + "_soft"], "xp": Rules.PROGRESSION[kind + "_xp"],
 				"premium": Rules.PROGRESSION.get(kind + "_premium", 0)})

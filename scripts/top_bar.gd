@@ -101,10 +101,17 @@ func _build44() -> void:
 		Music.toggle_on()                            # OFF at once, everywhere (Music.set_on stops the players itself)
 		Sfx.play_ui("tap")
 		cross.queue_redraw())
-	var gear := _key44(_L(ux + 50, 5, 44, 44), Callable(menu, "show_options"))
-	gear.tooltip_text = "OPTIONS"
+	# SETTINGS COMING SOON (Daniele 2026-12-04: "remove the SETTINGS picker for now (just mark it coming soon)"): the gear is a
+	# disabled key like HOME's CAMPAIGN / TRAINING SOON key (Kit45 DISABLED art, no call: a tap does nothing), the gear glyph
+	# small at the top and SOON under it. The SETTINGS page (menu.show_options) stays in the code for when it comes back;
+	# sound / music / volume live on in the speaker here and in PAUSE > SETTINGS, sharing / privacy / delete in PROFILE > ACCOUNT.
+	var gear := _key44(_L(ux + 50, 5, 44, 44), Callable())
+	gear.disabled = true
+	gear.tooltip_text = "SETTINGS · COMING SOON"
 	gear.glyph = Kit45.art("ICON-SETTINGS")
-	gear.glyph_rect = Rect2(12, 12, 20, 20)
+	gear.glyph_rect = Rect2(15, 6, 14, 14)
+	gear.name = "SettingsSoon"
+	_text("SOON", _L(ux + 50, 23, 44, 20), 12.5, Kit45.INK44_OFF, true, 1)
 
 
 func _key44(r: Rect2, call: Callable) -> Kit45.Btn:
