@@ -1,5 +1,10 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.4 "darker decks" - 2026-12-07 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel0314-release on ooze3 e39a4955 (tag v0.31.4-staging). Protocol unchanged (net.gd and server/ identical to 0.31.3, ooze20-net-9); the room pack is re-keyed to 0.31.4. Look change only (map-pale option B, Daniele 12-07).
+  - Decks and bridges darker, cool slate so the map no longer reads pale on phones (DECK_TONE 0.55 / 0.60 / 0.70, plain-bridge light x0.5); scene light, structures, vats, pit, units and all colour rules unchanged.
+
 ## 0.31.3 "straight platforms" - 2026-12-06 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel0313-release on ooze3 d38fb190 (tag v0.31.3-staging). Protocol unchanged (net.gd and server/ identical to 0.31.2, ooze20-net-9); the room pack is re-keyed to 0.31.3. Daniele reported crooked platforms; fixed at the generator / bake (maps-crooked).
