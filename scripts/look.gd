@@ -119,6 +119,8 @@ static func lab_world(main: Node) -> void:
 				env.glow_intensity = 0.5           # the neon halo stays, the cream shell does not haze over
 				if not bool(main.get("mobile")):   # the desktop path (no RenderScale SubViewport) renders the cream ~1.5x brighter:
 					env.tonemap_exposure = 0.5     # 0.9 clipped 19 % of the 1920 board at >= 250 luma; 0.5: 2.5 % (baseline 2.9 %)
+				else:
+					env.tonemap_exposure = _knob("--exposure=", PHONE_EXPOSURE)   # MAP PALE 0.31.4: the phone exposure
 
 
 # LIGHT 0.30.6 (Daniele 12-02 "does the game actually have lighting? everything looks extra dark"): the r8 structures are
@@ -172,13 +174,87 @@ static func _metal_light(env: Environment) -> void:
 	psm.sky_horizon_color = Color(0.7, 0.64, 0.55)
 	psm.ground_horizon_color = Color(0.35, 0.33, 0.3)
 	psm.ground_bottom_color = Color(0.15, 0.14, 0.13)
-	psm.energy_multiplier = REFLECT_SKY_ENERGY * light_lift()
+	psm.energy_multiplier = REFLECT_SKY_ENERGY * light_lift() * _knob("--reflect-k=", REFLECT_K)
 	var sky := Sky.new()
 	sky.sky_material = psm
 	sky.radiance_size = Sky.RADIANCE_SIZE_32            # tiny: a soft studio mirror, computed once
 	sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	env.sky = sky
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY   # reflections only; background_mode stays BG_CANVAS
+
+
+# MAP PALE (Daniele 12-07 on 0.31.3 staging: "the game play good but the map is way too pale"). Measured in the WEB build
+# (headless Chrome WebGL, phone emulation; matches his phone shot): the grey platform / bridge decks render ~23 % brighter
+# on Web than in the desktop windowed shots the 0.30.6 / 0.30.7 light was tuned on. Knobs: the deck paint's albedo tint
+# (multiplies the painted deck textures: platform body, r8 bridge, bridge-kit trim, relay pedestal, the relay switch /
+# retract / rotor decks), the phone exposure
+# and the reflection sky. Defaults = 0.31.3 (no change). Shots: --deck-tone=r,g,b --exposure=<f> --reflect-k=<f>.
+const DECK_TONE := Color(1, 1, 1)                     # 1,1,1 = the painted textures as they are (0.31.3)
+const PHONE_EXPOSURE := 0.9                           # Scenery.build_environment's 0.9 (0.31.3)
+const REFLECT_K := 1.0                                # x the reflection sky energy (0.31.3)
+const BRIDGE_LIGHT := 1.0                             # x the plain bridges' neutral light strip (the honeycomb windows; Mats.light(""), 0.31.3)
+const DECK_SCENES := ["res://assets/kit3/Platform.glb", "res://assets/kit3/Bridge.glb", "res://assets/kit3/BK_LandingL.glb",
+		"res://assets/kit3/BK_LandingT.glb", "res://assets/kit3/RelayPedestal.glb", "res://assets/kit3/RelaySwitch.glb",
+		"res://assets/kit3/RelayRetract.glb", "res://assets/kit3/RelayRotor.glb"]
+const DECK_MATS := ["PLATFORM_ATLAS", "BRIDGE11_BODY", "BRIDGEKIT_trim", "RELAYPED_BODY", "RBHEX_BODY", "RBRAM_BODY", "RBROT_BODY"]   # decks you walk on (relay posts / neon keep theirs)
+static var _deck_done := false
+const _BridgeKit := preload("res://scripts/bridge_kit.gd")
+static var _deck_keep: Array[PackedScene] = []          # held so the resource cache keeps the tinted materials for the board's own load()
+
+
+static func _knob(flag: String, def: float) -> float:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with(flag):
+			return float(arg.substr(flag.length()))
+	return def
+
+
+static func deck_tone_color() -> Color:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--deck-tone="):
+			var p := arg.substr(12).split(",")
+			if p.size() >= 3:
+				return Color(float(p[0]), float(p[1]), float(p[2]))
+	return DECK_TONE
+
+
+static func deck_tone() -> void:
+	## Tints the shared deck materials once (Scenery.build_environment, before any platform / bridge / rim material is made:
+	## the owned-rim materials duplicate the body, so they inherit it). Every instance shares the imported material.
+	if _deck_done:
+		return
+	_deck_done = true
+	var c := deck_tone_color()
+	if c == Color(1, 1, 1):
+		return
+	for path in DECK_SCENES:
+		if not ResourceLoader.exists(path):
+			continue
+		var ps := load(path) as PackedScene
+		_deck_keep.append(ps)
+		var root := ps.instantiate()
+		for mi in root.find_children("*", "MeshInstance3D", true, false):
+			var mesh := (mi as MeshInstance3D).mesh
+			for i in range(mesh.get_surface_count() if mesh != null else 0):
+				var m := mesh.surface_get_material(i)
+				if m is StandardMaterial3D:
+					for k in DECK_MATS:
+						if m.resource_name.begins_with(k):
+							(m as StandardMaterial3D).albedo_color = c
+		root.free()
+	var trim: Material = _BridgeKit.trim_mat()                   # the routed bridges' sweep holds its own trim (it may be fetched before this)
+	if trim is StandardMaterial3D:
+		(trim as StandardMaterial3D).albedo_color = c
+
+
+static func deck_light() -> StandardMaterial3D:
+	## The light strip of a plain (unowned, non-relay) bridge: the neutral light, scaled by BRIDGE_LIGHT (--bridge-light=<f>).
+	var k := _knob("--bridge-light=", BRIDGE_LIGHT)
+	if is_equal_approx(k, 1.0):
+		return Mats.light("")
+	var c := Rules.NEUTRAL * k
+	c.a = 1.0
+	return Mats.light_color(c, "deck_light_%.2f" % k)
 
 
 static func light_energy() -> float:

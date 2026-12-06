@@ -86,6 +86,7 @@ static func build_environment(parent: Node, _mobile: bool) -> DirectionalLight3D
 	var we := WorldEnvironment.new()
 	we.environment = env
 	parent.add_child(we)
+	Look.deck_tone()                                   # MAP PALE 0.31.4: the deck paint tint (look.gd), before any deck material is used
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, 35, 0)
 	sun.light_energy = 1.1

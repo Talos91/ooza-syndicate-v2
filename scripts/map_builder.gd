@@ -686,7 +686,7 @@ static func _build_routed(parent: Node3D, sim: Sim, vis: Dictionary, rv, i: int,
 	var decks: Array = BridgeRoute.pieces(sim, i, BridgeRoute.RELAY_PIECE if kind != "" else 0.0)
 	for dk in decks:
 		parent.add_child(dk)
-		set_lights(dk, Mats.light_color(Rules.state_color(state_key)) if state_key != "" else Mats.light(""))
+		set_lights(dk, Mats.light_color(Rules.state_color(state_key)) if state_key != "" else Look.deck_light())
 	vis["edge_piers"][i] = []
 	vis["edge_conn"][i] = []
 	var mech: Node3D = null
@@ -894,7 +894,7 @@ static func build3_paced(parent: Node3D, sim: Sim, map: Dictionary, pace: Callab
 				for k in range(nmod):
 					var dk := widen(put(parent, piece_name, s0 + d * (k * mod_len * f), Rules.heading(d), f))
 					if piece_name == KIT3_DECK and state_key == "":
-						set_lights(dk, Mats.light(""))
+						set_lights(dk, Look.deck_light())     # MAP PALE 0.31.4: the plain bridge strip (Look.BRIDGE_LIGHT)
 					decks.append(dk)
 			else:
 				var r0: float = g["r0"]
