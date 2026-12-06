@@ -31,7 +31,14 @@ var _last := -1.0
 var path_g: Dictionary = {}         # the route's layout edge (BridgeRoute); empty = a straight bridge
 var path_rev := false               # the relay is at the route's B end (the mechanism runs B -> A)
 var _path_s0 := 0.0                 # the mechanism's origin on the route
-var _bent := []                     # [[straight MeshInstance3D, bent MeshInstance3D, mesh centre]]
+var _bent := []                     # [[straight MeshInstance3D, bent MeshInstance3D, mesh centre, deform cache {} or null]]
+# CROOKED FIX (0.31.3, maps-crooked; Daniele 12-06 on Y-12: "some maps are crooked ... see the platform?"): a mesh longer than
+# BEND_MIN along the bridge (the switch honeycomb spans the whole route, ~17 m on Y-12) laid RIGID on a curved route stood up to
+# ~2 m off the deck as a straight slab beside the curve; it is now bent vertex by vertex along the route, once at build (its moves,
+# the honeycomb dissolve and the retract slide, carry the bent copy along the route). Short meshes (rams, collars) stay rigid.
+const BEND_MIN := 1.0
+const BEND_EDGE := 1.0              # a bent mesh's triangles are split until no edge is longer than this (m, in the straight frame)
+const BEND_MAX_VERTS := 60000
 var _bent_dirty := true
 
 
@@ -72,7 +79,10 @@ static func bridge_on_path(kind_: String, g: Dictionary, from_b: bool, decks_: A
 		b.material_override = m.material_override
 		b.cast_shadow = m.cast_shadow
 		r.add_child(b)
-		r._bent.append([m, b, m.mesh.get_aabb().get_center() if m.mesh else Vector3.ZERO])
+		var cache = null
+		if m.mesh and _x_extent(m, r) > BEND_MIN:
+			cache = {"src": m.mesh, "ts": Transform3D()}
+		r._bent.append([m, b, m.mesh.get_aabb().get_center() if m.mesh else Vector3.ZERO, cache])
 		m.layers = 0                                  # (the straight one keeps moving and hiding; MapBatch skips layer 0)
 	return r
 
@@ -90,12 +100,184 @@ func _bend() -> void:
 		if not b.visible:
 			continue
 		var ts := inv * m.global_transform                # in the mechanism's (straight) frame
-		var x := (ts * (pr[2] as Vector3)).x
-		var at := BridgeRoute.xf(path_g, _path_s0 + (-x if path_rev else x), path_rev)
-		b.transform = here.affine_inverse() * at * Transform3D(Basis.IDENTITY, Vector3(-x, 0, 0)) * ts
+		if pr[3] != null:
+			_deform(pr[3], b, ts, here, pr[2])
+		else:
+			var x := (ts * (pr[2] as Vector3)).x
+			var at := BridgeRoute.xf(path_g, _path_s0 + (-x if path_rev else x), path_rev)
+			b.transform = here.affine_inverse() * at * Transform3D(Basis.IDENTITY, Vector3(-x, 0, 0)) * ts
 		for k in range(m.get_surface_override_material_count()):
 			if b.get_surface_override_material(k) != m.get_surface_override_material(k):
 				b.set_surface_override_material(k, m.get_surface_override_material(k))
+
+
+static func _x_extent(m: MeshInstance3D, r: Node3D) -> float:
+	## The mesh's length along the bridge (the mechanism's +X), in metres, at its build pose.
+	var ts := _rel(r, m)
+	var bb := m.mesh.get_aabb()
+	var lo := INF
+	var hi := -INF
+	for k in range(8):
+		var x := (ts * bb.get_endpoint(k)).x
+		lo = minf(lo, x)
+		hi = maxf(hi, x)
+	return hi - lo
+
+
+static func _rel(r: Node3D, n: Node3D) -> Transform3D:
+	## n's transform in r's space (works before either is in the tree).
+	var t := Transform3D()
+	var p: Node = n
+	while p != null and p != r:
+		if p is Node3D:
+			t = (p as Node3D).transform * t
+		p = p.get_parent()
+	return t
+
+
+func _f(here_inv: Transform3D, x: float) -> Transform3D:
+	## The route's frame at straight distance x, in this mechanism's space.
+	return here_inv * BridgeRoute.xf(path_g, _path_s0 + (-x if path_rev else x), path_rev)
+
+
+func _deform(c: Dictionary, b: MeshInstance3D, ts: Transform3D, here: Transform3D, centre: Vector3) -> void:
+	## Bends straight mesh c.src along the route ONCE, at its first pose ts0 (a vertex at straight x stands at the route's frame
+	## at x, its lateral / height offset kept; normals and tangents turn with the frame). Later poses (the retract slide, the
+	## honeycomb dissolve) move that bent copy along the route like a car on a track: b = F(x1) . T(-x1) . ts . ts0^-1 . T(x0) .
+	## F(x0)^-1, x0 / x1 = the mesh centre's straight distance then / now (exact at rest; no per-frame vertex work on phones).
+	var inv_here := here.affine_inverse()
+	if not c.has("mesh"):
+		c["ts0"] = ts
+		var src: Mesh = c["src"]
+		var nb := ts.basis.inverse().transposed()
+		var out := ArrayMesh.new()
+		for s in range(src.get_surface_count()):
+			var a: Array = src.surface_get_arrays(s)
+			if src.surface_get_primitive_type(s) == Mesh.PRIMITIVE_TRIANGLES:
+				a = _tessellate(a, ts, BEND_EDGE)   # long triangles split so the bend has vertices to bend
+			c.get_or_add("arrays", []).append(a)
+			var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var ns = a[Mesh.ARRAY_NORMAL]
+			var tg = a[Mesh.ARRAY_TANGENT]
+			var nv := PackedVector3Array()
+			nv.resize(vs.size())
+			var has_n: bool = ns is PackedVector3Array and (ns as PackedVector3Array).size() == vs.size()
+			var has_t: bool = tg is PackedFloat32Array and (tg as PackedFloat32Array).size() == vs.size() * 4
+			var nn := PackedVector3Array()
+			var nt := PackedFloat32Array()
+			if has_n:
+				nn.resize(vs.size())
+			if has_t:
+				nt = (tg as PackedFloat32Array).duplicate()
+			for i in range(vs.size()):
+				var p := ts * vs[i]
+				var f := _f(inv_here, p.x)
+				nv[i] = f * Vector3(0.0, p.y, p.z)
+				if has_n:
+					nn[i] = (f.basis * (nb * (ns as PackedVector3Array)[i])).normalized()
+				if has_t:
+					var t3 := (f.basis * (ts.basis * Vector3(nt[i * 4], nt[i * 4 + 1], nt[i * 4 + 2]))).normalized()
+					nt[i * 4] = t3.x
+					nt[i * 4 + 1] = t3.y
+					nt[i * 4 + 2] = t3.z
+			var o := a.duplicate()
+			o[Mesh.ARRAY_VERTEX] = nv
+			if has_n:
+				o[Mesh.ARRAY_NORMAL] = nn
+			if has_t:
+				o[Mesh.ARRAY_TANGENT] = nt
+			out.add_surface_from_arrays(src.surface_get_primitive_type(s), o)
+			out.surface_set_material(s, src.surface_get_material(s))
+		b.mesh = out
+		c["mesh"] = out
+	var ts0: Transform3D = c["ts0"]
+	var x0 := (ts0 * centre).x
+	var x1 := (ts * centre).x
+	b.transform = _f(inv_here, x1) * Transform3D(Basis.IDENTITY, Vector3(-x1, 0, 0)) * ts * ts0.affine_inverse() 			* Transform3D(Basis.IDENTITY, Vector3(x0, 0, 0)) * _f(inv_here, x0).affine_inverse()
+
+
+static func _tessellate(a: Array, ts: Transform3D, max_edge: float) -> Array:
+	## Longest-edge bisection of a triangle surface until every edge is <= max_edge in the straight frame (ts): a long flat
+	## triangle bent only at its corners would cut a straight chord across the curve. Midpoints are shared per edge, so the
+	## result stays watertight; normals / tangents / colours / UVs are interpolated (normals and tangents renormalised).
+	var v: PackedVector3Array = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+	var idx := PackedInt32Array()
+	if a[Mesh.ARRAY_INDEX] != null:
+		idx = a[Mesh.ARRAY_INDEX]
+	else:
+		idx.resize(v.size())
+		for i in range(v.size()):
+			idx[i] = i
+	var has_n: bool = a[Mesh.ARRAY_NORMAL] != null
+	var has_t: bool = a[Mesh.ARRAY_TANGENT] != null
+	var has_c: bool = a[Mesh.ARRAY_COLOR] != null
+	var has_u: bool = a[Mesh.ARRAY_TEX_UV] != null
+	var has_u2: bool = a[Mesh.ARRAY_TEX_UV2] != null
+	var nrm := PackedVector3Array(a[Mesh.ARRAY_NORMAL]) if has_n else PackedVector3Array()
+	var tan := PackedFloat32Array(a[Mesh.ARRAY_TANGENT]) if has_t else PackedFloat32Array()
+	var col := PackedColorArray(a[Mesh.ARRAY_COLOR]) if has_c else PackedColorArray()
+	var uv := PackedVector2Array(a[Mesh.ARRAY_TEX_UV]) if has_u else PackedVector2Array()
+	var uv2 := PackedVector2Array(a[Mesh.ARRAY_TEX_UV2]) if has_u2 else PackedVector2Array()
+	var mids := {}
+	var out := PackedInt32Array()
+	var todo: Array = []
+	for t in range(0, idx.size() - 2, 3):
+		todo.append([idx[t], idx[t + 1], idx[t + 2]])
+	while not todo.is_empty():
+		var tri: Array = todo.pop_back()
+		var best := -1
+		var bl := max_edge
+		for e in range(3):
+			var l := (ts * v[tri[e]]).distance_to(ts * v[tri[(e + 1) % 3]])
+			if l > bl:
+				bl = l
+				best = e
+		if best < 0 or v.size() >= BEND_MAX_VERTS:
+			out.append(tri[0])
+			out.append(tri[1])
+			out.append(tri[2])
+			continue
+		var i0: int = tri[best]
+		var i1: int = tri[(best + 1) % 3]
+		var i2: int = tri[(best + 2) % 3]
+		var key := Vector2i(mini(i0, i1), maxi(i0, i1))
+		var m: int = mids.get(key, -1)
+		if m < 0:
+			m = v.size()
+			mids[key] = m
+			v.append((v[i0] + v[i1]) * 0.5)
+			if has_n:
+				nrm.append((nrm[i0] + nrm[i1]).normalized())
+			if has_t:
+				var t3 := (Vector3(tan[i0 * 4], tan[i0 * 4 + 1], tan[i0 * 4 + 2]) + Vector3(tan[i1 * 4], tan[i1 * 4 + 1], tan[i1 * 4 + 2])).normalized()
+				tan.append(t3.x)
+				tan.append(t3.y)
+				tan.append(t3.z)
+				tan.append(tan[i0 * 4 + 3])
+			if has_c:
+				col.append(col[i0].lerp(col[i1], 0.5))
+			if has_u:
+				uv.append((uv[i0] + uv[i1]) * 0.5)
+			if has_u2:
+				uv2.append((uv2[i0] + uv2[i1]) * 0.5)
+		todo.append([i0, m, i2])
+		todo.append([m, i1, i2])
+	var r := a.duplicate()
+	r[Mesh.ARRAY_VERTEX] = v
+	r[Mesh.ARRAY_INDEX] = out
+	if has_n:
+		r[Mesh.ARRAY_NORMAL] = nrm
+	if has_t:
+		r[Mesh.ARRAY_TANGENT] = tan
+	if has_c:
+		r[Mesh.ARRAY_COLOR] = col
+	if has_u:
+		r[Mesh.ARRAY_TEX_UV] = uv
+	if has_u2:
+		r[Mesh.ARRAY_TEX_UV2] = uv2
+	for k in [Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS, Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2, Mesh.ARRAY_CUSTOM3]:
+		r[k] = null
+	return r
 
 
 static func rotor(at: Vector3, swings: Array) -> Kit3Relay:
