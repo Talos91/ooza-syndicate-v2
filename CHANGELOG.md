@@ -1,5 +1,12 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.3 "straight platforms" - 2026-12-06 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel0313-release on ooze3 d38fb190 (tag v0.31.3-staging). Protocol unchanged (net.gd and server/ identical to 0.31.2, ooze20-net-9); the room pack is re-keyed to 0.31.3. Daniele reported crooked platforms; fixed at the generator / bake (maps-crooked).
+  - Relay mechanism (honeycomb) bent along curved routed bridges; mirror bridges equal on Y-07 / Y-11 / Y-14 (mirror / half-turn symmetry of platforms and routes, relay mechanism on its route within 0.10 m).
+  - New tests/test_crooked.gd: 85 crooked checks on 0.31.2, 0 of 2708 now.
+  - Bridge speed doc: 4.27 m/s since 0.31.1.
+
 ## 0.31.2 "approved names" - 2026-12-04 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel0312-release on ooze3 e11c6e25 (tag v0.31.2-staging). Protocol unchanged (net.gd and server/ identical to 0.31.1, ooze20-net-9); the room pack is re-keyed to 0.31.2. Names / UI change only (names-apply 3a636b83, aa808207, e11c6e25).
