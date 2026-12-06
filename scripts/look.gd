@@ -189,10 +189,10 @@ static func _metal_light(env: Environment) -> void:
 # (multiplies the painted deck textures: platform body, r8 bridge, bridge-kit trim, relay pedestal, the relay switch /
 # retract / rotor decks), the phone exposure
 # and the reflection sky. Defaults = 0.31.3 (no change). Shots: --deck-tone=r,g,b --exposure=<f> --reflect-k=<f>.
-const DECK_TONE := Color(1, 1, 1)                     # 1,1,1 = the painted textures as they are (0.31.3)
+const DECK_TONE := Color(0.55, 0.6, 0.7)            # MAP PALE option (1,1,1 = the painted textures as they are, 0.31.3)
 const PHONE_EXPOSURE := 0.9                           # Scenery.build_environment's 0.9 (0.31.3)
 const REFLECT_K := 1.0                                # x the reflection sky energy (0.31.3)
-const BRIDGE_LIGHT := 1.0                             # x the plain bridges' neutral light strip (the honeycomb windows; Mats.light(""), 0.31.3)
+const BRIDGE_LIGHT := 0.5                             # x the plain bridges' neutral light strip (the honeycomb windows; Mats.light(""), 0.31.3)
 const DECK_SCENES := ["res://assets/kit3/Platform.glb", "res://assets/kit3/Bridge.glb", "res://assets/kit3/BK_LandingL.glb",
 		"res://assets/kit3/BK_LandingT.glb", "res://assets/kit3/RelayPedestal.glb", "res://assets/kit3/RelaySwitch.glb",
 		"res://assets/kit3/RelayRetract.glb", "res://assets/kit3/RelayRotor.glb"]
