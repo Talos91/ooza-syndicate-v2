@@ -150,6 +150,8 @@ var main: Node                                     # the match scene (host runs 
 var load_marks: Array = []                         # LOAD TRACE (staged load): [label, usec] from DEPLOY to the built world (load_mark)
 var no_reload := false                             # tests: launch without reloading the scene
 var allow_native := false                          # tests: rooms outside the browser build (the relay works natively)
+var room_build := ""                               # ROOM FULL (0.31.5): the build of the room that refused us ("room_version")
+var update_requested := false                      # ROOM FULL (0.31.5): that room runs a newer build: this page was asked to update
 var dedicated := false                             # this process is the room server's match host (--dedicated): no seat
 var room_owner := -1                                    # the player id who runs the lobby (browser host: 1; server room: the first in)
 var server_rooms := true                           # CREATE ROOM asks the server to host (false: this browser hosts)
@@ -550,6 +552,14 @@ func _start(host: bool, faction: String, code: String, create := false) -> Error
 		status = "Online rooms run in the browser build (the playtest link)."
 		lobby_changed.emit()
 		return ERR_UNAVAILABLE
+	update_requested = false
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("!!(window.oozeStale&&window.oozeStale())", true)):
+		# ROOM FULL (0.31.5, 12-07): a phone tab kept an old build in memory a day after the new one; its rooms only met
+		# "another version". A newer build is here: web/update.js reloads into it before any room opens.
+		update_requested = true
+		status = "A new version of the game is ready: updating now. Then make or join the room again."
+		lobby_changed.emit()
+		return ERR_BUSY
 	bridge = RelayBridge.new(relay_url())
 	set_busy(true)                                     # a room is open: a new build waits for the menu
 	hosting = host
@@ -892,8 +902,14 @@ func _register(remote: String, id: int, p: Dictionary) -> void:
 			if is_away(int(old)) and _tokens.get(old, "") == token:
 				_reclaim(remote, int(old))
 				return
-	if active or roster.has(id) or roster.size() >= slots() or str(p.get("version", "")) != version():
-		_send(remote, "rejected", "Room full, match already started, or a different game version (reload the page).")
+	var their := str(p.get("version", ""))
+	if active or roster.has(id) or roster.size() >= slots() or their != version():
+		var why := _refusal(their)
+		if dedicated:                                  # the room's log says why (12-07: these refusals left no trace)
+			print("refused a player: ", why)
+		if their != version():
+			_send(remote, "room_version", version())   # 0.31.5: the guest's own build decides who updates (older guests ignore it)
+		_send(remote, "rejected", why)
 		return
 	var used := []
 	for player in roster.values():
@@ -949,6 +965,49 @@ func _notice(message: String) -> void:
 
 func version() -> String:
 	return VERSION_TAG + "/" + Rules.VERSION
+
+
+static func build_label(v: String) -> String:
+	## "ooze20-net-9/0.31.4" (or "0.31.4") -> "ALPHA 31.4", the menu's words for a build.
+	var n := v.get_slice("/", 1) if "/" in v else v
+	var p := n.split(".")
+	if p.size() >= 3 and p[0] == "0":
+		return "ALPHA " + ".".join(p.slice(1))
+	return n
+
+
+static func newer_build(a: String, b: String) -> bool:
+	## Is build a ("ooze20-net-9/0.31.4" or "0.31.4") newer than build b? Numbers part by part (0.31.10 > 0.31.9).
+	var pa := (a.get_slice("/", 1) if "/" in a else a).split(".")
+	var pb := (b.get_slice("/", 1) if "/" in b else b).split(".")
+	for i in range(maxi(pa.size(), pb.size())):
+		var x := int(pa[i]) if i < pa.size() else 0
+		var y := int(pb[i]) if i < pb.size() else 0
+		if x != y:
+			return x > y
+	return false
+
+
+func _refusal(their: String) -> String:
+	## ROOM FULL (0.31.5, Daniele 2026-12-07: "it was saying it was full"): one reason per line. The old line "Room full,
+	## match already started, or a different game version" read as FULL when the two phones only ran different builds.
+	if their != version():
+		var room := build_label(version())
+		if not their.begins_with(VERSION_TAG + "/"):
+			return "This room runs %s and your game is another version. Reload the page on both phones, then make a new room." % room
+		if newer_build(their, version()):
+			return "This room runs the older %s; you have %s. The phone that made the room must reload the page, then make a new room." % [room, build_label(their)]
+		return "This room runs %s; you have the older %s. Reload this page to update, then join again." % [room, build_label(their)]
+	if active:
+		return "That room's match already started."
+	return "That room is full: %s seats %d players." % [mode, slots()]
+
+
+func _request_update() -> void:
+	## A room runs a newer build than this page: take it now (web/update.js; we are back on the menu).
+	update_requested = true
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.oozeUpdateNow&&window.oozeUpdateNow()", true)
 
 
 # ------------------------------------------------------------------ rounds
@@ -2163,9 +2222,15 @@ func _guest_handle(kind: String, bytes: PackedByteArray) -> void:
 				chat_serial += 1
 		"chat_error":
 			_chat_error(str(data))
+		"room_version":                                # 0.31.5: sent just before "rejected" when the builds differ
+			room_build = str(data)
 		"rejected":
 			_save_rejoin({})                          # that room will not take us back
+			var stale := room_build != "" and newer_build(room_build, version())
+			room_build = ""
 			fail(str(data))
+			if stale:                                  # ROOM FULL (12-07): this phone is the old build: update it now
+				_request_update()
 
 
 func _mark_ghosts() -> void:
