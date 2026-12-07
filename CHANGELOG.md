@@ -1,5 +1,11 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.5 "room full" - 2026-12-08 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel0315-release on ooze3 55fbd0d2 (tag v0.31.5-staging). Protocol unchanged (ooze20-net-9; relay.py unchanged); the room pack is re-keyed to 0.31.5. Daniele and a friend got "room full": their phones ran different builds.
+  - online: a room refused for a different build now says so (names both ALPHA builds and who must reload) and the older tab reloads itself; the match host logs each refusal.
+  - web/update.js (?v=31-5): a stale tab reloads on the menu and is checked before CREATE / JOIN. New tests/test_room_version.gd.
+
 ## 0.31.4 "darker decks" - 2026-12-07 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel0314-release on ooze3 e39a4955 (tag v0.31.4-staging). Protocol unchanged (net.gd and server/ identical to 0.31.3, ooze20-net-9); the room pack is re-keyed to 0.31.4. Look change only (map-pale option B, Daniele 12-07).
