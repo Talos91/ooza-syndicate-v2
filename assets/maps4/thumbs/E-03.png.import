@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://ch8wrrapw6hoq"
+path="res://.godot/imported/E-03.png-1119961b087fee4a78e92364ed22d3d8.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/maps4/thumbs/E-03.png"
+dest_files=["res://.godot/imported/E-03.png-1119961b087fee4a78e92364ed22d3d8.ctex"]
 
 [params]
 

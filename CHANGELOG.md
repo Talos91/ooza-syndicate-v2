@@ -1,5 +1,12 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.6 "end rules" - 2026-12-11 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel0316-release on ooze3 b289616b (tag v0.31.6-staging). Protocol unchanged (ooze20-net-9; the snapshot's quota array gains a 4th element, additive); the room pack is re-keyed to 0.31.6. Daniele 12-11.
+  - KNOCKOUT: a player with no node, line, throw or monster left loses at once, Last Stand included ("a game disappearing is a hard loss").
+  - TOWERS ONLY: a player holding only laser towers (Googatling / Laser tower) with no unit out cannot win; when the rival's quota reaches 3 the match ends for the rival. The end screen names the reason (host sends it to guests).
+  - New tests/test_end_rules.gd (23 FAIL on 0.31.5, 0 now); test_laststand_reach accepts a knockout end.
+
 ## 0.31.5 "room full" - 2026-12-08 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel0315-release on ooze3 55fbd0d2 (tag v0.31.5-staging). Protocol unchanged (ooze20-net-9; relay.py unchanged); the room pack is re-keyed to 0.31.5. Daniele and a friend got "room full": their phones ran different builds.
