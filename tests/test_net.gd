@@ -425,6 +425,15 @@ func _run() -> void:
 	var q_wire := var_to_str(host.snapshot(hs, true)) + var_to_str(host.match_info) + var_to_str(host.roster)
 	check(not q_wire.contains("count_scale") and not q_wire.contains("count_size") and not q_wire.contains("COUNT_SIZE"),
 			"the count size (a local OPTIONS choice) is in no packet: snapshot, launch, roster")
+	hs.end_reason = "towers_only"                     # END RULES (12-11): the host decides, the guest shows the same reason
+	host._broadcast_raw("state", var_to_bytes(host._wire_state(host.snapshot(hs, true), true)).compress(FileAccess.COMPRESSION_DEFLATE))
+	_deliver()
+	check(gs.end_reason == "towers_only", "guest: a keyframe carries the end reason (%s)" % gs.end_reason)
+	hs.end_reason = "knockout"
+	host._broadcast_raw("state", var_to_bytes(host._wire_state(host.snapshot(hs, false), false)).compress(FileAccess.COMPRESSION_DEFLATE))
+	_deliver()
+	check(gs.end_reason == "knockout", "guest: a delta carries the end reason (%s)" % gs.end_reason)
+	hs.end_reason = ""
 	hs.quota = q_old
 	hs.quota_last_side = ""
 	hs.quota_reason = ""

@@ -71,6 +71,7 @@ var _next_monster := 1
 var quota: Dictionary = {}
 var quota_last_side = ""             # the side that held the latest platform to launch ("" = neutral / none yet)
 var quota_reason := ""               # how a quota match ended: "unreachable" | "final" | "" (elimination, or not over)
+var end_reason := ""                 # END RULES (12-11): how the match ended - "knockout" | "towers_only" | "quota" | "time" | ""
 var draw_line := ""                # 7:00 with a neutral last platform: the DRAW call-out (Rules.DRAW_LINES)
 var _forge_seats: Dictionary = {}    # seats holding a completed forge last step ("forge_lost" events)
 # SKILLS 2.0 (0.18.7) - see the "skills" section at the end of this file for the API
@@ -3506,7 +3507,7 @@ func _drop_node(id: int) -> void:
 			_monster_fall(m)
 	if launch and not over:                             # QUOTA: the score first - a side whose own launch is its last
 		_check_quota_end()                              # platform still banks the points (the last launch decides)
-	if not (Rules.quota and last_stand_active):         # (QUOTA: once the launches run, the quota decides, not who is left)
+	if not over:                                        # KNOCKOUT (12-11): the launches too - a seat left with nothing is out
 		_check_eliminations()                           # LINES KEEP YOU ALIVE (0.18.10): no more line kill
 
 
@@ -3534,6 +3535,9 @@ func _check_eliminations(alive := {}) -> void:
 	## this step's _alive_seats() when the caller already has it.
 	if alive.is_empty():
 		alive = _alive_seats()
+	var left: Array = factions.keys().filter(func(x): return not eliminated.has(x))
+	if Rules.quota and last_stand_active and left.all(func(x): return not alive.has(x)):
+		return                                        # every seat gone at once in the launches: the quota decides (_check_end)
 	for seat in factions.keys():
 		if not eliminated.has(seat) and not alive.has(seat):
 			eliminated[seat] = true
@@ -3556,6 +3560,7 @@ func _force_end() -> void:
 		_quota_end(true)
 		return
 	over = true
+	end_reason = "time"
 	var left := _vls_surviving()
 	if left.size() == 1:
 		winner = nodes[left[0]]["owner"]
@@ -3579,23 +3584,89 @@ func _force_end() -> void:
 
 
 func _check_end() -> void:
+	## END RULES (Daniele 2026-12-11). KNOCKOUT: a seat with nothing left on the board (_alive_seats: no node, no line, no
+	## throw, no monster) is out at once and the last seat standing wins - the quota Last Stand included ("a game
+	## disappearing is a hard loss"; before 0.31.6 the launches kept every seat in until the last launch). If every seat
+	## goes in the same step, the quota decides (Last Stand) or it is a draw. TOWERS ONLY: _check_towers_only.
 	var alive := _alive_seats()                       # (once per step: audit B3)
-	if time > 1.0 and not (Rules.quota and last_stand_active):   # QUOTA: during the launches the quota decides the match
+	if time > 1.0:
 		_check_eliminations(alive)
-	elif Rules.quota and last_stand_active:           # (a side with nothing left still holds its points: nobody is out)
-		alive = {}
-		for s in factions:
-			alive[s] = true
 	for s in eliminated:
 		alive.erase(s)
 	var sides := {}
 	for s in alive:
 		sides[s] = s
 	if sides.size() <= 1 and time > 1.0:
-		over = true
-		winner = sides.values()[0] if sides.size() == 1 else ""
-		events.append({"t": time, "type": "end", "winner": winner})
-		finished.emit(winner)
+		if sides.is_empty() and Rules.quota and last_stand_active:
+			_quota_end(false)                         # nobody left: the points banked decide
+			return
+		_end_now(sides.values()[0] if sides.size() == 1 else "", "knockout")
+		return
+	_check_towers_only()
+
+
+func towers_only(seat: String) -> bool:
+	## TOWERS ONLY (Daniele 2026-12-11: "if a player is still alive but only holds a laser tower that player cannot win"): the
+	## seat holds at least one node, every node it holds is a finished tower (Rules.TOWER_STRUCTURES: Googatling / Laser
+	## tower, nothing building on it), and it has no line, throw or monster out. Conservative reading (OPEN-QUESTIONS
+	## 12-11): a vat, a relay, a special, a Juicer or a build in progress keeps the seat in the game.
+	var held := 0
+	for n in nodes:
+		if n["owner"] != seat:
+			continue
+		held += 1
+		if not str(n["structure"]) in Rules.TOWER_STRUCTURES or str(n.get("build_kind", "")) != "" \
+				or str(n["node_kind"]) in ["relay", "special"]:
+			return false
+	if held == 0:
+		return false
+	for h in hordes:
+		if h["owner"] == seat and not h.get("decoy", false):
+			return false
+	for f in flights:
+		if f["seat"] == seat and not f.get("void", false):
+			return false
+	for m in monsters:
+		if m["seat"] == seat and m["state"] == "walking":
+			return false
+	return true
+
+
+func _check_towers_only() -> void:
+	## TOWERS ONLY: in a 1v1 (two seats in the match), a seat left with towers only loses once the rival's quota reaches
+	## Rules.TOWERS_ONLY_QUOTA.
+	var left: Array = factions.keys().filter(func(x): return not eliminated.has(x))
+	if over or left.size() != 2:
+		return
+	for i in 2:
+		var me: String = left[i]
+		var rival: String = left[1 - i]
+		if towers_only(me) and quota_of(rival) >= Rules.TOWERS_ONLY_QUOTA and not towers_only(rival):
+			_end_now(rival, "towers_only")
+			return
+
+
+func end_reason_line() -> String:
+	## END RULES (Daniele 2026-12-11): the end screen's reason line (Hud._build_end), from Sim.end_reason (a guest gets it in the snapshot).
+	## "" = no line (a time-out outside the quota, or a match not over).
+	match str(end_reason):
+		"knockout":
+			return "KNOCKOUT  ·  NOTHING LEFT ON THE BOARD"
+		"towers_only":
+			return "ONLY TOWERS LEFT  ·  NO VAT, NO UNITS"
+		"quota", "time":
+			if Rules.quota and last_stand_active:
+				return {"unreachable": "QUOTA LEAD NOBODY COULD CATCH", "final": "QUOTA AFTER THE LAST LAUNCH"}.get(quota_reason, "QUOTA")
+	return ""
+
+
+func _end_now(win: String, reason: String) -> void:
+	## Ends the match for `win` ("" = draw) with the end screen's reason (end_reason).
+	over = true
+	winner = win
+	end_reason = reason
+	events.append({"t": time, "type": "end", "winner": winner, "reason": reason})
+	finished.emit(winner)
 
 
 # ---------------------------------------------------------- LAST STAND = QUOTA (Rules.quota; demo bd016a0d, lab tier points)
@@ -3675,6 +3746,7 @@ func _quota_end(forced: bool) -> void:
 	var st := quota_standing()
 	var order: Array = st["sides"]
 	over = true
+	end_reason = "quota"
 	quota_reason = "unreachable" if int(st["left"]) > 0 else "final"
 	var best = order[0] if not order.is_empty() else ""
 	if int(st["lead"]) <= 0 and order.size() >= 2:

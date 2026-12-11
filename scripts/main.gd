@@ -39,7 +39,7 @@ extends Node3D
 ##   --mission-shot=brief|hud|win|lose|details|endline --out=<dir>   CAMPAIGN: screenshot that screen as mission_<shot>.png, then quit
 ##   --versus-shot=<png>                    UI: DEPLOY with the menu's saved picks (--menu-mode=, --ui-cfg=...), screenshot
 ##                                           the VERSUS card, then quit (with --mission=<key> --mission-start: a mission's)
-##   --end-shot=win|lose|draw|details|pause|settings|out|reconnect --out=<dir>  UI: with --map=: that in-match screen as end_<shot>.png, then quit
+##   --end-shot=win|lose|draw|details|knockout|towers|pause|settings|out|reconnect --out=<dir>  UI: with --map=: that in-match screen as end_<shot>.png, then quit
 ##   --player-name=NAME                     HUD pass: your name for this run only (screenshots; nothing is saved)
 ##   --scenario=notices [--focus=N --zoom=N]  HUD pass: every placed message at once (callouts, an off-screen arrow
 ##                                           with --focus, a skill refusal, the Last Stand line's pulse)
@@ -2103,10 +2103,14 @@ func _end_shot(what: String) -> void:
 		_:
 			Progression.path = "user://progress_shots.cfg"
 			Progression.reload_all()
-			var w := "" if what == "draw" else (HUMAN if what in ["win", "details"] else "B")
-			sim.over = true
-			sim.winner = w
-			sim.events.append({"t": sim.time, "type": "end", "winner": w, "forced": false, "draw": w == ""})
+			var w := "" if what == "draw" else (HUMAN if what in ["win", "details", "knockout", "towers"] else "B")
+			if what in ["knockout", "towers"]:          # END RULES (12-11): the rival wiped / left with towers only, ended by the Sim
+				_end_rule_stage(what)
+				w = sim.winner
+			else:
+				sim.over = true
+				sim.winner = w
+				sim.events.append({"t": sim.time, "type": "end", "winner": w, "forced": false, "draw": w == ""})
 			hud.close_inspector()
 			var info := {"online": false, "ai_level": ai_level}
 			rewards = Progression.record_match(Progression.result_from_sim(sim, HUMAN, info))
@@ -2122,6 +2126,31 @@ func _end_shot(what: String) -> void:
 	get_viewport().get_texture().get_image().save_png(out)
 	print("screenshot ", out)
 	get_tree().quit()
+
+
+func _end_rule_stage(what: String) -> void:
+	## --end-shot=knockout|towers (END RULES 12-11): seat B loses everything (knockout) or keeps one Googatling while the
+	## Last Stand runs and A has banked 3 points (towers); the Sim's own step ends the match with its reason.
+	if sim.time < 2.0:
+		sim.time = 2.0
+	var keep := -1
+	if what == "towers":
+		sim.start_last_stand_now()
+		for n in sim.nodes:
+			if n["owner"] == "B" and str(n["node_kind"]) not in ["relay", "special", "junction"]:
+				keep = n["id"]
+				break
+		sim.nodes[keep]["structure"] = "machinegoon"
+		sim.nodes[keep]["build_kind"] = ""
+		sim.quota = {HUMAN: Rules.TOWERS_ONLY_QUOTA}
+	for n in sim.nodes:
+		if n["owner"] == "B" and n["id"] != keep:
+			n["owner"] = HUMAN
+			n["streaming"] = {}
+	sim.hordes = sim.hordes.filter(func(h): return h["owner"] != "B")
+	sim.flights = sim.flights.filter(func(f): return f["seat"] != "B")
+	sim.step(0.05)
+	print("end-shot %s: over %s, winner '%s', reason '%s' -> %s" % [what, sim.over, sim.winner, sim.end_reason, sim.end_reason_line()])
 
 
 func _on_captured(node_id: int, new_owner: String, _old: String) -> void:

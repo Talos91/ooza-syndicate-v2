@@ -155,7 +155,8 @@ func _run() -> void:
 			check(sim.last_stand_active, "%s seed %d: the Last Stand ran" % [code, seed])
 			waits += waited.size()
 			var stuck: Array = waited.keys().filter(func(id): return not sim.collapsed.get(id, false))
-			check(stuck.is_empty() or sim.quota_reason == "unreachable",
+			check(stuck.is_empty() or sim.quota_reason == "unreachable" or sim.end_reason == "knockout",   # (END RULES 12-11: a seat
+					# whose last platform launched is out at once - a KNOCKOUT ends the match before the rest launch)
 					"%s seed %d: every platform that WAITED launched later (still standing %s, end '%s')" % [code, seed, str(stuck), sim.quota_reason])
 			check(bad == "", "%s seed %d (%s): every standing platform stays reachable - %s" % [code, seed, sim.last_stand_method, bad])
 			var home_seen := false

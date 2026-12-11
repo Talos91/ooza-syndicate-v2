@@ -213,7 +213,14 @@ static var quota: bool = true
 const QUOTA_END_SPARE := 1.0         # s: the Very Last Stand's last launch lands this long before the hard end (Sim._vls_queue_next)
 const QUOTA_LAUNCH_TIME := 1.5       # s: the platform's flight to orbit (Fx._launch; Daniele 11-15 "straight up, leaves the screen")
 const QUOTA_LAUNCH_RISE := 70.0      # m it climbs in that time (past the top edge at the phone camera)
-const QUOTA_AI_BONUS := 30.0         # AI target-score bonus for a doomed (warned) T2 platform it can take before liftoff (x tier / 2)
+# END RULES (Daniele 2026-12-11). KNOCKOUT: "a game disappearing is a hard loss" - a seat with no node, no line, no throw and no
+# monster left loses at once, Last Stand (quota) included. TOWERS ONLY: "if a player is still alive but only holds a laser tower that
+# player cannot win, hence when the quota of the adversary is 3 or more game should conclude" - a seat whose every node is a tower
+# (TOWER_STRUCTURES: no vat, nothing building, no relay or special) and with no unit out loses once the rival's quota reaches
+# TOWERS_ONLY_QUOTA (quota points, the tier points the HUD shows). Sim.end_reason names how a match ended (the end screen's line).
+const TOWERS_ONLY_QUOTA := 3
+const TOWER_STRUCTURES := ["machinegoon", "laser"]   # Googatling, Laser tower: they shoot, they never produce a line
+const QUOTA_AI_BONUS := 30.0        # AI target-score bonus for a doomed (warned) T2 platform it can take before liftoff (x tier / 2)
 const QUOTA_AI_ARRIVE := 2.0         # s: the AI's line must land at least this long before the liftoff
 const QUOTA_AI_KEEP := 3.0           # shown units the AI leaves on its own doomed platform when it evacuates (to hold it)
 

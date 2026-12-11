@@ -3103,9 +3103,11 @@ func _build_end() -> void:
 	sub = _versus_line(seats) + "\n" + sub           # HUD pass: who played - a human by name, an AI by faction and level
 	if draw and sim.draw_line != "":                   # 7:00, a neutral last platform: the funny call-out (0.19.0)
 		sub = str(sim.draw_line) + "\n" + sub
+	var why: String = sim.end_reason_line()           # END RULES (12-11): KNOCKOUT / ONLY TOWERS LEFT / the quota's reason
 	if Rules.quota and sim.last_stand_active:          # LAST STAND = QUOTA (lab): the score and how it was decided
-		var why: String = {"unreachable": "QUOTA LEAD NOBODY COULD CATCH", "final": "QUOTA AFTER THE LAST LAUNCH"}.get(sim.quota_reason, "ELIMINATION")
 		sub = "QUOTA  A %d · B %d  ·  %s" % [sim.quota_of("A"), sim.quota_of("B"), why] + "\n" + sub
+	elif why != "":
+		sub = why + "\n" + sub
 	var st := Progression.seat_stats(sim, human)
 	var third := [str(st["captures"]), "Captures"]
 	var extras := []
