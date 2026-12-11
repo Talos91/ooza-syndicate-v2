@@ -1,5 +1,11 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.7 "curved bridges" - 2026-12-11 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel0317-release on ooze3 e1afcbdb (tag v0.31.7-staging). Protocol unchanged (net.gd identical to 0.31.6, ooze20-net-9); the room pack is re-keyed to 0.31.7. Source: curved-bridges J1 (map-builder).
+  - Curved routed bridges and the relay switch animations follow the routed curve (bridge_route.gd, kit3_relay.gd, fx.gd; dev flag --relay-pose in main.gd).
+  - tests/test_crooked.gd extended: 2953 checks, 0 failed.
+
 ## 0.31.6 "end rules" - 2026-12-11 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel0316-release on ooze3 b289616b (tag v0.31.6-staging). Protocol unchanged (ooze20-net-9; the snapshot's quota array gains a 4th element, additive); the room pack is re-keyed to 0.31.6. Daniele 12-11.
