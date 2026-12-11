@@ -40,6 +40,8 @@ const BEND_MIN := 1.0
 const BEND_EDGE := 1.0              # a bent mesh's triangles are split until no edge is longer than this (m, in the straight frame)
 const BEND_MAX_VERTS := 60000
 var _bent_dirty := true
+const MECH_CHUNK := 0.5             # CURVED MOTION: a bent mesh in motion is drawn as chunks of about this (m, straight length)
+var _chunks := []                   # [[straight MeshInstance3D, chunk MeshInstance3D, its straight source vertices]] (made on motion)
 
 
 static func bridge(kind_: String, at: Vector3, dir: Vector3, gap: float, decks_: Array, bases_: Array) -> Kit3Relay:
@@ -98,6 +100,9 @@ func _bend() -> void:
 		var b: MeshInstance3D = pr[1]
 		b.visible = m.is_visible_in_tree()
 		if not b.visible:
+			if pr[3] != null:
+				for mi in (pr[3] as Dictionary).get("nodes", []):
+					(mi as Node3D).visible = false
 			continue
 		var ts := inv * m.global_transform                # in the mechanism's (straight) frame
 		if pr[3] != null:
@@ -190,10 +195,100 @@ func _deform(c: Dictionary, b: MeshInstance3D, ts: Transform3D, here: Transform3
 			out.surface_set_material(s, src.surface_get_material(s))
 		b.mesh = out
 		c["mesh"] = out
+		_chunk_bent(c, out, ts)
 	var ts0: Transform3D = c["ts0"]
+	var moved := not ts.is_equal_approx(ts0)
+	var parts: Array = c.get("chunks", [])
+	if moved and parts.size() > 1:                    # CURVED MOTION (0.31.6): in motion, chunk by chunk on the route
+		b.visible = false
+		if not c.has("nodes"):
+			var nodes := []
+			for cp in parts:
+				var mi := MeshInstance3D.new()
+				mi.name = "Chunk_" + b.name
+				mi.mesh = cp[0]
+				mi.cast_shadow = b.cast_shadow
+				add_child(mi)
+				nodes.append(mi)
+				_chunks.append([pr_of(b)[0], mi, cp[3]])
+			c["nodes"] = nodes
+		var back := ts * ts0.affine_inverse()
+		for j in range(parts.size()):
+			var mi: MeshInstance3D = c["nodes"][j]
+			mi.visible = true
+			mi.material_override = b.material_override
+			var ss: PackedInt32Array = parts[j][2]
+			for k in range(ss.size()):
+				var want := b.get_surface_override_material(ss[k])
+				if mi.get_surface_override_material(k) != want:
+					mi.set_surface_override_material(k, want)
+			var xa: float = parts[j][1]
+			var xb := (back * Vector3(xa, 0, 0)).x
+			mi.transform = _f(inv_here, xb) * Transform3D(Basis.IDENTITY, Vector3(-xb, 0, 0)) * back \
+					* Transform3D(Basis.IDENTITY, Vector3(xa, 0, 0)) * _f(inv_here, xa).affine_inverse()
+		return
+	for mi in c.get("nodes", []):
+		(mi as Node3D).visible = false
 	var x0 := (ts0 * centre).x
 	var x1 := (ts * centre).x
 	b.transform = _f(inv_here, x1) * Transform3D(Basis.IDENTITY, Vector3(-x1, 0, 0)) * ts * ts0.affine_inverse() 			* Transform3D(Basis.IDENTITY, Vector3(x0, 0, 0)) * _f(inv_here, x0).affine_inverse()
+
+
+func pr_of(b: MeshInstance3D) -> Array:
+	for pr in _bent:
+		if pr[1] == b:
+			return pr
+	return [null]
+
+
+static func _chunk_bent(c: Dictionary, bent: ArrayMesh, ts: Transform3D) -> void:
+	## CURVED MOTION: the bent copy also cut into chunks of about MECH_CHUNK m of its straight length (by triangle centre), each
+	## with its centre's straight x at rest: [ArrayMesh, x0, PackedInt32Array source surface of each surface, straight source
+	## vertices of surface 0 (test_crooked)]. A moving piece (the retract stages' slide, the honeycomb's dissolve) is drawn by
+	## them, each re-placed on the route at its own centre: one rigid bent slab moved along a curve left it by a metre.
+	var src: Array = c["arrays"]
+	var lo := INF
+	var hi := -INF
+	for a in src:
+		for v in (a[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			var x := (ts * v).x
+			lo = minf(lo, x)
+			hi = maxf(hi, x)
+	var nb := maxi(1, ceili((hi - lo) / MECH_CHUNK - 0.01))
+	if nb < 2:
+		return
+	var w := (hi - lo) / nb
+	var meshes := []
+	var maps := []
+	var firsts := []
+	for j in range(nb):
+		meshes.append(ArrayMesh.new())
+		maps.append(PackedInt32Array())
+		firsts.append(null)
+	for s in range(bent.get_surface_count()):
+		if bent.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+			continue
+		var a: Array = src[s]
+		var bins := PackedInt32Array()
+		bins.resize(BridgeRoute.tri_count(a))
+		for t in range(bins.size()):
+			bins[t] = clampi(int(((ts * BridgeRoute.tri_centre(a, t)).x - lo) / w), 0, nb - 1)
+		var bparts := BridgeRoute.split_arrays(bent.surface_get_arrays(s), bins, nb)
+		var sparts := BridgeRoute.split_arrays(a, bins, nb)
+		for j in range(nb):
+			if bparts[j] == null:
+				continue
+			var am: ArrayMesh = meshes[j]
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, bparts[j])
+			am.surface_set_material(am.get_surface_count() - 1, bent.surface_get_material(s))
+			(maps[j] as PackedInt32Array).append(s)
+			if firsts[j] == null:
+				firsts[j] = sparts[j][Mesh.ARRAY_VERTEX]
+	var out := []
+	for j in range(nb):
+		if (meshes[j] as ArrayMesh).get_surface_count() > 0:
+			out.append([meshes[j], lo + w * (j + 0.5), maps[j], firsts[j]])
+	c["chunks"] = out
 
 
 static func _tessellate(a: Array, ts: Transform3D, max_edge: float) -> Array:
@@ -329,7 +424,9 @@ func _retract() -> void:
 		s = clampf(float(d.get_meta("slide", 0.0)), 0.0, 1.0)
 	elif d != null and d.visible and not bases.is_empty():
 		s = clampf((d.position - (bases[0] as Transform3D).origin).dot(toward) / maxf(slide_len, 0.01), 0.0, 1.0)
-	if absf(s - _last) < 0.002:
+	if s < 0.002:                                     # (at rest exactly: the bent copy draws whole again, not its chunks)
+		s = 0.0
+	if s == _last or (absf(s - _last) < 0.002 and s != 0.0):
 		return
 	_last = s
 	for nm in RETRACT_MOVE:
@@ -349,11 +446,15 @@ func _switch() -> void:
 	## lift: 0 = the bridge is down (honeycomb assembled), 1 = raised / gone (honeycomb dissolved)
 	var d := _first_deck()
 	var lift := 1.0
-	if d != null and d.visible and not bases.is_empty():
+	if d != null and d.visible and not path_g.is_empty():   # ROUTED (CURVED MOTION): Fx tells how far the deck lifted (a far
+		lift = clampf(float(d.get_meta("lift", 0.0)), 0.0, 1.0)   # piece of a curve points another way: its angle said nothing)
+	elif d != null and d.visible and not bases.is_empty():
 		var a := (bases[0] as Transform3D).basis.x.normalized()
 		var b := d.transform.basis.x.normalized()
 		lift = clampf(a.angle_to(b) / deg_to_rad(40.0), 0.0, 1.0)
-	if absf(lift - _last) < 0.002 or not _piv.has("SWITCH_honeycomb"):
+	if lift < 0.002:
+		lift = 0.0
+	if lift == _last or (absf(lift - _last) < 0.002 and lift != 0.0) or not _piv.has("SWITCH_honeycomb"):
 		return
 	_last = lift
 	var p: Array = _piv["SWITCH_honeycomb"]

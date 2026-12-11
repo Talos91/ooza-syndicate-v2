@@ -454,6 +454,10 @@ func _relay_finish(n: Dictionary) -> void:
 		var decks: Array = vis["edge_decks"][i]
 		for k in range(decks.size()):
 			(decks[k] as Node3D).transform = vis["edge_base"][i][k]
+			if (decks[k] as Node3D).has_meta("route_s0"):      # CURVED MOTION: the whole piece again, at rest
+				BridgeRoute.rest(decks[k])
+				(decks[k] as Node3D).set_meta("slide", 0.0)
+				(decks[k] as Node3D).set_meta("lift", 0.0)
 
 
 func _relay_motion(n: Dictionary, entry: Dictionary) -> void:
@@ -493,10 +497,8 @@ func _relay_motion(n: Dictionary, entry: Dictionary) -> void:
 					for k in range(rdecks.size()):
 						var rd: Node3D = rdecks[k]
 						var sl := eased if closing else 1.0 - eased
-						rd.visible = true
-						rd.transform = BridgeRoute.slide_xf(rg, vis["edge_base"][i][k], float(rd.get_meta("route_s0", 0.0)),
-								(-Lr if to_a else Lr) * sl)
-						rd.position.y -= 0.9 * sl
+						rd.visible = true                 # (CURVED MOTION: chunk by chunk on the route, BridgeRoute.pose_slide)
+						BridgeRoute.pose_slide(rg, rd, vis["edge_base"][i][k], (-Lr if to_a else Lr) * sl, 0.9 * sl)
 						rd.set_meta("slide", sl)
 					continue
 				var far: int = sim._other_end(i, n["id"])
@@ -517,9 +519,15 @@ func _relay_motion(n: Dictionary, entry: Dictionary) -> void:
 				var out := ((sim.nodes[sim._other_end(i, n["id"])]["pos"] as Vector3) - c)
 				out = Vector3(out.x, 0.0, out.z).normalized()
 				var sg: Dictionary = sim.edges[i]["geo"]
-				if BridgeRoute.routed(sg):                # ROUTED BRIDGES: the hinge axis square to the route at the relay's port
-					var at_b: bool = sim.edges[i]["b"] == n["id"]
-					out = BridgeRoute.xf(sg, BridgeRoute.length(sg) if at_b else 0.0, at_b).basis.x.normalized()
+				if BridgeRoute.routed(sg):                # ROUTED BRIDGES (CURVED MOTION, 0.31.6): the drawbridge unrolls along its
+					var at_b: bool = sim.edges[i]["b"] == n["id"]   # route, chunk by chunk (BridgeRoute.pose_lift), not one
+					var sdecks: Array = vis["edge_decks"][i]        # rigid slab on one hinge (it swung metres off a curve)
+					for k in range(sdecks.size()):
+						var sd: Node3D = sdecks[k]
+						sd.visible = lift < 0.999
+						BridgeRoute.pose_lift(sg, sd, vis["edge_base"][i][k], at_b, DRAWBRIDGE_UP * lift, SWITCH_TUCK * lift)
+						sd.set_meta("lift", lift)
+					continue
 				var axis := out.cross(Vector3.UP).normalized()   # the far end rises
 				var rot := Basis(axis, DRAWBRIDGE_UP * lift)
 				var decks: Array = vis["edge_decks"][i]

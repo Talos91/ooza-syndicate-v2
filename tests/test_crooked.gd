@@ -170,6 +170,195 @@ func _view(code: String, path: String) -> void:
 			_note(code, "mechanism off route m", err)
 			check(err <= BEND_TOL, "%s: %s's %s lies on its route (worst vertex %.2f m off)" % [code, k3.name, m.name, err])
 	check(n > 0, "%s: the routed relay mechanisms were found in the scene (%d meshes)" % [code, n])
+	if not "no-anim" in OS.get_cmdline_user_args():
+		await _anim(code, main)
+
+
+# ANIMATED STATES (curved-bridges J1, 0.31.6; Daniele 2026-12-11 on 0.31.5 staging: "maps with curves have the bridges crooked and
+# the animations are broken when the bridge switch or else"). Every routed relay of the map is posed through its motion (the
+# real Fx._relay_motion, the sim held still) at ANIM_P: mid-switch / mid-slide and nearly raised / retracted, both ways
+# (the going deck and the coming one). At every pose:
+#  - DECK ON ITS ROUTE: every drawn vertex of a moving deck piece is where the route puts it (ANIM_TOL; _expected): taken at
+#    its rest route coordinates (s, lateral, height), the retract slides it along the route (straight on into the platform),
+#    the switch's drawbridge pitches it about the hinge at the relay's port, unrolled along the route (on a straight route:
+#    the rigid drawbridge). Found 12-11: a switch lifted its whole curved deck as one rigid slab about one hinge, so the far
+#    half of a 90 deg route swung out sideways by metres (and rolled over on its edge); the retract slid rigid curved
+#    3.84 m pieces onto straight parts (1-2 m off). ANIM_TOL: the pieces move as rigid 0.48 m chunks (BridgeRoute.CHUNK_LEN);
+#    on the tightest kit radius (5.09 m) a chunk fans its 2.3 m deck edge ~0.12 m, a rim cap ~0.23 m (~1.5 pt at phone zoom).
+#  - MECHANISM ON ITS ROUTE: the r1 honeycomb / retract stages in motion lie on the route as at rest (BEND_TOL x 2).
+#  - MECHANISM IN STEP: the switch honeycomb dissolves as its own deck lifts (the read lift = the deck's progress, 0.1).
+const ANIM_P := [0.5, 0.9]
+const ANIM_TOL := 0.25
+
+
+static func _route_coords(g: Dictionary, p: Vector3) -> Vector3:
+	## (s, lateral, height) of point p (the deck's parent space) on the route carried straight on past both ends: s = arc length
+	## from A, lateral along the A->B frame's +Z. Coarse 0.5 m search, then 0.02 m.
+	var L := BridgeRoute.length(g)
+	var best := 0.0
+	var bd := INF
+	var s := -30.0
+	while s <= L + 30.0:
+		var d := Vector2(p.x, p.z).distance_squared_to(Vector2(BridgeRoute.xf(g, s).origin.x, BridgeRoute.xf(g, s).origin.z))
+		if d < bd:
+			bd = d
+			best = s
+		s += 0.5
+	var lo := best - 0.5
+	s = lo
+	while s <= lo + 1.0:
+		var o := BridgeRoute.xf(g, s).origin
+		var d := Vector2(p.x, p.z).distance_squared_to(Vector2(o.x, o.z))
+		if d <= bd:
+			bd = d
+			best = s
+		s += 0.02
+	var f := BridgeRoute.xf(g, best)
+	var q := p - f.origin
+	return Vector3(best + q.dot(f.basis.x), q.dot(f.basis.z), p.y)
+
+
+static func _expected(g: Dictionary, c: Vector3, kind: String, at_b: bool, a: float, b: float) -> Vector3:
+	## Where a deck point at rest route coords c (_route_coords) belongs mid-motion when the deck follows its route:
+	##  retract: slid a m along the route (straight on into the platform), sunk b m;
+	##  switch: the drawbridge pitched by a about its hinge at the relay's port, unrolled along the route (a point u m out
+	##  stands over the route u.cos(a) - b m out, u.sin(a) up; b = the tuck) - on a straight route, the rigid drawbridge.
+	if kind == "retract":
+		var f := BridgeRoute.xf(g, c.x + a)
+		return f.origin + f.basis * Vector3(0.0, c.z - b, c.y)
+	var L := BridgeRoute.length(g)
+	var u := L - c.x if at_b else c.x
+	var u2 := u * cos(a) - b
+	var f2 := BridgeRoute.xf(g, L - u2 if at_b else u2, at_b)
+	return f2.origin + f2.basis * (Basis(Vector3.BACK, a) * Vector3(0.0, c.z, -c.y if at_b else c.y)) + Vector3(0.0, u * sin(a), 0.0)
+
+
+func _deck_dev(piece: Node3D, base: Transform3D, g: Dictionary, kind: String, at_b: bool, a: float, b: float) -> float:
+	## The worst distance of the piece's drawn vertices (sampled) from where the route says they belong (_expected).
+	if not piece.is_visible_in_tree():
+		return 0.0
+	var par := (piece.get_parent() as Node3D).global_transform.affine_inverse()
+	var inv_root := piece.global_transform.affine_inverse()
+	var worst := 0.0
+	for mi in piece.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null or not m.is_visible_in_tree():
+			continue
+		var loc: Transform3D = m.get_meta("rest_local") if m.has_meta("rest_local") else inv_root * m.global_transform
+		var rest_m: Transform3D = base * loc         # (a moving chunk's place in its piece at rest: its rest_local)
+		for sf in range(m.mesh.get_surface_count()):
+			var vs: PackedVector3Array = m.mesh.surface_get_arrays(sf)[Mesh.ARRAY_VERTEX]
+			var step := maxi(1, vs.size() / 120)
+			for i in range(0, vs.size(), step):
+				var w: Vector3 = par * (m.global_transform * vs[i])
+				var rc := _route_coords(g, rest_m * vs[i])
+				var want := _expected(g, rc, kind, at_b, a, b)
+				var dd := w.distance_to(want)
+				if dd > ANIM_TOL and "dbg" in OS.get_cmdline_user_args():
+					print("DBG %s/%s now %s want %s dev %.2f rc %s mid %s" % [piece.name, m.name, w, want, dd, rc, m.get_meta("route_mid", -1.0)])
+				worst = maxf(worst, dd)
+	return worst
+
+
+func _mech_dev(k3: Node) -> float:
+	## The bent r1 meshes against their straight sources' CURRENT pose (as _view, without the vertex count check).
+	var inv: Transform3D = (k3 as Node3D).global_transform.affine_inverse()
+	var route: Array = k3.path_g["path"]
+	var err := 0.0
+	for pr in k3._bent:
+		var m: MeshInstance3D = pr[0]
+		var b: MeshInstance3D = pr[1]
+		if not b.is_visible_in_tree() or b.mesh == null or m.mesh == null:
+			continue
+		var a0: Array = (pr[3]["arrays"][0] as Array) if pr[3] != null and (pr[3] as Dictionary).has("arrays") else m.mesh.surface_get_arrays(0)
+		var vs: PackedVector3Array = b.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var vs0: PackedVector3Array = a0[Mesh.ARRAY_VERTEX]
+		if vs.size() != vs0.size():
+			continue
+		var bg := b.global_transform
+		var ms := inv * m.global_transform
+		var step := maxi(1, vs.size() / 400)
+		for i in range(0, vs.size(), step):
+			var wi := bg * vs[i]
+			err = maxf(err, absf(_near_path(route, Vector2(wi.x, wi.z)) - absf((ms * vs0[i]).z)))
+	for ch in k3._chunks:                             # CURVED MOTION: the chunks drawn while it moves
+		var sm: MeshInstance3D = ch[0]
+		var cm: MeshInstance3D = ch[1]
+		if sm == null or not cm.is_visible_in_tree():
+			continue
+		var cv: PackedVector3Array = cm.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var sv: PackedVector3Array = ch[2]
+		var ms2 := inv * sm.global_transform
+		for i in range(0, cv.size(), maxi(1, cv.size() / 200)):
+			var wi := cm.global_transform * cv[i]
+			err = maxf(err, absf(_near_path(route, Vector2(wi.x, wi.z)) - absf((ms2 * sv[i]).z)))
+	return err
+
+
+func _anim(code: String, main: Node) -> void:
+	var sim: Sim = main.sim
+	var fx: Fx = main.fx
+	var vis: Dictionary = main.vis
+	main.paused = true
+	var mechs := main.find_children("Kit3Relay_*", "Node3D", true, false)
+	var posed := 0
+	for n in sim.nodes:
+		if not n["relay"] in ["switch", "retract"]:
+			continue
+		var id: int = n["id"]
+		var routed := (sim.controlled_edges(id) as Array).filter(func(i): return BridgeRoute.routed(sim.edges[i]["geo"]))
+		if routed.is_empty():
+			continue
+		var idx: int = n["relay_index"]
+		var nxt: int = (idx + 1) % (sim.relay_states(n) as Array).size()
+		var closing := []
+		var opening := []
+		for i in sim.controlled_edges(id):
+			var now_open := sim._edge_open_at(i, idx)
+			var then_open := sim._edge_open_at(i, nxt)
+			if now_open and not then_open:
+				closing.append(i)
+			elif then_open and not now_open:
+				opening.append(i)
+		for p in ANIM_P:
+			fx._moves.erase(id)
+			n["relay_phase"] = "moving"
+			n["relay_anim"] = {"delta": 0.0, "closing": closing, "opening": opening, "pairs": {}, "progress": p}
+			n["moving_edges"] = closing + opening
+			for f in range(3):
+				await process_frame
+			var eased := smoothstep(0.0, 1.0, p)
+			for i in closing + opening:
+				if not BridgeRoute.routed(sim.edges[i]["geo"]):
+					continue
+				var g: Dictionary = sim.edges[i]["geo"]
+				var at_b: bool = sim.edges[i]["b"] == id
+				var k2 := eased if i in closing else 1.0 - eased
+				var a := (BridgeRoute.length(g) * (1.0 if at_b else -1.0)) * k2 if n["relay"] == "retract" else Fx.DRAWBRIDGE_UP * k2
+				var b := 0.9 * k2 if n["relay"] == "retract" else Fx.SWITCH_TUCK * k2
+				var dev := 0.0
+				var decks: Array = vis["edge_decks"][i]
+				for k in range(decks.size()):
+					dev = maxf(dev, _deck_dev(decks[k], vis["edge_base"][i][k], g, n["relay"], at_b, a, b))
+				var how := "%s %s edge %d %s p %.2f" % [n["relay"], code, i, "going" if i in closing else "coming", p]
+				_note(code, "anim deck off route m", dev)
+				check(dev <= ANIM_TOL, "%s: the moving deck stays on its route (worst vertex %.2f m off)" % [how, dev])
+				posed += 1
+				for k3 in mechs:
+					if "path_g" in k3 and not (k3.path_g as Dictionary).is_empty() and k3.decks.size() > 0 and k3.decks[0] in decks:
+						var md := _mech_dev(k3)
+						_note(code, "anim mechanism off route m", md)
+						check(md <= 2.0 * BEND_TOL, "%s: the r1 mechanism moves along its route (worst vertex %.2f m off)" % [how, md])
+						if n["relay"] == "switch":
+							var want := eased if i in closing else 1.0 - eased
+							check(absf(float(k3._last) - want) <= 0.1, "%s: the honeycomb dissolves in step with its deck (lift %.2f, deck %.2f)" % [how, k3._last, want])
+		n["relay_phase"] = ""
+		n["relay_anim"] = {"progress": 0.0}
+		n["moving_edges"] = []
+		for f in range(2):
+			await process_frame
+	check(posed > 0, "%s: the routed relays were posed through their motion (%d poses)" % [code, posed])
+	main.paused = false
 
 
 func _run() -> void:

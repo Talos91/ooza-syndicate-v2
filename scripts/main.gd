@@ -127,6 +127,8 @@ var demo := false
 var ai_level := "Standard"
 var seed_value := -1
 var paused := false
+var _relay_pose: Array = []                       # --relay-pose=N:p (screenshot helper): [node, progress]
+var _relay_pose_frames := 0
 var show_out_panel := true                        # 0.19.2 spec H7: the tutorial sets this false in lessons
 var scenario := ""
 var scenario_focus := Vector3.INF
@@ -261,6 +263,8 @@ func _ready() -> void:
 			scenario = arg.substr(11)
 		elif arg.begins_with("--zoom="):
 			scenario_zoom = float(arg.substr(7))
+		elif arg.begins_with("--relay-pose="):         # screenshot helper (curved-bridges 0.31.6): hold relay N's deck motion at
+			_relay_pose = Array(arg.substr(13).split(":"))   # progress p (0..1) from sim time 1 s: --relay-pose=N:p (the Sim stops)
 		elif arg.begins_with("--mode="):
 			mode = arg.substr(7)
 		elif arg == "--classic" or arg == "--brawl":  # harmless: BRAWL is the only mode (0.18.7)
@@ -2017,6 +2021,11 @@ func _process(delta: float) -> void:
 	sim.fx_events.clear()
 	_collapse_zoom(dt)
 	fx.selected = selected if drag_from < 0 else drag_from
+	if _relay_pose.size() == 2 and sim.time >= 1.0:   # --relay-pose=N:p (screenshot helper): its motion held at p; the
+		_hold_relay_pose(int(_relay_pose[0]), float(_relay_pose[1]))   # held Sim's clock stops, so --shots fire 40 frames on
+		_relay_pose_frames += 1
+		if _relay_pose_frames >= 40 and not shots.is_empty():
+			_take_shot(shots.pop_front(), shots.is_empty())
 	fx.sync(dt)
 	if world_layer:
 		world_layer.sync(dt)
@@ -3313,3 +3322,26 @@ func _mission_shot(what: String) -> void:
 	print("screenshot ", out)
 	get_tree().quit()
 # --- end CAMPAIGN ---
+
+
+func _hold_relay_pose(id: int, p: float) -> void:
+	## --relay-pose=N:p (screenshot helper, curved-bridges 0.31.6): relay N's next state change shown held at progress p (the
+	## Sim paused), the way Fx plays it mid-motion: a mid-switch / mid-retract still for a review shot.
+	if id < 0 or id >= sim.nodes.size() or str(sim.nodes[id]["relay"]) == "":
+		return
+	var n: Dictionary = sim.nodes[id]
+	paused = true
+	if n["relay_phase"] == "moving":
+		return
+	var idx: int = n["relay_index"]
+	var nxt: int = (idx + 1) % maxi((sim.relay_states(n) as Array).size(), 1)
+	var closing := []
+	var opening := []
+	for i in sim.controlled_edges(id):
+		if sim._edge_open_at(i, idx) and not sim._edge_open_at(i, nxt):
+			closing.append(i)
+		elif sim._edge_open_at(i, nxt) and not sim._edge_open_at(i, idx):
+			opening.append(i)
+	n["relay_phase"] = "moving"
+	n["relay_anim"] = {"delta": 0.0, "closing": closing, "opening": opening, "pairs": {}, "progress": clampf(p, 0.0, 1.0)}
+	n["moving_edges"] = closing + opening
