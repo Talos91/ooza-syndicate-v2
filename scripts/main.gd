@@ -1195,8 +1195,19 @@ func _centre_on_pit() -> void:
 	if not board3_cam() or scenario_focus != Vector3.INF or _fit_gone > 0:
 		return
 	var pit: Rect2 = Board3.test_pit if Board3.test_pit.has_area() else pit_rect()
+	# VIEWPORT RULE (📱 foldables 2026-12-14): the locked distance, backed off only when the start view would overflow this screen's
+	# pit (a near-square inner screen, a short cover strip) - never cut off, never closer than lab4's camera (ViewFit.board_dist).
+	cam_dist = ViewFit.board_dist(func(d: float) -> void:
+			cam_dist = d
+			_place_camera(),
+		func() -> Rect2: return Board3.view_rect(self), pit, Board3.CAM_DIST)
+	_start_fit[1] = cam_dist
+	_view_fit = [cam_target, cam_dist]
 	pit_shift = pit.get_center() - Board3.view_rect(self).get_center()
 	Board3.apply_shift(cam, pit_shift, vh)
+	if scenery and scenery.pit and scenery.pit.pit3d:  # the painted pit widens only as far as a backed-off view needs (Pit3D)
+		var p3: Pit3D = scenery.pit.pit3d
+		p3.set_view_scale(1.0 if cam_dist <= Board3.CAM_DIST + 0.01 else p3.cover_scale(cam, get_viewport().get_visible_rect().size))
 
 
 func board3_cam() -> bool:

@@ -90,21 +90,31 @@
   } catch (e) { locked = true; }
  }
  for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) addEventListener(ev, () => { locked = false; });
- function portrait() { return innerHeight > innerWidth * 1.05; }
+ // VIEWPORT RULE (📱 foldables 2026-12-14; = rules.gd VIEW_PORTRAIT_MAX / VIEW_MIN_W_PT / VIEW_MIN_H_PT, scripts/view_fit.gd state();
+ // tests/test_viewports.gd checks these three numbers match): an upright phone turns sideways; a book foldable's near-square inner
+ // screen (~1.1 : 1) plays as it is held; a screen too small to play (a flip phone's cover screen) says SCREEN TOO SMALL - unfold it.
+ const VIEW_PORTRAIT_MAX = 1.30, VIEW_MIN_W_PT = 600, VIEW_MIN_H_PT = 300;
+ function portrait() { return innerHeight > innerWidth * VIEW_PORTRAIT_MAX; }
+ function small() { return !portrait() && (innerWidth < VIEW_MIN_W_PT || innerHeight < VIEW_MIN_H_PT); }
  function buildRot() {
   const st = document.createElement('style');
-  st.textContent = `#ooze-rotate{position:fixed;inset:0;z-index:1500;background:#02030a;display:grid;place-items:center;color:#c9f7fb;font:700 20px system-ui;text-align:center;touch-action:none}#ooze-rotate[hidden]{display:none}#ooze-rotate .ph{width:74px;height:124px;border:5px solid #19dce8;border-radius:14px;margin:0 auto 26px;box-shadow:0 0 18px #19dce8;animation:oozerot 2.2s ease-in-out infinite;position:relative}#ooze-rotate .ph:after{content:'';position:absolute;left:50%;bottom:8px;width:16px;height:4px;margin-left:-8px;border-radius:2px;background:#19dce8}@keyframes oozerot{0%,20%{transform:rotate(0)}55%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}#ooze-rotate p{margin:6px 16px;letter-spacing:1px}#ooze-rotate small{display:block;margin-top:10px;font:500 15px system-ui;color:#7fa9b4}`;
+  st.textContent = `#ooze-rotate{position:fixed;inset:0;z-index:1500;background:#02030a;display:grid;place-items:center;color:#c9f7fb;font:700 20px system-ui;text-align:center;touch-action:none}#ooze-rotate[hidden]{display:none}#ooze-rotate .ph{width:74px;height:124px;border:5px solid #19dce8;border-radius:14px;margin:0 auto 26px;box-shadow:0 0 18px #19dce8;animation:oozerot 2.2s ease-in-out infinite;position:relative}#ooze-rotate .ph:after{content:'';position:absolute;left:50%;bottom:8px;width:16px;height:4px;margin-left:-8px;border-radius:2px;background:#19dce8}@keyframes oozerot{0%,20%{transform:rotate(0)}55%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}#ooze-rotate p{margin:6px 16px;letter-spacing:1px}#ooze-rotate small{display:block;margin-top:10px;font:500 15px system-ui;color:#7fa9b4}#ooze-rotate.open .ph{width:54px;height:62px;animation:none}`;
   document.head.appendChild(st);
   rot = document.createElement('div'); rot.id = 'ooze-rotate'; rot.hidden = true;
-  rot.innerHTML = '<div><div class="ph"></div><p>TURN YOUR PHONE SIDEWAYS</p><small>Ooze Syndicate plays in landscape</small></div>';
+  rot.innerHTML = '<div><div class="ph"></div><p class="t">TURN YOUR PHONE SIDEWAYS</p><small class="s">Ooze Syndicate plays in landscape</small></div>';
   document.body.append(rot);
  }
  function update() {
   if (!mobile) return;
   if (!panel) { if (!document.body) return; build(); }
   if (!rot) buildRot();
-  const up = portrait();
-  rot.hidden = !up;
+  const up = portrait(), tiny = small();
+  rot.hidden = !(up || tiny);
+  rot.classList.toggle('open', tiny);
+  const t = rot.querySelector('.t'), sm = rot.querySelector('.s');
+  if (t) t.textContent = tiny ? 'SCREEN TOO SMALL' : 'TURN YOUR PHONE SIDEWAYS';
+  if (sm) sm.textContent = tiny ? 'Unfold your phone, use its main screen or go full screen' : 'Ooze Syndicate plays in landscape';
+  if (tiny) { rot.hidden = false; panel.hidden = true; return; }
   panel.hidden = up || skipped || isFull();
   if (!up && !locked) tryLock();
  }
@@ -115,5 +125,5 @@
  // the re-entry tap: pointerup (a touch's activation event; pointerdown is not one for touch) and click, captured before
  // the engine's canvas handlers - they preventDefault but never stop propagation
  for (const ev of ['pointerup', 'click']) document.addEventListener(ev, onTap, {capture: true, passive: true});
- window.OozeGate = {update, isFull, portrait, request, reallyFull};
+ window.OozeGate = {update, isFull, portrait, small, request, reallyFull};
 })();

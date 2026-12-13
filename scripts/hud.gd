@@ -641,7 +641,7 @@ func _h12_layout(vp: Vector2) -> void:
 		Hud12.probe(self, vp, keys)
 	if ai12:
 		var crowded := keys.size() > 2                 # a third key (DEBUG / CHAT) needs the right AI's place: both hide (symmetric)
-		ai12.visible = not crowded and Hud12.AI_SCREENS
+		ai12.visible = not crowded and Hud12.AI_SCREENS and Hud12.ai_fits(vp)   # VIEWPORT RULE: hidden where they would touch the keys
 		ai12.lay(z["ai_l"], z["ai_r"])
 
 
@@ -930,7 +930,16 @@ func layout(vp: Vector2, m: Vector4) -> void:
 		_size_debug_panel()
 	_place_debug_tag()
 	rotate_hint.size = vp
-	rotate_hint.visible = vp.y > vp.x
+	# VIEWPORT RULE (📱 foldables 2026-12-14; ViewFit.state, the same rule as web/fullscreen-gate.js): only an upright phone (taller
+	# than 1.30 : 1) is asked to turn - a Fold's near-square inner screen plays as it is held; a phone screen too small to play
+	# (a flip's cover screen) says so. (Was: any viewport taller than wide.)
+	var vstate := ViewFit.state(vp * UiKit.pt_per_px(vp))
+	var tiny := vstate == ViewFit.SMALL and mobile
+	rotate_hint.visible = vstate == ViewFit.ROTATE or tiny
+	if tiny:
+		rotate_hint.text = "SCREEN TOO SMALL\nUnfold your phone, use its main screen or go full screen"
+	else:
+		rotate_hint.text = "Rotate your phone\nOoze Syndicate plays in landscape"
 	if vp != _screens_vp and (end_panel.visible or pause_panel.visible or out_panel.visible):
 		_screens_vp = vp                                # UI: a rotation / resize lays the open screen out again
 		if end_panel.visible:

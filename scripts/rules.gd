@@ -1691,3 +1691,23 @@ const VERSUS_ONLINE_PREDRAW_FRAMES := 2     # frames the online VERSUS card is d
 const VERSUS_LOBBY_MAX := 45.0             # s a DEPLOY-raised VERSUS card waits for the launch before giving the lobby back (0.23.2)
 const VERSUS_ONLINE_MAX := 20.0
 # --- end MATCH FEEL ---
+# --- VIEWPORT RULE (📱 foldables worker 2026-12-14; Daniele 12-14: "implement a fix for new foldable phones so its playable especially
+# samsung one of the last 2 generations and in general some kind of rule that scales interface and map so its at least playable").
+# ONE rule for every screen, read from the screen's size in CSS px (pt) only, never the brand; logic in scripts/view_fit.gd, the
+# web overlay mirrors the three numbers marked JS in web/fullscreen-gate.js (tests/test_viewports.gd checks both agree):
+#   1. TALL = height / width > VIEW_PORTRAIT_MAX -> "TURN YOUR PHONE SIDEWAYS" (a phone held upright). A book foldable's near-square
+#      inner screen (~1.1 : 1, either way up) is NOT tall: it plays as it is held.
+#   2. SMALL = width < VIEW_MIN_W_PT or height < VIEW_MIN_H_PT -> "SCREEN TOO SMALL - unfold your phone" (a flip phone's cover screen): below these the
+#      HUD cannot stand at VIEW_HUD_K_MIN or the map's taps fall under VIEW_TAP_FLOOR_PT (measured: tests/test_viewports.gd).
+#   3. Otherwise PLAY: the HUD (P1) scales by ONE factor k from the screen's SHORT side (UiKit.hud_k_for: 1.0 on phones 375-500 pt,
+#      shrinking under 375, growing over 500 up to UiKit.HUD_K_MAX), clamped so the top row (bar + keys) fits the width and the
+#      skill rail fits the height (ViewFit.hud_k); the optional AI screens hide when they would touch the keys. The map's start
+#      camera (Board3) keeps its locked distance and only moves BACK when the start view would not fit the pit (ViewFit.board_dist),
+#      so the reference phones are unchanged and nothing is ever cut off. Resize / fold / unfold re-applies all of it (main._on_resized).
+const VIEW_PORTRAIT_MAX := 1.30          # JS: h / w above this = upright phone
+const VIEW_MIN_W_PT := 600.0             # JS: narrower than this (CSS px) = too small to play
+const VIEW_MIN_H_PT := 300.0             # JS: shorter than this (CSS px) = too small to play
+const VIEW_TAP_FLOOR_PT := 33.0          # the phone-fit floor: the smallest node tap target a playable screen may give (pt)
+const VIEW_HUD_K_MIN := 0.8              # = UiKit.HUD_K_MIN: the smallest HUD factor (keys 35 pt, plates 66 x 69 pt)
+const VIEW_FIT_MARGIN := 0.98            # the start view may fill at most this share of the pit's width / height before the camera backs off
+# --- end VIEWPORT RULE ---

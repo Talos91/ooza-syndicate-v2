@@ -67,8 +67,18 @@ static func mask(n: String, kind: String) -> Texture2D:
 
 
 static func px(vp: Vector2) -> float:
-	## Screen px per real pt.
-	return 1.0 / maxf(UiKit.pt_per_px(vp), 0.01)
+	## Screen px per HUD pt: real pt x the HUD's one factor (VIEWPORT RULE, 📱 foldables 2026-12-14: UiKit.hud_k - 1.0 on phones
+	## 375-500 pt tall, so the reference phones are unchanged; smaller on cover strips, bigger on near-square inner screens).
+	return UiKit.hud_k(vp) / maxf(UiKit.pt_per_px(vp), 0.01)
+
+
+static func ai_fits(vp: Vector2) -> bool:
+	## The optional AI screens show only where they clear the keys (VIEWPORT RULE): a narrow / near-square screen hides them.
+	var z := zones(vp)
+	var k := px(vp)
+	var ins := UiKit.safe_insets(vp)
+	var keys_x: float = (z["key1"] as Rect2).position.x
+	return (z["ai_r"] as Rect2).end.x + ViewFit.AI_GAP_PT * k <= keys_x + 0.5 and (z["ai_l"] as Rect2).position.x >= ins.x - 0.5
 
 
 static func plate_size(vp: Vector2) -> Vector2:

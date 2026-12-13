@@ -150,7 +150,55 @@ func set_time(t: float) -> void:
 		(p as Node3D).visible = t >= float(pools[p])
 
 
+var _ext := AABB()                     # the built pit's extent round its centre, world units at view scale 1 (cover_scale)
+
+
+func extent() -> AABB:
+	if not _ext.has_volume():
+		var keep := scale
+		scale = Vector3.ONE
+		var inv := global_transform.affine_inverse()
+		var first := true
+		for mi in find_children("*", "MeshInstance3D", true, false):
+			var b: AABB = inv * (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+			_ext = b if first else _ext.merge(b)
+			first = false
+		scale = keep
+	return _ext
+
+
+func cover_scale(cam: Camera3D, vp: Vector2) -> float:
+	## VIEWPORT RULE (📱 foldables 2026-12-14): the smallest widening (x, z) at which the pit still reaches every screen edge's ground
+	## point (the view backed off on a near-square inner screen: ViewFit.board_dist); 1.0 when the pit already covers the screen.
+	var e := extent()
+	if not e.has_volume():
+		return 1.0
+	var y := full_y()
+	var f := 1.0
+	for k in range(9):
+		var s := Vector2([0.0, 0.5, 1.0][k % 3], [0.0, 0.5, 1.0][k / 3]) * vp
+		var o := cam.project_ray_origin(s)
+		var d := cam.project_ray_normal(s)
+		if d.y >= -0.02:                              # a ray over the horizon: the sky / back wall, not the floor
+			continue
+		var g := o + d * ((y - o.y) / d.y) - global_position
+		f = maxf(f, maxf(g.x / maxf(e.end.x, 0.1), g.x / minf(e.position.x, -0.1)))
+		f = maxf(f, maxf(g.z / maxf(e.end.z, 0.1), g.z / minf(e.position.z, -0.1)))
+	return minf(f * 1.03, 4.0)
+
+
+func set_view_scale(f: float) -> void:
+	## Widens the pit by f across the ground (x, z; heights, the lake level and the floor y stay) so a backed-off view never runs past
+	## the floor bed into black. 1.0 = as built (every phone that fits today).
+	f = maxf(f, 1.0)
+	if absf(f - scale.x) < 0.005:
+		return
+	scale = Vector3(f, 1.0, f)
+
+
 func inside(p: Vector3) -> bool:
 	## a world point over the floor bed (the open pit between the walls)
 	var q := (p - global_position) / map_scale
+	q.x /= maxf(scale.x, 0.01)
+	q.z /= maxf(scale.z, 0.01)
 	return absf(q.x) <= FLOOR_HALF.x and absf(q.z) <= FLOOR_HALF.y

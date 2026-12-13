@@ -522,10 +522,23 @@ static func hud_k_for(h_pt: float) -> float:
 
 
 static func hud_k(vp: Vector2) -> float:
-	## The HUD's screen factor on this viewport (see above).
+	## The HUD's screen factor on this viewport (see above). VIEWPORT RULE (📱 foldables 2026-12-14): from the SHORT side (a near-square
+	## inner screen held upright counts its width), clamped to the room the top row and the skill rail need (ViewFit.hud_k).
 	if test_hud_k > 0.0:
 		return test_hud_k
-	return hud_k_for(vp.y * pt_per_px(vp))
+	var frame := Engine.get_process_frames()          # cached per frame and viewport (the insets read the page's CSS)
+	if frame == _hk_frame and vp == _hk_vp:
+		return _hk
+	var ppt := pt_per_px(vp)
+	_hk = ViewFit.hud_k(vp * ppt, safe_insets(vp) * ppt)
+	_hk_frame = frame
+	_hk_vp = vp
+	return _hk
+
+
+static var _hk := 1.0
+static var _hk_frame := -1
+static var _hk_vp := Vector2.ZERO
 
 
 # ui-demo-hud-scale (2026-11-09, Daniele on demo8: "looks like it's warped to be small"): the GMN HUD's desktop size. On a desktop
