@@ -355,6 +355,11 @@ class Nav extends Control:
 	var foe := "B"
 	var _acc := 0.0
 	var share := 0.5
+	var _share_to := 0.5                             # J4: the tube eases to the 10 Hz reading instead of snapping
+	var qpop := [0.0, 0.0]                           # J4: you / rival quota just changed (1 -> 0 over QPOP_S): the number ticks
+	var _q_last := [-1, -1]
+	var _eased := false
+	const QPOP_S := 0.25
 
 	func setup(h) -> void:
 		hud = h
@@ -382,16 +387,35 @@ class Nav extends Control:
 
 	func _process(dt: float) -> void:
 		_acc += dt
+		var moving := false
+		if absf(share - _share_to) > 0.0005:         # J4: ease the tube (about 0.3 s to settle)
+			share = lerpf(share, _share_to, minf(1.0, 10.0 * dt)) if not Juice.reduced() else _share_to
+			moving = true
+		for i in range(2):
+			if qpop[i] > 0.0:
+				qpop[i] = maxf(0.0, qpop[i] - dt / QPOP_S)
+				moving = true
 		if _acc < 0.1:
+			if moving:
+				queue_redraw()
 			return
 		_acc = 0.0
+		if Rules.quota:                               # J4: a quota that changed ticks (scale + brighten, 0.25 s)
+			for i in range(2):
+				var q := int(hud.sim.quota_of(me if i == 0 else foe)) if hud.sim.factions.has(me if i == 0 else foe) else -1
+				if _q_last[i] >= 0 and q != _q_last[i] and not Juice.reduced():
+					qpop[i] = 1.0
+				_q_last[i] = q
 		var a := 0.0
 		var b := 0.0
 		if hud.sim.factions.has(me) and not hud._seat_out(me):
 			a = maxf(float(hud.sim.seat_strength(me)), 0.0)
 		if hud.sim.factions.has(foe) and not hud._seat_out(foe):
 			b = maxf(float(hud.sim.seat_strength(foe)), 0.0)
-		share = a / (a + b) if a + b > 0.0 else 0.5
+		_share_to = a / (a + b) if a + b > 0.0 else 0.5
+		if not _eased:                                # the first reading is drawn as is
+			_eased = true
+			share = _share_to
 		queue_redraw()
 
 	func _draw() -> void:

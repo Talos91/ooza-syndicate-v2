@@ -503,6 +503,7 @@ class Btn extends Button:
 			add_theme_color_override(k, Color(0, 0, 0, 0))
 		button_down.connect(queue_redraw)
 		button_up.connect(queue_redraw)
+		Juice.wire(self)                               # J4: the key squeezes on its press
 
 	func state() -> String:
 		if lock_state != "":

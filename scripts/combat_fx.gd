@@ -688,6 +688,14 @@ static func _level(n: Dictionary) -> int:
 	return n["tier"] if Sim.has_vat(n) else 0
 
 
+func tiering(id: int) -> bool:
+	## Juice (J4): a capture's tier-down is scaling this node's rising model; the capture squash waits for it.
+	for d in _downs:
+		if d["node"] == id and not d["landed"] and not d["superseded"]:
+			return true
+	return false
+
+
 func before_swap(n: Dictionary, entry: Dictionary) -> void:
 	## main._process, just before MapBuilder.set_centre_model swaps the node's centre model. When the
 	## swap is a conquest's tier-down (a new owner, one tier lower - Sim._capture), a copy of the old

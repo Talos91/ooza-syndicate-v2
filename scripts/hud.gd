@@ -531,6 +531,7 @@ func _h40_key(b: Button, nm: String) -> void:
 		b.custom_minimum_size = Vector2.ONE * Hud12.KEY * Hud12.px(root.get_viewport_rect().size)
 		b.size = b.custom_minimum_size
 		b.draw.connect(func(): Hud12.topkey_face(b, str(b.get_meta("h40")), nm == "MUTE" and not Music.music_on()))
+		Juice.wire(b)                                 # J4: the key squeezes on its press
 		return
 	b.draw.connect(func(): Hud40.topkey_face(b, str(b.get_meta("h40")), HudLab.u_of(self),
 			nm == "MUTE" and not Music.music_on()))

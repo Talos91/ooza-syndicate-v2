@@ -14,6 +14,8 @@ var vis: Dictionary
 var hordes: HordeView
 var world: Node3D
 var selected := -1
+var _sel_last := -1        # J4: the node the ring last answered (a new pick = the ring snaps in)
+var _sel_t := 1.0
 var _sel_ring: MeshInstance3D
 var _ring_mesh: TorusMesh
 var _thin_ring: TorusMesh
@@ -148,6 +150,15 @@ func sync(dt: float) -> void:
 		var own := str(n["owner"]) != "" and str(n["owner"]) == str(world.get("HUMAN"))
 		_sel_ring.material_override = Mats.glow(HudNoir.accent if own else (Rules.seat_color(n["owner"]) if n["owner"] != "" else Color.WHITE), 0.8)
 		_sel_ring.rotation.y += dt * 0.6
+		# J4 tap answer: a new pick's ring lands from 125 % in 0.16 s (ease-out), so the tap reads at once
+		if selected != _sel_last:
+			_sel_last = selected
+			_sel_t = 0.0
+		_sel_t += dt
+		var land := 0.0 if Juice.reduced() else pow(1.0 - clampf(_sel_t / 0.16, 0.0, 1.0), 2.0)
+		_sel_ring.scale = Vector3.ONE * (Rules.R + 0.5) * (1.0 + 0.25 * land)
+	else:
+		_sel_last = -1
 	for p in _pulses.duplicate():
 		p["t"] += dt
 		var k: float = p["t"] / p["dur"]

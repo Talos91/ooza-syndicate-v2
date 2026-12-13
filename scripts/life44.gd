@@ -285,6 +285,7 @@ static func gold(b: Kit45.Btn, phase := -1.0) -> void:
 	c.name = "Shimmer"
 	b.add_child(c)
 	b.pivot_offset = b.size / 2.0
+	b.set_meta("press_own", true)                      # J4: its own press below, not Juice's
 	b.button_down.connect(func(): _press(b, 0.96))
 	b.button_up.connect(func(): _press(b, 1.0))
 	if "--life-press" in OS.get_cmdline_user_args():      # shots: the pressed frame (PRESSED face at 96 %)

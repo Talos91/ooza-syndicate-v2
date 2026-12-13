@@ -262,7 +262,9 @@ static func draw_bar(nav) -> void:
 		text(nav, "YOU" if i == 0 else "RIVAL", BAR_YOU[i] * s, fpx(11.0, s), TEAL, RAJ, al)
 		if Rules.quota:
 			var q := "QUOTA %d" % int(sim.quota_of(seat))
-			glow_text(nav, q, BAR_QUOTA[i] * s, fit(q, 15.0, s, 80.0 * s, RUSSO), Color(main_col.lightened(0.15), 0.5 if out else 1.0), RUSSO, s, al)
+			var pop: float = float(nav.qpop[i]) if nav.get("qpop") != null else 0.0   # J4: the number ticks when it changes
+			var qc := Color(main_col.lightened(0.15).lerp(Color.WHITE, 0.45 * pop), 0.5 if out else 1.0)
+			glow_text(nav, q, BAR_QUOTA[i] * s, int(round(fit(q, 15.0, s, 80.0 * s, RUSSO) * (1.0 + (0.10 * sin(PI * (1.0 - pop)) if pop > 0.0 else 0.0)))), qc, RUSSO, s, al)
 	var t: float = float(sim.time)
 	glow_text(nav, "%02d:%02d" % [int(t) / 60, int(t) % 60], BAR_CLOCK * s, fpx(17.0, s), CLOCK_INK, RUSSO, s)
 	tube(nav, Rect2(BAR_TUBE.position * s, BAR_TUBE.size * s), nav.share, Hud12.goo_of(me, sim), Hud12.goo_of(foe, sim), s)

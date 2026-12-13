@@ -290,6 +290,7 @@ static func acknowledge(b: Control, call: Callable) -> void:
 		return
 	b.set_meta("busy", true)
 	b.modulate = Color(1.45, 1.45, 1.45)
+	Juice.punch(b)                                    # J4: a squeeze with the flash (a wired key squeezed on its press)
 	var tree := b.get_tree()
 	if tree != null:
 		await tree.process_frame

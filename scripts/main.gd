@@ -78,6 +78,7 @@ var _world_probe := -1.0                           # --world-probe=T: a 100-unit
 var _probe_ft: Array = []
 var _probe_t0 := 0
 var _probe_cost: Array = []                        # [world layer sync us, render cpu ms] per frame
+var juice: Juice                                   # J4 animation pass: vat squashes (capture, launch, arrival)
 var forge_pulse: ForgePulse                        # a forge coming online: the owner's 2 s power-up wave
 var skill_fx: SkillFx                              # Skills 2.0 in the world: every cast, lasting effect and end
 var scenery: Scenery
@@ -536,6 +537,11 @@ func _start_map(path: String) -> void:
 	add_child(forge_pulse)
 	forge_pulse.setup(sim, vis, combat)
 	forge_pulse.online.connect(_on_forge_online)
+	juice = Juice.new()
+	juice.name = "Juice"
+	add_child(juice)
+	juice.setup(sim, vis, combat)
+	juice.strip_setup()                               # --juice-strip: the J4 frame strips (screenshot helper)
 	skill_fx = SkillFx.new()
 	add_child(skill_fx)
 	skill_fx.setup(sim, vis, HUMAN)
@@ -2051,6 +2057,10 @@ func _process(delta: float) -> void:
 	combat.sync(dt, cam)                          # after Fx: it scales the tier-down's rising model
 	skill_fx.sync(dt, cam)                        # after Fx: it hides a demolished deck, whose pieces fall here
 	forge_pulse.sync(dt, cam)                     # after both (it pumps the models) and the views (their glows)
+	if juice:
+		juice.sync(dt)                            # J4: after the forge pump (it multiplies into the same scale)
+		if juice.strip_on:
+			juice.strip_step(self)
 	hud.sync(dt, cam)
 	if director:
 		_coach_sync()
@@ -2179,6 +2189,8 @@ func _on_captured(node_id: int, new_owner: String, _old: String) -> void:
 	if hud and hud.has_method("ai_event"):
 		hud.ai_event(new_owner, _old, node_id)
 	MapBuilder.apply_owner(vis[node_id]["parts"], new_owner)
+	if juice:
+		juice.capture(node_id, new_owner)              # J4: the vat squashes as it changes hands (host and guest)
 	# 0.20.6 declutter (Daniele: "remove all notices of things like send and capture"), WP4b (11-27: "no more conquest ... as
 	# it's on screen"): TAKEN / LOST on the node's own screen, no label rising over the map.
 	if not hud.shows("floaters"):                       # TUTORIAL: the reveal set names when this is taught
