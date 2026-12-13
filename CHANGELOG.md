@@ -1,5 +1,11 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.8 "foldables" - 2026-12-14 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel0318-release on ooze3 aab32a28 (tag v0.31.8-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.8. Source: foldable-phone scaling rule.
+  - One viewport rule (scripts/view_fit.gd, Rules VIEWPORT RULE, docs/VIEWPORT-RULE.md) scales HUD, UI kit and map framing on Fold6/7 inner + cover and Flip6/7 screens; web/fullscreen-gate.js adjusted (?v=31-8).
+  - New tests/test_viewports.gd: 452 checks, 0 failed (74 failed on 0.31.7).
+
 ## 0.31.7 "curved bridges" - 2026-12-11 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel0317-release on ooze3 e1afcbdb (tag v0.31.7-staging). Protocol unchanged (net.gd identical to 0.31.6, ooze20-net-9); the room pack is re-keyed to 0.31.7. Source: curved-bridges J1 (map-builder).
