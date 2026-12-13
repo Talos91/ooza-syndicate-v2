@@ -1,5 +1,11 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.9 "animation pass 1" - 2026-12-14 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel0319-release on ooze3 aedaedca (tag v0.31.9-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.9. Source: J4 animation pass slice 1 (presentation only; sim.gd untouched).
+  - New scripts/juice.gd: small responsive animations - button / tap punch, selection ring landing, capture squash-and-stretch, launch / arrival pops, tube ease and quota tick on the HUD (hud.gd, hud12.gd, hud_p1.gd, fx.gd, combat_fx.gd, kit45.gd, life44.gd, ui_kit.gd, main.gd).
+  - Capture sparks dropped for now (CombatFx sparks did not draw in the Web capture); frame time unchanged (44.4 vs 44.5 fps headless Chrome).
+
 ## 0.31.8 "foldables" - 2026-12-14 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel0318-release on ooze3 aab32a28 (tag v0.31.8-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.8. Source: foldable-phone scaling rule.
