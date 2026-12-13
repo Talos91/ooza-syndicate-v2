@@ -7,7 +7,7 @@ extends Node
 ## never blocks input.
 ##   Juice.wire(b)   a key's press: down to 92 % in 60 ms, back with a small overshoot in 160 ms (about its centre)
 ##   Juice.punch(b)  the same squeeze in one go, for a tap answered by UiKit.acknowledge on a key that is not wired
-##   capture(id)     the vat squashes and stretches as it changes hands (0.25 s), a burst of sparks in the new owner's colour
+##   capture(id)     the vat squashes and stretches as it changes hands (0.25 s; Fx keeps its seat-colour ring)
 ##   launch / arrive a line leaving a vat stretches it up (0.18 s); its head reaching a vat bumps it (0.2 s), then small gulps
 ##                   while the line pours in
 ##   Juice.reduced() reduced motion: the browser's prefers-reduced-motion, --reduce-motion, or display/reduce_motion in
@@ -103,33 +103,11 @@ func setup(s: Sim, v: Dictionary, c: CombatFx) -> void:
 		_lines[h["id"]] = {"arrived": float(h.get("s", 0.0)) >= float(h.get("L", 0.0)) - ARRIVE_S, "gulp": GULP["every"]}
 
 
-func capture(node_id: int, new_owner: String) -> void:
+func capture(node_id: int, _new_owner: String) -> void:
 	## main._on_captured (host: the Sim; guest: Net's snapshot diff).
 	if node_id < 0 or node_id >= sim.nodes.size() or sim.collapsed.get(node_id, false):
 		return
 	_pop(node_id, CAPTURE, "capture")
-	if combat == null or new_owner == "":
-		return
-	var col: Color = Rules.seat_color(new_owner).lerp(Color.WHITE, 0.5) * 1.6   # whiter than the vat, still its seat's hue
-	var top: Vector3 = _top_of(node_id)
-	var n := 6 if Rules.low_detail else 12
-	for i in range(n):
-		var a := TAU * (float(i) + randf() * 0.5) / float(n)
-		var dv := Vector3(cos(a), randf_range(0.7, 1.4), sin(a)).normalized()
-		combat._spark(top, dv * randf_range(6.0, 10.0), col, randf_range(0.34, 0.48), randf_range(0.26, 0.38), 14.0)
-
-
-func _top_of(id: int) -> Vector3:
-	## The centre model's top (world AABB of its meshes), so the sparks fly out over the vat, not inside it.
-	var pos: Vector3 = sim.nodes[id]["pos"]
-	var model = vis.get(id, {}).get("vat_node")
-	var y := pos.y + 2.4
-	if model is Node3D and is_instance_valid(model):
-		for mi in (model as Node3D).find_children("*", "MeshInstance3D", true, false):
-			var g := mi as MeshInstance3D
-			if g.visible and g.mesh != null:
-				y = maxf(y, (g.global_transform * g.get_aabb()).end.y)
-	return Vector3(pos.x, y + 0.3, pos.z)
 
 
 func _pop(id: int, look: Dictionary, kind: String) -> void:
@@ -286,12 +264,6 @@ func _strip_build(main: Node) -> void:
 	for kind in [["capture", CAPTURE], ["launch", LAUNCH], ["arrive", ARRIVE]]:
 		for u in STRIP_PHASES:
 			_strip.append(["%s_%02d" % [kind[0], int(u * 100)], _hold.bind(id, kind[1], u)])
-	_strip.append(["capture_sparks", func():
-		_pops.erase(id)
-		capture(id, str(sim.nodes[id]["owner"]))      # the real thing, ~60 ms in (sparks out, the squash on)
-		Engine.time_scale = 1.0
-		await main.get_tree().create_timer(0.06, true, false, true).timeout
-		Engine.time_scale = 0.0])
 	_strip.append(["rest", func(): _pops.erase(id)])
 	for u in STRIP_PHASES:                            # the selection ring landing on a tap
 		_strip.append(["select_%02d" % int(u * 100), func(): main.set("selected", id); fx.selected = id; fx._sel_last = id; fx._sel_t = u * 0.16])
