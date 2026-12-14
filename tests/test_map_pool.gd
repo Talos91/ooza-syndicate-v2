@@ -149,11 +149,24 @@ func _pool3() -> void:
 		var s_seats := {}
 		for st in sm["seats"]["1v1"]:
 			s_seats[int(st["node"])] = st["seat"]
+		_start_relays_built(sm, spos, s_seats)
 		_play(sm, spos, s_seats, "1v1")
 	_check_overpass()
 	print("
 %s (%d failed)" % ["ALL PASSED" if failures == 0 else "FAILURES", failures])
 	quit(1 if failures else 0)
+
+
+func _start_relays_built(sm: Dictionary, spos: Dictionary, s_seats: Dictionary) -> void:
+	## START JUICERS (Daniele 2026-12-14: "at game start NO relay should be unbuilt; add juicers in maps that right now start with
+	## unbuilt relays"): every relay node of a pool map holds a structure (a Laser tower or a Juicer) when the match starts.
+	var ssim := Sim.new()
+	ssim.setup(sm, spos, s_seats, {"A": "null", "B": "ember"}, 5)
+	var bare := []
+	for n in ssim.nodes:
+		if n["node_kind"] == "relay" and str(n["structure"]) == "":
+			bare.append(n["id"])
+	check(bare.is_empty(), "%s: no unbuilt relay at match start (bare relay nodes %s)" % [sm["code"], str(bare)])
 
 
 func _play(sm: Dictionary, spos: Dictionary, s_seats: Dictionary, md: String) -> void:

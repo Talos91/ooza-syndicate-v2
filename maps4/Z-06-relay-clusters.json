@@ -224,7 +224,10 @@
    "relay": "retract",
    "nodeCategory": "relay",
    "home": false,
-   "neutral": null,
+   "neutral": {
+    "tier": 2,
+    "structure": "forge"
+   },
    "buildable": []
   }
  ],

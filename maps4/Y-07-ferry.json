@@ -80,7 +80,10 @@
    "relay": "switch",
    "nodeCategory": "relay",
    "home": false,
-   "neutral": null,
+   "neutral": {
+    "tier": 2,
+    "structure": "forge"
+   },
    "buildable": [
     "laser",
     "forge"
@@ -171,7 +174,10 @@
    "relay": "switch",
    "nodeCategory": "relay",
    "home": false,
-   "neutral": null,
+   "neutral": {
+    "tier": 2,
+    "structure": "forge"
+   },
    "buildable": [
     "laser",
     "forge"
