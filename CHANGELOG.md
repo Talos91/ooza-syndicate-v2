@@ -1,5 +1,11 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.16 "idle life" - 2026-12-15 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel03116-release on ooze3 f2c1a4a7 (tag v0.31.16-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.16. Source: anim-s5 (2 commits, presentation only; sim.gd untouched).
+  - HOME: the version is back on the main menu (Daniele 12-15); test_viewports checks it (700 checks).
+  - Animation pass slice 5, idle life: vat breathing, head-of-line hop, retract dock dust, forge embers (scripts/juice.gd, fx.gd, life44.gd, unit_view.gd, menu.gd).
+
 ## 0.31.15 "animation pass 4" - 2026-12-14 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel03115-release on ooze3 3f9784bc (tag v0.31.15-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.15. Source: J4 animation pass slice 4 (presentation only; sim.gd untouched).
