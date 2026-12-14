@@ -191,6 +191,8 @@ func setup(m: Node3D) -> void:
 	Net.lobby_changed.connect(_on_net_changed)
 	Net.order_feedback.connect(_on_lobby_note)         # READY: the host's notices show in the lobby's foot
 	show_main()
+	if "--menu-strip" in OS.get_cmdline_user_args():   # J4 slice 4 Web proof (Juice.menu_strip)
+		Juice.menu_strip(self)
 
 
 static func P(x: float, y: float) -> Vector2:
@@ -234,6 +236,12 @@ func clear_page(art: String) -> void:
 		_backdrop.modulate = Color(0.95, 0.95, 0.95) if _is_main else Color(0.62, 0.68, 0.74)
 		_backdrop_ay = 0.5
 		_place_backdrop()
+	Juice.page_cleared()                              # J4 slice 4: a new page fades in and rises (a redraw of the same page does not)
+	_juice_page.call_deferred()
+
+
+func _juice_page() -> void:
+	Juice.enter_page(content, "%s|%s|%s" % [_last_show.get_method() if _last_show.is_valid() else "", _page, hdr44_title])
 
 
 func text_label(text: String, size_value: int = 20, col: Color = Color.WHITE, grow := true) -> Label:
@@ -1205,6 +1213,8 @@ func _opt44(st: Kit45.Stage, at: Array, label: String, opts: Array, off := false
 			if redraw:
 				show_options(), bool(o[1]), off)
 		b.size_pt = 13.0
+		if bool(o[1]):
+			Juice.value_tick(b, "opt:%s@%d,%d" % [label, int(x), int(y)], str(o[0]))   # J4 slice 4: the newly picked key ticks
 	at[1] = y + 52.0
 
 
@@ -1218,7 +1228,8 @@ func _step44(st: Kit45.Stage, at: Array, label: String, shown: String, can_dec: 
 		show_options(), false, off or not can_dec)
 	mb.name = "Step- " + label
 	st.piece("KEY44", x + 196.0, y, 74, 44, "NORMAL")
-	_t44(st, x + 233.0, y + 22.0, 70, shown, 13.0, Kit45.INK44 if not off else Kit45.INK44_OFF, true, 1, true)
+	var vt := _t44(st, x + 233.0, y + 22.0, 70, shown, 13.0, Kit45.INK44 if not off else Kit45.INK44_OFF, true, 1, true)
+	Juice.value_tick(vt, "step:" + label, shown)       # J4 slice 4: a changed value ticks
 	var pb := st.key("KEY44", x + 276.0, y, 74, 44, "+", func():
 		inc.call()
 		show_options(), false, off or not can_inc)
@@ -4074,6 +4085,7 @@ func _s44(title: String, sub: String, w: float, h: float, y: float, on_back: Cal
 			st.key("KEY44", 22, by, 90, 44, "BACK", on_back)
 		if on_done.is_valid():
 			Life44.gold(st.key("GOLD44", st.W - 22.0 - 148.0, by, 148, 44, gold, on_done))
+	Juice.enter_sheet(dim, st, title)                 # J4 slice 4: the dim fades in, the sheet rises 10 pt (not on a redraw)
 	return [st, x, y]
 
 

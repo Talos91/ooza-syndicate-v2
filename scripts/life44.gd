@@ -314,6 +314,8 @@ static func overlay(parent: Control, area: Vector2, m = null, dim_a := 0.65) -> 
 	var st := Kit45.Stage.new()
 	st.setup(m, area, true)
 	parent.add_child(st)
+	if dim_a > 0.0:                                    # J4 slice 4: a modal (privacy notice, fullscreen gate) fades in and rises
+		Juice.enter_sheet(parent.get_child(parent.get_child_count() - 2), st, "")
 	return st
 
 

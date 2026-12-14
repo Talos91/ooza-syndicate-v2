@@ -27,6 +27,11 @@ extends Node
 ##   clock pulse     the last 10 s before LAST STAND / VERY LAST STAND / the end: the clock digits pulse once a second
 ##                   (clock_pulse, drawn by HudP1.draw_bar)
 ##   (monster hub launch / kick crouch: not built - the monster hub is not buildable in 3.0 BRAWL, Rules.NODE_BUILDS)
+## Slice 4 (menus):
+##   enter_page()    a NEW menu page fades in and rises 6 pt (0.12 s); a redraw of the same page (a stepper tap, a tab) does not
+##   enter_sheet()   a sheet / modal: the dim fades in (0.15 s) and the sheet rises 10 pt; a redraw of the same sheet does not
+##   value_tick()    a stepper value or the picked option key that changed: +10 % and toward white, back in 0.25 s
+##   (launch card slide: not built - the card has 2 frames before the scene reload freezes the screen, see OPEN-QUESTIONS)
 ##   Juice.reduced() reduced motion: the browser's prefers-reduced-motion, --reduce-motion, or display/reduce_motion in
 ##                   the settings file. The squashes, sparks, hit flashes and entrances stop (rings and counters stay, they
 ##                   carry information).
@@ -882,3 +887,185 @@ static func _find_key(hud) -> Control:
 		if (c as Node).has_meta("juice") and (c as Control).is_visible_in_tree():
 			return c
 	return null
+
+
+# ------------------------------------------------------------------ menus (slice 4)
+const PAGE := {"dur": 0.12, "slide_pt": 6.0}               # a new page: fades in and rises 6 pt
+const SHEET := {"dur": 0.15, "rise_pt": 10.0}              # a sheet / modal: the dim fades in, the sheet rises 10 pt
+const TICK := {"amp": 0.10, "dur": 0.25, "white": 0.5}     # a value that changed: +10 %, toward white (like the quota tick)
+static var pages := 0            # probes: page entrances played
+static var sheets := 0           # probes: sheet entrances played
+static var vticks := 0           # probes: value ticks played
+static var _page_key := ""       # the page on screen: a rebuild with the same key is a redraw (no entrance)
+static var _sheet_now := ""      # the sheet drawn on the page being built, and the one on the page before
+static var _sheet_prev := ""
+static var _vals := {}           # value key -> the value shown last time (a tick when it changes)
+static var strip_rec := false    # --menu-strip: every slice-4 tween starts paused and is stepped by the strip
+static var _rec: Array = []
+static var last_tick: Control = null
+
+
+static func _keep(tw: Tween) -> void:
+	if strip_rec:
+		tw.pause()
+		_rec.append(tw)
+
+
+static func _px(n: Node, pt: float) -> float:
+	## pt -> viewport px (the page's CSS size on the web; desktop: 1 pt = 1 px).
+	var k := UiKit.pt_per_px(n.get_viewport().get_visible_rect().size)
+	return pt / k if k > 0.0 else pt
+
+
+static func _parent_k(c: Control) -> float:
+	## Viewport px per unit of c's parent (the Menu is a CanvasLayer: 1; a sheet's stage sits in the scaled page).
+	var p := c.get_parent()
+	if p is CanvasItem:
+		return maxf((p as CanvasItem).get_global_transform_with_canvas().get_scale().y, 0.001)
+	return 1.0
+
+
+static func page_cleared() -> void:
+	## Menu.clear_page: the sheet the old page showed (a rebuild that draws the same sheet is a redraw).
+	_sheet_prev = _sheet_now
+	_sheet_now = ""
+
+
+static func enter_page(content: Control, key: String) -> void:
+	## Called deferred after a menu page is built (the build is synchronous). A new key = a new page: it starts hidden
+	## 6 pt low, then (2 frames later, so the long Web build frame does not eat the move) fades in and rises in 0.12 s.
+	## Only modulate and the page's position move: every key stays live.
+	if key == _page_key:
+		return
+	_page_key = key
+	if content == null or not content.is_inside_tree() or reduced():
+		return
+	pages += 1
+	var d := _px(content, PAGE["slide_pt"]) / _parent_k(content)
+	content.modulate.a = 0.0
+	var tree := content.get_tree()
+	await tree.process_frame
+	await tree.process_frame
+	if not is_instance_valid(content) or not content.is_inside_tree():
+		return
+	var base := content.position.y
+	content.position.y = base + d
+	var tw := content.create_tween().set_parallel(true)
+	tw.tween_property(content, "modulate:a", 1.0, PAGE["dur"])
+	tw.tween_property(content, "position:y", base, PAGE["dur"]).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	_keep(tw)
+
+
+static func enter_sheet(dim: CanvasItem, st: Control, key: String) -> void:
+	## A sheet (Menu._s44) or a modal (Life44.overlay with a dim): the dim fades in, the sheet fades in rising 10 pt (0.15 s).
+	## key "" = always; else a rebuild that draws the same sheet again (a pick inside it) is a redraw (no entrance).
+	if key != "":
+		_sheet_now = key
+		if key == _sheet_prev:
+			return
+	if st == null or not st.is_inside_tree() or reduced():
+		return
+	sheets += 1
+	var d := _px(st, SHEET["rise_pt"]) / _parent_k(st)
+	if dim != null:
+		dim.modulate.a = 0.0
+	st.modulate.a = 0.0
+	var tree := st.get_tree()
+	await tree.process_frame
+	await tree.process_frame
+	if not is_instance_valid(st) or not st.is_inside_tree():
+		return
+	var base := st.position.y
+	st.position.y = base + d
+	var tw := st.create_tween().set_parallel(true)
+	if dim != null and is_instance_valid(dim):
+		tw.tween_property(dim, "modulate:a", 1.0, SHEET["dur"])
+	tw.tween_property(st, "modulate:a", 1.0, SHEET["dur"] * 0.8)
+	tw.tween_property(st, "position:y", base, SHEET["dur"]).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	_keep(tw)
+
+
+static func value_tick(c: Control, key: String, shown: String) -> void:
+	## Menu._step44 / _opt44: the value (or the picked key) of a row whose value changed since it was last drawn ticks: +10 %
+	## and toward white, back in 0.25 s. The first drawing of a row never ticks.
+	var was = _vals.get(key)
+	_vals[key] = shown
+	if was == null or str(was) == shown or c == null or reduced():
+		return
+	vticks += 1
+	last_tick = c
+	c.pivot_offset = c.size / 2.0
+	var k := 1.0 + TICK["white"]
+	c.scale = Vector2.ONE * (1.0 + TICK["amp"])
+	c.modulate = Color(k, k, k, c.modulate.a)
+	if not c.is_inside_tree():
+		return
+	var tree := c.get_tree()
+	await tree.process_frame
+	await tree.process_frame
+	if not is_instance_valid(c) or not c.is_inside_tree():
+		return
+	var tw := c.create_tween().set_parallel(true)
+	tw.tween_property(c, "scale", Vector2.ONE, TICK["dur"]).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(c, "modulate", Color(1, 1, 1, c.modulate.a), TICK["dur"]).set_ease(Tween.EASE_OUT)
+	_keep(tw)
+
+
+# --menu-strip (Web proof): HOME -> SETTINGS (page), Count size + (stepper tick), Detail LOW (option tick), the AI sheet (rise);
+# each held paused at phases 0 / 25 / 50 / 75 / 100 % with a "juice-shot <name> x y" line for the CDP screenshot.
+const MSTRIP_PHASES := [0.0, 0.25, 0.5, 0.75, 1.0]
+
+
+static func menu_strip(menu) -> void:
+	var tree: SceneTree = menu.get_tree()
+	for i in range(150):
+		await tree.process_frame
+	strip_rec = true
+	await _mshot(menu, "s4_page", func(): menu.show_options(), PAGE["dur"], func(): return menu.content)
+	var cs := Rules.count_size()
+	var up := cs < Rules.COUNT_SIZES.size() - 1
+	await _mshot(menu, "s4_step", func():
+		Rules.set_count_size(cs + 1 if up else cs - 1)
+		menu.show_options(), TICK["dur"], func(): return last_tick)
+	var ld: bool = Rules.low_detail
+	await _mshot(menu, "s4_opt", func():
+		Rules.low_detail = not ld
+		menu.show_options(), TICK["dur"], func(): return last_tick)
+	Rules.set_count_size(cs)
+	Rules.low_detail = ld
+	await _mshot(menu, "s4_sheet", func(): menu.show_sheet_ai(), SHEET["dur"], func(): return menu._stage)
+	strip_rec = false
+	print("juice-probe-s4 pages=%d sheets=%d vticks=%d reduced=%s" % [pages, sheets, vticks, str(reduced())])
+	print("juice-done")
+
+
+static func _mshot(menu, name: String, trigger: Callable, dur: float, target: Callable) -> void:
+	var tree: SceneTree = menu.get_tree()
+	_rec.clear()
+	trigger.call()
+	for i in range(4):
+		await tree.process_frame
+	var tws := _rec.duplicate()
+	var t = target.call()
+	var at := Vector2.ZERO
+	if t is Control and is_instance_valid(t):
+		at = (t as Control).get_global_transform_with_canvas() * ((t as Control).size / 2.0)
+	var done := 0.0
+	for ph in MSTRIP_PHASES:
+		var step: float = float(ph) * dur - done
+		done = float(ph) * dur
+		for tw in tws:
+			if (tw as Tween).is_valid():
+				(tw as Tween).custom_step(step)
+		await tree.process_frame
+		await tree.process_frame
+		var tc = target.call()
+		if tc is Control and is_instance_valid(tc):
+			print("juice-s4 %s ph=%.2f a=%.2f y=%.1f scale=%s gscale=%s ppp=%.3f tws=%d" % [name, float(ph), (tc as Control).modulate.a,
+					(tc as Control).position.y, str((tc as Control).scale), str((tc as Control).get_global_transform_with_canvas().get_scale()),
+					UiKit.pt_per_px(menu.get_viewport().get_visible_rect().size), tws.size()])
+		print("juice-shot %s_%03d %d %d" % [name, int(round(float(ph) * 100.0)), int(at.x), int(at.y)])
+		await tree.create_timer(2.2).timeout
+	for tw in tws:
+		if (tw as Tween).is_valid():
+			(tw as Tween).custom_step(1.0)
