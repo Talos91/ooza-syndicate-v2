@@ -463,6 +463,8 @@ func _relay_finish(n: Dictionary) -> void:
 				"delta": float(mv["delta"]), "hold": -1.0}
 		if juice:
 			juice.settles += 1
+			if str(mv["kind"]) == "retract":          # J4 slice 5: a dust puff where each retracted deck docks in its gate
+				juice.dock_puff(id, mv["closing"])
 	if str(mv["kind"]) == "rotation":
 		_plat_angle[id] = _plat_angle.get(id, 0.0) + float(mv["delta"])
 	if sim.collapsed.get(id, false):

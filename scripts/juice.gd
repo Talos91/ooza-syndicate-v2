@@ -32,6 +32,8 @@ extends Node
 ##   enter_sheet()   a sheet / modal: the dim fades in (0.15 s) and the sheet rises 10 pt; a redraw of the same sheet does not
 ##   value_tick()    a stepper value or the picked option key that changed: +10 % and toward white, back in 0.25 s
 ##   (launch card slide: not built - the card has 2 frames before the scene reload freezes the screen, see OPEN-QUESTIONS)
+## Slice 5 (idle life): owned vats breathe, a new line's head hops out of the door, a docking retract puffs dust at its gate,
+##   a finished forge throws embers (section "slice 5" below).
 ##   Juice.reduced() reduced motion: the browser's prefers-reduced-motion, --reduce-motion, or display/reduce_motion in
 ##                   the settings file. The squashes, sparks, hit flashes and entrances stop (rings and counters stay, they
 ##                   carry information).
@@ -349,21 +351,37 @@ func sync(dt: float) -> void:
 	_hits_step(dt)
 	_btns_step(dt)
 	_sweeps_step(dt)
-	for id in _pops.keys():
-		var p: Dictionary = _pops[id]
-		if not p.get("hold", false):
-			p["t"] += dt
-		var entry: Dictionary = vis.get(id, {})
-		var model = entry.get("vat_node")
-		var u: float = float(p["t"]) / float(p["dur"])
+	_embers_step(dt)
+	var breath := _breathers()                        # slice 5: owned vats breathe (node id -> factor)
+	var ids := {}
+	for id in _pops:
+		ids[id] = true
+	for id in breath:
+		ids[id] = true
+	for id in _wrote:                                 # a node that stopped (a pop ended, a vat lost): one last write takes ours out
+		ids[id] = true
+	for id in ids:
 		var f := Vector3.ONE
-		if u < 1.0 and not (combat != null and combat.tiering(id)) and not sim.collapsed.get(id, false):
-			if p.get("pop", false):                      # a pop: the whole model swells and settles
-				f = Vector3.ONE * (1.0 + float(p["amp"]) * sin(PI * minf(1.0, u * 1.6)) * (1.0 - u * 0.4))
-			else:
-				var y: float = 1.0 - float(p["amp"]) * sin(TAU * 1.25 * u) * (1.0 - u) * (1.0 - u)   # squash, stretch, settle
-				var xz: float = 1.0 + (1.0 - y) * 0.5          # about volume-keeping
-				f = Vector3(xz, y, xz)
+		var done := true
+		if _pops.has(id):
+			var p: Dictionary = _pops[id]
+			if not p.get("hold", false):
+				p["t"] += dt
+			var u: float = float(p["t"]) / float(p["dur"])
+			if u < 1.0 and not (combat != null and combat.tiering(id)) and not sim.collapsed.get(id, false):
+				done = false
+				if p.get("pop", false):                      # a pop: the whole model swells and settles
+					f = Vector3.ONE * (1.0 + float(p["amp"]) * sin(PI * minf(1.0, u * 1.6)) * (1.0 - u * 0.4))
+				else:
+					var y: float = 1.0 - float(p["amp"]) * sin(TAU * 1.25 * u) * (1.0 - u) * (1.0 - u)   # squash, stretch, settle
+					var xz: float = 1.0 + (1.0 - y) * 0.5          # about volume-keeping
+					f = Vector3(xz, y, xz)
+			if u >= 1.0:
+				_pops.erase(id)
+		if breath.has(id) and not (combat != null and combat.tiering(id)):
+			f *= breath[id] as Vector3
+			done = false
+		var model = vis.get(id, {}).get("vat_node")
 		if model is Node3D and is_instance_valid(model):
 			var m := model as Node3D
 			var w: Array = _wrote.get(id, [])
@@ -371,9 +389,11 @@ func sync(dt: float) -> void:
 			if not w.is_empty() and w[0] == m and m.scale.is_equal_approx(w[1]):
 				base = m.scale / (w[2] as Vector3)      # nobody reset the scale since our last write: take ours out
 			m.scale = base * f
-			_wrote[id] = [m, m.scale, f]
-		if u >= 1.0:
-			_pops.erase(id)
+			if done:
+				_wrote.erase(id)
+			else:
+				_wrote[id] = [m, m.scale, f]
+		else:
 			_wrote.erase(id)
 	for n in sim.nodes:                               # remembered for the next frame's build_done (upgrade or new)
 		_tier[n["id"]] = int(n.get("tier", 0))
@@ -384,8 +404,112 @@ func sync(dt: float) -> void:
 		print("juice-probe t=%.1f pops=%d kinds=%s sparks=%d flashes=%d kick_max=%.3f guns=%d reduced=%s" % [float(sim.time),
 				pops_started, str(kinds), sparks_made, flashes, kick_max, combat._guns.size() if combat else -1, str(reduced())])
 		print("juice-probe-s3 sweeps=%d settles=%d ticks=%d btn_presses=%d btn_pops=%d" % [sweeps_made, settles, ticks, btn_presses, btn_pops])
+		print("juice-probe-s5 breathing=%d breathe_max=%d hops=%d puffs=%d embers=%d reduced=%s" % [breathing, breathe_max, hops, puffs,
+				embers_made, str(reduced())])
 		_probe_at = -1.0
 		get_tree().quit()
+
+
+# ------------------------------------------------------------------ slice 5: idle life
+# Subtle loops that never carry information and never block input. Owned vats breathe (BREATHE: a slow volume-keeping swell,
+# desynced per node by its id; neutral vats and the other structures stay still); the first bodies of a new line hop out of
+# the door (UnitView, HEAD_HOP, stateless from the replicated head); a retract that docks puffs dust at the gate (Fx ->
+# dock_puff); a finished forge throws a few embers (forge top, EMBERS). All on the view of replicated state (owner,
+# attachment, hordes, the relay's state), so a guest sees the same; fog hides the embers and puffs of a rival's hidden node.
+# Reduced motion: all off (a breathing vat writes its scale back to rest).
+const BREATHE := {"amp": 0.025, "period": 3.2}       # +-2.5 % height (xz the other way, half), one breath in 3.2 s
+const HEAD_HOP := {"n": 3, "m": 0.7, "run": 1.8}     # the first 3 bodies hop 0.7 m (~4 pt at phone zoom) over their first 1.8 m out
+const DUST := {"n": 10, "size": [1.0, 1.4], "v": [1.4, 2.4], "up": [0.25, 0.6], "life": [0.38, 0.52], "grav": -0.6,
+		"col": Color(0.8, 0.66, 0.5) * 0.7}          # a tan dust puff (additive sparks: 0.55 grey vanished on the slate, 1.15 read as a white ball)
+const EMBERS := {"every": 0.28, "size": [0.6, 0.8], "rise": [1.6, 2.6], "drift": 0.5, "life": [0.6, 0.9], "grav": 1.2,
+		"col": Color(1.0, 0.5, 0.12) * 2.2}         # ForgePulse.FORGE_HOT, brighter
+var breathing := 0       # probes: vats breathing this frame (and the most at once)
+var breathe_max := 0
+static var hops := 0     # probes: new lines whose head hopped (UnitView)
+var puffs := 0           # probes: dock puffs
+var embers_made := 0     # probes: forge embers thrown
+var breathe_hold := -1.0 # strip: every breathing vat held at this phase of its breath (0..1), -1 = live
+var _ember_t := {}       # forge node id -> s to its next ember
+
+
+func _breathers() -> Dictionary:
+	var out := {}
+	breathing = 0
+	if reduced():
+		return out
+	var period: float = BREATHE["period"]
+	for n in sim.nodes:
+		var id: int = n["id"]
+		if str(n["owner"]) == "" or str(n["relay"]) != "" or str(n.get("structure", "vat")) != "vat" or str(n["build_kind"]) != "" \
+				or sim.collapsed.get(id, false):
+			continue
+		var ph := fmod(float(id) * 0.618, 1.0)
+		var u := breathe_hold if breathe_hold >= 0.0 else fmod(float(sim.time) / period + ph, 1.0)
+		var y := 1.0 + float(BREATHE["amp"]) * sin(TAU * u)
+		out[id] = Vector3(1.0 - (y - 1.0) * 0.5, y, 1.0 - (y - 1.0) * 0.5)
+		breathing += 1
+	breathe_max = maxi(breathe_max, breathing)
+	return out
+
+
+func _seen_by_viewer(id: int) -> bool:
+	return combat != null and not sim.node_hidden(id, combat.viewer)
+
+
+func dock_puff(relay_id: int, closing: Array) -> int:
+	## Fx._relay_finish, a retract that docked its decks: a dust puff at each docked deck's gate. Returns the dust made.
+	if combat == null or reduced() or relay_id < 0 or relay_id >= sim.nodes.size() or not _seen_by_viewer(relay_id):
+		return 0
+	var c: Vector3 = sim.nodes[relay_id]["pos"]
+	var made := 0
+	var n: int = int(DUST["n"]) >> (1 if Rules.low_detail else 0)
+	for i in closing:
+		i = int(i)
+		var far: Vector3 = sim.nodes[sim._other_end(i, relay_id)]["pos"]
+		var out := Vector3(far.x - c.x, 0.0, far.z - c.z).normalized()
+		var gate: Vector3 = sim.exit_of(i, relay_id) if sim.v3 else c + out * Rules.R
+		gate.y = c.y + 0.4
+		var side := out.cross(Vector3.UP)
+		for k in range(n):
+			var a := lerpf(-1.2, 1.2, (float(k) + randf()) / float(n))     # a fan facing out of the gate
+			var dv := (out * cos(a) + side * sin(a)) + Vector3.UP * randf_range(DUST["up"][0], DUST["up"][1])
+			combat._spark(gate + side * randf_range(-0.6, 0.6), dv.normalized() * randf_range(DUST["v"][0], DUST["v"][1]),
+					DUST["col"], randf_range(DUST["size"][0], DUST["size"][1]), randf_range(DUST["life"][0], DUST["life"][1]),
+					DUST["grav"])
+			made += 1
+	if made > 0:
+		puffs += 1
+	return made
+
+
+func _embers_step(dt: float) -> void:
+	## A finished forge (attachment "forge", owned, not building) throws one ember every EMBERS.every s from its top.
+	if combat == null or reduced():
+		_ember_t.clear()
+		return
+	var every: float = float(EMBERS["every"]) * (2.0 if Rules.low_detail else 1.0)
+	for n in sim.nodes:
+		var id: int = n["id"]
+		if str(n["attachment"]) != "forge" or str(n["owner"]) == "" or str(n["build_kind"]) != "" or sim.collapsed.get(id, false):
+			_ember_t.erase(id)
+			continue
+		var t: float = float(_ember_t.get(id, randf() * every)) - dt
+		if t <= 0.0:
+			t += every
+			if _seen_by_viewer(id):
+				ember(id)
+		_ember_t[id] = t
+
+
+func ember(id: int) -> void:
+	var top := _top_of(id) - Vector3(0, 0.5, 0)
+	var a := randf() * TAU
+	var drift: float = EMBERS["drift"]
+	combat._spark(top + Vector3(cos(a), 0.0, sin(a)) * randf_range(0.1, 0.7),
+			Vector3(randf_range(-drift, drift), randf_range(EMBERS["rise"][0], EMBERS["rise"][1]), randf_range(-drift, drift)),
+			EMBERS["col"], randf_range(EMBERS["size"][0], EMBERS["size"][1]), randf_range(EMBERS["life"][0], EMBERS["life"][1]),
+			EMBERS["grav"])
+	embers_made += 1
 
 
 # ------------------------------------------------------------------ slice 3: world motion polish
@@ -612,6 +736,8 @@ func strip_step(main: Node) -> void:
 	await RenderingServer.frame_post_draw
 	var cam: Camera3D = main.get("cam")
 	var at: int = int(step[2]) if step.size() > 2 else _strip_id   # slice 3: a relay frame names its relay
+	if at == -2:                                      # slice 5: the hop frames name the line's source, found while they run
+		at = _strip_id_s5 if _strip_id_s5 >= 0 else _strip_id
 	var p: Vector3 = (sim.nodes[at]["pos"] as Vector3) + Vector3(0, 1.5, 0)
 	var sp := cam.unproject_position(p) if cam else Vector2.ZERO
 	print("juice-shot %s %d %d" % [step[0], int(sp.x), int(sp.y)])
@@ -726,6 +852,102 @@ func _strip_build(main: Node) -> void:
 		if dock and not dock.slots.is_empty():
 			dock.slots[0].squeeze = 0.0])
 	_strip_s3(main, id)
+	_strip_s5(main, id)
+
+
+func _pt_m(main: Node, pos: Vector3, dir: Vector3) -> float:
+	## pt on screen per metre along dir at pos (the phone's pt: UiKit.pt_per_px).
+	var cam: Camera3D = main.get("cam")
+	if cam == null:
+		return 0.0
+	var px_m := (cam.unproject_position(pos + dir) - cam.unproject_position(pos)).length()
+	return px_m * UiKit.pt_per_px(main.get_viewport().get_visible_rect().size)
+
+
+func _strip_s5(main: Node, id: int) -> void:
+	## Slice 5 frames (names start "s5_"): the strip vat's breath held at its top (25 %) and bottom (75 %) and at rest; a new
+	## line's head hop (real time runs until a line's head is 0.8-1.1 m out of its door) and the same frame with reduced motion;
+	## a dock puff at the relay nearest the centre (120 ms in) and without; forge embers on a forge of the map, or on the strip
+	## vat as a stand-in (4 embers over 1.1 s) and without. Prints juice-s5 lines with the sizes in pt.
+	var top := _top_of(id)
+	var pos: Vector3 = sim.nodes[id]["pos"]
+	var b25 := func():
+		breathe_hold = 0.25
+		var h := top.y - pos.y
+		print("juice-s5 breathe vat=%d height_m=%.2f top_swing_pt=%.2f (peak to peak, +-%.1f %%)" % [id, h,
+				2.0 * float(BREATHE["amp"]) * h * _pt_m(main, Vector3(pos.x, top.y, pos.z), Vector3.UP), 100.0 * float(BREATHE["amp"])])
+	_strip.append(["s5_breathe_25", b25])
+	_strip.append(["s5_breathe_75", func(): breathe_hold = 0.75])
+	_strip.append(["s5_breathe_rest", func(): breathe_hold = 0.0])   # phase 0 = rest size (sin 0)
+	var hop := func():
+		breathe_hold = -1.0
+		var src := -1
+		Engine.time_scale = 1.0
+		var until := Time.get_ticks_msec() + 25000
+		while src < 0 and Time.get_ticks_msec() < until:
+			await main.get_tree().process_frame
+			for hh in sim.hordes:
+				var s0 := float(hh.get("s", 0.0)) + float(hh.get("fcut", 0.0))
+				if s0 >= 0.8 and s0 <= 1.1 and str(hh.get("state", "")) != "absorb" and not (hh.get("route", []) as Array).is_empty():
+					src = int(hh["route"][0])
+					var at: Vector3 = Sim.sample(hh, s0)[0]
+					print("juice-s5 hop horde=%d head_m=%.2f hop_now_m=%.2f hop_peak_pt=%.1f" % [int(hh["id"]), s0,
+							float(HEAD_HOP["m"]) * sin(PI * s0 / float(HEAD_HOP["run"])), float(HEAD_HOP["m"]) * _pt_m(main, at, Vector3.UP)])
+					break
+		Engine.time_scale = 0.0
+		if src < 0:
+			print("juice-s5 hop none (no new line in 25 s)")
+		_strip_id_s5 = src if src >= 0 else id
+	_strip.append(["s5_hop", hop, -2])
+	var red0 := 1 if reduced() else 0
+	var hop_off := func(): _reduced = 1
+	var hop_on := func(): _reduced = red0         # back to the run's own setting (--reduce-motion keeps it on)
+	_strip.append(["s5_hop_off", hop_off, -2])
+	_strip.append(["s5_hop_on", hop_on, -2])
+	var r := _strip_relay(main)
+	if r >= 0:
+		var dust := func():
+			combat._sp_n = 0
+			var edges: Array = []
+			for i in range(sim.edges.size()):
+				if int(sim.edges[i]["a"]) == r or int(sim.edges[i]["b"]) == r:
+					edges.append(i)
+			var made := dock_puff(r, edges.slice(0, 1))
+			Engine.time_scale = 1.0
+			await main.get_tree().create_timer(0.12, true, false, true).timeout
+			Engine.time_scale = 0.0
+			var k := _pt_m(main, sim.nodes[r]["pos"], Vector3.UP)
+			print("juice-s5 dust relay=%d made=%d alive=%d size_pt=%.1f-%.1f" % [r, made, combat._sp_n,
+					float(DUST["size"][0]) * k, float(DUST["size"][1]) * k])
+		var clear := func():
+			combat._sp_n = 0
+			combat._update_sparks(0.0)
+		_strip.append(["s5_dust", dust, r])
+		_strip.append(["s5_dust_off", clear, r])
+	var forge := -1
+	for n in sim.nodes:
+		if str(n["attachment"]) == "forge" and str(n["owner"]) != "" and not sim.collapsed.get(n["id"], false):
+			forge = n["id"]
+	var fid := forge if forge >= 0 else id
+	var emb := func():
+		combat._sp_n = 0
+		Engine.time_scale = 1.0
+		for k in range(4):
+			if forge < 0 and not reduced():
+				ember(fid)                            # a stand-in: a real forge's own stream runs by itself (_embers_step)
+			await main.get_tree().create_timer(float(EMBERS["every"]), true, false, true).timeout
+		Engine.time_scale = 0.0
+		var k := _pt_m(main, _top_of(fid), Vector3.UP)
+		print("juice-s5 embers node=%d forge=%s alive=%d size_pt=%.1f-%.1f rise_pt=%.0f-%.0f" % [fid, str(forge >= 0), combat._sp_n,
+				float(EMBERS["size"][0]) * k, float(EMBERS["size"][1]) * k, float(EMBERS["rise"][0]) * 0.6 * k, float(EMBERS["rise"][1]) * 0.6 * k])
+	var clear2 := func():
+		combat._sp_n = 0
+		combat._update_sparks(0.0)
+	_strip.append(["s5_embers", emb, fid])
+	_strip.append(["s5_embers_off", clear2, fid])
+
+
+var _strip_id_s5 := -1
 
 
 func _strip_relay(main: Node) -> int:
@@ -1019,6 +1241,20 @@ const MSTRIP_PHASES := [0.0, 0.25, 0.5, 0.75, 1.0]
 static func menu_strip(menu) -> void:
 	var tree: SceneTree = menu.get_tree()
 	for i in range(150):
+		await tree.process_frame
+	var vc = menu.find_child("HomeVersion", true, false)   # HOME's version chip (Daniele 2026-12-15): its size on the phone
+	if vc is Control:
+		var r: Rect2 = (vc as Control).get_global_rect()
+		var ppt := UiKit.pt_per_px(menu.get_viewport().get_visible_rect().size)
+		var vt = menu.find_child("HomeVersionText", true, false)
+		var k: float = (vc as Control).get_global_transform().get_scale().x
+		var fs: float = maxf(float(vt.size_cu), Kit45.floor_px(menu)) * k * ppt if vt else 0.0
+		print("juice-home-version text=%s font_pt=%.1f chip_pt=%.0fx%.0f at_pt=%.0f,%.0f" % [Rules.version_label(), fs, r.size.x * ppt,
+				r.size.y * ppt, r.position.x * ppt, r.position.y * ppt])
+		print("juice-shot home_version %d %d" % [int(r.get_center().x), int(r.get_center().y)])
+	else:
+		print("juice-home-version none")
+	for i in range(120):
 		await tree.process_frame
 	strip_rec = true
 	await _mshot(menu, "s4_page", func(): menu.show_options(), PAGE["dur"], func(): return menu.content)

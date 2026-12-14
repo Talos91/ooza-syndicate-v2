@@ -323,6 +323,9 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 	var walk := cum.size() >= 2                       # (a one-point path: Sim.sample itself)
 	var end: float = cum[-1] if walk else 0.0
 	var seg := cum.size()                             # the walk starts at the head end
+	var hop_n: int = 0 if Juice.reduced() or absorb else int(Juice.HEAD_HOP["n"])   # J4 slice 5: the head of a new line hops out
+	var hop_m: float = Juice.HEAD_HOP["m"]
+	var hop_run: float = Juice.HEAD_HOP["run"]
 	for j in range(P, count):
 		var k := j - P
 		if k < 31 and (mask >> k) & 1:
@@ -383,6 +386,12 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 		var yaw := face_yaw(fwd, to_cam, screen_right)
 		var phase := fmod(j * 0.618 + float(id) * 0.137, 1.0)
 		var wave := sin(time * WAVE + phase * TAU)
+		if j < hop_n and dist < hop_run:              # J4 slice 5: the first bodies out of the door jump once (stateless: from dist)
+			var hu := dist / hop_run
+			at.y += hop_m * sin(PI * hu)
+			if j == 0 and not tr.get("hopped", false):
+				tr["hopped"] = true
+				Juice.hops += 1
 		_put_unit(batch, model_scale, owner, at + side * lateral * door + Vector3.DOWN * 0.35 * (1.0 - door), yaw,
 				maxf(0.0, wave) * HOP * door, wave * ROLL, wave * SQUASH * soft, lerpf(0.12, 1.0, door))
 	while mask & 1:                                # the gone prefix is done with
