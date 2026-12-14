@@ -1,5 +1,10 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.12 "smooth bridges" - 2026-12-14 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel03112-release on ooze3 6cda8f7d (tag v0.31.12-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.12. Source: smooth-bridges (presentation only; no map, sim or rule change).
+  - Switch bridges follow one smooth curved route on all maps (scripts/bridge_route.gd, kit3_relay.gd, relay_view.gd); test_crooked 3113 checks and test_routes updated.
+
 ## 0.31.11 "start juicers" - 2026-12-14 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel03111-release on ooze3 1a9ac668 (tag v0.31.11-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.11. Source: start-juicers (Daniele 2026-12-14: "at game start NO relay should be unbuilt").
