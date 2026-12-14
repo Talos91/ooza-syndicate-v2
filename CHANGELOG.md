@@ -1,5 +1,10 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.13 "animation polish" - 2026-12-14 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel03113-release on ooze3 fd57a7d8 (tag v0.31.13-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.13. Source: anim-polish (presentation only; sim.gd untouched).
+  - Capture burst, VICTORY entrance and result-screen keys polished (scripts/juice.gd, match_screens.gd, hud.gd); test_viewports gains a result-screen check (it prints the same 5 `Net` SCRIPT ERRORs as test_ui_kit under -s).
+
 ## 0.31.12 "smooth bridges" - 2026-12-14 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel03112-release on ooze3 6cda8f7d (tag v0.31.12-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.12. Source: smooth-bridges (presentation only; no map, sim or rule change).
