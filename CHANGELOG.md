@@ -1,5 +1,10 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.10 "animation pass 2" - 2026-12-14 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel03110-release on ooze3 494733a9 (tag v0.31.10-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.10. Source: J4 animation pass slice 2 (presentation only; sim.gd untouched).
+  - Capture sparks back (they now draw on Web: 12 sparks + seat-colour flash), tier-up pop, build thunk, laser tower squat, hit knock + glow, Googatling recoil, skill-plate squeeze, status line slide, VICTORY/DEFEAT result entrance with reward count-up, hex-chip pick tween (scripts/juice.gd and others). Reduced motion turns it all off.
+
 ## 0.31.9 "animation pass 1" - 2026-12-14 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel0319-release on ooze3 aedaedca (tag v0.31.9-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.9. Source: J4 animation pass slice 1 (presentation only; sim.gd untouched).
