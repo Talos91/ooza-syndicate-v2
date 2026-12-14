@@ -360,6 +360,8 @@ class Nav extends Control:
 	var _q_last := [-1, -1]
 	var spop := 0.0                                  # J4 slice 2: the status line just appeared (1 -> 0 over SPOP_S): it slides up 8 pt
 	var _st_kind := ""
+	var cpop := 0.0                                  # J4 slice 3: the clock's pulse (Juice.clock_pulse), the last 10 s before a stage
+	var cpop_force := -1.0                           # strip frames: the pulse held at this value
 	const SPOP_S := 0.2
 	var _eased := false
 	const QPOP_S := 0.25
@@ -406,6 +408,10 @@ class Nav extends Control:
 			if qpop[i] > 0.0:
 				qpop[i] = maxf(0.0, qpop[i] - dt / QPOP_S)
 				moving = true
+		var cp: float = cpop_force if cpop_force >= 0.0 else Juice.clock_pulse(hud.sim)
+		if cp != cpop:
+			cpop = cp
+			moving = true
 		if _acc < 0.1:
 			if moving:
 				queue_redraw()

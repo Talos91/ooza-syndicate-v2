@@ -19,6 +19,14 @@ extends Node
 ##   enter_result()  the VICTORY / DEFEAT screen: the title drops in (1.3 -> 1), the rest staggers in, the rewards count up
 ##   (and, outside this file: Googatling recoil in CombatFx, the skill plates' touch-down squeeze in SkillDock, the status
 ##   line's slide-in in Hud12 / HudP1, the hex chips' pick tween in HexChip)
+## Slice 3 (world motion polish):
+##   relay settle    a relay's moved decks overshoot and settle when the move ends (Fx._relay_settle; SETTLE_M at the deck tip)
+##   relay press     the relay's 3D button squeezes on the owner's tap (relay_press) and pops when its cooldown ends (Fx)
+##   ready tick      the cooldown arc round an owned relay pops and a ring goes out the moment it can fire again (Fx)
+##   colour sweep    a capture wipes the new owner's seat colour round the platform rim (0.25 s), then fades (sweep)
+##   clock pulse     the last 10 s before LAST STAND / VERY LAST STAND / the end: the clock digits pulse once a second
+##                   (clock_pulse, drawn by HudP1.draw_bar)
+##   (monster hub launch / kick crouch: not built - the monster hub is not buildable in 3.0 BRAWL, Rules.NODE_BUILDS)
 ##   Juice.reduced() reduced motion: the browser's prefers-reduced-motion, --reduce-motion, or display/reduce_motion in
 ##                   the settings file. The squashes, sparks, hit flashes and entrances stop (rings and counters stay, they
 ##                   carry information).
@@ -44,6 +52,16 @@ const SPARKS_S2 := {"n": 12, "low": 6, "v": [5.0, 8.5], "up": [0.7, 1.4], "size"
 		"flash": 2.6, "flash_life": 0.12, "r0": 0.0}
 static var spark_look := SPARKS
 const SPARK_READ_PT := 10.0       # anim-polish probe: a spark reads as one at phone zoom when its streak is >= 10 pt (and 5 pt wide)
+# slice 3
+const SETTLE_M := 1.0             # m: a moved deck's tip overshoots this far, then settles (INVENTORY said 2 % of the move: that is
+                                  # 0.1-0.3 m, under 2 pt at phone zoom; 0.6 m (3-5 pt) did not read; 1.0 m = 6-8 pt - OPEN-QUESTIONS)
+const SETTLE_DUR := 0.22          # s
+const READY_POP := {"amp": 0.18, "dur": 0.28}       # the cooldown arc swells 18 % and settles when the relay is ready again
+const BTN_PRESS := {"down": 0.84, "in": 0.06, "dur": 0.22}   # the relay button squeezes to 84 % in 60 ms, springs back
+const BTN_POP := {"amp": 0.16, "dur": 0.26}         # the relay button pops when the relay is ready again
+const SWEEP := {"dur": 0.25, "fade": 0.18, "r0": -0.15, "r1": 0.55, "y": 0.35}   # the capture colour wipe (rim radius + r0..r1)
+const CLOCK_LAST := 10.0          # s before a stage change: the clock pulses once a second
+const CLOCK_PULSE := {"amp": 0.14, "dur": 0.35}     # +14 % size and toward gold, falling off in 0.35 s
 const LAUNCH_S := 3.0             # m: a line first seen this near its source is a launch (not a split or a rejoin)
 const ARRIVE_S := 0.6             # m before its path's end: the head has reached the target
 
@@ -205,6 +223,7 @@ func capture(node_id: int, new_owner: String) -> void:
 		return
 	_pop(node_id, CAPTURE, "capture")
 	capture_sparks(node_id, new_owner)
+	sweep(node_id, new_owner)
 
 
 func capture_sparks(node_id: int, new_owner: String) -> int:
@@ -323,6 +342,8 @@ func sync(dt: float) -> void:
 		return
 	_lines_step(dt)
 	_hits_step(dt)
+	_btns_step(dt)
+	_sweeps_step(dt)
 	for id in _pops.keys():
 		var p: Dictionary = _pops[id]
 		if not p.get("hold", false):
@@ -357,8 +378,172 @@ func sync(dt: float) -> void:
 	if _probe_at >= 0.0 and (float(sim.time) >= _probe_at or sim.over):
 		print("juice-probe t=%.1f pops=%d kinds=%s sparks=%d flashes=%d kick_max=%.3f guns=%d reduced=%s" % [float(sim.time),
 				pops_started, str(kinds), sparks_made, flashes, kick_max, combat._guns.size() if combat else -1, str(reduced())])
+		print("juice-probe-s3 sweeps=%d settles=%d ticks=%d btn_presses=%d btn_pops=%d" % [sweeps_made, settles, ticks, btn_presses, btn_pops])
 		_probe_at = -1.0
 		get_tree().quit()
+
+
+# ------------------------------------------------------------------ slice 3: world motion polish
+var _sweeps := {}        # node id -> {"t", "mi": MeshInstance3D, "mesh", "mat", "hold"}: the capture colour wipe
+var _btns := {}          # relay id -> {"t", "kind" ("press" / "pop"), "base": Vector3, "node"}: the relay button's squeeze / pop
+var sweeps_made := 0     # probes
+var btn_presses := 0     # probes
+var btn_pops := 0        # probes
+var ticks := 0           # probes: relay ready ticks (counted by Fx through ready_tick)
+var settles := 0         # probes: relay settles begun (Fx)
+
+
+static func settle_k(u: float) -> float:
+	## The settle's offset (1 = SETTLE_M past the rest place) at u in 0..1: out, back a little past, home.
+	if u <= 0.0 or u >= 1.0:
+		return 0.0
+	return sin(TAU * 1.25 * u) * (1.0 - u) * (1.0 - u) / 0.66
+
+
+static func pop_k(u: float) -> float:
+	## A swell that settles (1 at its peak): the ready tick's arc and the relay button's pop.
+	if u <= 0.0 or u >= 1.0:
+		return 0.0
+	return sin(PI * minf(1.0, u * 1.6)) * (1.0 - u * 0.4) / 0.95
+
+
+static func clock_pulse(sim) -> float:
+	## 0..1: the clock's pulse now. In the last CLOCK_LAST s before LAST STAND (when it runs), VERY LAST STAND and the end,
+	## each new second starts a pulse that falls off over CLOCK_PULSE.dur. 0 under reduced motion and once the match is over.
+	if sim == null or sim.over or reduced():
+		return 0.0
+	var t: float = float(sim.time)
+	var stages: Array = [Rules.VERY_LAST_STAND_TIME, float(sim._hard_end())]
+	if Rules.last_stand:
+		stages.append(Rules.LAST_STAND_TIME)
+	for T in stages:
+		if t >= float(T) - CLOCK_LAST and t < float(T):
+			var f: float = t - floorf(t)
+			return maxf(0.0, 1.0 - f / float(CLOCK_PULSE["dur"]))
+	return 0.0
+
+
+func relay_press(id: int) -> void:
+	## main: the owner's tap lands on a relay (its button disc or its platform): the 3D button squeezes and springs back.
+	_btn(id, "press")
+	btn_presses += 1
+
+
+func ready_tick(id: int) -> void:
+	## Fx: an owned relay's cooldown just ran out: the button pops (Fx pops the arc and sends the ring).
+	_btn(id, "pop")
+	btn_pops += 1
+	ticks += 1
+
+
+func _btn(id: int, kind: String) -> void:
+	if reduced() or not vis.has(id):
+		return
+	var b = vis[id].get("relay_button")
+	if not b is Dictionary or not (b.get("node") is Node3D) or not is_instance_valid(b["node"]):
+		return
+	var node: Node3D = b["node"]
+	var base: Vector3 = _btns[id]["base"] if _btns.has(id) else node.scale
+	_btns[id] = {"t": 0.0, "kind": kind, "base": base, "node": node}
+
+
+func _btns_step(dt: float) -> void:
+	for id in _btns.keys():
+		var r: Dictionary = _btns[id]
+		var node = r["node"]
+		if not is_instance_valid(node) or sim.collapsed.get(id, false):
+			_btns.erase(id)
+			continue
+		if not r.get("hold", false):
+			r["t"] += dt
+		var f := 1.0
+		if r["kind"] == "press":
+			var t: float = r["t"]
+			var tin: float = BTN_PRESS["in"]
+			var tout: float = float(BTN_PRESS["dur"]) - tin
+			if t < tin:
+				f = lerpf(1.0, BTN_PRESS["down"], t / tin)
+			elif t < tin + tout:
+				var u := (t - tin) / tout
+				f = lerpf(BTN_PRESS["down"], 1.0, ease(u, 0.4)) + 0.05 * sin(PI * u)   # back with a small overshoot
+			var done: bool = t >= tin + tout
+			(node as Node3D).scale = (r["base"] as Vector3) * (1.0 if done else f)
+			if done:
+				_btns.erase(id)
+		else:
+			var u: float = float(r["t"]) / float(BTN_POP["dur"])
+			f = 1.0 + float(BTN_POP["amp"]) * pop_k(u)
+			(node as Node3D).scale = (r["base"] as Vector3) * (1.0 if u >= 1.0 else f)
+			if u >= 1.0:
+				_btns.erase(id)
+
+
+func sweep(node_id: int, owner: String) -> void:
+	## A capture: the new owner's seat colour wipes round the platform rim in SWEEP.dur, then fades in SWEEP.fade.
+	if reduced() or owner == "" or node_id < 0 or node_id >= sim.nodes.size():
+		return
+	if _sweeps.has(node_id):
+		(_sweeps[node_id]["mi"] as Node).queue_free()
+	var mi := MeshInstance3D.new()
+	var mesh := ImmediateMesh.new()
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.vertex_color_use_as_albedo = true
+	var col: Color = Rules.seat_color(owner).lerp(Color.WHITE, 0.25)
+	mat.albedo_color = Color(col.r, col.g, col.b, 1.0)
+	mi.material_override = mat
+	mi.position = (sim.nodes[node_id]["pos"] as Vector3) + Vector3(0, float(SWEEP["y"]), 0)
+	add_child(mi)
+	_sweeps[node_id] = {"t": 0.0, "mi": mi, "mesh": mesh, "mat": mat, "col": col}
+	sweeps_made += 1
+	_sweep_draw(node_id)
+
+
+func _sweep_draw(id: int) -> void:
+	var r: Dictionary = _sweeps[id]
+	var t: float = r["t"]
+	var frac := clampf(t / float(SWEEP["dur"]), 0.0, 1.0)
+	var a := 1.0 if t <= float(SWEEP["dur"]) else maxf(0.0, 1.0 - (t - float(SWEEP["dur"])) / float(SWEEP["fade"]))
+	var col: Color = r["col"]
+	(r["mat"] as StandardMaterial3D).albedo_color = Color(col.r, col.g, col.b, a)
+	var mesh: ImmediateMesh = r["mesh"]
+	mesh.clear_surfaces()
+	if frac <= 0.001 or a <= 0.0:
+		return
+	var r0: float = Rules.R + float(SWEEP["r0"])
+	var r1: float = Rules.R + float(SWEEP["r1"])
+	var a0: float = Rules.view_yaw + PI / 2.0         # starts at the side nearest the camera, wipes round
+	var steps := maxi(3, int(56 * frac))
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for k in range(steps + 1):
+		var ang := a0 + TAU * frac * float(k) / float(steps)
+		var head: float = clampf((float(k) / float(steps)) * 1.0, 0.0, 1.0)      # the head of the wipe brightest
+		mesh.surface_set_color(Color(1, 1, 1, 0.55 + 0.45 * head))
+		mesh.surface_add_vertex(Vector3(cos(ang) * r0, 0.0, sin(ang) * r0))
+		mesh.surface_set_color(Color(1, 1, 1, 0.55 + 0.45 * head))
+		mesh.surface_add_vertex(Vector3(cos(ang) * r1, 0.0, sin(ang) * r1))
+	mesh.surface_end()
+
+
+func _sweeps_step(dt: float) -> void:
+	for id in _sweeps.keys():
+		var r: Dictionary = _sweeps[id]
+		if sim.collapsed.get(id, false):
+			(r["mi"] as Node).queue_free()
+			_sweeps.erase(id)
+			continue
+		if not r.get("hold", false):
+			r["t"] += dt
+		if float(r["t"]) >= float(SWEEP["dur"]) + float(SWEEP["fade"]):
+			(r["mi"] as Node).queue_free()
+			_sweeps.erase(id)
+			continue
+		_sweep_draw(id)
 
 
 # ------------------------------------------------------------------ frame strips (screenshot helper, never in play)
@@ -421,7 +606,8 @@ func strip_step(main: Node) -> void:
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	var cam: Camera3D = main.get("cam")
-	var p: Vector3 = (sim.nodes[_strip_id]["pos"] as Vector3) + Vector3(0, 1.5, 0)
+	var at: int = int(step[2]) if step.size() > 2 else _strip_id   # slice 3: a relay frame names its relay
+	var p: Vector3 = (sim.nodes[at]["pos"] as Vector3) + Vector3(0, 1.5, 0)
 	var sp := cam.unproject_position(p) if cam else Vector2.ZERO
 	print("juice-shot %s %d %d" % [step[0], int(sp.x), int(sp.y)])
 	_strip_next_ms = Time.get_ticks_msec() + JUICE_HOLD_MS
@@ -534,6 +720,107 @@ func _strip_build(main: Node) -> void:
 		var dock = hud.get("dock") if hud else null
 		if dock and not dock.slots.is_empty():
 			dock.slots[0].squeeze = 0.0])
+	_strip_s3(main, id)
+
+
+func _strip_relay(main: Node) -> int:
+	## The relay nearest the screen centre (slice 3 frames).
+	var cam: Camera3D = main.get("cam")
+	var best := -1
+	var bd := INF
+	var c := main.get_viewport().get_visible_rect().size / 2.0
+	for n in sim.nodes:
+		if str(n["relay"]) == "" or sim.collapsed.get(n["id"], false):
+			continue
+		var d: float = (cam.unproject_position(n["pos"]) - c).length() if cam else 0.0
+		if d < bd:
+			bd = d
+			best = n["id"]
+	return best
+
+
+func _strip_s3(main: Node, id: int) -> void:
+	## Slice 3 frames (names start "s3_"): the capture colour sweep on the vat; on the relay nearest the centre (made yours,
+	## cooldown done, for the shot only) the settle held at phases, the button's press and pop, the ready tick's arc swell
+	## and ring; the clock pulse. Each relay frame prints the relay's screen point.
+	var fx = main.get("fx")
+	var nav = _find_nav(main.get("hud"))
+	var me := str(main.get("HUMAN"))
+	for u in [0.0, 0.3, 0.6, 1.0, 1.25]:              # the wipe at 0 / 30 / 60 / 100 % of its sweep, then fading
+		_strip.append(["s3_sweep_%03d" % int(u * 100), func():
+			if not _sweeps.has(id):
+				sweep(id, me)
+			_sweeps[id]["hold"] = true
+			_sweeps[id]["t"] = u * float(SWEEP["dur"])
+			_sweep_draw(id)])
+	_strip.append(["s3_sweep_rest", func():
+		if _sweeps.has(id):
+			(_sweeps[id]["mi"] as Node).queue_free()
+			_sweeps.erase(id)])
+	var r := _strip_relay(main)
+	if r < 0 or fx == null:
+		print("juice-note no relay on this map: slice 3 relay frames skipped")
+	else:
+		var opening: Array = []
+		for i in sim.controlled_edges(r):
+			if sim.is_edge_open(i):
+				opening.append(i)
+		_strip.append(["s3_relay_rest", _s3_relay_own.bind(main, fx, r, me), r])
+		for u in [0.08, 0.17, 0.35, 0.6]:            # the settle: out (peak near 0.17), back past, home
+			_strip.append(["s3_settle_%02d" % int(u * 100), _s3_settle.bind(fx, r, opening, u), r])
+		_strip.append(["s3_settle_rest", _s3_settle.bind(fx, r, opening, 1.0), r])
+		for t in [0.06, 0.12]:                        # the button pressed (bottom of the squeeze, springing back)
+			_strip.append(["s3_press_%03d" % int(t * 1000), _s3_btn.bind(r, "press", t), r])
+		for u in [0.15, 0.3, 0.6]:                    # the ready tick: arc swell + ring + button pop
+			_strip.append(["s3_tick_%02d" % int(u * 100), _s3_tick.bind(fx, r, me, u), r])
+		_strip.append(["s3_tick_rest", _s3_tick.bind(fx, r, me, -1.0), r])
+	for cp in [1.0, 0.5]:                             # the clock pulse (forced; in play the last 10 s before a stage)
+		_strip.append(["s3_clock_%03d" % int(cp * 100), func():
+			if nav:
+				nav.cpop_force = cp])
+	_strip.append(["s3_clock_rest", func():
+		if nav:
+			nav.cpop_force = 0.0])
+
+
+func _s3_relay_own(main: Node, fx, r: int, me: String) -> void:
+	sim.nodes[r]["owner"] = me                        # (a strip frame only: the shot needs an owned relay's arc and button)
+	sim.nodes[r]["relay_cd"] = 0.0
+	fx.ready_hold = -1.0
+	var cam: Camera3D = main.get("cam")              # the settle's peak on screen: SETTLE_M at the relay's distance, in pt
+	if cam:
+		var pos: Vector3 = sim.nodes[r]["pos"]
+		var px_m := (cam.unproject_position(pos + cam.global_transform.basis.x) - cam.unproject_position(pos)).length()
+		print("juice-settle-pt relay=%d kind=%s peak_m=%.2f peak_pt=%.1f pt_per_m=%.2f" % [r, str(sim.nodes[r]["relay"]), SETTLE_M,
+				SETTLE_M * px_m * UiKit.pt_per_px(main.get_viewport().get_visible_rect().size), px_m * UiKit.pt_per_px(main.get_viewport().get_visible_rect().size)])
+
+
+func _s3_settle(fx, r: int, opening: Array, u: float) -> void:
+	if u >= 1.0:
+		if fx._settles.has(r):
+			fx._settles[r]["hold"] = 1.0
+		return
+	fx._settles[r] = {"t0": sim.time, "kind": str(sim.nodes[r]["relay"]), "opening": opening, "delta": 1.0, "hold": u}
+
+
+func _s3_btn(r: int, kind: String, t: float) -> void:
+	_btn(r, kind)
+	if _btns.has(r):
+		_btns[r]["t"] = t
+		_btns[r]["hold"] = true
+
+
+func _s3_tick(fx, r: int, me: String, u: float) -> void:
+	if u < 0.0:
+		fx.ready_hold = -1.0
+		if _btns.has(r):
+			_btns[r]["t"] = 99.0
+			_btns[r]["hold"] = false
+		return
+	fx.ready_hold = u
+	if u == 0.15:
+		fx._pulse(sim.nodes[r]["pos"], Rules.seat_color(me).lerp(Color.WHITE, 0.3), Rules.R + 0.6, 0.45)
+	_s3_btn(r, "pop", u * float(BTN_POP["dur"]))
 
 
 func spark_report(main: Node, tag: String) -> Dictionary:

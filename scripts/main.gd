@@ -543,6 +543,7 @@ func _start_map(path: String) -> void:
 	add_child(juice)
 	juice.setup(sim, vis, combat)
 	juice.strip_setup()                               # --juice-strip: the J4 frame strips (screenshot helper)
+	fx.juice = juice                                  # J4 slice 3: the relay settle / ready tick count in the probes, the button pops
 	skill_fx = SkillFx.new()
 	add_child(skill_fx)
 	skill_fx.setup(sim, vis, HUMAN)
@@ -2438,6 +2439,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				# RELAY V2 (Daniele: "the tap target should be both the button or the whole node, as relays activate
 				# with double tap anyway"): _node_at answers the relay for its button disc too, so a double-tap on the
 				# button, the platform or the badge fires it - two taps on either target count as one double-tap
+				if n >= 0 and juice and sim.nodes[n]["relay"] != "" and sim.nodes[n]["owner"] == HUMAN:
+					juice.relay_press(n)                    # J4 slice 3: the relay's button squeezes under the owner's tap
 				if n >= 0:
 					if sim.nodes[n]["owner"] == HUMAN and n == _tap_node and _press_time - _tap_time < DOUBLE_TAP_WINDOW \
 							and hud.shows("relay" if sim.nodes[n]["relay"] != "" else "upgrade"):   # (TUTORIAL: from L2 / L4)

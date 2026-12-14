@@ -266,7 +266,9 @@ static func draw_bar(nav) -> void:
 			var qc := Color(main_col.lightened(0.15).lerp(Color.WHITE, 0.45 * pop), 0.5 if out else 1.0)
 			glow_text(nav, q, BAR_QUOTA[i] * s, int(round(fit(q, 15.0, s, 80.0 * s, RUSSO) * (1.0 + (0.10 * sin(PI * (1.0 - pop)) if pop > 0.0 else 0.0)))), qc, RUSSO, s, al)
 	var t: float = float(sim.time)
-	glow_text(nav, "%02d:%02d" % [int(t) / 60, int(t) % 60], BAR_CLOCK * s, fpx(17.0, s), CLOCK_INK, RUSSO, s)
+	var cp: float = float(nav.cpop) if nav.get("cpop") != null else 0.0   # J4 slice 3: the last 10 s before a stage pulse
+	var cfs: int = int(round(fpx(17.0, s) * (1.0 + float(Juice.CLOCK_PULSE["amp"]) * cp * cp)))
+	glow_text(nav, "%02d:%02d" % [int(t) / 60, int(t) % 60], BAR_CLOCK * s, cfs, CLOCK_INK.lerp(GOLD, 0.75 * cp), RUSSO, s)
 	tube(nav, Rect2(BAR_TUBE.position * s, BAR_TUBE.size * s), nav.share, Hud12.goo_of(me, sim), Hud12.goo_of(foe, sim), s)
 	var st: Dictionary = status(hud)
 	if st.is_empty():

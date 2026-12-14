@@ -249,10 +249,15 @@ func _relay(n: Dictionary, entry: Dictionary) -> void:
 			ghost_on = sim._edge_open_at(i, n["relay_pending"]) and not sim._edge_open_at(i, n["relay_index"])
 		for g in _ghosts.get(i, []):
 			(g as Node3D).visible = ghost_on and not _collapsed.has(i)
+	_ready_tick(n, arc, phase)
 	if phase == "moving":
+		if _settles.has(id):
+			_settle_end(id)                           # a new move before the last one settled
 		_relay_motion(n, entry)
 	elif _moves.has(id):
 		_relay_finish(n)
+	elif _settles.has(id):
+		_relay_settle(n, entry)
 
 
 # RELAY VISIBILITY (0.19.0, Daniele: "add some visibility to the buttons / models of the relays"; relays fire
@@ -453,6 +458,11 @@ func _relay_finish(n: Dictionary) -> void:
 	var id: int = n["id"]
 	var mv: Dictionary = _moves[id]
 	_moves.erase(id)
+	if not sim.collapsed.get(id, false) and not Juice.reduced() and float(mv["p"]) > 0.5:   # J4 slice 3: the landing settle
+		_settles[id] = {"t0": sim.time, "kind": str(mv["kind"]), "opening": (mv["opening"] as Array).duplicate(),
+				"delta": float(mv["delta"]), "hold": -1.0}
+		if juice:
+			juice.settles += 1
 	if str(mv["kind"]) == "rotation":
 		_plat_angle[id] = _plat_angle.get(id, 0.0) + float(mv["delta"])
 	if sim.collapsed.get(id, false):
@@ -560,6 +570,148 @@ func _relay_motion(n: Dictionary, entry: Dictionary) -> void:
 					d.visible = true
 					d.scale = Vector3(base.basis.get_scale().x, maxf(1.0 - k2, 0.02), 1.0 - 0.6 * k2)
 					d.position = base.origin - Vector3(0, 6.0 * k2 * k2, 0)
+
+
+# J4 SLICE 3: RELAY SETTLE. When a move ends (_relay_finish) the decks that just arrived overshoot by Juice.SETTLE_M at their
+# tip and settle (Juice.settle_k, Juice.SETTLE_DUR): a rotation swings on a little past its stop with the turntable, a retract
+# slides out a little past its socket, a switch's lowered drawbridge dips under level, a remote's assembled deck rises a
+# little over. On the view clock of the replicated state (sim.time), so a guest sees it too. Reduced motion: none.
+var _settles := {}                   # relay id -> {t0, kind, opening, delta, hold (>= 0: a strip frame's fixed u)}
+var juice: Juice                     # main sets it (probe counters; the button pop)
+
+
+func _settle_u(id: int) -> float:
+	var st: Dictionary = _settles[id]
+	if float(st["hold"]) >= 0.0:
+		return float(st["hold"])
+	return (sim.time - float(st["t0"])) / Juice.SETTLE_DUR
+
+
+func _deck_tip(i: int, c: Vector3) -> float:
+	## Edge i's deck: its farthest module origin from c (m, at least 2).
+	var far := 2.0
+	for t in vis["edge_base"].get(i, []):
+		far = maxf(far, ((t as Transform3D).origin - c).length())
+	return far
+
+
+func _relay_settle(n: Dictionary, entry: Dictionary) -> void:
+	var id: int = n["id"]
+	var st: Dictionary = _settles[id]
+	var u := _settle_u(id)
+	if u >= 1.0 or sim.collapsed.get(id, false):
+		_settle_end(id)
+		return
+	var k := Juice.settle_k(u)
+	var c: Vector3 = n["pos"]
+	match str(st["kind"]):
+		"rotation":
+			var delta: float = st["delta"]
+			var tip := 2.0
+			for i in st["opening"]:
+				tip = maxf(tip, _deck_tip(int(i), c))
+			var extra: float = signf(delta) * Juice.SETTLE_M / tip * k
+			if entry["platform"] != null:
+				(entry["platform"] as Node3D).rotation.y = -(_plat_angle.get(id, 0.0) + extra)
+			for i in st["opening"]:
+				if _collapsed.has(int(i)):
+					continue
+				var decks: Array = vis["edge_decks"][int(i)]
+				for kk in range(decks.size()):
+					(decks[kk] as Node3D).transform = _swing(vis["edge_base"][int(i)][kk], c, extra)
+		"retract":
+			for i in st["opening"]:
+				i = int(i)
+				if _collapsed.has(i):
+					continue
+				var rg: Dictionary = sim.edges[i]["geo"]
+				var decks: Array = vis["edge_decks"][i]
+				if BridgeRoute.routed(rg):
+					var to_a: bool = sim.edges[i]["a"] == id
+					for kk in range(decks.size()):   # past its socket: the way out of the relay (slide < 0)
+						BridgeRoute.pose_slide(rg, decks[kk], vis["edge_base"][i][kk], (Juice.SETTLE_M if to_a else -Juice.SETTLE_M) * k, 0.0)
+					continue
+				var far: int = sim._other_end(i, id)
+				var dir: Vector3 = (c - sim.nodes[far]["pos"]).normalized()
+				for kk in range(decks.size()):
+					var base: Transform3D = vis["edge_base"][i][kk]
+					(decks[kk] as Node3D).position = base.origin - dir * Juice.SETTLE_M * k
+		"switch":
+			for i in st["opening"]:
+				i = int(i)
+				if _collapsed.has(i):
+					continue
+				var L := maxf(_deck_tip(i, c) - Rules.R, 2.0)
+				var ang: float = -Juice.SETTLE_M / L * k   # under level, then home
+				var sg: Dictionary = sim.edges[i]["geo"]
+				var decks: Array = vis["edge_decks"][i]
+				if BridgeRoute.routed(sg):
+					var at_b: bool = sim.edges[i]["b"] == id
+					for kk in range(decks.size()):
+						BridgeRoute.pose_lift(sg, decks[kk], vis["edge_base"][i][kk], at_b, ang, 0.0)
+					continue
+				var hinge := sim.exit_of(i, id) if sim.v3 else (c + ((sim.nodes[sim._other_end(i, id)]["pos"] as Vector3) - c).normalized() * Rules.R)
+				var out := ((sim.nodes[sim._other_end(i, id)]["pos"] as Vector3) - c)
+				out = Vector3(out.x, 0.0, out.z).normalized()
+				var rot := Basis(out.cross(Vector3.UP).normalized(), ang)
+				for kk in range(decks.size()):
+					var base: Transform3D = vis["edge_base"][i][kk]
+					(decks[kk] as Node3D).transform = Transform3D(rot * base.basis, hinge + rot * (base.origin - hinge))
+		_:
+			for i in st["opening"]:
+				i = int(i)
+				if _collapsed.has(i):
+					continue
+				var decks: Array = vis["edge_decks"][i]
+				for kk in range(decks.size()):
+					var base: Transform3D = vis["edge_base"][i][kk]
+					(decks[kk] as Node3D).position = base.origin + Vector3(0, Juice.SETTLE_M * 0.5 * k, 0)
+
+
+func _settle_end(id: int) -> void:
+	## Back on the rest transforms (as _relay_finish left them).
+	var st: Dictionary = _settles[id]
+	_settles.erase(id)
+	if sim.collapsed.get(id, false):
+		return
+	if str(st["kind"]) == "rotation" and vis[id]["platform"] != null:
+		(vis[id]["platform"] as Node3D).rotation.y = -_plat_angle.get(id, 0.0)
+	for i in st["opening"]:
+		i = int(i)
+		if _collapsed.has(i):
+			continue
+		var decks: Array = vis["edge_decks"][i]
+		for kk in range(decks.size()):
+			(decks[kk] as Node3D).transform = vis["edge_base"][i][kk]
+			if (decks[kk] as Node3D).has_meta("route_s0"):
+				BridgeRoute.rest(decks[kk])
+
+
+# J4 SLICE 3: READY TICK. An owned relay whose cooldown just ran out (not a capture, not the first frame): the cooldown arc
+# swells and settles (Juice.READY_POP), a thin ring goes out in the seat colour, and the 3D button pops (Juice.ready_tick).
+var _ready_was := {}                 # relay id -> [ready, owner] last frame
+var _ready_pop := {}                 # relay id -> s since the tick (the arc's swell), or a strip frame's fixed u (key "hold")
+var ready_hold := -1.0               # strip frames: the arc's swell held at this u
+
+
+func _ready_tick(n: Dictionary, arc: MeshInstance3D, phase: String) -> void:
+	var id: int = n["id"]
+	var owner: String = n["owner"]
+	var ready: bool = owner != "" and phase == "" and n["relay_cd"] <= 0.0 and not sim.is_relay_locked(id) and not sim.collapsed.get(id, false)
+	var was: Array = _ready_was.get(id, [])
+	_ready_was[id] = [ready, owner]
+	if ready and not was.is_empty() and not bool(was[0]) and str(was[1]) == owner and not Juice.reduced():
+		_ready_pop[id] = sim.time
+		_pulse(n["pos"], Rules.seat_color(owner).lerp(Color.WHITE, 0.3), Rules.R + 0.6, 0.45)
+		if juice:
+			juice.ready_tick(id)
+	if _ready_pop.has(id) or ready_hold >= 0.0:
+		var u: float = ready_hold if ready_hold >= 0.0 else (sim.time - float(_ready_pop.get(id, sim.time))) / float(Juice.READY_POP["dur"])
+		if u >= 1.0 or u < 0.0:
+			_ready_pop.erase(id)
+			arc.scale = Vector3.ONE
+		else:
+			arc.scale = Vector3(1, 0, 1) * (1.0 + float(Juice.READY_POP["amp"]) * Juice.pop_k(u)) + Vector3(0, 1, 0)
 
 
 const DRAWBRIDGE_UP := deg_to_rad(82.0)   # the switch's deck pitch when fully raised into its pier
