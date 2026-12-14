@@ -35,8 +35,15 @@ const THUNK := {"amp": 0.12, "dur": 0.20}      # a new structure lands in its so
 const LASER := {"amp": 0.06, "dur": 0.20}      # a laser tower fires: it squats into the shot
 const HIT := {"amp": 0.035, "dur": 0.12}       # a vat under attack: a small knock per hit wave
 const HIT_EVERY := 0.25                        # s: hit waves at most 4 a second (knock + flashes)
-const SPARKS := {"n": 12, "low": 6, "v": [5.0, 8.5], "size": [0.55, 0.75], "life": [0.30, 0.42], "grav": 12.0,
-		"flash": 2.6, "flash_life": 0.12}   # slice 2: bigger than slice 1's 0.34-0.48 m (1-2 of 12 read at phone zoom), + a flash
+const SPARKS := {"n": 14, "low": 7, "v": [10.0, 14.0], "up": [0.35, 0.9], "size": [0.75, 0.95], "life": [0.45, 0.6], "grav": 10.0,
+		"flash": 1.1, "flash_life": 0.08, "r0": 0.6}
+## anim-polish (12-14): slice 2's burst read as one flash at phone zoom - its 2.6 m flash (~43 pt) covered sparks that were still
+## inside it at 80 ms. Now a small short flash, and faster, flatter, longer-lived sparks that start at its rim and fan out
+## 4-6 m (~35-50 pt) as separate streaks; still gone in 0.6 s. --juice-sparks=s2 brings slice 2's back (probe baseline only).
+const SPARKS_S2 := {"n": 12, "low": 6, "v": [5.0, 8.5], "up": [0.7, 1.4], "size": [0.55, 0.75], "life": [0.30, 0.42], "grav": 12.0,
+		"flash": 2.6, "flash_life": 0.12, "r0": 0.0}
+static var spark_look := SPARKS
+const SPARK_READ_PT := 10.0       # anim-polish probe: a spark reads as one at phone zoom when its streak is >= 10 pt (and 5 pt wide)
 const LAUNCH_S := 3.0             # m: a line first seen this near its source is a launch (not a split or a rejoin)
 const ARRIVE_S := 0.6             # m before its path's end: the head has reached the target
 
@@ -121,7 +128,8 @@ static func enter_result(st: Control, title: Control, counters: Array) -> void:
 		pieces.append([c, (c as CanvasItem).modulate.a])
 		(c as CanvasItem).modulate.a = 0.0
 	if title:
-		title.pivot_offset = Vector2(0.0, title.size.y / 2.0)   # a left-set word: it lands on its own left edge
+		title.pivot_offset = Vector2.ZERO               # a left-set word grows from its top-left corner: the enlarged word never
+		                                                # rises over the panel's top, so it stays off the HUD bar (anim-polish)
 		title.scale = Vector2.ONE * 1.3
 		title.modulate.a = 0.0
 	for c in counters:
@@ -205,13 +213,15 @@ func capture_sparks(node_id: int, new_owner: String) -> int:
 		return 0
 	var col: Color = Rules.seat_color(new_owner).lerp(Color.WHITE, 0.5) * 1.6   # whiter than the vat, still its seat's hue
 	var top: Vector3 = _top_of(node_id)
-	var n: int = SPARKS["low"] if Rules.low_detail else SPARKS["n"]
+	_burst_top = top
+	var sk: Dictionary = spark_look
+	var n: int = sk["low"] if Rules.low_detail else sk["n"]
 	for i in range(n):
 		var a := TAU * (float(i) + randf() * 0.5) / float(n)
-		var dv := Vector3(cos(a), randf_range(0.7, 1.4), sin(a)).normalized()
-		combat._spark(top, dv * randf_range(SPARKS["v"][0], SPARKS["v"][1]), col, randf_range(SPARKS["size"][0], SPARKS["size"][1]),
-				randf_range(SPARKS["life"][0], SPARKS["life"][1]), SPARKS["grav"])
-	combat._spark(top, Vector3.ZERO, Rules.seat_color(new_owner).lerp(Color.WHITE, 0.35) * 1.4, SPARKS["flash"], SPARKS["flash_life"], 0.0)
+		var dv := Vector3(cos(a), randf_range(sk["up"][0], sk["up"][1]), sin(a)).normalized()
+		combat._spark(top + dv * float(sk["r0"]), dv * randf_range(sk["v"][0], sk["v"][1]), col, randf_range(sk["size"][0], sk["size"][1]),
+				randf_range(sk["life"][0], sk["life"][1]), sk["grav"])
+	combat._spark(top, Vector3.ZERO, Rules.seat_color(new_owner).lerp(Color.WHITE, 0.35) * 1.4, sk["flash"], sk["flash_life"], 0.0)
 	sparks_made += n
 	return n
 
@@ -364,12 +374,18 @@ var _strip_at := 20.0
 var _strip: Array = []           # [name, callable] still to show
 var _strip_next_ms := 0
 var _strip_id := -1
+var _burst_top := Vector3.ZERO  # the last capture burst's centre (spark_report)
+var _strip_only: Array = []      # --juice-only=a,b: only the strip frames whose names start with one of these (shorter runs)
 
 
 func strip_setup() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--juice-strip":
 			strip_on = true
+		elif arg == "--juice-sparks=s2":
+			spark_look = SPARKS_S2
+		elif arg.begins_with("--juice-only="):
+			_strip_only = Array(arg.substr(13).split(",", false))
 		elif arg.begins_with("--juice-at="):
 			_strip_at = float(arg.substr(11))
 		elif arg.begins_with("--juice-probe="):
@@ -389,6 +405,8 @@ func strip_step(main: Node) -> void:
 			return
 		Engine.time_scale = 0.0
 		_strip_build(main)
+		if not _strip_only.is_empty():
+			_strip = _strip.filter(func(stp): return _strip_only.any(func(pf): return str(stp[0]).begins_with(str(pf))))
 		_strip_next_ms = Time.get_ticks_msec() + 600
 		return
 	if Time.get_ticks_msec() < _strip_next_ms:
@@ -456,10 +474,22 @@ func _strip_build(main: Node) -> void:
 		Engine.time_scale = 1.0
 		await main.get_tree().create_timer(0.08, true, false, true).timeout
 		Engine.time_scale = 0.0
-		print("juice-sparks alive=%d visible=%d" % [combat._sp_n, combat._mm.visible_instance_count])])
+		print("juice-sparks alive=%d visible=%d" % [combat._sp_n, combat._mm.visible_instance_count])
+		spark_report(main, "t080")])
 	_strip.append(["spark_burst_off", func():      # the same frozen world, the burst's sparks taken out: its baseline
 		combat._sp_n = 0
 		combat._update_sparks(0.0)])
+	for ms in [150, 300, 450]:                        # anim-polish: the burst later in its life (is it still sparks, not a glow?)
+		_strip.append(["spark_t%03d" % ms, func():
+			combat._sp_n = 0
+			capture_sparks(id, str(sim.nodes[id]["owner"]))
+			Engine.time_scale = 1.0
+			await main.get_tree().create_timer(ms / 1000.0, true, false, true).timeout
+			Engine.time_scale = 0.0
+			spark_report(main, "t%03d" % ms)])
+		_strip.append(["spark_t%03d_off" % ms, func():
+			combat._sp_n = 0
+			combat._update_sparks(0.0)])
 	for k in [["tierup", TIERUP], ["thunk", THUNK], ["laser", LASER], ["hit", HIT]]:   # slice 2's squashes, held
 		for u in [0.25, 0.5]:
 			_strip.append(["%s_%02d" % [k[0], int(u * 100)], _hold.bind(id, k[1], u)])
@@ -504,6 +534,49 @@ func _strip_build(main: Node) -> void:
 		var dock = hud.get("dock") if hud else null
 		if dock and not dock.slots.is_empty():
 			dock.slots[0].squeeze = 0.0])
+
+
+func spark_report(main: Node, tag: String) -> Dictionary:
+	## anim-polish probe: each live spark's drawn size on screen in pt (spark.gdshader: a quad 2 x len long, 2 x size wide,
+	## len = size + speed across the view x its stretch; size shrinks to 45 % and alpha fades over its life), and how many
+	## read as sparks: >= SPARK_READ_PT long, >= SPARK_READ_PT / 2 wide, alpha >= 0.5, out past the flash's radius. One line.
+	var cam: Camera3D = main.get("cam")
+	if cam == null or combat == null:
+		return {}
+	var vp: Vector2 = main.get_viewport().get_visible_rect().size
+	var ppt := UiKit.pt_per_px(vp)
+	var right := cam.global_transform.basis.x
+	var to_cam := cam.global_transform.basis.z
+	var lens: Array = []
+	var wides: Array = []
+	var read := 0
+	var still := 0
+	for i in range(combat._sp_n):
+		var k: float = combat._sp_life[i] / maxf(combat._sp_max[i], 0.001)
+		var v: Vector3 = combat._sp_vel[i]
+		var across := (v - v.dot(to_cam) * to_cam).length()
+		if across < 0.05:
+			still += 1                                    # the flash
+			continue
+		var size: float = combat._sp_size[i] * (0.45 + 0.55 * k)
+		var a := minf(1.0, k * 3.0) * (0.35 + 0.65 * k)
+		var p: Vector3 = combat._sp_pos[i]
+		var c := cam.unproject_position(p)
+		var px_m := (cam.unproject_position(p + right) - c).length()   # screen px per metre at the spark
+		var ln := 2.0 * (size + across * 0.05) * px_m * ppt
+		var wd := 2.0 * size * px_m * ppt
+		var out := (c - cam.unproject_position(_burst_top)).length() * ppt > float(spark_look["flash"]) * px_m * ppt
+		lens.append(ln)
+		wides.append(wd)
+		if ln >= SPARK_READ_PT and wd >= SPARK_READ_PT / 2.0 and a >= 0.5 and out:
+			read += 1
+	lens.sort()
+	wides.sort()
+	var med := func(a: Array) -> float: return float(a[a.size() / 2]) if not a.is_empty() else 0.0
+	var r := {"tag": tag, "sparks": lens.size(), "read": read, "flash": still, "len_med": med.call(lens), "wide_med": med.call(wides)}
+	print("juice-spark-pt %s sparks=%d read=%d flash=%d len_med=%.1f len_min=%.1f wide_med=%.1f" % [tag, lens.size(), read, still,
+			r["len_med"], lens[0] if not lens.is_empty() else 0.0, r["wide_med"]])
+	return r
 
 
 static func _find_nav(hud) -> Control:

@@ -598,29 +598,34 @@ func result(d: Dictionary) -> Dictionary:
 	## Dr. Vesk (or the room's rematch line) - and the keys: DETAILS, the quiet ways on, the gold primary.
 	## d: won, draw, kicker, headline, name, sub, metrics [[value, caption]], primary [text, Callable], details (Callable),
 	## quiet [[text, Callable]], extras [Control] (the online rematch Label is placed), hero [faction, kicker, name],
-	## rewards (main.rewards). Returns {"primary": Button}.
+	## rewards (main.rewards), free (Rect2, screen px: the room the match HUD leaves, Hud12.pit). Returns {"primary": Button}.
+	## anim-polish (12-14): with `free` the whole group (hero, panel, keys) sits inside it, centred, so nothing lands on the HUD's
+	## top bar or skill rail, which stay drawn under the dim; the keys follow the panel instead of the screen's bottom.
 	var st := _stage44(0.6)
 	var won := bool(d.get("won", false))
 	var draw := bool(d.get("draw", false))
-	var L := 22.0
-	var R := st.W - 22.0
+	var g := result_box(st, d.get("free", null))
+	var L: float = g["L"]
+	var R: float = g["R"]
+	var dy: float = g["top"] - 40.0                     # every y below was laid out with the panel's top at 40 pt
 	var hero: Array = d.get("hero", [f, "WINNER" if won else ("DRAW" if draw else "BEATEN BY"), str(UiKit.NAMES.get(f, ""))])
 	var hf := str(hero[0])
-	var hc := st.key("KEY44", L + 10.0, 40, 220, 216, "", Callable())
+	var hw: float = g["hero"]                         # 220 pt; narrower only when the free room is
+	var hc := st.key("KEY44", L + 10.0, 40 + dy, hw, 216, "", Callable())
 	hc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Life44.card(hc, Life44.hero_tex(hf), true, Vector2(0.5, 0.42))
-	Life44.t44(st, L + 24.0, 40.0 + 162.0, 192, str(hero[1]), 11.0, UiKit.accent(hf))
-	Life44.t44(st, L + 24.0, 40.0 + 177.0, 192, str(hero[2]), 16.0, Kit45.INK44, true)
-	var x := L + 246.0
+	Life44.t44(st, L + 24.0, 40.0 + 162.0 + dy, hw - 28.0, str(hero[1]), 11.0, UiKit.accent(hf))
+	Life44.t44(st, L + 24.0, 40.0 + 177.0 + dy, hw - 28.0, str(hero[2]), 16.0, Kit45.INK44, true)
+	var x := L + hw + 26.0
 	var w := R - x
-	Life44.panel(st, x, 40, w, 216, "")
+	Life44.panel(st, x, 40 + dy, w, 216, "")
 	var title := "DRAW" if draw else ("VICTORY" if won else "DEFEAT")
-	var title_txt := Life44.t44(st, x + 18.0, 48.0, 230, title, 40.0, Kit45.INK44 if draw else (GOLD44 if won else RED44), true)
+	var title_txt := Life44.t44(st, x + 18.0, 48.0 + dy, 230, title, 40.0, Kit45.INK44 if draw else (GOLD44 if won else RED44), true)
 	var counters: Array = []                           # J4 slice 2: the rewards count up (Juice.enter_result)
-	Life44.t44(st, x + 250.0, 58.0, w - 268.0, str(d.get("kicker", "")), 11.0, Kit45.TEAL44)
-	Life44.t44(st, x + 250.0, 72.0, w - 268.0, str(d.get("headline", "")), 15.0, Kit45.INK44, true)
+	Life44.t44(st, x + 250.0, 58.0 + dy, w - 268.0, str(d.get("kicker", "")), 11.0, Kit45.TEAL44)
+	Life44.t44(st, x + 250.0, 72.0 + dy, w - 268.0, str(d.get("headline", "")), 15.0, Kit45.INK44, true)
 	var sub: Array = str(d.get("sub", "")).split("\n")
-	Life44.t44(st, x + 20.0, 100.0, w - 40.0, " · ".join(sub.slice(0, 2)), 12.0, Kit45.TEAL44)
+	Life44.t44(st, x + 20.0, 100.0 + dy, w - 40.0, " · ".join(sub.slice(0, 2)), 12.0, Kit45.TEAL44)
 	var cx := x + 20.0                                 # the reward chips: SCRAP, XP, CHIPS
 	var rw = d.get("rewards", {})
 	var tot := {"soft": 0, "xp": 0, "premium": 0}
@@ -631,31 +636,31 @@ func result(d: Dictionary) -> Dictionary:
 	for ch in [["CUR-1", "soft", "+%d SCRAP"], ["", "xp", "+%d XP"], ["CUR-2", "premium", "+%d CHIPS"]]:
 		if int(tot[ch[1]]) <= 0 and ch[1] != "xp":
 			continue
-		st.piece("WELL44", cx, 120, 110, 26)
+		st.piece("WELL44", cx, 120 + dy, 110, 26)
 		var tx := cx + 10.0
 		if str(ch[0]) != "":
-			st.pic(Kit45.art(str(ch[0])), cx + 6.0, 124, 18, 18)
+			st.pic(Kit45.art(str(ch[0])), cx + 6.0, 124 + dy, 18, 18)
 			tx = cx + 28.0
-		var chip := Life44.t44(st, tx, 133.0, 110.0 - (tx - cx) - 6.0, str(ch[2]) % int(tot[ch[1]]), 12.0, Kit45.INK44, true, 0, true)
+		var chip := Life44.t44(st, tx, 133.0 + dy, 110.0 - (tx - cx) - 6.0, str(ch[2]) % int(tot[ch[1]]), 12.0, Kit45.INK44, true, 0, true)
 		counters.append([chip, str(ch[2]), int(tot[ch[1]])])
 		cx += 118.0
 	Progression.level()
 	var lf: Dictionary = Progression.level_for(Progression.xp)
-	Life44.t44(st, x + 20.0, 156.0, 80, "LEVEL %d" % int(lf.get("level", 1)), 13.0, Kit45.INK44, true)
-	var bar := st.piece("PROGRESS44", x + 96.0, 160, w - 136.0, 8)
+	Life44.t44(st, x + 20.0, 156.0 + dy, 80, "LEVEL %d" % int(lf.get("level", 1)), 13.0, Kit45.INK44, true)
+	var bar := st.piece("PROGRESS44", x + 96.0, 160 + dy, w - 136.0, 8)
 	bar.fill = clampf(float(lf.get("into", 0)) / maxf(1.0, float(lf.get("need", 1))), 0.0, 1.0)
 	bar.tints = {"fill": Kit45.TEAL44}
 	var mx := x + 20.0                                 # the match numbers (time, nodes held, captures)
 	var metrics: Array = d.get("metrics", [])
 	var mw := (w - 40.0) / maxf(1.0, metrics.size())
 	for m in metrics:
-		Life44.t44(st, mx, 176.0, mw - 8.0, str(m[0]), 15.0, Kit45.INK44, true)
-		Life44.t44(st, mx, 194.0, mw - 8.0, str(m[1]).to_upper(), 10.0, Kit45.MUTED44)
+		Life44.t44(st, mx, 176.0 + dy, mw - 8.0, str(m[0]), 15.0, Kit45.INK44, true)
+		Life44.t44(st, mx, 194.0 + dy, mw - 8.0, str(m[1]).to_upper(), 10.0, Kit45.MUTED44)
 		mx += mw
 	var label_placed := false
 	for e in d.get("extras", []):                      # the online rematch line, where Dr. Vesk speaks offline
 		if e is Label:
-			var r := st.R(x + 20.0, 212, w - 40.0, 40)
+			var r := st.R(x + 20.0, 212 + dy, w - 40.0, 40)
 			(e as Label).position = r.position
 			(e as Label).size = r.size
 			(e as Label).clip_text = true
@@ -664,26 +669,60 @@ func result(d: Dictionary) -> Dictionary:
 		elif e is Node:
 			(e as Node).queue_free()                   # (the old reward strip: the chips above say it)
 	if not label_placed:
-		Life44.t44(st, x + 20.0, 214.0, 200, "DR. VESK", 11.0, Kit45.TEAL44)
-		Life44.t44(st, x + 20.0, 229.0, w - 40.0, str(Life44.VESK["draw" if draw else ("win" if won else "loss")]), 13.0, Kit45.INK44)
-	var by := st.H - 110.0
+		Life44.t44(st, x + 20.0, 214.0 + dy, 200, "DR. VESK", 11.0, Kit45.TEAL44)
+		Life44.t44(st, x + 20.0, 229.0 + dy, w - 40.0, str(Life44.VESK["draw" if draw else ("win" if won else "loss")]), 13.0, Kit45.INK44)
+	var by: float = g["keys"]
+	var kh: float = g["kh"]                            # 44, taller where the stage is drawn under 0.77 pt per unit (taps >= 34 pt)
 	var kx := L
-	var det: Callable = d.get("details", Callable())
-	if det.is_valid():
-		st.key("KEY44", kx, by, 120, 44, "DETAILS", det)
-		kx += 128.0
-	for q in d.get("quiet", []):
-		var qw := clampf(UiKit.text_w(self, str(q[0]), 15.0, true) / st.u + 40.0, 90.0, 160.0)
-		st.key("KEY44", kx, by, qw, 44, str(q[0]), q[1])
-		kx += qw + 8.0
-	var out := {}
 	var prim: Array = d.get("primary", [])
+	var det: Callable = d.get("details", Callable())
+	var quiet: Array = d.get("quiet", [])
+	var qws: Array = []                                # the quiet keys' widths, squeezed together if the row would reach the primary
+	var room := R - L - (170.0 + 8.0 if not prim.is_empty() else 0.0) - (128.0 if det.is_valid() else 0.0)
+	var need := 0.0
+	for q in quiet:
+		qws.append(clampf(UiKit.text_w(self, str(q[0]), 15.0, true) / st.u + 40.0, 90.0, 160.0))
+		need += float(qws[-1]) + 8.0
+	if need > room and need > 0.0:
+		var k := maxf(room, 0.0) / need
+		for i in range(qws.size()):
+			qws[i] = maxf(float(qws[i]) * k, 64.0)
+	if det.is_valid():
+		st.key("KEY44", kx, by, 120, kh, "DETAILS", det)
+		kx += 128.0
+	for i in range(quiet.size()):
+		var q: Array = quiet[i]
+		st.key("KEY44", kx, by, float(qws[i]), kh, str(q[0]), q[1])
+		kx += float(qws[i]) + 8.0
+	var out := {}
 	if not prim.is_empty():
-		var pb := st.key("GOLD44", R - 170.0, by, 170, 44, str(prim[0]).replace("  →", "").replace(" →", ""), prim[1])
+		var pb := st.key("GOLD44", R - 170.0, by, 170, kh, str(prim[0]).replace("  →", "").replace(" →", ""), prim[1])
 		Life44.gold(pb)
 		out["primary"] = pb
 	Juice.enter_result(st, title_txt, counters)        # J4 slice 2: the title drops in, the rest staggers in, rewards count up
 	return out
+
+
+const RESULT_W := 768.0        # hero + gap + panel: the 812 pt canvas less its 22 pt sides
+const RESULT_H := 270.0        # the panel (216) + 10 + the key row (44)
+
+
+func result_box(st: Kit45.Stage, free) -> Dictionary:
+	## Where result() puts its group, in stage pt: L, R, top (the panel's top), keys (the key row's top), hero (its width).
+	## No `free` rect: the 0.31.10 layout (panel at 40 pt, keys 110 pt over the bottom). With one (screen px, e.g. Hud12.pit):
+	## the group centred inside it, 8 pt clear of its sides, as wide as it allows up to RESULT_W; the hero card gives up width
+	## first (down to 150 pt) so the panel keeps its 446 pt.
+	var ppu := UiKit.pt_per_px(full()) * st.u          # screen pt per stage unit (1.0 on the reference phones)
+	var kh := maxf(44.0, ceilf(34.0 / maxf(ppu, 0.01)))
+	if not (free is Rect2):
+		return {"L": 22.0, "R": st.W - 22.0, "top": 40.0, "keys": st.H - 110.0, "hero": 220.0, "kh": 44.0}
+	var fr: Rect2 = free
+	fr.position -= layer.position                      # screen px -> this layer (inside the safe bands)
+	var f := st.pt_of(fr).intersection(Rect2(0.0, 0.0, st.W, st.H))
+	var gw := minf(RESULT_W, f.size.x - 16.0)
+	var L := f.position.x + floorf((f.size.x - gw) / 2.0)
+	var top := f.position.y + maxf(4.0, floorf((f.size.y - (RESULT_H - 44.0 + kh)) / 2.0))
+	return {"L": L, "R": L + gw, "top": top, "keys": top + 226.0, "hero": clampf(gw - 472.0, 150.0, 220.0), "kh": kh}
 
 
 func details(d: Dictionary, table: Dictionary) -> void:

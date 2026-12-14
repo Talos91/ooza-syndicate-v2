@@ -176,6 +176,7 @@ func _check_screen(name: String, css: Vector2, ins_pt: Vector4, want: String) ->
 			if (z[parts[i]] as Rect2).grow(-0.5).intersects((z[parts[j]] as Rect2).grow(-0.5)):
 				bad.append("%s on %s" % [parts[i], parts[j]])
 	check(bad.is_empty(), "%s %dx%d: HUD in bounds, nothing on anything (%s)" % [name, css.x, css.y, ", ".join(bad)])
+	_check_result(name, css, vp, z, parts + ["key2"], ppt, screen)
 	var key_pt: float = (z["key0"] as Rect2).size.y * ppt
 	check(key_pt >= _floor() - 0.01, "%s %dx%d: keys %.1f pt >= %.0f" % [name, css.x, css.y, key_pt, _floor()])
 	var pit := Hud12.pit(vp)
@@ -206,6 +207,56 @@ func _check_screen(name: String, css: Vector2, ins_pt: Vector4, want: String) ->
 	if verbose or name in TARGETS:
 		print("      %-22s %4dx%-4d %-6s hud k %.2f  keys %4.1f pt  plate %3.0f pt  pit %4.0fx%-4.0f pt  cam %5.1f  tap %5.1f pt (%s)  ai %s" % [
 				name, css.x, css.y, st, k_hud, key_pt, (z["skill0"] as Rect2).size.y * ppt, pit.size.x * ppt, pit.size.y * ppt, max_d, worst_tap, worst_map, ai_on])
+
+
+func _check_result(name: String, css: Vector2, vp: Vector2, z: Dictionary, hud_parts: Array, ppt: float, screen: Rect2) -> void:
+	## anim-polish (12-14): the VICTORY screen (MatchScreens.result with the HUD's free room, as hud._build_end calls it) leaves the
+	## HUD's bar, keys, AI screens and skill rail alone (they stay drawn under its dim): no key or panel piece on any of them, the
+	## VICTORY word off them at its entrance size (Juice.enter_result, 1.3x), every key on screen and >= the tap floor.
+	var host := Control.new()
+	host.size = vp
+	sv.add_child(host)
+	var ms := MatchScreens.open(host, true, "vex")
+	ms.result({"won": true, "draw": false, "kicker": "THE BOARD IS DELIGHTED", "headline": "MARKET CORNERED.", "name": "STRAIT",
+			"sub": "VEX AI 3 v YOU\n1v1 · 04:12 · decided on Collection Day",
+			"metrics": [["04:12", "Match time"], ["7 / 12", "Nodes held"], ["5", "Captures"]], "primary": ["PLAY AGAIN  →", func(): pass],
+			"details": func(): pass, "quiet": [["HOME", func(): pass], ["RANDOM MAP", func(): pass], ["CHANGE SETUP", func(): pass]],
+			"hero": ["vex", "WINNER", "YOU · VEX"], "free": Hud12.pit(vp)})
+	var hud_rects: Array = []
+	for p in hud_parts:
+		hud_rects.append([p, (z[p] as Rect2).grow(-0.5)])
+	var on := []
+	var keys := 0
+	var small := []
+	var title: Control = null
+	for c in host.find_children("*", "Control", true, false):
+		var ctl := c as Control
+		if ctl is ColorRect or ctl.size.x < 1.0 or ctl.size.y < 1.0 or ctl.get_class() == "Control" and ctl.get_child_count() > 3:
+			continue                                     # the dim, empty boxes, the stage itself
+		if ctl.get("text") == "VICTORY":
+			title = ctl
+		var r := ctl.get_global_rect()
+		var what := str(ctl.get("label")) if ctl is Button else ctl.get_class()
+		if ctl is Button:
+			keys += 1
+			if not screen.encloses(r):
+				on.append(what + " off screen")
+			if r.size.y * ppt < _floor() - 0.01 or r.size.x * ppt < _floor() - 0.01:
+				small.append("%s %.0fx%.0f pt" % [what, r.size.x * ppt, r.size.y * ppt])
+		for h in hud_rects:
+			if r.intersects(h[1]):
+				on.append("%s on %s" % [what, h[0]])
+	if title:
+		title.scale = Vector2.ONE * 1.3                  # its entrance size
+		var xf := title.get_global_transform()
+		var tr := Rect2(xf * Vector2.ZERO, Vector2.ZERO).expand(xf * title.size)
+		for h in hud_rects:
+			if tr.intersects(h[1]):
+				on.append("VICTORY x1.3 on %s" % h[0])
+	check(title != null and keys >= 5, "%s %dx%d: the result screen built (title %s, %d keys)" % [name, css.x, css.y, title != null, keys])
+	check(on.is_empty(), "%s %dx%d: the result screen keeps off the HUD (%s)" % [name, css.x, css.y, ", ".join(on.slice(0, 4))])
+	check(small.is_empty(), "%s %dx%d: result keys >= %.0f pt (%s)" % [name, css.x, css.y, _floor(), ", ".join(small)])
+	host.queue_free()
 
 
 func _run() -> void:

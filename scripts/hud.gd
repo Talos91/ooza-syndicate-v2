@@ -3136,7 +3136,8 @@ func _build_end() -> void:
 			"metrics": [[MatchScreens.clock(sim.time), "Match time"],
 					["%d / %d" % [MatchScreens.nodes_held(sim, human), sim.nodes.size()], "Nodes held"], third],
 			"primary": primary, "details": show_end_details, "quiet": quiet, "extras": extras,
-			"hero": _end_hero(won, draw), "rewards": main.get("rewards")})
+			"hero": _end_hero(won, draw), "rewards": main.get("rewards"),
+			"free": Hud12.pit(root.get_viewport_rect().size) if Hud12.on() else null})   # anim-polish: clear of the bar + rail
 	if main.online:
 		_end_rematch_btn = out.get("primary") as Button
 		_rematch_texts()
