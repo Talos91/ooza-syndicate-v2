@@ -195,7 +195,17 @@ func _view(code: String) -> void:
 			check(_near_path(g["path"], Vector2(o.x, o.z)) < 0.05, "%s: relay deck %d's piece starts on the route" % [code, i])
 		if rv != null:
 			var grp: Array = (rv.groups as Array).filter(func(x): return int(x["edge"]) == i)
-			check(grp.size() == 1 and (grp[0]["items"] as Array).size() == decks.size(), "%s: relay deck %d has a ghost per piece" % [code, i])
+			check(grp.size() == 1 and (grp[0]["items"] as Array).size() == 1 and str(grp[0]["items"][0][0]) == "@route",
+					"%s: relay deck %d has ONE ghost bent along its route (smooth bridges 0.31.11)" % [code, i])
+			if grp.size() == 1 and str(grp[0]["items"][0][0]) == "@route":
+				var gh: MeshInstance3D = grp[0]["items"][0][1]
+				var gw := 0.0
+				var gn := 0
+				for sf in range(gh.mesh.get_surface_count()):
+					for v in (gh.mesh.surface_get_arrays(sf)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+						gw = maxf(gw, _near_path(g["path"], Vector2(v.x, v.z)))
+						gn += 1
+				check(gn > 0 and gw < Rules.W * 0.6 + 0.6, "%s: relay deck %d's ghost lies on its route (widest %.2f m)" % [code, i, gw])
 		var halves: Array = main.fx._trims.get(i, [null, null])
 		var near_ok := true
 		var any := false

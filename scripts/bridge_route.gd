@@ -122,7 +122,7 @@ static func pieces(sim: Sim, ei: int, piece_len: float) -> Array:
 			cap_b = [Vector2(c2.x, -c2.z), BKit.rim_r()]
 		BKit._art(root, BKit.sweep(Vector2.ZERO, 0.0, segs, cap_a, cap_b))
 		if piece_len > 0.0:
-			_chunk_art(root, g, s0, s1)
+			_skin_art(root, g, s0, s1)
 		root.set_meta("deck_len", s1 - s0)
 		root.set_meta("route_s0", s0)
 		root.set_meta("route_s1", s1)
@@ -133,9 +133,197 @@ static func pieces(sim: Sim, ei: int, piece_len: float) -> Array:
 # CURVED MOTION (curved-bridges J1, 0.31.6; Daniele 2026-12-11 on 0.31.5: "maps with curves have the bridges crooked and the
 # animations are broken when the bridge switch or else"). A relay piece is a CURVED slab (3.84 m on a 5.09 m radius turns 43 deg):
 # moved rigid (the retract's slide onto a straight part, the switch's lift about ONE hinge at the port) it left its route by metres.
-# While its relay moves, the piece is drawn as CHUNKS of about CHUNK_LEN m cut square to the route, each placed on the route's
-# frame at its own centre (pose_slide / pose_lift); at rest the whole piece draws (MapBatch keeps its one batch slot).
-const CHUNK_LEN := 0.48              # TILE / 8: a chunk on the tightest kit radius (5.09 m) fans its 2.4 m deck edge 0.11 m at most
+# SMOOTH BRIDGES (0.31.11; Daniele 2026-12-14 on 0.31.10: "crooked, not continuous, made of pieces that don't visually connect
+# instead of being a nice curve ... one smooth curve"): 0.31.6 drew the moving piece as rigid 0.48 m chunks, each placed on the
+# route at its own centre, so a lifted curved deck stepped at every cut (edges, rails and stripes broke into a staircase). Now the
+# moving piece is ONE skinned mesh: a bone every CHUNK_LEN m along the route (the sweep has a vertex ring at each), every vertex
+# weighted between the two bones around its route position s; each bone takes the route's pose at its s (pose_slide / pose_lift).
+# The GPU blends between bones, so the deck bends as one continuous curve, gap-free, and two pieces meet on a shared bone pose.
+# At rest the whole static piece draws (MapBatch keeps its one batch slot; it never batches a skinned mesh).
+const CHUNK_LEN := 0.48              # TILE / 8: the bone spacing along the route (the sweep keeps a vertex ring at every bone)
+const CAP_BONE := 1.0                # an extra bone this far past each end of a piece (its rim cap reaches ~0.4 m past)
+
+
+static func route_s(g: Dictionary, p: Vector3, s: float) -> float:
+	## The route arc length of point p (layout parent space), from a first guess s (Newton steps on the route's frame; beyond
+	## either end the route carries straight on, so a rim cap gets an s past the end).
+	for it in range(8):
+		var d := (xf(g, s).affine_inverse() * p).x
+		s += d
+		if absf(d) < 0.0005:
+			break
+	return s
+
+
+static func skin_arrays(a: Array, par: PackedFloat32Array, cuts: PackedFloat32Array) -> Array:
+	## Surface arrays with bones / weights: a vertex of parameter par[i] is weighted between the two cuts around it (clamped to
+	## the end bones past either end). Bone b = cuts[b].
+	var n := par.size()
+	var bones := PackedInt32Array()
+	var wts := PackedFloat32Array()
+	bones.resize(n * 4)
+	wts.resize(n * 4)
+	var last := cuts.size() - 1
+	for i in range(n):
+		var s := par[i]
+		var b := clampi(cuts.bsearch(s) - 1, 0, maxi(last - 1, 0))
+		var t := 0.0
+		if last > 0:
+			t = clampf((s - cuts[b]) / maxf(cuts[b + 1] - cuts[b], 1e-6), 0.0, 1.0)
+		bones[i * 4] = b
+		bones[i * 4 + 1] = mini(b + 1, last)
+		wts[i * 4] = 1.0 - t
+		wts[i * 4 + 1] = t
+	var r := a.duplicate()
+	r[Mesh.ARRAY_BONES] = bones
+	r[Mesh.ARRAY_WEIGHTS] = wts
+	return r
+
+
+static func skin_node(holder: Node3D, mesh: ArrayMesh, nbones: int, name_: String) -> Skeleton3D:
+	## A Skeleton3D (identity, child of holder) with nbones bones and the skinned mesh under it. Hidden; meta "mi" = the
+	## MeshInstance3D. Bones stay at identity: set_pose puts the transform a bone's vertices take (holder space) in its BIND
+	## pose, so any affine (the retract rams' stretch along a turning route: a sheared basis) is drawn exactly (a bone pose is
+	## kept as position / rotation / scale and would drop the shear).
+	var sk := Skeleton3D.new()
+	sk.name = "Skin_" + name_
+	for b in range(nbones):
+		sk.add_bone("s%d" % b)
+	var skin := Skin.new()
+	for b in range(nbones):
+		skin.add_bind(b, Transform3D())
+	var mi := MeshInstance3D.new()
+	mi.name = "Bent_" + name_
+	mi.mesh = mesh
+	mi.skin = skin
+	sk.add_child(mi)
+	holder.add_child(sk)
+	mi.skeleton = NodePath("..")
+	sk.visible = false
+	sk.set_meta("mi", mi)
+	return sk
+
+
+static func skin_eval(sk: Skeleton3D, a: Array, i: int) -> Vector3:
+	## Where the GPU draws vertex i of skinned arrays a (skeleton space): the weighted bone poses (tests).
+	var v: Vector3 = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)[i]
+	var bs: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var ws: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	var out := Vector3.ZERO
+	for k in range(4):
+		var w := ws[i * 4 + k]
+		if w > 0.0:
+			out += (sk.get_bone_global_pose(bs[i * 4 + k]) * ((sk.get_meta("mi") as MeshInstance3D).skin.get_bind_pose(bs[i * 4 + k]) * v)) * w
+	return out
+
+
+static func set_pose(sk: Skeleton3D, b: int, t: Transform3D) -> void:
+	## Bone b's vertices drawn through transform t (holder space; see skin_node).
+	var sn: Skin = (sk.get_meta("mi") as MeshInstance3D).skin
+	if not sn.get_bind_pose(b).is_equal_approx(t):
+		sn.set_bind_pose(b, t)
+
+
+static func _skin_art(root: Node3D, g: Dictionary, s0: float, s1: float) -> void:
+	## The piece's art with every vertex weighted on bones every CHUNK_LEN m of its route (root meta "skin_src" = [ArrayMesh,
+	## PackedFloat32Array bone s]); Fx makes the node on the piece's first motion.
+	var art := root.get_node_or_null("Art") as MeshInstance3D
+	if art == null or art.mesh == null:
+		return
+	var nc := maxi(1, roundi((s1 - s0) / CHUNK_LEN))
+	var cuts := PackedFloat32Array([s0 - CAP_BONE])   # (a rim cap past s0 / s1 follows the route carried straight on)
+	for c in range(nc + 1):
+		cuts.append(s0 + (s1 - s0) * c / nc)
+	cuts.append(s1 + CAP_BONE)
+	var base := xf(g, s0)
+	var src: Mesh = art.mesh
+	var am := ArrayMesh.new()
+	for s in range(src.get_surface_count()):
+		var a: Array = src.surface_get_arrays(s)
+		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var par := PackedFloat32Array()
+		par.resize(vs.size())
+		for i in range(vs.size()):
+			par[i] = route_s(g, base * vs[i], s0 + vs[i].x)
+		am.add_surface_from_arrays(src.surface_get_primitive_type(s), skin_arrays(a, par, cuts))
+		am.surface_set_material(s, src.surface_get_material(s))
+	root.set_meta("skin_src", [am, cuts])
+
+
+static func skin(root: Node3D) -> Skeleton3D:
+	## The piece's skinned node (made on its first motion: never batched, drawn only while the relay moves); null = none.
+	if root.has_meta("skin"):
+		return root.get_meta("skin")
+	var src: Array = root.get_meta("skin_src", [])
+	if src.is_empty():
+		return null
+	var sk := skin_node(root, src[0], (src[1] as PackedFloat32Array).size(), root.name)
+	var art := root.get_node_or_null("Art") as MeshInstance3D
+	if art:
+		(sk.get_meta("mi") as MeshInstance3D).cast_shadow = art.cast_shadow
+	root.set_meta("skin", sk)
+	return sk
+
+
+static func _show_skin(root: Node3D, on: bool) -> Skeleton3D:
+	var sk := skin(root)
+	var art := root.get_node_or_null("Art") as MeshInstance3D
+	if sk == null or art == null:
+		return null
+	if art.visible == on:
+		art.visible = not on
+	sk.visible = on
+	if on:
+		var mi: MeshInstance3D = sk.get_meta("mi")
+		for k in range(mini(mi.mesh.get_surface_count(), art.mesh.get_surface_count())):   # the state colour (set_lights)
+			var want := art.get_surface_override_material(k)
+			if mi.get_surface_override_material(k) != want:
+				mi.set_surface_override_material(k, want)
+	return sk
+
+
+static func rest(root: Node3D) -> void:
+	## Back to the whole piece at its own place (Fx._relay_finish).
+	if root.has_meta("skin"):
+		_show_skin(root, false)
+
+
+static func pose_slide(g: Dictionary, root: Node3D, base: Transform3D, shift: float, sink: float) -> void:
+	## RETRACT: the piece slid `shift` m along the route (negative: toward A) and `sink` m down, every bone on the route's frame
+	## at its own s (beyond an end the route carries straight on into the platform).
+	root.transform = base
+	var sk := _show_skin(root, true)
+	if sk == null:
+		root.transform = slide_xf(g, base, float(root.get_meta("route_s0", 0.0)), shift)
+		root.position.y -= sink
+		return
+	var inv := base.affine_inverse()
+	var cuts: PackedFloat32Array = root.get_meta("skin_src")[1]
+	for b in range(cuts.size()):
+		var t := xf(g, cuts[b] + shift) * xf(g, cuts[b]).affine_inverse() * base
+		t.origin.y -= sink
+		set_pose(sk, b, inv * t)
+
+
+static func pose_lift(g: Dictionary, root: Node3D, base: Transform3D, at_b: bool, angle: float, tuck: float) -> void:
+	## SWITCH: the drawbridge lifted by `angle` about its hinge at the relay's port and tucked `tuck` m back into it, unrolled
+	## along the route: a bone u m out from the hinge rises u.sin(angle) and stands over the route u.cos(angle) - tuck m out,
+	## pitched by angle (on a straight route this is the rigid drawbridge exactly; on a curve the deck rises over its own curve).
+	root.transform = base
+	var sk := _show_skin(root, true)
+	if sk == null:
+		return
+	var L := length(g)
+	var inv := base.affine_inverse()
+	var cuts: PackedFloat32Array = root.get_meta("skin_src")[1]
+	for b in range(cuts.size()):
+		var sm := cuts[b]
+		var u := L - sm if at_b else sm
+		var u2 := u * cos(angle) - tuck
+		var s2 := L - u2 if at_b else u2
+		var t := xf(g, s2, at_b) * Transform3D(Basis(Vector3.BACK, angle), Vector3.ZERO) * xf(g, sm, at_b).affine_inverse() * base
+		t.origin.y += u * sin(angle)
+		set_pose(sk, b, inv * t)
 
 
 static func split_arrays(a: Array, tri_bin: PackedInt32Array, nbins: int) -> Array:
@@ -193,113 +381,6 @@ static func split_arrays(a: Array, tri_bin: PackedInt32Array, nbins: int) -> Arr
 	return out
 
 
-static func clip_planes(a: Array, planes: Array) -> Array:
-	## A triangle surface (as arrays) with every triangle that crosses one of planes ([point, normal]) cut along it (attributes
-	## interpolated): no triangle of the result lies on both sides of a plane. Returned unindexed.
-	var kinds := [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]
-	var has := {}
-	for k in kinds + [Mesh.ARRAY_TANGENT]:
-		has[k] = a[k] != null
-	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	var idx := PackedInt32Array()
-	if a[Mesh.ARRAY_INDEX] != null:
-		idx = a[Mesh.ARRAY_INDEX]
-	else:
-		idx.resize(vs.size())
-		for i in range(vs.size()):
-			idx[i] = i
-	var corner := func(i: int) -> Dictionary:       # one vertex's attributes
-		var d := {}
-		for k in kinds:
-			if has[k]:
-				d[k] = a[k][i]
-		if has[Mesh.ARRAY_TANGENT]:
-			var tg: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]
-			d[Mesh.ARRAY_TANGENT] = Vector4(tg[i * 4], tg[i * 4 + 1], tg[i * 4 + 2], tg[i * 4 + 3])
-		return d
-	var mix := func(p: Dictionary, q: Dictionary, t: float) -> Dictionary:
-		var d := {}
-		for k in p:
-			d[k] = p[k].lerp(q[k], t) if k != Mesh.ARRAY_NORMAL else (p[k] as Vector3).lerp(q[k], t).normalized()
-		return d
-	var tris := []
-	for t in range(0, idx.size() - 2, 3):
-		tris.append([corner.call(idx[t]), corner.call(idx[t + 1]), corner.call(idx[t + 2])])
-	for pl in planes:
-		var o: Vector3 = pl[0]
-		var nrm: Vector3 = pl[1]
-		var next := []
-		for tri in tris:
-			var d := [((tri[0][Mesh.ARRAY_VERTEX] as Vector3) - o).dot(nrm), ((tri[1][Mesh.ARRAY_VERTEX] as Vector3) - o).dot(nrm),
-					((tri[2][Mesh.ARRAY_VERTEX] as Vector3) - o).dot(nrm)]
-			var pos := 0
-			for x in d:
-				if x > 1e-6:
-					pos += 1
-			var neg := 0
-			for x in d:
-				if x < -1e-6:
-					neg += 1
-			if pos == 0 or neg == 0:
-				next.append(tri)
-				continue
-			var lone := 0                             # the vertex alone on its side (the other two share one, or one is on the plane)
-			for k in range(3):
-				if (d[k] > 1e-6 and pos == 1) or (d[k] < -1e-6 and neg == 1):
-					lone = k
-					break
-			var A: Dictionary = tri[lone]
-			var B: Dictionary = tri[(lone + 1) % 3]
-			var C: Dictionary = tri[(lone + 2) % 3]
-			var da: float = d[lone]
-			var db: float = d[(lone + 1) % 3]
-			var dc: float = d[(lone + 2) % 3]
-			if absf(db) <= 1e-6 or absf(dc) <= 1e-6:      # one corner on the plane: two triangles
-				var other := C if absf(db) <= 1e-6 else B
-				var od := dc if absf(db) <= 1e-6 else db
-				var m: Dictionary = mix.call(A, other, da / (da - od))
-				if absf(db) <= 1e-6:
-					next.append([A, B, m])
-					next.append([m, B, C])
-				else:
-					next.append([A, m, C])
-					next.append([m, B, C])
-				continue
-			var ab: Dictionary = mix.call(A, B, da / (da - db))
-			var ac: Dictionary = mix.call(A, C, da / (da - dc))
-			next.append([A, ab, ac])
-			next.append([ab, B, C])
-			next.append([ab, C, ac])
-		tris = next
-	var r := []
-	r.resize(Mesh.ARRAY_MAX)
-	for k in kinds:
-		if not has[k]:
-			continue
-		var arr = a[k].duplicate()
-		arr.resize(tris.size() * 3)
-		var j := 0
-		for tri in tris:
-			for c in tri:
-				arr[j] = c[k]
-				j += 1
-		r[k] = arr
-	if has[Mesh.ARRAY_TANGENT]:
-		var tg := PackedFloat32Array()
-		tg.resize(tris.size() * 12)
-		var j := 0
-		for tri in tris:
-			for c in tri:
-				var v4: Vector4 = c[Mesh.ARRAY_TANGENT]
-				tg[j] = v4.x
-				tg[j + 1] = v4.y
-				tg[j + 2] = v4.z
-				tg[j + 3] = v4.w
-				j += 4
-		r[Mesh.ARRAY_TANGENT] = tg
-	return r
-
-
 static func tri_count(a: Array) -> int:
 	return ((a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if a[Mesh.ARRAY_INDEX] != null \
 			else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
@@ -311,137 +392,6 @@ static func tri_centre(a: Array, t: int) -> Vector3:
 		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 		return (vs[ix[t * 3]] + vs[ix[t * 3 + 1]] + vs[ix[t * 3 + 2]]) / 3.0
 	return (vs[t * 3] + vs[t * 3 + 1] + vs[t * 3 + 2]) / 3.0
-
-
-static func _chunk_art(root: Node3D, g: Dictionary, s0: float, s1: float) -> void:
-	## The piece's art cut along the route into chunks (planes square to the route at the cuts); kept as meshes in root meta
-	## "chunk_src" = [[ArrayMesh, s_mid (route), PackedInt32Array source surface of each chunk surface]]; Fx makes the nodes.
-	var art := root.get_node_or_null("Art") as MeshInstance3D
-	if art == null or art.mesh == null:
-		return
-	var nc := maxi(1, roundi((s1 - s0) / CHUNK_LEN))
-	var cl := (s1 - s0) / nc
-	var inv := xf(g, s0).affine_inverse()
-	var planes := []                                  # [point, normal] in the piece's frame; the cuts at s0 / s1 too, so a
-	for b in range(0, nc + 1):                        # rim cap (cut on the platform circle, past s0 / s1) is a chunk of its own
-		var f := xf(g, s0 + cl * b)
-		planes.append([inv * f.origin, inv.basis * f.basis.x])
-	nc += 2                                           # bins: cap before s0, the nc chunks, cap after s1
-	var src: Mesh = art.mesh
-	var meshes := []
-	var maps := []
-	for c in range(nc):
-		meshes.append(ArrayMesh.new())
-		maps.append(PackedInt32Array())
-	for s in range(src.get_surface_count()):
-		if src.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
-			continue
-		var a: Array = clip_planes(src.surface_get_arrays(s), planes)   # (a neon dash across a cut is cut there)
-		var bins := PackedInt32Array()
-		bins.resize(tri_count(a))
-		for t in range(bins.size()):
-			var p := tri_centre(a, t)
-			var k := 0
-			for pl in planes:
-				if (p - (pl[0] as Vector3)).dot(pl[1]) > 0.0:
-					k += 1
-			bins[t] = k
-		var parts := split_arrays(a, bins, nc)
-		for c in range(nc):
-			if parts[c] == null:
-				continue
-			var am: ArrayMesh = meshes[c]
-			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts[c])
-			am.surface_set_material(am.get_surface_count() - 1, src.surface_get_material(s))
-			(maps[c] as PackedInt32Array).append(s)
-	var out := []
-	for c in range(nc):
-		if (meshes[c] as ArrayMesh).get_surface_count() > 0:
-			out.append([meshes[c], s0 + cl * (c - 0.5), maps[c]])
-	root.set_meta("chunk_src", out)
-
-
-static func chunks(root: Node3D) -> Array:
-	## The piece's chunk nodes (made on its first motion: never batched, drawn only while the relay moves).
-	if root.has_meta("chunks"):
-		return root.get_meta("chunks")
-	var list := []
-	var art := root.get_node_or_null("Art") as MeshInstance3D
-	for cs in root.get_meta("chunk_src", []):
-		var mi := MeshInstance3D.new()
-		mi.name = "Chunk_%d" % list.size()
-		mi.mesh = cs[0]
-		mi.visible = false
-		mi.set_meta("route_mid", cs[1])
-		mi.set_meta("src_surf", cs[2])
-		mi.set_meta("rest_local", Transform3D())
-		if art:
-			mi.cast_shadow = art.cast_shadow
-		root.add_child(mi)
-		list.append(mi)
-	root.set_meta("chunks", list)
-	return list
-
-
-static func _show_chunks(root: Node3D, on: bool) -> Array:
-	var list := chunks(root)
-	var art := root.get_node_or_null("Art") as MeshInstance3D
-	if list.is_empty() or art == null:
-		return []
-	if art.visible == on:
-		art.visible = not on
-	for mi in list:
-		var m := mi as MeshInstance3D
-		m.visible = on
-		if on:
-			var ss: PackedInt32Array = m.get_meta("src_surf")
-			for k in range(ss.size()):                  # the state colour (MapBuilder.set_lights) on the art's light surfaces
-				var want := art.get_surface_override_material(ss[k])
-				if m.get_surface_override_material(k) != want:
-					m.set_surface_override_material(k, want)
-	return list
-
-
-static func rest(root: Node3D) -> void:
-	## Back to the whole piece at its own place (Fx._relay_finish).
-	if root.has_meta("chunks"):
-		for mi in _show_chunks(root, false):
-			(mi as Node3D).transform = Transform3D()
-
-
-static func pose_slide(g: Dictionary, root: Node3D, base: Transform3D, shift: float, sink: float) -> void:
-	## RETRACT: the piece slid `shift` m along the route (negative: toward A) and `sink` m down, every chunk on the route's frame
-	## at its own centre (beyond an end the route carries straight on into the platform).
-	root.transform = base
-	var list := _show_chunks(root, true)
-	if list.is_empty():
-		root.transform = slide_xf(g, base, float(root.get_meta("route_s0", 0.0)), shift)
-		root.position.y -= sink
-		return
-	var inv := base.affine_inverse()
-	for mi in list:
-		var sm: float = (mi as Node3D).get_meta("route_mid")
-		var t := xf(g, sm + shift) * xf(g, sm).affine_inverse() * base
-		t.origin.y -= sink
-		(mi as Node3D).transform = inv * t
-
-
-static func pose_lift(g: Dictionary, root: Node3D, base: Transform3D, at_b: bool, angle: float, tuck: float) -> void:
-	## SWITCH: the drawbridge lifted by `angle` about its hinge at the relay's port and tucked `tuck` m back into it, unrolled
-	## along the route: a chunk u m out from the hinge rises u.sin(angle) and stands over the route u.cos(angle) - tuck m out,
-	## pitched by angle (on a straight route this is the rigid drawbridge exactly; on a curve the deck rises over its own curve).
-	root.transform = base
-	var list := _show_chunks(root, true)
-	var L := length(g)
-	var inv := base.affine_inverse()
-	for mi in list:
-		var sm: float = (mi as Node3D).get_meta("route_mid")
-		var u := L - sm if at_b else sm
-		var u2 := u * cos(angle) - tuck
-		var s2 := L - u2 if at_b else u2
-		var t := xf(g, s2, at_b) * Transform3D(Basis(Vector3.BACK, angle), Vector3.ZERO) * xf(g, sm, at_b).affine_inverse() * base
-		t.origin.y += u * sin(angle)
-		(mi as Node3D).transform = inv * t
 
 
 static func slide_xf(g: Dictionary, base: Transform3D, s0: float, shift: float) -> Transform3D:

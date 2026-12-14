@@ -201,7 +201,11 @@ func add_ghosts(ctrl: int, ei: int, decks: Array, pier_xf) -> void:
 	var kind := edge_kind(sim.edges[ei])
 	if kind == "":
 		return
-	var items := []                                   # [piece name, Transform3D]
+	var items := []                                   # [piece name, Transform3D] (or ["@route", MeshInstance3D])
+	var g: Dictionary = sim.edges[ei].get("geo", {})
+	if BridgeRoute.routed(g) and not decks.is_empty() and (decks[0] as Node).has_meta("route_s0"):
+		items.append(["@route", _route_ghost(GHOST[kind], g, decks)])   # SMOOTH BRIDGES: one ghost bent along the route
+		decks = []
 	for dk in decks:                                  # (a KIT3 bridge module is longer than the 4 m ghost piece: stretched to it)
 		var xf: Transform3D = (dk as Node3D).transform
 		var dl := float((dk as Node).get_meta("deck_len", Rules.S))
@@ -209,6 +213,61 @@ func add_ghosts(ctrl: int, ei: int, decks: Array, pier_xf) -> void:
 	if pier_xf is Transform3D:
 		items.append([PIER_GHOST.get(kind, "Pier_Ghost_v2"), pier_xf])
 	groups.append({"ctrl": ctrl, "edge": ei, "items": items, "on": false, "warm": false})
+
+
+func _route_ghost(piece: String, g: Dictionary, decks: Array) -> MeshInstance3D:
+	## SMOOTH BRIDGES (0.31.11; Daniele 2026-12-14: switch bridges "crooked, not continuous, made of pieces that don't visually
+	## connect instead of being a nice curve"): a routed (curved) relay bridge's ghost was one STRAIGHT kit ghost tile per 3.84 m
+	## deck piece, laid on the piece's start heading, so on a curve the tiles fanned out with wedge gaps between them. Now each
+	## piece's tile (stretched to its length as before) is split into short triangles (Kit3Relay._tessellate) and bent along
+	## the route vertex by vertex, as the deck itself is swept: one continuous curved ghost, the same kit look. Never batched;
+	## surface materials as _batch's (meta "mats" = [cold, warm] per surface).
+	var src := MapBuilder.piece(piece)
+	var mesh := ArrayMesh.new()
+	var cold := []
+	var warm := []
+	var gm: MeshInstance3D = null
+	for mi in src.find_children("*", "MeshInstance3D", true, false):
+		gm = mi
+		break
+	if gm != null:
+		var local := (gm as MeshInstance3D).transform
+		var m := gm.mesh
+		for k in range(m.get_surface_count()):
+			if m.surface_get_primitive_type(k) != Mesh.PRIMITIVE_TRIANGLES:
+				continue
+			var nm := m.surface_get_material(k).resource_name if m.surface_get_material(k) else ""
+			var key := "edge" if nm.ends_with("_Edge") else "ghost"
+			var vs := PackedVector3Array()
+			var ix := PackedInt32Array()
+			for dk in decks:
+				var s0: float = float((dk as Node).get_meta("route_s0"))
+				var dl := float((dk as Node).get_meta("route_s1")) - s0
+				var ts := Transform3D(Basis.from_scale(Vector3(dl / Rules.S, 1, 1)), Vector3.ZERO) * local
+				var a: Array = Kit3Relay._tessellate(m.surface_get_arrays(k), ts, 0.25)
+				var base := vs.size()
+				for v in (a[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+					var p := ts * v
+					vs.append(BridgeRoute.xf(g, s0 + clampf(p.x, 0.0, dl)) * Vector3(p.x - clampf(p.x, 0.0, dl), p.y, p.z))
+				for j in (a[Mesh.ARRAY_INDEX] as PackedInt32Array):
+					ix.append(base + j)
+			var arr := []
+			arr.resize(Mesh.ARRAY_MAX)
+			arr[Mesh.ARRAY_VERTEX] = vs
+			arr[Mesh.ARRAY_INDEX] = ix
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			cold.append(_mat(key, _kind_of(nm)))
+			warm.append(_mat(key + "_w", _kind_of(nm)))
+			mesh.surface_set_material(mesh.get_surface_count() - 1, cold[-1])
+	src.free()
+	var out := MeshInstance3D.new()
+	out.name = "RouteGhost"
+	out.mesh = mesh
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.visible = false
+	out.set_meta("mats", [cold, warm])
+	add_child(out)
+	return out
 
 
 func _batch(piece: String, warm: bool) -> MultiMeshInstance3D:
@@ -242,9 +301,19 @@ func _batch(piece: String, warm: bool) -> MultiMeshInstance3D:
 func _rebuild() -> void:
 	var lists := {}                                   # batch key -> [piece, warm, [Transform3D]]
 	for g in groups:
+		for it in g["items"]:                         # SMOOTH BRIDGES: a routed bridge's own bent ghost
+			if str(it[0]) == "@route":
+				var rg: MeshInstance3D = it[1]
+				rg.visible = bool(g["on"])
+				var ms: Array = rg.get_meta("mats")[1 if bool(g["warm"]) else 0]
+				for k in range(ms.size()):
+					if rg.get_surface_override_material(k) != ms[k]:
+						rg.set_surface_override_material(k, ms[k])
 		if not bool(g["on"]):
 			continue
 		for it in g["items"]:
+			if str(it[0]) == "@route":
+				continue
 			var key: String = str(it[0]) + ("|w" if bool(g["warm"]) else "")
 			if not lists.has(key):
 				lists[key] = [it[0], bool(g["warm"]), []]

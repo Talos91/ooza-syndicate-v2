@@ -183,12 +183,15 @@ func _view(code: String, path: String) -> void:
 #    the switch's drawbridge pitches it about the hinge at the relay's port, unrolled along the route (on a straight route:
 #    the rigid drawbridge). Found 12-11: a switch lifted its whole curved deck as one rigid slab about one hinge, so the far
 #    half of a 90 deg route swung out sideways by metres (and rolled over on its edge); the retract slid rigid curved
-#    3.84 m pieces onto straight parts (1-2 m off). ANIM_TOL: the pieces move as rigid 0.48 m chunks (BridgeRoute.CHUNK_LEN);
-#    on the tightest kit radius (5.09 m) a chunk fans its 2.3 m deck edge ~0.12 m, a rim cap ~0.23 m (~1.5 pt at phone zoom).
+#    3.84 m pieces onto straight parts (1-2 m off). ANIM_TOL (SMOOTH BRIDGES 0.31.11, Daniele 12-14: "one smooth curve"): the
+#    moving piece is ONE skinned mesh, a bone every 0.48 m (BridgeRoute.CHUNK_LEN): exact at every bone, and between two bones
+#    the GPU's linear blend - continuous, no step - sits up to ~0.09 m off this ideal (the unrolled drawbridge re-curves the
+#    deck: its rest curvature is not the route's at s2) at the deck edge of a 5.09 m arc (Y-16). 0.31.6's rigid chunks
+#    reached 0.24 m and stepped at every cut (a jagged staircase). The SEAM check: two pieces meet within 0.01 m.
 #  - MECHANISM ON ITS ROUTE: the r1 honeycomb / retract stages in motion lie on the route as at rest (BEND_TOL x 2).
 #  - MECHANISM IN STEP: the switch honeycomb dissolves as its own deck lifts (the read lift = the deck's progress, 0.1).
 const ANIM_P := [0.5, 0.9]
-const ANIM_TOL := 0.25
+const ANIM_TOL := 0.12
 
 
 static func _route_coords(g: Dictionary, p: Vector3) -> Vector3:
@@ -244,18 +247,20 @@ func _deck_dev(piece: Node3D, base: Transform3D, g: Dictionary, kind: String, at
 		var m := mi as MeshInstance3D
 		if m.mesh == null or not m.is_visible_in_tree():
 			continue
-		var loc: Transform3D = m.get_meta("rest_local") if m.has_meta("rest_local") else inv_root * m.global_transform
-		var rest_m: Transform3D = base * loc         # (a moving chunk's place in its piece at rest: its rest_local)
+		var sk := m.get_parent() as Skeleton3D if m.skin != null else null
+		var loc: Transform3D = Transform3D() if sk != null else inv_root * m.global_transform
+		var rest_m: Transform3D = base * loc         # (a skinned piece's vertices are in its root's frame)
 		for sf in range(m.mesh.get_surface_count()):
-			var vs: PackedVector3Array = m.mesh.surface_get_arrays(sf)[Mesh.ARRAY_VERTEX]
+			var arr: Array = m.mesh.surface_get_arrays(sf)
+			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 			var step := maxi(1, vs.size() / 120)
 			for i in range(0, vs.size(), step):
-				var w: Vector3 = par * (m.global_transform * vs[i])
+				var w: Vector3 = par * (sk.global_transform * BridgeRoute.skin_eval(sk, arr, i) if sk != null else m.global_transform * vs[i])
 				var rc := _route_coords(g, rest_m * vs[i])
 				var want := _expected(g, rc, kind, at_b, a, b)
 				var dd := w.distance_to(want)
 				if dd > ANIM_TOL and "dbg" in OS.get_cmdline_user_args():
-					print("DBG %s/%s now %s want %s dev %.2f rc %s mid %s" % [piece.name, m.name, w, want, dd, rc, m.get_meta("route_mid", -1.0)])
+					print("DBG %s/%s now %s want %s dev %.2f rc %s" % [piece.name, m.name, w, want, dd, rc])
 				worst = maxf(worst, dd)
 	return worst
 
@@ -281,16 +286,17 @@ func _mech_dev(k3: Node) -> float:
 		for i in range(0, vs.size(), step):
 			var wi := bg * vs[i]
 			err = maxf(err, absf(_near_path(route, Vector2(wi.x, wi.z)) - absf((ms * vs0[i]).z)))
-	for ch in k3._chunks:                             # CURVED MOTION: the chunks drawn while it moves
+	for ch in k3._chunks:                             # SMOOTH BRIDGES: the skinned copy drawn while it moves
 		var sm: MeshInstance3D = ch[0]
-		var cm: MeshInstance3D = ch[1]
-		if sm == null or not cm.is_visible_in_tree():
+		var sk: Skeleton3D = ch[1]
+		if sm == null or not sk.is_visible_in_tree():
 			continue
-		var cv: PackedVector3Array = cm.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-		var sv: PackedVector3Array = ch[2]
+		var sa: Array = (ch[2] as Array)[0]
+		var sv: PackedVector3Array = (k3._bent.filter(func(q): return q[0] == sm)[0][3]["arrays"][0] as Array)[Mesh.ARRAY_VERTEX]
 		var ms2 := inv * sm.global_transform
-		for i in range(0, cv.size(), maxi(1, cv.size() / 200)):
-			var wi := cm.global_transform * cv[i]
+		var nv := (sa[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		for i in range(0, nv, maxi(1, nv / 200)):
+			var wi := sk.global_transform * BridgeRoute.skin_eval(sk, sa, i)
 			err = maxf(err, absf(_near_path(route, Vector2(wi.x, wi.z)) - absf((ms2 * sv[i]).z)))
 	return err
 
@@ -341,6 +347,22 @@ func _anim(code: String, main: Node) -> void:
 				for k in range(decks.size()):
 					dev = maxf(dev, _deck_dev(decks[k], vis["edge_base"][i][k], g, n["relay"], at_b, a, b))
 				var how := "%s %s edge %d %s p %.2f" % [n["relay"], code, i, "going" if i in closing else "coming", p]
+				var seam := 0.0                           # SMOOTH BRIDGES: two pieces meet (s1's bone = the next one's s0 bone)
+				for k in range(decks.size() - 1):
+					var s1: Skeleton3D = (decks[k] as Node3D).get_meta("skin", null)
+					var s2: Skeleton3D = (decks[k + 1] as Node3D).get_meta("skin", null)
+					if s1 == null or s2 == null or not s1.is_visible_in_tree():
+						continue
+					var c1: PackedFloat32Array = (decks[k] as Node3D).get_meta("skin_src")[1]
+					var b1: Skin = (s1.get_meta("mi") as MeshInstance3D).skin
+					var b2: Skin = (s2.get_meta("mi") as MeshInstance3D).skin
+					for lat in [-1.2, 0.0, 1.2]:
+						var p0: Vector3 = BridgeRoute.xf(g, c1[c1.size() - 2]) * Vector3(0.0, 0.1, lat)
+						var q1: Vector3 = s1.global_transform * (b1.get_bind_pose(c1.size() - 2) * ((s1.global_transform.affine_inverse() * (decks[k] as Node3D).get_parent().global_transform) * p0))
+						var q2: Vector3 = s2.global_transform * (b2.get_bind_pose(1) * ((s2.global_transform.affine_inverse() * (decks[k + 1] as Node3D).get_parent().global_transform) * p0))
+						seam = maxf(seam, q1.distance_to(q2))
+				_note(code, "anim seam between pieces m", seam)
+				check(seam <= 0.01, "%s: the moving pieces meet without a gap (worst %.3f m)" % [how, seam])
 				_note(code, "anim deck off route m", dev)
 				check(dev <= ANIM_TOL, "%s: the moving deck stays on its route (worst vertex %.2f m off)" % [how, dev])
 				posed += 1

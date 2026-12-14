@@ -40,8 +40,8 @@ const BEND_MIN := 1.0
 const BEND_EDGE := 1.0              # a bent mesh's triangles are split until no edge is longer than this (m, in the straight frame)
 const BEND_MAX_VERTS := 60000
 var _bent_dirty := true
-const MECH_CHUNK := 0.5             # CURVED MOTION: a bent mesh in motion is drawn as chunks of about this (m, straight length)
-var _chunks := []                   # [[straight MeshInstance3D, chunk MeshInstance3D, its straight source vertices]] (made on motion)
+const MECH_CHUNK := 0.5             # SMOOTH BRIDGES: a bent mesh in motion is skinned with a bone about every this (m, straight)
+var _chunks := []                   # [[straight MeshInstance3D, its Skeleton3D, its skinned arrays per surface]] (made on motion)
 
 
 static func bridge(kind_: String, at: Vector3, dir: Vector3, gap: float, decks_: Array, bases_: Array) -> Kit3Relay:
@@ -100,9 +100,8 @@ func _bend() -> void:
 		var b: MeshInstance3D = pr[1]
 		b.visible = m.is_visible_in_tree()
 		if not b.visible:
-			if pr[3] != null:
-				for mi in (pr[3] as Dictionary).get("nodes", []):
-					(mi as Node3D).visible = false
+			if pr[3] != null and (pr[3] as Dictionary).has("skel"):
+				((pr[3] as Dictionary)["skel"] as Node3D).visible = false
 			continue
 		var ts := inv * m.global_transform                # in the mechanism's (straight) frame
 		if pr[3] != null:
@@ -195,40 +194,34 @@ func _deform(c: Dictionary, b: MeshInstance3D, ts: Transform3D, here: Transform3
 			out.surface_set_material(s, src.surface_get_material(s))
 		b.mesh = out
 		c["mesh"] = out
-		_chunk_bent(c, out, ts)
+		_skin_bent(c, out, ts)
 	var ts0: Transform3D = c["ts0"]
 	var moved := not ts.is_equal_approx(ts0)
-	var parts: Array = c.get("chunks", [])
-	if moved and parts.size() > 1:                    # CURVED MOTION (0.31.6): in motion, chunk by chunk on the route
+	if moved and c.has("skin_src"):                   # SMOOTH BRIDGES (0.31.11): in motion, ONE skinned mesh on the route
 		b.visible = false
-		if not c.has("nodes"):
-			var nodes := []
-			for cp in parts:
-				var mi := MeshInstance3D.new()
-				mi.name = "Chunk_" + b.name
-				mi.mesh = cp[0]
-				mi.cast_shadow = b.cast_shadow
-				add_child(mi)
-				nodes.append(mi)
-				_chunks.append([pr_of(b)[0], mi, cp[3]])
-			c["nodes"] = nodes
+		var cuts: PackedFloat32Array = c["skin_src"][1]
+		if not c.has("skel"):
+			var sk0 := BridgeRoute.skin_node(self, c["skin_src"][0], cuts.size(), b.name)
+			(sk0.get_meta("mi") as MeshInstance3D).cast_shadow = b.cast_shadow
+			c["skel"] = sk0
+			_chunks.append([pr_of(b)[0], sk0, c["skin_par"]])
+		var sk: Skeleton3D = c["skel"]
+		sk.visible = true
+		var mi: MeshInstance3D = sk.get_meta("mi")
+		mi.material_override = b.material_override
+		for k in range(mini(mi.mesh.get_surface_count(), b.mesh.get_surface_count())):
+			var want := b.get_surface_override_material(k)
+			if mi.get_surface_override_material(k) != want:
+				mi.set_surface_override_material(k, want)
 		var back := ts * ts0.affine_inverse()
-		for j in range(parts.size()):
-			var mi: MeshInstance3D = c["nodes"][j]
-			mi.visible = true
-			mi.material_override = b.material_override
-			var ss: PackedInt32Array = parts[j][2]
-			for k in range(ss.size()):
-				var want := b.get_surface_override_material(ss[k])
-				if mi.get_surface_override_material(k) != want:
-					mi.set_surface_override_material(k, want)
-			var xa: float = parts[j][1]
+		for j in range(cuts.size()):                  # bone j = the straight section at x cuts[j], re-placed on the route
+			var xa := cuts[j]
 			var xb := (back * Vector3(xa, 0, 0)).x
-			mi.transform = _f(inv_here, xb) * Transform3D(Basis.IDENTITY, Vector3(-xb, 0, 0)) * back \
-					* Transform3D(Basis.IDENTITY, Vector3(xa, 0, 0)) * _f(inv_here, xa).affine_inverse()
+			BridgeRoute.set_pose(sk, j, _f(inv_here, xb) * Transform3D(Basis.IDENTITY, Vector3(-xb, 0, 0)) * back \
+					* Transform3D(Basis.IDENTITY, Vector3(xa, 0, 0)) * _f(inv_here, xa).affine_inverse())
 		return
-	for mi in c.get("nodes", []):
-		(mi as Node3D).visible = false
+	if c.has("skel"):
+		(c["skel"] as Node3D).visible = false
 	var x0 := (ts0 * centre).x
 	var x1 := (ts * centre).x
 	b.transform = _f(inv_here, x1) * Transform3D(Basis.IDENTITY, Vector3(-x1, 0, 0)) * ts * ts0.affine_inverse() 			* Transform3D(Basis.IDENTITY, Vector3(x0, 0, 0)) * _f(inv_here, x0).affine_inverse()
@@ -241,11 +234,11 @@ func pr_of(b: MeshInstance3D) -> Array:
 	return [null]
 
 
-static func _chunk_bent(c: Dictionary, bent: ArrayMesh, ts: Transform3D) -> void:
-	## CURVED MOTION: the bent copy also cut into chunks of about MECH_CHUNK m of its straight length (by triangle centre), each
-	## with its centre's straight x at rest: [ArrayMesh, x0, PackedInt32Array source surface of each surface, straight source
-	## vertices of surface 0 (test_crooked)]. A moving piece (the retract stages' slide, the honeycomb's dissolve) is drawn by
-	## them, each re-placed on the route at its own centre: one rigid bent slab moved along a curve left it by a metre.
+static func _skin_bent(c: Dictionary, bent: ArrayMesh, ts: Transform3D) -> void:
+	## SMOOTH BRIDGES (0.31.11): the bent copy as a skinned mesh, a bone every ~MECH_CHUNK m of its straight length, every vertex
+	## weighted between the two bones around its straight x: c["skin_src"] = [ArrayMesh, PackedFloat32Array bone x], c["skin_par"]
+	## = the skinned arrays (test_crooked). A moving piece (the retract stages' slide, the honeycomb's dissolve) is drawn by it,
+	## each bone re-placed on the route at its own x, so it bends as one continuous curve (0.31.6's rigid chunks stepped).
 	var src: Array = c["arrays"]
 	var lo := INF
 	var hi := -INF
@@ -257,38 +250,23 @@ static func _chunk_bent(c: Dictionary, bent: ArrayMesh, ts: Transform3D) -> void
 	var nb := maxi(1, ceili((hi - lo) / MECH_CHUNK - 0.01))
 	if nb < 2:
 		return
-	var w := (hi - lo) / nb
-	var meshes := []
-	var maps := []
-	var firsts := []
-	for j in range(nb):
-		meshes.append(ArrayMesh.new())
-		maps.append(PackedInt32Array())
-		firsts.append(null)
+	var cuts := PackedFloat32Array()
+	for j in range(nb + 1):
+		cuts.append(lo + (hi - lo) * j / nb)
+	var am := ArrayMesh.new()
+	var keep := []
 	for s in range(bent.get_surface_count()):
-		if bent.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
-			continue
-		var a: Array = src[s]
-		var bins := PackedInt32Array()
-		bins.resize(BridgeRoute.tri_count(a))
-		for t in range(bins.size()):
-			bins[t] = clampi(int(((ts * BridgeRoute.tri_centre(a, t)).x - lo) / w), 0, nb - 1)
-		var bparts := BridgeRoute.split_arrays(bent.surface_get_arrays(s), bins, nb)
-		var sparts := BridgeRoute.split_arrays(a, bins, nb)
-		for j in range(nb):
-			if bparts[j] == null:
-				continue
-			var am: ArrayMesh = meshes[j]
-			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, bparts[j])
-			am.surface_set_material(am.get_surface_count() - 1, bent.surface_get_material(s))
-			(maps[j] as PackedInt32Array).append(s)
-			if firsts[j] == null:
-				firsts[j] = sparts[j][Mesh.ARRAY_VERTEX]
-	var out := []
-	for j in range(nb):
-		if (meshes[j] as ArrayMesh).get_surface_count() > 0:
-			out.append([meshes[j], lo + w * (j + 0.5), maps[j], firsts[j]])
-	c["chunks"] = out
+		var vs: PackedVector3Array = (src[s] as Array)[Mesh.ARRAY_VERTEX]
+		var par := PackedFloat32Array()
+		par.resize(vs.size())
+		for i in range(vs.size()):
+			par[i] = (ts * vs[i]).x
+		var sa := BridgeRoute.skin_arrays(bent.surface_get_arrays(s), par, cuts)
+		am.add_surface_from_arrays(bent.surface_get_primitive_type(s), sa)
+		am.surface_set_material(s, bent.surface_get_material(s))
+		keep.append(sa)
+	c["skin_src"] = [am, cuts]
+	c["skin_par"] = keep
 
 
 static func _tessellate(a: Array, ts: Transform3D, max_edge: float) -> Array:
