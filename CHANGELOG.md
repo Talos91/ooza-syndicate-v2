@@ -1,5 +1,10 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.15 "animation pass 4" - 2026-12-14 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel03115-release on ooze3 3f9784bc (tag v0.31.15-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.15. Source: J4 animation pass slice 4 (presentation only; sim.gd untouched).
+  - Menu: a new page fades in with a 6 pt rise, the dim fades in with a 10 pt sheet rise, stepper / option values tick; all three off under reduced motion (scripts/juice.gd, menu.gd, life44.gd).
+
 ## 0.31.14 "animation pass 3" - 2026-12-14 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel03114-release on ooze3 055abc1d (tag v0.31.14-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.14. Source: J4 animation pass slice 3 (presentation only; sim.gd untouched).
