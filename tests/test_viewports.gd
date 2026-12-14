@@ -216,7 +216,7 @@ func _check_result(name: String, css: Vector2, vp: Vector2, z: Dictionary, hud_p
 	var host := Control.new()
 	host.size = vp
 	sv.add_child(host)
-	var ms := MatchScreens.open(host, true, "vex")
+	var ms = load("res://scripts/match_screens.gd").open(host, true, "vex")
 	ms.result({"won": true, "draw": false, "kicker": "THE BOARD IS DELIGHTED", "headline": "MARKET CORNERED.", "name": "STRAIT",
 			"sub": "VEX AI 3 v YOU\n1v1 · 04:12 · decided on Collection Day",
 			"metrics": [["04:12", "Match time"], ["7 / 12", "Nodes held"], ["5", "Captures"]], "primary": ["PLAY AGAIN  →", func(): pass],

@@ -79,9 +79,11 @@ func _run() -> void:
 	SeatAI.guard_on = not _guard_off()
 	var cap := _arg_maps()
 	# ---------------------------------------------------------------- the curve
+	# MapPool.battlefield() is already the pool the build offers (the POOL3 Y / Z maps since 3.0; the G pool before): every 1v1 map of
+	# it. The old group-letter filter (POOL_GROUPS = ["G"]) matched none of the 3.0 maps, so the curve ran on 0 maps.
 	var duel := MapPool.battlefield().filter(func(p):
 		var m := MapBuilder.load_map(p)
-		return m["seats"].has("1v1") and str(m["code"]).substr(0, 1) in (MapPool.POOL_GROUPS if not MapPool.POOL_GROUPS.is_empty() else ["B", "C", "S", "M"]))   # 0.23.0: the new duel maps
+		return m["seats"].has("1v1"))
 	var games := duel.size() if cap <= 0 else mini(duel.size(), cap)
 	print("      curve on %d duel maps: %s" % [games, ", ".join(duel.slice(0, games).map(func(p): return p.get_file().substr(0, 4)))])
 	var wins := {}

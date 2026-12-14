@@ -827,7 +827,7 @@ func _test_skill_fx() -> void:
 	for k in range(5):
 		frame.call(0.1)
 	cast.call("A", "ultimate", "overdrive", null)
-	cast.call("A", "ultimate", "overdrive", 7)            # the ultimate slot fires a relay while Overdrive runs
+	cast.call("A", "ultimate", "overdrive", 5)            # the ultimate slot fires a relay while Overdrive runs (D-02's rotation relay: its remote relay, node 7, is no longer a relay in the sim)
 	cast.call("A", "active", "surge", line["id"])
 	cast.call("A", "active", "spore_burst", 3)
 	cast.call("A", "active", "fortify", 1)

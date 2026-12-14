@@ -15,7 +15,7 @@ func check(cond: bool, what: String) -> void:
 		failures += 1
 
 
-func _init() -> void:
+func _initialize() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(CFG))
 	UiKit.path = CFG
 	check(UiKit.last_faction() == "vex", "no ui.cfg yet: HOME shows VEX")
@@ -44,7 +44,9 @@ func _init() -> void:
 		check(str(tr[0]) != "" and str(tr[1]).ends_with(".") and not str(tr[1]).contains("No stat"), "ARMIES trait of " + f + " names its stat leans")
 	check(Rules.faction_trait("vex")[1].contains("15 % faster") and Rules.faction_trait("vex")[1].contains("8 % more damage"),
 			"VEX's trait reads its speed 1.15 / garrison 0.93 (%s)" % Rules.faction_trait("vex")[1])
-	var card := FrameCard.new()
+	# FrameCard / TouchScroll are loaded at runtime, never named: their dependencies reach hud.gd, which names the Net autoload,
+	# and under --script a static reference compiles hud.gd before Net exists (5 SCRIPT ERRORs; same trick as test_net's Hud probe).
+	var card = load("res://scripts/frame_card.gd").new()
 	var want := {"next": "CONTINUE  →", "open": "PLAY", "won": "REPLAY", "locked": "LOCKED", "coming": "COMING LATER", "dev": ""}
 	for s in want:
 		card.state = s
@@ -57,7 +59,7 @@ func _init() -> void:
 	card.free()
 	var ids := NavBar.TABS.map(func(t): return t[0])
 	check(ids == ["home", "armies", "profile", "guide"], "NavBar: HOME / ARMIES / PROFILE / GUIDE (no PLAY tab; CAMPAIGN is a HOME tile since 2026-11-05)")
-	var sc := TouchScroll.new()
+	var sc = load("res://scripts/touch_scroll.gd").new()
 	check(not sc.horizontal, "TouchScroll is vertical by default")
 	sc.horizontal = true
 	check(sc.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED

@@ -2156,30 +2156,44 @@ func _skills_tests() -> void:
 	check(s.is_edge_open(e10b) and s.events.any(func(e): return e["type"] == "demolish_failed"), "Demolish fails on an anchored deck")
 	check("anchored" in s.cast_check("B", "map", e10b) or s.cooldown("B", "map") > 0.0, "and an anchored deck can't be demolished")
 	# ---------------------------------------------------------------- DEMOLISH-TAP (Daniele 2026-11-15): the A + X + B span
-	var cm := MapBuilder.load_map("res://maps4/R-10-crescent.json")
+	# (the map and the ids were R-10 Crescent's 13 / 12, a map the cleanup removed; now the first two-deck curve junction of
+	# G-16 Ladder Ring whose two ends are both plain nodes is found by scan, so the check follows the map and not a node number)
+	var cm := MapBuilder.load_map("res://maps4/G-16-ladder-ring.json")
 	s = _mk(cm, "null", "ember")
-	var cx := s._edge_index(13, 12)                       # deck X: Curve_30 junction 13 -> platform 12
-	var cy := s.curve_other(cx, 13)                       # the walkway into the curve from the other side
-	var cp: int = s.edges[cy]["a"] if s.edges[cy]["b"] == 13 else s.edges[cy]["b"]
-	check(s.pass_curve(13) and cy >= 0 and not s.pass_curve(12), "DEMOLISH-TAP: a two-deck Curve_ junction is a pass curve, a platform is not")
+	var cj := -1                                          # the curve junction
+	var cpl := -1                                         # the platform deck X runs to
+	var cp := -1                                          # the node on the walkway into the curve
+	for n_i in s.nodes.size():
+		if cj >= 0 or not s.pass_curve(n_i):
+			continue
+		var ends: Array = []
+		for nb in s.adj[n_i]:                              # adj entry = [neighbour node, edge index]
+			ends.append(int(nb[0]))
+		if not s.pass_curve(ends[0]) and not s.pass_curve(ends[1]):
+			cj = n_i
+			cpl = ends[0]
+			cp = ends[1]
+	var cx := s._edge_index(cj, cpl)                      # deck X: the curve junction -> the platform
+	var cy := s.curve_other(cx, cj)                       # the walkway into the curve from the other side
+	check(cj >= 0 and s.pass_curve(cj) and cy >= 0 and not s.pass_curve(cpl), "DEMOLISH-TAP: a two-deck Curve_ junction is a pass curve, a platform is not")
 	var sl := s.span_line(cx)
-	check(sl.size() == s.deck_line(cx).size() + 1 and (sl[0] as Vector3).distance_to(s.exit_of(cy, 13)) < 0.01,
+	check(sl.size() == s.deck_line(cx).size() + 1 and ((sl[0] if s.edges[cx]["a"] == cj else sl[sl.size() - 1]) as Vector3).distance_to(s.exit_of(cy, cj)) < 0.01,
 			"DEMOLISH-TAP: the span runs from the curve's far port over deck X to the platform rim")
 	s.nodes[cp]["owner"] = "A"
 	s.nodes[cp]["units"] = 200.0
-	var ch := s.send(cp, 12, 1.0)
+	var ch := s.send(cp, cpl, 1.0)
 	var on_curve := func() -> bool:
 		if not (ch in s.hordes):
 			return false
 		for ns in ch["node_spans"]:
-			if ns["node"] == 13:
+			if ns["node"] == cj:
 				return ch["s"] > float(ns["s0"]) + 0.3 and ch["s"] < float(ns["s1"])
 		return false
 	run_until(s, on_curve, 30.0)
 	check(on_curve.call(), "DEMOLISH-TAP: a line's head walks on the curve")
 	var c_s0 := 0.0
 	for ns in ch["node_spans"]:
-		if ns["node"] == 13:
+		if ns["node"] == cj:
 			c_s0 = float(ns["s0"])
 	var fell_c0: float = s.fall_losses.get("A", 0.0)
 	s.demolished[cx] = 20.0

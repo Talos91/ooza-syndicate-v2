@@ -1,0 +1,5 @@
+FAIL G-03: 1 neutral machinegoons (got 0)
+FAIL G-04: laser relays (ex lifts), rotors, speed relays, belts, lanes over the Crossing = [2, 0, 0, 4, 2] (got [2, 0, 0, 0, 0])
+FAIL R-02: gatehouse 6 has 5 decks (got 4)
+FAIL R-02: gatehouse 8 has 5 decks (got 4)
+FAILED
