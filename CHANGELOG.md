@@ -1,5 +1,10 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.11 "start juicers" - 2026-12-14 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel03111-release on ooze3 1a9ac668 (tag v0.31.11-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.11. Source: start-juicers (Daniele 2026-12-14: "at game start NO relay should be unbuilt").
+  - Y-07 Ferry (relays 2, 7), Z-03 Relay Gap (9) and Z-06 Relay Clusters (10) now start with a neutral Juicer (forge, T2) on every relay that was bare. Map data only; tests/test_map_pool.gd gains _start_relays_built.
+
 ## 0.31.10 "animation pass 2" - 2026-12-14 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel03110-release on ooze3 494733a9 (tag v0.31.10-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.10. Source: J4 animation pass slice 2 (presentation only; sim.gd untouched).
