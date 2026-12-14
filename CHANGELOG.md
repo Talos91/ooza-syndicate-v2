@@ -1,5 +1,10 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.14 "animation pass 3" - 2026-12-14 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel03114-release on ooze3 055abc1d (tag v0.31.14-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.14. Source: J4 animation pass slice 3 (presentation only; sim.gd untouched).
+  - More juice and fx (scripts/juice.gd, fx.gd, main.gd, hud12.gd, hud_p1.gd); detail in handoffs/worker-reports 2026-12/anim-pass-s3-report.md.
+
 ## 0.31.13 "animation polish" - 2026-12-14 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel03113-release on ooze3 fd57a7d8 (tag v0.31.13-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.13. Source: anim-polish (presentation only; sim.gd untouched).
