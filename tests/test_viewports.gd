@@ -185,6 +185,7 @@ func _check_screen(name: String, css: Vector2, ins_pt: Vector4, want: String) ->
 	var s := minf(vp.x / 1280.0, vp.y / 720.0)
 	var page := Rect2((vp - Vector2(1280, 720) * s) / 2.0, Vector2(1280, 720) * s)
 	check(screen.encloses(page) and page.size.y * ppt >= 6.0 * 44.0, "%s: menu page on screen, %.0f pt tall (>= 264)" % [name, page.size.y * ppt])
+	_check_home_version(name, css, vp, ins, ppt)
 	var worst_tap := INF
 	var worst_map := ""
 	var cut := []
@@ -207,6 +208,24 @@ func _check_screen(name: String, css: Vector2, ins_pt: Vector4, want: String) ->
 	if verbose or name in TARGETS:
 		print("      %-22s %4dx%-4d %-6s hud k %.2f  keys %4.1f pt  plate %3.0f pt  pit %4.0fx%-4.0f pt  cam %5.1f  tap %5.1f pt (%s)  ai %s" % [
 				name, css.x, css.y, st, k_hud, key_pt, (z["skill0"] as Rect2).size.y * ppt, pit.size.x * ppt, pit.size.y * ppt, max_d, worst_tap, worst_map, ai_on])
+
+
+func _check_home_version(name: String, css: Vector2, vp: Vector2, ins: Vector4, ppt: float) -> void:
+	## HOME's version chip (Daniele 2026-12-15 "add back the version in the mainmenu"): Menu._fit's shell page and Kit45.Stage's
+	## wide canvas, Life44's TV and chip geometry: the chip inside the TV, under LIVE DEMO, over the console (no key under it),
+	## its text >= 12.5 pt.
+	var s := minf(vp.x / 1280.0, vp.y / 720.0)
+	var area := (vp - Vector2(ins.x + ins.z, ins.y + ins.w)) / s
+	var u := minf(area.x / Kit45.DW, area.y / Kit45.DH)
+	var W := area.x / u
+	var H := area.y / u
+	var fs := maxf(12.5 * u, UiKit.MIN_FONT_PT / (s * ppt))   # Kit45.draw_text's size: the phone floor in page units
+	var tv := Life44.home_tv(W)
+	var chip := Life44.version_chip(tv, Life44.version_chip_size(Rules.version_label(), fs, u))
+	var console_y := H - 58.0 - 8.0 - 118.0
+	var text_pt := fs * s * ppt
+	check(tv.encloses(chip) and chip.position.y >= tv.position.y + 30.0 and chip.end.y <= console_y - 2.0 and text_pt >= UiKit.MIN_FONT_PT - 0.01,
+			"%s %dx%d: HOME version chip %s in TV %s over the console (y %.0f), text %.1f pt" % [name, css.x, css.y, str(chip), str(tv), console_y, text_pt])
 
 
 func _check_result(name: String, css: Vector2, vp: Vector2, z: Dictionary, hud_parts: Array, ppt: float, screen: Rect2) -> void:

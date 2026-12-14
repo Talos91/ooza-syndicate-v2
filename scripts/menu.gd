@@ -829,11 +829,29 @@ func _home_column(_area: Rect2, _hero: String) -> void:
 	var R := W - 22.0
 	var code := str(_selected_map().get("code", ""))
 	var mshot := UiKit.map_thumb(MapPool.thumb(code))
-	var tv := Rect2(R - 298.0, 62, 298, 124)
+	var tv := Life44.home_tv(W)
 	Life44.inset(st, mshot, tv.position.x, tv.position.y, tv.size.x, tv.size.y, 6.0).name = "HomeTV"
 	Life44.ring(st, st.R(tv.position.x, tv.position.y, tv.size.x, tv.size.y), st.u)
 	Life44.glow_dot(st, tv.position.x + 16.0, tv.position.y + 15.0, 4.0, Color8(240, 80, 70))
 	_t44(st, tv.position.x + 27.0, tv.position.y + 15.0, 120, "LIVE DEMO", 11.0, Kit45.INK44, true, 0, true)
+	# THE VERSION back on HOME (Daniele 2026-12-15: "also add back the version in the mainmenu currently isn't there"; the life
+	# pass had moved it to SETTINGS only): Rules.version_label() on a dark chip in the TV's bottom-right corner, 12.5 pt, no key there
+	var vtxt := Rules.version_label()
+	var vfs := maxf(12.5 * st.u, Kit45.floor_px(self))  # the size Kit45.draw_text will use (grown to 12.5 pt on a phone)
+	var vsz := Life44.version_chip_size(vtxt, vfs, st.u)
+	var vr0 := Life44.version_chip(tv, vsz)
+	var vchip := Panel.new()
+	vchip.name = "HomeVersion"
+	vchip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vsb := StyleBoxFlat.new()
+	vsb.bg_color = Color(0.02, 0.03, 0.05, 0.72)
+	vsb.set_corner_radius_all(int(round(5.0 * st.u)))
+	vchip.add_theme_stylebox_override("panel", vsb)
+	var vr := st.R(vr0.position.x, vr0.position.y, vr0.size.x, vr0.size.y)
+	vchip.position = vr.position
+	vchip.size = vr.size
+	st.add_child(vchip)
+	st.txt(vtxt, vr0.position.x + 4.0, vr0.position.y, vr0.size.x - 8.0, vr0.size.y, 12.5, Kit45.INK44, false, 1).name = "HomeVersionText"
 	var cy := st.H - 58.0 - 8.0 - 118.0                # the console: 8 pt over the nav bar (y 191 at 375)
 	var ky := cy + 66.0                                # its keys (y 257)
 	st.piece("CONSOLE44", 22, cy, W - 44.0, 118, "STATIC", "808x118pt" if W - 44.0 > 788.0 else "768x118pt")
