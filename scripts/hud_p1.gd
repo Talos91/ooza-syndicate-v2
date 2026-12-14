@@ -273,8 +273,9 @@ static func draw_bar(nav) -> void:
 		return
 	var fs: int = fit(st["text"], 11.0, s, 150.0 * s, RAJ)
 	var tw: float = RAJ.get_string_size(st["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var a: float = st["a"]
-	var c: Vector2 = BAR_STATUS * s + Vector2(7.0 * s, 0.0)
+	var sp: float = float(nav.spop) if nav.get("spop") != null else 0.0   # J4 slice 2: slides up 8 pt with the fade in
+	var a: float = float(st["a"]) * (1.0 - sp)
+	var c: Vector2 = BAR_STATUS * s + Vector2(7.0 * s, 8.0 * s * sp * sp)
 	glow_text(nav, st["text"], c, fs, Color(st["col"], a), RAJ, s)
 	ink_icon(nav, icon(st["icon"]), Vector2(c.x - tw / 2.0 - 10.0 * s, c.y), 12.0 * s, Color(st["col"], a))
 

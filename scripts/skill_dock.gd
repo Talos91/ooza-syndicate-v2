@@ -86,6 +86,8 @@ class Slot:
 	var pulse := 0.0                           # a cast: 1 -> 0
 	var burst := 0.0                           # the ultimate turned ready: 1 -> 0
 	var warn := 0.0                            # a refused tap: 1 -> 0
+	var held := false                          # J4 slice 2: a finger is down on the plate
+	var squeeze := 0.0                         # J4 slice 2: the touch-down squeeze 0 -> 1 (Juice.PRESS_DOWN)
 	var _key := ""
 	var _ci: CanvasItem = null                 # ui-node: the face the words draw on (null: the slot itself)
 	var vessel: HudLiquid                      # Neon Noir: the hex vessel (the liquid = the charge) and, over it, the face:
@@ -523,6 +525,9 @@ func setup(m, s: Sim, seat: String, scale_ui: float, is_mobile: bool, h = null, 
 		b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		b.custom_minimum_size = Vector2(slot_w * ui_scale, plate_h if plate or lab else slot_h).round()
 		b.pressed.connect(press_slot.bind(i))
+		b.set_meta("press_own", true)              # J4 slice 2: the plate squeezes on touch-down itself (sync), not Juice.punch
+		b.button_down.connect(func(): b.held = true)
+		b.button_up.connect(func(): b.held = false)
 		if lab:
 			pass                                  # hud-lab: the slot draws its key itself (HudLab.draw_key)
 		elif plate:
@@ -704,8 +709,12 @@ func sync(dt: float) -> void:
 		b.pulse = maxf(b.pulse - dt / 0.35, 0.0)
 		b.burst = maxf(b.burst - dt / 1.1, 0.0)
 		b.warn = maxf(b.warn - dt / 0.45, 0.0)
+		if Juice.reduced():                        # J4 slice 2: down to 92 % in 60 ms on touch-down, back in 160 ms
+			b.squeeze = 0.0
+		else:
+			b.squeeze = move_toward(b.squeeze, 1.0 if b.held else 0.0, dt / (Juice.PRESS_IN if b.held else Juice.PRESS_OUT))
 		b.pivot_offset = b.size / 2.0
-		b.scale = Vector2.ONE * (1.0 + 0.07 * b.pulse + 0.05 * b.burst)
+		b.scale = Vector2.ONE * (1.0 + 0.07 * b.pulse + 0.05 * b.burst) * (1.0 - (1.0 - Juice.PRESS_DOWN) * b.squeeze)
 		b.state(id, cd, frac, ready, fires)
 	if armed >= 0:
 		var slot: String = SLOTS[armed]

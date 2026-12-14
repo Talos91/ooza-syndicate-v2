@@ -16,7 +16,17 @@ static var _white_emblem_cache := {}
 var picked := false:
 	set(v):
 		picked = v
-		scale = Vector2.ONE * (1.12 if v else 1.0)
+		var to := Vector2.ONE * (1.12 if v else 1.0)
+		if has_meta("pick_tw"):
+			var old = get_meta("pick_tw")
+			if old is Tween and (old as Tween).is_valid():
+				(old as Tween).kill()
+		if is_inside_tree() and not Juice.reduced() and scale != to:   # J4 slice 2: the pick eases out with a small overshoot
+			var tw := create_tween()
+			tw.tween_property(self, "scale", to, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			set_meta("pick_tw", tw)
+		else:
+			scale = to
 		queue_redraw()
 
 

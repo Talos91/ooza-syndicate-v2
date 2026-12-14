@@ -358,6 +358,9 @@ class Nav extends Control:
 	var _share_to := 0.5                             # J4: the tube eases to the 10 Hz reading instead of snapping
 	var qpop := [0.0, 0.0]                           # J4: you / rival quota just changed (1 -> 0 over QPOP_S): the number ticks
 	var _q_last := [-1, -1]
+	var spop := 0.0                                  # J4 slice 2: the status line just appeared (1 -> 0 over SPOP_S): it slides up 8 pt
+	var _st_kind := ""
+	const SPOP_S := 0.2
 	var _eased := false
 	const QPOP_S := 0.25
 
@@ -391,6 +394,14 @@ class Nav extends Control:
 		if absf(share - _share_to) > 0.0005:         # J4: ease the tube (about 0.3 s to settle)
 			share = lerpf(share, _share_to, minf(1.0, 10.0 * dt)) if not Juice.reduced() else _share_to
 			moving = true
+		if HudP1.on():                                # J4 slice 2: a status line (LAST STAND / CATCH-UP) that comes in slides up
+			var kind := str(HudP1.status(hud).get("icon", ""))
+			if kind != _st_kind:
+				spop = 1.0 if kind != "" and not Juice.reduced() else 0.0
+				_st_kind = kind
+			if spop > 0.0:
+				spop = maxf(0.0, spop - dt / SPOP_S)
+				moving = true
 		for i in range(2):
 			if qpop[i] > 0.0:
 				qpop[i] = maxf(0.0, qpop[i] - dt / QPOP_S)

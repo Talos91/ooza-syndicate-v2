@@ -10,8 +10,18 @@ extends Node
 ##   capture(id)     the vat squashes and stretches as it changes hands (0.25 s; Fx keeps its seat-colour ring)
 ##   launch / arrive a line leaving a vat stretches it up (0.18 s); its head reaching a vat bumps it (0.2 s), then small gulps
 ##                   while the line pours in
+## Slice 2 (0.31.10):
+##   capture sparks  a burst over the vat in the new owner's seat colour (CombatFx's spark MultiMesh: it draws on Web - the
+##                   slice-1 probe frame was stale, see the anim-pass-s2 report)
+##   on_fx(ev)       build_done: an upgrade pops the model (1 -> 1.08 -> 1, 0.22 s), a new structure lands with a thunk
+##                   (0.2 s); cannon: the laser tower squats into its shot (0.2 s)
+##   hit waves       a vat in a fight: a small knock and a short white flash on the vat and on the line's front, 4 a second
+##   enter_result()  the VICTORY / DEFEAT screen: the title drops in (1.3 -> 1), the rest staggers in, the rewards count up
+##   (and, outside this file: Googatling recoil in CombatFx, the skill plates' touch-down squeeze in SkillDock, the status
+##   line's slide-in in Hud12 / HudP1, the hex chips' pick tween in HexChip)
 ##   Juice.reduced() reduced motion: the browser's prefers-reduced-motion, --reduce-motion, or display/reduce_motion in
-##                   the settings file. The squashes stop (rings, flashes and counters stay, they carry information).
+##                   the settings file. The squashes, sparks, hit flashes and entrances stop (rings and counters stay, they
+##                   carry information).
 
 const PRESS_DOWN := 0.92
 const PRESS_IN := 0.06
@@ -20,6 +30,13 @@ const CAPTURE := {"amp": 0.16, "dur": 0.25}
 const LAUNCH := {"amp": -0.07, "dur": 0.18}    # negative: stretch first (the vat pushes the line out)
 const ARRIVE := {"amp": 0.10, "dur": 0.20}
 const GULP := {"amp": 0.035, "dur": 0.16, "every": 0.45}
+const TIERUP := {"amp": 0.08, "dur": 0.22, "pop": true}   # an upgrade done: the whole model pops 1 -> 1.08 -> 1
+const THUNK := {"amp": 0.12, "dur": 0.20}      # a new structure lands in its socket
+const LASER := {"amp": 0.06, "dur": 0.20}      # a laser tower fires: it squats into the shot
+const HIT := {"amp": 0.035, "dur": 0.12}       # a vat under attack: a small knock per hit wave
+const HIT_EVERY := 0.25                        # s: hit waves at most 4 a second (knock + flashes)
+const SPARKS := {"n": 12, "low": 6, "v": [5.0, 8.5], "size": [0.55, 0.75], "life": [0.30, 0.42], "grav": 12.0,
+		"flash": 2.6, "flash_life": 0.12}   # slice 2: bigger than slice 1's 0.34-0.48 m (1-2 of 12 read at phone zoom), + a flash
 const LAUNCH_S := 3.0             # m: a line first seen this near its source is a launch (not a split or a rejoin)
 const ARRIVE_S := 0.6             # m before its path's end: the head has reached the target
 
@@ -84,6 +101,70 @@ static func _to(b: Control, s: float, dur: float, spring: bool) -> void:
 	b.set_meta("juice_tw", tw)
 
 
+# ------------------------------------------------------------------ screens
+const ENTER_STAGGER := 0.04       # s between the result screen's pieces
+const ENTER_MAX := 12             # pieces after this one come in together (the whole entrance <= ~0.65 s)
+const COUNT_UP := 0.6             # s: a reward counts up from 0
+
+
+static func enter_result(st: Control, title: Control, counters: Array) -> void:
+	## VICTORY / DEFEAT (MatchScreens.result): the title drops in (scale 1.3 -> 1, 0.2 s), the other pieces fade in 40 ms
+	## apart, each counter ([Kit45.Txt, format, value]) counts up in 0.6 s. Keys stay live throughout (only modulate moves).
+	## The start state is set at once; the motion starts two frames later, so the long frame that builds the screen (Web)
+	## does not swallow the 0.2 s drop.
+	if st == null or not st.is_inside_tree() or reduced():
+		return
+	var pieces: Array = []
+	for c in st.get_children():
+		if not (c is CanvasItem) or c == title:
+			continue
+		pieces.append([c, (c as CanvasItem).modulate.a])
+		(c as CanvasItem).modulate.a = 0.0
+	if title:
+		title.pivot_offset = Vector2(0.0, title.size.y / 2.0)   # a left-set word: it lands on its own left edge
+		title.scale = Vector2.ONE * 1.3
+		title.modulate.a = 0.0
+	for c in counters:
+		var tx: Control = c[0]
+		if tx != null and int(c[2]) > 0:
+			tx.set("text", str(c[1]) % 0)
+			tx.queue_redraw()
+	entered += 1
+	var tree := st.get_tree()
+	await tree.process_frame
+	await tree.process_frame
+	if not is_instance_valid(st) or not st.is_inside_tree():
+		return
+	var i := 0
+	for pc in pieces:
+		var ci = pc[0]
+		if not is_instance_valid(ci):
+			continue
+		var tw := (ci as CanvasItem).create_tween()
+		tw.tween_interval(ENTER_STAGGER * float(mini(i, ENTER_MAX)))
+		tw.tween_property(ci, "modulate:a", float(pc[1]), 0.15)
+		i += 1
+	if title and is_instance_valid(title):
+		var tt := title.create_tween().set_parallel(true)
+		tt.tween_property(title, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tt.tween_property(title, "modulate:a", 1.0, 0.1)
+	for c in counters:
+		var tx: Control = c[0]
+		var fmt: String = c[1]
+		var to := int(c[2])
+		if tx == null or not is_instance_valid(tx) or to <= 0:
+			continue
+		var tc := tx.create_tween()
+		tc.tween_interval(ENTER_STAGGER * float(ENTER_MAX) * 0.5)
+		tc.tween_method(func(v: float):
+			if is_instance_valid(tx):
+				tx.set("text", fmt % int(round(v)))
+				tx.queue_redraw(), 0.0, float(to), COUNT_UP).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+
+
+static var entered := 0           # probes: result entrances played
+
+
 # ------------------------------------------------------------------ the world
 var sim: Sim
 var vis: Dictionary
@@ -92,6 +173,13 @@ var _pops := {}          # node id -> {"t", "amp", "dur"}: the running squash (a
 var _wrote := {}         # node id -> [model, scale written, factor]: undo our factor if nobody reset the scale
 var _lines := {}         # horde id -> {"arrived": bool, "gulp": s to the next gulp}
 var pops_started := 0    # probes: squashes begun (capture / launch / arrive / gulp) since setup
+var sparks_made := 0     # probes: capture sparks spawned since setup
+var flashes := 0         # probes: hit flashes since setup
+var kinds := {}          # probes: squashes begun, by kind
+var kick_max := 0.0      # probes: the biggest Googatling recoil seen (m)
+var _probe_at := -1.0    # --juice-probe=<s>: print the counters at that match time, then quit (headless checks)
+var _tier := {}          # node id -> tier last frame (a build_done that raised it is an upgrade: the pop)
+var _hit_t := {}         # node id -> s to the next hit wave
 var last_kind := ""
 
 
@@ -103,11 +191,77 @@ func setup(s: Sim, v: Dictionary, c: CombatFx) -> void:
 		_lines[h["id"]] = {"arrived": float(h.get("s", 0.0)) >= float(h.get("L", 0.0)) - ARRIVE_S, "gulp": GULP["every"]}
 
 
-func capture(node_id: int, _new_owner: String) -> void:
+func capture(node_id: int, new_owner: String) -> void:
 	## main._on_captured (host: the Sim; guest: Net's snapshot diff).
 	if node_id < 0 or node_id >= sim.nodes.size() or sim.collapsed.get(node_id, false):
 		return
 	_pop(node_id, CAPTURE, "capture")
+	capture_sparks(node_id, new_owner)
+
+
+func capture_sparks(node_id: int, new_owner: String) -> int:
+	## A burst of sparks in the new owner's seat colour over the vat (CombatFx's spark MultiMesh). Returns how many.
+	if combat == null or new_owner == "" or reduced():
+		return 0
+	var col: Color = Rules.seat_color(new_owner).lerp(Color.WHITE, 0.5) * 1.6   # whiter than the vat, still its seat's hue
+	var top: Vector3 = _top_of(node_id)
+	var n: int = SPARKS["low"] if Rules.low_detail else SPARKS["n"]
+	for i in range(n):
+		var a := TAU * (float(i) + randf() * 0.5) / float(n)
+		var dv := Vector3(cos(a), randf_range(0.7, 1.4), sin(a)).normalized()
+		combat._spark(top, dv * randf_range(SPARKS["v"][0], SPARKS["v"][1]), col, randf_range(SPARKS["size"][0], SPARKS["size"][1]),
+				randf_range(SPARKS["life"][0], SPARKS["life"][1]), SPARKS["grav"])
+	combat._spark(top, Vector3.ZERO, Rules.seat_color(new_owner).lerp(Color.WHITE, 0.35) * 1.4, SPARKS["flash"], SPARKS["flash_life"], 0.0)
+	sparks_made += n
+	return n
+
+
+func _top_of(id: int) -> Vector3:
+	## The centre model's top (world AABB of its meshes), so the sparks fly out over the vat, not inside it.
+	var pos: Vector3 = sim.nodes[id]["pos"]
+	var model = vis.get(id, {}).get("vat_node")
+	var y := pos.y + 2.4
+	if model is Node3D and is_instance_valid(model):
+		for mi in (model as Node3D).find_children("*", "MeshInstance3D", true, false):
+			var g := mi as MeshInstance3D
+			if g.visible and g.mesh != null:
+				y = maxf(y, (g.global_transform * g.get_aabb()).end.y)
+	return Vector3(pos.x, y + 0.3, pos.z)
+
+
+func on_fx(ev: Dictionary) -> void:
+	## main's sim.fx_events loop (the host's events; a guest gets the same list through Net.push_effects).
+	var id := int(ev.get("node", -1))
+	if id < 0 or id >= sim.nodes.size() or sim.collapsed.get(id, false):
+		return
+	match str(ev.get("type", "")):
+		"build_done":
+			var up: bool = _tier.has(id) and int(sim.nodes[id].get("tier", 0)) > int(_tier[id])
+			_pop(id, TIERUP if up else THUNK, "tierup" if up else "thunk")
+		"cannon":
+			_pop(id, LASER, "laser")
+
+
+func _hits_step(dt: float) -> void:
+	## A vat in a fight (CombatFx's contest, only drawn where the viewer can see it): every HIT_EVERY s a small knock, a short
+	## white flash on the vat and one on the front of the line at its door.
+	if combat == null or reduced():
+		return
+	for id in combat._fights:
+		var f: Dictionary = combat._fights[id]
+		if int(f["frame"]) != combat._frame or sim.collapsed.get(id, false):
+			_hit_t.erase(id)
+			continue
+		var t: float = float(_hit_t.get(id, 0.0)) - dt
+		if t <= 0.0:
+			t = HIT_EVERY
+			_pop(id, HIT, "hit")
+			var pos: Vector3 = sim.nodes[id]["pos"]
+			var mid := Vector3(pos.x, lerpf(pos.y, _top_of(id).y, 0.55), pos.z)
+			combat._spark(mid, Vector3.ZERO, Color(1.0, 1.0, 1.0) * 0.5, 2.2, 0.07, 0.0)     # the vat body lifts to white
+			combat._spark(f["spot"], Vector3.ZERO, Color(1.0, 1.0, 1.0) * 0.9, 1.1, 0.06, 0.0)   # the front body
+			flashes += 1
+		_hit_t[id] = t
 
 
 func _pop(id: int, look: Dictionary, kind: String) -> void:
@@ -116,9 +270,10 @@ func _pop(id: int, look: Dictionary, kind: String) -> void:
 	var cur: Dictionary = _pops.get(id, {})
 	if not cur.is_empty() and absf(float(cur["amp"])) * (1.0 - float(cur["t"]) / float(cur["dur"])) > absf(float(look["amp"])):
 		return                                        # a bigger squash is still playing: keep it
-	_pops[id] = {"t": 0.0, "amp": float(look["amp"]), "dur": float(look["dur"])}
+	_pops[id] = {"t": 0.0, "amp": float(look["amp"]), "dur": float(look["dur"]), "pop": bool(look.get("pop", false))}
 	pops_started += 1
 	last_kind = kind
+	kinds[kind] = int(kinds.get(kind, 0)) + 1
 
 
 func _lines_step(dt: float) -> void:
@@ -157,6 +312,7 @@ func sync(dt: float) -> void:
 	if sim == null:
 		return
 	_lines_step(dt)
+	_hits_step(dt)
 	for id in _pops.keys():
 		var p: Dictionary = _pops[id]
 		if not p.get("hold", false):
@@ -166,9 +322,12 @@ func sync(dt: float) -> void:
 		var u: float = float(p["t"]) / float(p["dur"])
 		var f := Vector3.ONE
 		if u < 1.0 and not (combat != null and combat.tiering(id)) and not sim.collapsed.get(id, false):
-			var y: float = 1.0 - float(p["amp"]) * sin(TAU * 1.25 * u) * (1.0 - u) * (1.0 - u)   # squash, stretch, settle
-			var xz: float = 1.0 + (1.0 - y) * 0.5          # about volume-keeping
-			f = Vector3(xz, y, xz)
+			if p.get("pop", false):                      # a pop: the whole model swells and settles
+				f = Vector3.ONE * (1.0 + float(p["amp"]) * sin(PI * minf(1.0, u * 1.6)) * (1.0 - u * 0.4))
+			else:
+				var y: float = 1.0 - float(p["amp"]) * sin(TAU * 1.25 * u) * (1.0 - u) * (1.0 - u)   # squash, stretch, settle
+				var xz: float = 1.0 + (1.0 - y) * 0.5          # about volume-keeping
+				f = Vector3(xz, y, xz)
 		if model is Node3D and is_instance_valid(model):
 			var m := model as Node3D
 			var w: Array = _wrote.get(id, [])
@@ -180,12 +339,24 @@ func sync(dt: float) -> void:
 		if u >= 1.0:
 			_pops.erase(id)
 			_wrote.erase(id)
+	for n in sim.nodes:                               # remembered for the next frame's build_done (upgrade or new)
+		_tier[n["id"]] = int(n.get("tier", 0))
+	if combat != null:
+		for g in combat._guns.values():
+			kick_max = maxf(kick_max, float(g.get("kick", 0.0)))
+	if _probe_at >= 0.0 and (float(sim.time) >= _probe_at or sim.over):
+		print("juice-probe t=%.1f pops=%d kinds=%s sparks=%d flashes=%d kick_max=%.3f guns=%d reduced=%s" % [float(sim.time),
+				pops_started, str(kinds), sparks_made, flashes, kick_max, combat._guns.size() if combat else -1, str(reduced())])
+		_probe_at = -1.0
+		get_tree().quit()
 
 
 # ------------------------------------------------------------------ frame strips (screenshot helper, never in play)
 ## --juice-strip [--juice-at=<s>]: at match time s (default 20) the game freezes (Engine.time_scale 0) and holds each
 ## slice-1 animation at fixed phases, one console line per frame: "juice-shot <name> <x> <y>" (x, y = the subject's
 ## screen point in viewport px); a harness screenshots each line, then "juice-done". Each frame holds JUICE_HOLD_MS.
+## Slice 2 adds the spark probe, its squashes, the status slide and a held skill plate. --juice-probe=<s>: the effect
+## counters printed at that match time, then quit (headless checks).
 const STRIP_PHASES := [0.0, 0.12, 0.25, 0.4, 0.6, 0.85]
 const JUICE_HOLD_MS := 2200
 var strip_on := false
@@ -201,6 +372,8 @@ func strip_setup() -> void:
 			strip_on = true
 		elif arg.begins_with("--juice-at="):
 			_strip_at = float(arg.substr(11))
+		elif arg.begins_with("--juice-probe="):
+			_probe_at = float(arg.substr(14))
 
 
 func strip_step(main: Node) -> void:
@@ -254,7 +427,8 @@ func _strip_node(main: Node) -> int:
 
 
 func _hold(id: int, look: Dictionary, u: float) -> void:
-	_pops[id] = {"t": u * float(look["dur"]), "amp": float(look["amp"]), "dur": float(look["dur"]), "hold": true}
+	_pops[id] = {"t": u * float(look["dur"]), "amp": float(look["amp"]), "dur": float(look["dur"]), "hold": true,
+			"pop": bool(look.get("pop", false))}
 
 
 func _strip_build(main: Node) -> void:
@@ -265,6 +439,31 @@ func _strip_build(main: Node) -> void:
 		for u in STRIP_PHASES:
 			_strip.append(["%s_%02d" % [kind[0], int(u * 100)], _hold.bind(id, kind[1], u)])
 	_strip.append(["rest", func(): _pops.erase(id)])
+	# SPARK PROBE (slice 2): do CombatFx's MultiMesh sparks draw on Web? A held set of big still glows (against "rest"),
+	# then the real capture burst run 80 ms of real time and frozen (against the same frame with its sparks taken out).
+	_strip.append(["spark_mm", func():
+		combat._sp_n = 0
+		var top := _top_of(id)
+		for i in range(8):
+			var a := TAU * float(i) / 8.0
+			combat._spark(top + Vector3(cos(a), 0.0, sin(a)) * 1.6, Vector3.ZERO, Color(1.0, 0.85, 0.4) * 1.6, 1.2, 1e6, 0.0)
+		combat._update_sparks(0.0)])
+	_strip.append(["spark_off", func():
+		combat._sp_n = 0
+		combat._update_sparks(0.0)])
+	_strip.append(["spark_burst", func():
+		capture_sparks(id, str(sim.nodes[id]["owner"]))
+		Engine.time_scale = 1.0
+		await main.get_tree().create_timer(0.08, true, false, true).timeout
+		Engine.time_scale = 0.0
+		print("juice-sparks alive=%d visible=%d" % [combat._sp_n, combat._mm.visible_instance_count])])
+	_strip.append(["spark_burst_off", func():      # the same frozen world, the burst's sparks taken out: its baseline
+		combat._sp_n = 0
+		combat._update_sparks(0.0)])
+	for k in [["tierup", TIERUP], ["thunk", THUNK], ["laser", LASER], ["hit", HIT]]:   # slice 2's squashes, held
+		for u in [0.25, 0.5]:
+			_strip.append(["%s_%02d" % [k[0], int(u * 100)], _hold.bind(id, k[1], u)])
+	_strip.append(["rest2", func(): _pops.erase(id)])
 	for u in STRIP_PHASES:                            # the selection ring landing on a tap
 		_strip.append(["select_%02d" % int(u * 100), func(): main.set("selected", id); fx.selected = id; fx._sel_last = id; fx._sel_t = u * 0.16])
 	_strip.append(["select_rest", func(): fx._sel_t = 1.0])
@@ -287,6 +486,24 @@ func _strip_build(main: Node) -> void:
 			nav.queue_redraw()
 		if key:
 			key.scale = Vector2.ONE])
+	for u in [0.25, 0.5, 0.75]:                       # slice 2: the status line sliding in (CATCH-UP forced), a skill plate held down
+		_strip.append(["status_%02d" % int(u * 100), func():
+			hud.set("p1_force_status", "catchup")
+			if nav:
+				nav._st_kind = "E21_upgrade"
+				nav.spop = 1.0 - u
+				nav.queue_redraw()])
+	_strip.append(["plate_down", func():
+		if nav:
+			nav.spop = 0.0
+			nav.queue_redraw()
+		var dock = hud.get("dock") if hud else null
+		if dock and not dock.slots.is_empty():
+			dock.slots[0].squeeze = 1.0])
+	_strip.append(["status_rest", func():
+		var dock = hud.get("dock") if hud else null
+		if dock and not dock.slots.is_empty():
+			dock.slots[0].squeeze = 0.0])
 
 
 static func _find_nav(hud) -> Control:

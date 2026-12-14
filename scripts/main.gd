@@ -40,6 +40,7 @@ extends Node3D
 ##   --versus-shot=<png>                    UI: DEPLOY with the menu's saved picks (--menu-mode=, --ui-cfg=...), screenshot
 ##                                           the VERSUS card, then quit (with --mission=<key> --mission-start: a mission's)
 ##   --end-shot=win|lose|draw|details|knockout|towers|pause|settings|out|reconnect --out=<dir>  UI: with --map=: that in-match screen as end_<shot>.png, then quit
+##   --end-hold=N                           with --end-shot: shoot N frames after the screen opens (J4: the result entrance mid-way)
 ##   --player-name=NAME                     HUD pass: your name for this run only (screenshots; nothing is saved)
 ##   --scenario=notices [--focus=N --zoom=N]  HUD pass: every placed message at once (callouts, an off-screen arrow
 ##                                           with --focus, a skill refusal, the Last Stand line's pulse)
@@ -1956,6 +1957,8 @@ func _process(delta: float) -> void:
 			mission.on_event(ev)
 		fx.handle(ev)
 		skill_fx.handle(ev)
+		if juice:
+			juice.on_fx(ev)                           # J4 slice 2: tier-up pop, build thunk, laser squat (host and guest)
 		if world_layer:
 			world_layer.handle(ev)
 		Sfx.on_fx(ev)                                 # SOUND: the same events (a guest's come from the host through Net)
@@ -2149,8 +2152,14 @@ func _end_shot(what: String) -> void:
 			hud.show_end(w)
 			if what == "details":
 				hud.show_end_details()
-	for i in range(100):                               # the count-ups play out
+	var hold := 100                                    # the count-ups play out
+	for arg in OS.get_cmdline_user_args():             # J4 slice 2: --end-hold=N shoots N frames in, the entrance frozen there
+		if arg.begins_with("--end-hold="):
+			hold = int(arg.substr(11))
+	for i in range(hold):
 		await get_tree().process_frame
+	if hold < 100:
+		Engine.time_scale = 0.0
 	await RenderingServer.frame_post_draw
 	var out := "%s/end_%s.png" % [shot_dir if shot_dir != "" else OS.get_user_data_dir(), what]
 	get_viewport().get_texture().get_image().save_png(out)

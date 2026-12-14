@@ -615,7 +615,8 @@ func result(d: Dictionary) -> Dictionary:
 	var w := R - x
 	Life44.panel(st, x, 40, w, 216, "")
 	var title := "DRAW" if draw else ("VICTORY" if won else "DEFEAT")
-	Life44.t44(st, x + 18.0, 48.0, 230, title, 40.0, Kit45.INK44 if draw else (GOLD44 if won else RED44), true)
+	var title_txt := Life44.t44(st, x + 18.0, 48.0, 230, title, 40.0, Kit45.INK44 if draw else (GOLD44 if won else RED44), true)
+	var counters: Array = []                           # J4 slice 2: the rewards count up (Juice.enter_result)
 	Life44.t44(st, x + 250.0, 58.0, w - 268.0, str(d.get("kicker", "")), 11.0, Kit45.TEAL44)
 	Life44.t44(st, x + 250.0, 72.0, w - 268.0, str(d.get("headline", "")), 15.0, Kit45.INK44, true)
 	var sub: Array = str(d.get("sub", "")).split("\n")
@@ -635,7 +636,8 @@ func result(d: Dictionary) -> Dictionary:
 		if str(ch[0]) != "":
 			st.pic(Kit45.art(str(ch[0])), cx + 6.0, 124, 18, 18)
 			tx = cx + 28.0
-		Life44.t44(st, tx, 133.0, 110.0 - (tx - cx) - 6.0, str(ch[2]) % int(tot[ch[1]]), 12.0, Kit45.INK44, true, 0, true)
+		var chip := Life44.t44(st, tx, 133.0, 110.0 - (tx - cx) - 6.0, str(ch[2]) % int(tot[ch[1]]), 12.0, Kit45.INK44, true, 0, true)
+		counters.append([chip, str(ch[2]), int(tot[ch[1]])])
 		cx += 118.0
 	Progression.level()
 	var lf: Dictionary = Progression.level_for(Progression.xp)
@@ -680,6 +682,7 @@ func result(d: Dictionary) -> Dictionary:
 		var pb := st.key("GOLD44", R - 170.0, by, 170, 44, str(prim[0]).replace("  →", "").replace(" →", ""), prim[1])
 		Life44.gold(pb)
 		out["primary"] = pb
+	Juice.enter_result(st, title_txt, counters)        # J4 slice 2: the title drops in, the rest staggers in, rewards count up
 	return out
 
 

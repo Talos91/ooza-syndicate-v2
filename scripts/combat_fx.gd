@@ -35,6 +35,8 @@ const HEAT_RATE := 30.0                  # sim units/s resolved at which a fight
 const FIGHT_FADE := 0.35                 # s: the ring fades out after the last clash
 const RING_Y := 0.32                     # just above the platform deck
 const MAX_SPARKS := 320
+const GUN_KICK := 0.12                   # m: J4 slice 2 - the Googatling head's recoil per barrel shot
+const GUN_KICK_HZ := 9.0                 # the barrels' turn rate (the muzzle index below: sim.time * 9)
 # the cannon's emitter dome at the top of Cannon_T1..T3 (kit heights 4.58 / 5.76 / 6.94 m)
 const MUZZLE_Y := [0.0, 4.4, 5.55, 6.75]
 const BEAM_WIDTH := [0.0, 1.3, 1.6, 1.9]   # metres by cannon tier
@@ -536,6 +538,15 @@ func _machinegoons_step(dt: float) -> void:
 		g["yaw"] = lerp_angle(float(g["yaw"]), want, minf(1.0, dt * GUN_TURN))
 		if turret:
 			turret.rotation.y = g["yaw"]
+			# J4 slice 2: recoil - the head kicks back along its barrels as each barrel fires (GUN_KICK_HZ, the barrels' turn
+			# rate) and springs forward (a cubic decay); a trickle (the gun empty) kicks less
+			var kick := 0.0
+			if firing and not Juice.reduced():
+				g["kick_ph"] = fmod(float(g.get("kick_ph", 0.0)) + dt * GUN_KICK_HZ, 1.0)
+				kick = GUN_KICK * (0.4 if bool(shot.get("trickle", false)) else 1.0) * pow(1.0 - float(g["kick_ph"]), 3.0)
+			var back := turret.transform.basis.z.normalized()
+			turret.position = (g["tpos"] as Vector3) - back * kick
+			g["kick"] = kick
 		g["spin_v"] = lerpf(float(g["spin_v"]), GUN_SPIN if firing else 0.0, minf(1.0, dt * (4.0 if firing else 1.2)))
 		var sp: Node3D = g["spinner"]
 		if sp:
@@ -638,7 +649,8 @@ func _new_gun(vn: Node3D, key: String, owner: String) -> Dictionary:
 		pmats.append(pm)
 	return {"vn": vn, "turret": turret, "spinner": spinner, "muzzles": Cosmetics.points(key).get("muzzles", []),
 			"yaw": 0.0, "idle": 0.0, "spin_v": 0.0, "power": 0.0, "beam": beam, "bmat": bmat, "to": vn.global_position,
-			"last_t": -1.0, "debt": 0.0, "gauge": gauge, "pips": pips, "pmats": pmats}
+			"last_t": -1.0, "debt": 0.0, "gauge": gauge, "pips": pips, "pmats": pmats,
+			"tpos": turret.position if turret else Vector3.ZERO, "kick_ph": 0.0, "kick": 0.0}   # J4 slice 2: recoil rest place
 
 
 func _gat_gauge(g: Dictionary, n: Dictionary, root: Node3D) -> void:
