@@ -1,5 +1,12 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.19 "no isolated nodes" - 2026-12-17 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel03119-release on ooze3 ee4ef65c (tag v0.31.19-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.19. The sim rules changed, so site and room server must match.
+  - Daniele 12-17: a node is never left unreachable (except briefly while bridges collapse). Sim: relay_cut() refuses a fire that would cut a node off (tap, Hijack, Blitz); the Last Stand / Very Last Stand keep the standing map whole over the bridges open now; a relay left with no bridge goes up with its platform. The AI skips held relays; button, card, tap reply and ready cues show why.
+  - Y-03, Y-04, Y-05, Z-06 re-baked with fixed bridges where a relay could isolate a node.
+  - tests/test_connectivity.gd (all 27 offered maps) is in tools/suites.sh and the CI list; it fails on 0.31.18 (201 FAILs) and passes here.
+
 ## 0.31.18 "rush 1.8x" - 2026-12-16 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel03118-release on ooze3 c328d9b6 (balance d343a833 + verify-known; tag v0.31.18-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.18.
