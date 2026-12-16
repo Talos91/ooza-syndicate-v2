@@ -302,6 +302,9 @@ func setup(map: Dictionary, positions: Dictionary, seats: Dictionary, seat_facti
 		if not _ctrl_edges.has(edge_controller[i]):
 			_ctrl_edges[edge_controller[i]] = []
 		_ctrl_edges[edge_controller[i]].append(i)
+	_movers = null
+	_rest_links = {}
+	_held_cache = {}
 	_setup_proto()
 	_setup_skills(seat_loadouts)
 
@@ -1177,6 +1180,9 @@ func _fire_relay_by(n: Dictionary, seat: String) -> bool:
 		return false
 	if relay_states(n).is_empty() or relay_fixed(n["id"]):   # RELAYS 3.0: a ferry without a hold / a conveyor without a
 		return false                                  # switch runs on its own
+	if relay_cut(n["id"]):                            # NO NODE IS EVER CUT OFF (12-17): whoever fires it
+		relay_refused[seat] = int(relay_refused.get(seat, 0)) + 1
+		return false
 	if n["relay"] == "ferry":                         # RELAYS 3.0 round 3: the fire HOLDS the bridge in line (no warning)
 		return _ferry_hold(n, seat)
 	if n["relay"] == "launcher":                      # RELAYS 3.0 round 2: the fire LOCKS the target it aims at now
@@ -2699,11 +2705,11 @@ func _plan_waves(order: Array) -> Array:
 
 
 func _plan_waves_quota(order: Array) -> Array:
-	## QUOTA (0.30.7): the launches, ring by ring in the map's quota order, never cut the map. A platform whose launch would
-	## leave another launching platform unreachable WAITS (like a relay waits for its rings, Alpha 17) and launches with a
-	## later ring's wave once it is safe; what still waits after the last wave launches in the Very Last Stand, which picks
-	## only safe platforms too (_vls_pick). Each wave is built in an order where every single launch keeps the map whole, so
-	## _drop_sequence can always find one.
+	## QUOTA: the launches, ring by ring in the map's quota order, never cut the map (0.30.7; strict since 12-17). A platform
+	## whose launch would cut any standing node off, or leave a relay unable to fire (_launch_free), WAITS and launches
+	## with a later ring's wave once it is safe; what still waits after the last wave launches in the Very Last Stand. A wave
+	## with no such platform still launches one that leaves the map whole as the relays stand: they are held there from then
+	## on. Each wave is built in an order where every single launch keeps the map whole.
 	var gone := collapsed.duplicate()
 	var waves := []
 	var held := []
@@ -2719,13 +2725,15 @@ func _plan_waves_quota(order: Array) -> Array:
 		while grew:
 			grew = false
 			for id in cand:
-				if id in wave:
-					continue
-				var trial := gone.duplicate()
-				trial[id] = true
-				if not _quota_cuts(trial):
+				if not id in wave and _launch_free(gone, id):
 					wave.append(id)
 					gone[id] = true
+					grew = true
+			if wave.is_empty():                             # nothing free: one launch all the same, so the Last Stand keeps
+				var one := _launch_one(gone, cand, waves.size())   # going - the map stays whole, a relay is held
+				if one >= 0:
+					wave.append(one)
+					gone[one] = true
 					grew = true
 		held = cand.filter(func(id): return not id in wave)
 		if not wave.is_empty():
@@ -2765,97 +2773,224 @@ func _hub_edges() -> Dictionary:
 	return _hubs_cache
 
 
-func _quota_relay_holds(c: int, gone: Dictionary) -> bool:
-	## QUOTA NEVER CUTS THE MAP (0.30.7, Daniele 2026-12-02: "nodes remaining impossible to cross or relay blocking permanently
-	## access to parts of the map, this should never happen"). A relay never launches, so it stands to the end; its decks hold
-	## the map together only while it can never be left a dead end: in every state it can rest in (a retract: out - only its
-	## owner retracts it, and he can always put it back; a switch / rotation: each of its states, since a neutral relay stays
-	## wherever it was left) a deck open in that state - or a fixed deck - leads to a standing platform, so a line can always
-	## walk onto it, take it and fire it. A relay whose resting state leads only to launched platforms holds its other decks
-	## closed for good: they do not count.
-	var n: Dictionary = nodes[c]
-	var states := relay_states(n)
-	var rest: int = 1 if n["relay"] == "retract" else maxi(states.size(), 1)
-	if relay_fixed(c) or states.is_empty():
-		rest = 1
-	var mine: Array = controlled_edges(c)
-	for idx in range(rest):
-		var entered := false
-		for link in adj[c]:
-			if gone.get(link[0], false):
+# NO NODE IS EVER CUT OFF (Daniele 2026-12-17: "we need to remove any way nodes can end up disconnected from others ... nodes
+# need to never remain unaccessible (except temporarily if bridges collapse)"). The standing map - relays included - is one
+# piece over the decks that are open with the relays at rest, at every moment. It replaces 0.30.7's looser rule, where a relay
+# held the map as long as it was no dead end itself. Three places keep it true:
+#   relay_cut()     a relay is not fired into a state that would cut a node off (now, or after the launches already warned);
+#   _launch_cost()  the Last Stand launches only platforms whose loss leaves the map whole and every relay free to fire; with
+#                   none left, the Very Last Stand takes one that leaves it whole as the relays stand (they are then held
+#                   there), and only if there is none either does a relay left without a bridge go up with the platform
+#                   that held it;
+#   the maps        a relay's own node keeps a fixed bridge (tests/test_connectivity).
+# Decks an ability brought down count as standing (they come back); so does a relay's own motion (its new state counts).
+# Nodes are bits: a standing set and each node's neighbours are one int, so a check is a few operations.
+var relay_refused := {}                # seat -> fires refused by relay_cut (tests: the AI never asks for one)
+var keep_whole := true                 # relay_cut on (a fixture whose relays are shown shutting every bridge turns it off)
+const RELAY_CUT_WHY := "Its bridge holds the map together - firing it would cut a node off"
+var _movers = null                     # relay ids whose states open and close decks (null: not worked out yet)
+var _rest_links := {}                  # relay states key -> PackedInt64Array: node -> the nodes its open decks reach
+var _held_cache := {}                  # relay id -> [time, held] (relay_held: the views ask every frame)
+
+
+func _relay_movers() -> Array:
+	if _movers == null:
+		_movers = []
+		for n in nodes:
+			var c: int = n["id"]
+			var k := relay_states(n).size()
+			if n["relay"] == "" or k < 2 or relay_fixed(c):
 				continue
-			var e: Dictionary = edges[link[1]]
-			var fixed: bool = not e["retracts"] and str(e["state"]) == "" and str(e.get("proto", "")) == ""
-			if fixed or (link[1] in mine and _edge_open_at(link[1], idx)):
-				entered = true
-				break
-		if not entered:
-			return false
-	return true
+			for i in controlled_edges(c):
+				if range(1, k).any(func(x): return _edge_open_at(i, x) != _edge_open_at(i, 0)):
+					_movers.append(c)
+					break
+	return _movers
 
 
-func _quota_parts(gone: Dictionary) -> Array:
-	## QUOTA: the standing map's parts, each an array of node ids (relays included), over fixed decks and joints and the
-	## decks of every relay that holds (_quota_relay_holds). One part = nothing is cut off.
-	var holds := {}
-	var comp := {}
-	var groups := []
+func _links_at(at: Array) -> PackedInt64Array:
+	## Each node's neighbours over open decks with the movers resting at `at` (one index per _relay_movers()).
+	if _rest_links.has(at):
+		return _rest_links[at]
+	var out := PackedInt64Array()
+	out.resize(nodes.size())
+	for i in range(edges.size()):
+		var e: Dictionary = edges[i]
+		if e["retracts"] or str(e["state"]) != "" or str(e.get("proto", "")) != "":
+			var k: int = _relay_movers().find(edge_controller.get(i, -1))
+			if not _edge_open_at(i, at[k] if k >= 0 else 0):
+				continue
+		out[e["a"]] |= 1 << int(e["b"])
+		out[e["b"]] |= 1 << int(e["a"])
+	_rest_links[at.duplicate()] = out
+	return out
+
+
+func _loose(gone: Dictionary, at: Array) -> Array:
+	## The standing nodes cut off from the main piece (the one with the most platforms, then the most nodes) with the relays
+	## resting at `at`; [] = the map is whole. Junctions are walked through but never missed.
+	if nodes.size() > 62:
+		return []
+	var links := _links_at(at)
+	var left := 0
 	for n in nodes:
-		var id: int = n["id"]
-		if gone.get(id, false) or comp.has(id):
-			continue
-		var g := [id]
-		comp[id] = groups.size()
-		var open := [id]
-		while not open.is_empty():
-			var cur: int = open.pop_front()
-			for link in adj[cur]:
-				var nb: int = link[0]
-				if gone.get(nb, false) or comp.has(nb):
-					continue
-				var e: Dictionary = edges[link[1]]
-				var fixed: bool = not e["retracts"] and str(e["state"]) == "" and str(e.get("proto", "")) == ""
-				if not fixed:
-					var c: int = edge_controller.get(link[1], -1)
-					if c >= 0:
-						if gone.get(c, false):
-							continue
-						if not holds.has(c):
-							holds[c] = _quota_relay_holds(c, gone)
-						if not holds[c]:
-							continue
-					elif not _edge_open_at(link[1], 0):
-						continue                          # (a relay deck with no relay rests in state 0)
-				comp[nb] = groups.size()
-				g.append(nb)
-				open.append(nb)
-		groups.append(g)
-	return groups
+		if not gone.get(n["id"], false):
+			left |= 1 << int(n["id"])
+	var parts := []
+	while left != 0:
+		var part := []
+		for id in range(nodes.size()):
+			if left & (1 << id):
+				part.append(id)
+				left &= ~(1 << id)
+				break
+		var k := 0
+		while k < part.size():
+			var near: int = links[part[k]] & left
+			k += 1
+			if near == 0:
+				continue
+			for id in range(nodes.size()):
+				if near & (1 << id):
+					part.append(id)
+			left &= ~near
+		part = part.filter(func(id): return nodes[id]["node_kind"] != "junction")
+		if not part.is_empty():
+			parts.append(part)
+	if parts.size() < 2:
+		return []
+	var best := 0
+	var best_score := -1
+	for i in range(parts.size()):
+		var score: int = (parts[i] as Array).filter(func(id): return launchable(nodes[id])).size() * 100 + (parts[i] as Array).size()
+		if score > best_score:
+			best_score = score
+			best = i
+	parts.remove_at(best)
+	var out := []
+	for p in parts:
+		out.append_array(p)
+	return out
 
 
-func _quota_cuts(gone: Dictionary) -> bool:
-	## QUOTA: would this standing map leave a platform that still launches cut off from another one?
-	var with := 0
-	for g in _quota_parts(gone):
-		if (g as Array).any(func(id): return launchable(nodes[id])):
-			with += 1
-	return with > 1
+func _rests(gone: Dictionary, live: bool, fire := -1) -> Array:
+	## The relays' resting states, one Array of indices per _relay_movers() each. live: where they can be without anybody firing
+	## again - now, and where a warning already running takes them (a capture can still stop it); else every combination.
+	## `fire`: this relay is fired now. A relay that is gone stays at its last state.
+	var out := [[]]
+	for c in _relay_movers():
+		var n: Dictionary = nodes[c]
+		var opts := [int(n["relay_index"])]
+		if not gone.get(c, false):
+			if c == fire:
+				opts = [relay_next_index(n)]
+			elif not live:
+				opts = range(relay_states(n).size())
+			elif n["relay_phase"] == "warning" and int(n["relay_pending"]) != opts[0]:
+				opts.append(int(n["relay_pending"]))
+		var next := []
+		for at in out:
+			for o in opts:
+				next.append(at + [o])
+				if next.size() >= 256:                    # (an old map with many relays: enough of them)
+					break
+		out = next
+	return out
+
+
+func relay_cut(id: int) -> bool:
+	## Would firing this relay now leave a node cut off - on the map as it stands, or after any launch already warned? (A map
+	## that is cut already may be mended: only a state that cuts off more is refused.)
+	if not keep_whole or not id in _relay_movers() or collapsed.get(id, false):
+		return false
+	var gone := collapsed.duplicate()
+	var units: Array = [last_stand_queue] if Rules.quota and very_last_stand_active else last_stand_queue.map(func(x): return [x])
+	for step in [[]] + units:
+		for x in step:
+			gone[x] = true
+		if gone.get(id, false) or not nodes.any(func(n): return launchable(n) and not gone.get(n["id"], false)):
+			break
+		var now := 0
+		for at in _rests(gone, true):
+			now = maxi(now, _loose(gone, at).size())
+		for at in _rests(gone, true, id):
+			if _loose(gone, at).size() > now:
+				return true
+	return false
+
+
+func relay_held(id: int) -> bool:
+	## relay_cut for the readouts (button, card, ready cues): worked out once per sim moment. Online a guest works it out from
+	## the snapshot's own fields (relay states, launched and warned platforms).
+	var c: Array = _held_cache.get(id, [])
+	if c.is_empty() or float(c[0]) != time or int(c[1]) != int(nodes[id]["relay_index"]):
+		c = [time, int(nodes[id]["relay_index"]), relay_cut(id)]
+		_held_cache[id] = c
+	return c[2]
+
+
+func _launch_cost(gone: Dictionary, id: int) -> Array:
+	## What launching platform `id` costs the standing map: [platforms it cuts off, relays it cuts off (both as the relays stand
+	## now), relays that could fire before and are held after it, relay state combinations it makes unsafe].
+	var after := gone.duplicate()
+	after[id] = true
+	if not nodes.any(func(n): return launchable(n) and not after.get(n["id"], false)):
+		return [0, 0, 0, 0]                               # the last platform: the match ends with it
+	var cut := _launch_strands(after)
+	var plats: int = cut.filter(func(x): return launchable(nodes[x])).size()
+	var lost := 0
+	for at in _rests(gone, false):
+		if not _loose(after, at).is_empty() and _loose(gone, at).is_empty():
+			lost += 1
+	var held := 0
+	for c in (_relay_movers() if lost > 0 else []):
+		if not after.get(c, false) and _holds(after, c) and not _holds(gone, c):
+			held += 1
+	return [plats, cut.size() - plats, held, lost]
+
+
+func _holds(gone: Dictionary, c: int) -> bool:
+	## With these platforms gone, would firing relay `c` from where the relays stand cut a node off?
+	return _rests(gone, true, c).any(func(at): return not _loose(gone, at).is_empty())
+
+
+func _launch_strands(gone: Dictionary) -> Array:
+	## The nodes cut off with these platforms gone, as the relays stand now (or a running warning leaves them).
+	var out := []
+	for at in _rests(gone, true):
+		for x in _loose(gone, at):
+			if not x in out:
+				out.append(x)
+	return out
+
+
+func _launch_one(gone: Dictionary, ids: Array, turn: int) -> int:
+	## The one launch of a wave with no free platform: it cuts nothing off as the relays stand; the fewest relays held, then
+	## the nearest to the corner whose turn it is, then the lowest id. -1: none.
+	var best := -1
+	var key := []
+	var corner: int = last_stand_corners[(_ls_corner_k + turn) % last_stand_corners.size()] if not last_stand_corners.is_empty() else -1
+	for id in ids:
+		var c := _launch_cost(gone, id)
+		var k := [c[0] + c[1], c[2], snappedf(_flat_dist(id, corner), 0.01) if corner >= 0 else 0.0, id]
+		if int(k[0]) == 0 and (best < 0 or k < key):
+			best = id
+			key = k
+	return best
+
+
+func _launch_free(gone: Dictionary, id: int) -> bool:
+	## A launch the ring waves may make: nothing is cut off and every relay that could fire still can (12-17).
+	return _launch_cost(gone, id).slice(0, 3) == [0, 0, 0]
 
 
 func _islands(gone: Dictionary) -> Array:
 	## Surviving nodes cut off from the surviving map's main part (the one holding the most of the last
 	## ring, then the most nodes), over fixed decks and plaza links only.
-	## QUOTA (0.30.7): over _quota_parts, and only platforms that launch (a relay stands to the end; a part holding only
-	## relays is no part). Before 0.30.7 this returned [] in a quota match: a cut-off platform stood and launched in its
-	## turn, so the launches cut the map on every 3.0 map (tests/test_laststand_reach).
+	## (The legacy ring collapse only: a quota match asks _launch_cost.)
 	var comp := {}
 	var groups := []
-	if Rules.quota:
-		for g in _quota_parts(gone):
-			var lg: Array = (g as Array).filter(func(id): return launchable(nodes[id]))
-			if not lg.is_empty():
-				groups.append(lg)
-	for n in (nodes if not Rules.quota else []):
+	for n in nodes:
 		var id: int = n["id"]
 		if gone.get(id, false) or comp.has(id):
 			continue
@@ -2991,7 +3126,7 @@ func _drop_sequence(wave: Array) -> Array:
 			var trial := gone.duplicate()
 			trial[id] = true
 			var tier := 2 if nodes[id]["relay"] != "" else 0
-			if not _islands(trial).is_empty():
+			if (not _launch_free(gone, id)) if Rules.quota else (not _islands(trial).is_empty()):
 				tier += 4                                  # would strand another platform: only as a last resort
 			if prev_side >= 0 and nearest_corner(id) == prev_side:
 				tier += 1                                  # the same side twice in a row: only if no other side can go
@@ -3009,7 +3144,9 @@ func _drop_sequence(wave: Array) -> Array:
 				best_depth = dep
 				best = id
 		if Rules.quota and best_tier >= 4:
-			break                                      # QUOTA (0.30.7): no launch ever cuts the map - the rest waits (VLS)
+			best = _launch_one(gone, left, 0) if out.is_empty() else -1
+			if best < 0:
+				break                                      # QUOTA (0.30.7): no launch ever cuts the map - the rest waits (VLS)
 		out.append(best)
 		left.erase(best)
 		gone[best] = true
@@ -3054,6 +3191,8 @@ func _keep_depth() -> Dictionary:
 func drop_in(id: int) -> float:
 	## Seconds until a warned platform drops (its place in the ring's queue), or -1.
 	var k := last_stand_queue.find(id)
+	if Rules.quota and very_last_stand_active:            # 12-17: what a launch would strand goes up with it
+		k = mini(k, 0)
 	return last_stand_warn_t + k * _queue_gap() if k >= 0 else -1.0
 
 
@@ -3077,6 +3216,12 @@ func _step_rings(dt: float) -> void:
 			last_stand_warn.erase(id)
 			if not collapsed.get(id, false):
 				_drop_node(id)
+			if Rules.quota and very_last_stand_active:         # 12-17: a relay this launch leaves without a bridge goes with it
+				while not last_stand_queue.is_empty() and not over:
+					var with: int = last_stand_queue.pop_front()
+					last_stand_warn.erase(with)
+					if not collapsed.get(with, false):
+						_drop_node(with)
 			while not last_stand_queue.is_empty() and collapsed.get(last_stand_queue[0], false):
 				last_stand_warn.erase(last_stand_queue.pop_front())   # taken by an earlier cut
 			if last_stand_queue.is_empty():
@@ -3227,17 +3372,15 @@ func _vls_pick(gone: Dictionary) -> int:
 		if _vls_open_links(id, gone) <= 2:
 			candidates.append(id)
 	candidates.sort()
+	if Rules.quota:
+		return _vls_pick_quota(gone, survivors, candidates)
 	var safe := []
 	for id in candidates:
 		var trial := gone.duplicate()
 		trial[id] = true
 		if _islands(trial).is_empty():
 			safe.append(id)
-	if Rules.quota:                                    # QUOTA (0.30.7): never a launch that cuts the map while a safe one exists
-		var q := _vls_pick_quota(gone, survivors, candidates, safe)
-		if q >= 0:
-			return q
-	elif not safe.is_empty():
+	if not safe.is_empty():
 		return safe[rng.randi_range(0, safe.size() - 1)]
 	var pool: Array = candidates if not candidates.is_empty() else survivors   # no 1-2-conn
 	pool.sort()                                                                            # platform at
@@ -3255,29 +3398,32 @@ func _vls_pick(gone: Dictionary) -> int:
 	return ties[rng.randi_range(0, ties.size() - 1)]
 
 
-func _vls_pick_quota(gone: Dictionary, survivors: Array, candidates: Array, safe: Array) -> int:
-	## QUOTA (0.30.7): the Very Last Stand's pick, safe first and the map's order as far as it can go. In turn: a safe
-	## platform with 1-2 open connections (the 0.18.9 rule) that is not in the order's last ring (the platforms the ring
-	## waves held back because their launch would have cut the map go before the homes); a safe one off the last ring with
-	## any number of connections; a safe one of the last ring (1-2 connections first). -1: none is safe (the caller strands).
-	var any_safe := []
+func _vls_pick_quota(gone: Dictionary, survivors: Array, candidates: Array) -> int:
+	## QUOTA: the Very Last Stand's pick, free launches first (_launch_free: nothing cut off, no relay held by it) and
+	## the map's order as far as it can go. In turn: a free platform with 1-2 open connections (the 0.18.9 rule) that is not in
+	## the order's last ring (the platforms the ring waves held back go before the homes); a free one off the last ring with any
+	## number of connections; a free one of the last ring (1-2 connections first). With none free (12-17): the cheapest - one
+	## that leaves the map whole as the relays stand (they are held there from now on), else one that takes only a relay along.
+	var cost := {}
 	for id in survivors:
-		if id in safe:
-			any_safe.append(id)
-			continue
-		var trial := gone.duplicate()
-		trial[id] = true
-		if _islands(trial).is_empty():
-			any_safe.append(id)
-	any_safe.sort()
-	for pool in [safe, any_safe]:
+		cost[id] = _launch_cost(gone, id)
+	var any_free: Array = survivors.filter(func(id): return cost[id].slice(0, 3) == [0, 0, 0])
+	any_free.sort()
+	var free: Array = any_free.filter(func(id): return id in candidates)
+	for pool in [free, any_free]:
 		var early: Array = pool.filter(func(id): return not last_stand_keep.has(id))
 		if not early.is_empty():
 			return early[rng.randi_range(0, early.size() - 1)]
-	for pool in [safe, any_safe]:
+	for pool in [free, any_free]:
 		if not (pool as Array).is_empty():
 			return pool[rng.randi_range(0, pool.size() - 1)]
-	return -1
+	var least: Array = cost[survivors[0]]
+	for id in survivors:
+		if cost[id] < least:
+			least = cost[id]
+	var ties: Array = survivors.filter(func(id): return cost[id] == least)
+	ties.sort()
+	return ties[rng.randi_range(0, ties.size() - 1)]
 
 
 func _vls_queue_next() -> void:
@@ -3295,7 +3441,8 @@ func _vls_queue_next() -> void:
 	var id := _vls_pick(gone)
 	var batch := [id]
 	gone[id] = true
-	for extra in _islands(gone):            # this pick would strand others too (the rare fallback case)
+	for extra in (_launch_strands(gone) if Rules.quota and survivors.size() > 1 else [] if Rules.quota else _islands(gone)):   # this pick
+			# would strand others too (the rare fallback case). QUOTA: a relay left without a bridge; they go up in the same moment
 		if not extra in batch:
 			batch.append(extra)
 			gone[extra] = true
@@ -3498,7 +3645,7 @@ func _drop_node(id: int) -> void:
 		if lo <= hi:
 			_cut_range(h, lo, hi)
 	events.append({"t": time, "type": "collapse", "node": id, "from": old})
-	fx_events.append({"type": "collapse", "node": id, "from": old, "launch": launch,   # the view pours the old owner's goo
+	fx_events.append({"type": "collapse", "node": id, "from": old, "launch": Rules.quota,   # (12-17: a relay going along flies too) the view pours the old owner's goo
 			"quota": int(quota.get(side_of(old), 0)) if launch and old != "" else 0})   # (QUOTA: flies it to orbit)
 	for link in adj[id]:                                # its decks break outward from here, segment by segment
 		_begin_break(link[1], id)
@@ -3682,7 +3829,8 @@ func quota_of(seat: String) -> int:
 
 static func launchable(n: Dictionary) -> bool:
 	## QUOTA: does this node launch? Not a junction (no owner, never scores) and not a relay (Daniele 2026-11-23: "relays
-	## shouldn t launch (as some pas break if they do)": a relay never launches nor falls in a quota match).
+	## shouldn t launch (as some pas break if they do)"): a relay never launches on its own; it only goes along, for no points,
+	## with the platform that held its last bridge (12-17).
 	return not str(n["node_kind"]) in ["junction", "relay"]
 
 
@@ -4722,6 +4870,8 @@ func _target_check(seat: String, id: String, target) -> String:
 					return "That relay is already switching"
 				if nodes[i]["relay_cd"] > 0.0:
 					return "That relay is on cooldown - jam it instead"
+				if relay_cut(i):
+					return RELAY_CUT_WHY
 			elif rt[1] != "jam":
 				return "Fire or jam"
 		"ghost_line":
@@ -4767,6 +4917,8 @@ func _check_overdrive_fire(seat: String, target) -> String:
 		return "That relay is already switching"
 	if nodes[i]["relay_cd"] > 0.0:
 		return "That relay is on cooldown"
+	if relay_cut(i):
+		return RELAY_CUT_WHY
 	return ""
 
 

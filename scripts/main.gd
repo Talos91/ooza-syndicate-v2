@@ -1821,7 +1821,8 @@ func perform(seat: String, method: String, id: int, args := {}) -> Array:
 						Rules.shown(Sim.launcher_load(n)), int(Sim.launcher_load_s(n)), int(Rules.relay_cooldown("launcher"))]]
 			if sim.fire_relay(id):
 				return [true, "Relay fired - switching in %d s, then %d s cooldown" % [int(Rules.RELAY_WARNING), int(Rules.relay_cooldown(str(n["relay"])))]]
-			return [false, "Relay on cooldown" if n["relay_cd"] > 0.0 else "Relay is already switching"]
+			return [false, "Relay on cooldown" if n["relay_cd"] > 0.0 else ("Relay is already switching" if n["relay_phase"] != ""
+					or not sim.relay_cut(id) else Sim.RELAY_CUT_WHY)]
 		"upgrade":
 			var cost := sim.upgrade_cost(n)
 			if sim.upgrade_structure(id):

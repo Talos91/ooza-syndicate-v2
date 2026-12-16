@@ -497,6 +497,23 @@
    "nominal": 18.61,
    "nomL": 3.412,
    "nomDeck": 3.412
+  },
+  {
+   "from": 5,
+   "to": 2,
+   "kind": "deck",
+   "tier": "M",
+   "seconds": 2.52,
+   "level": 0,
+   "state": null,
+   "relay": null,
+   "retracts": false,
+   "deckMetres": 5.04,
+   "modules": 1.26,
+   "centreDistance": 20.24,
+   "nominal": 20.24,
+   "nomL": 5.04,
+   "nomDeck": 5.04
   }
  ],
  "rings": {
@@ -551,7 +568,7 @@
   ]
  },
  "nodeCategoryNote": "SPECIAL = a neutral vat T4 hotspot (huge garrison, most production), mirrored fair; never a home (Daniele 2026-11-27)",
- "note": "Y-05 Catapult Bay (was G-05): 11 platforms, 13 bridges + 2 joints, decks 3.41-12.59 m, 98 x 56 m. Bay + catapults kept (launchers -> retract relays); centre SPECIAL T4; junction ring dropped. 0.30.1: stretched x1.06 / y0.94 into the no-left-HUD box, then pieces spread up to 7.8 m (clusters rigid, same graph, decks between them longer). 0.30.7: spread x1.126 / y1.00, 13 bridges routed (radial ports, kit radii), travel times kept.",
+ "note": "Y-05 Catapult Bay (was G-05): 11 platforms, 14 bridges + 2 joints, decks 3.41-12.59 m, 98 x 56 m. Bay + catapults kept (launchers -> retract relays); centre SPECIAL T4; junction ring dropped. 0.30.1: stretched x1.06 / y0.94 into the no-left-HUD box, then pieces spread up to 7.8 m (clusters rigid, same graph, decks between them longer). 0.30.7: spread x1.126 / y1.00, 14 bridges routed (radial ports, kit radii), travel times kept.",
  "ruleWaivers": {
   "G05": "3.0: deck lengths off the kit tiers on purpose (joined inside a cluster, long between clusters)",
   "L01": "3.0: the Last Stand is the quota (lastStand.quota), no corner methods",
@@ -2818,6 +2835,97 @@
       11.012
      ]
     ]
+   },
+   {
+    "A": [
+     -0.0,
+     -7.6
+    ],
+    "B": [
+     -0.0,
+     -12.64
+    ],
+    "L": 5.04,
+    "p0": 0.0,
+    "p1": 0.0,
+    "lean0": 0.0,
+    "lean1": 0.0,
+    "plaza0": false,
+    "plaza1": false,
+    "h": 0.0,
+    "r0": 0.0,
+    "r1": 0.0,
+    "dock": false,
+    "nomL": 5.04,
+    "nomDeck": 5.04,
+    "route": {
+     "start": [
+      -0.0,
+      -7.6
+     ],
+     "h": 270,
+     "segs": [
+      [
+       "line",
+       5.04
+      ]
+     ],
+     "portA": 270,
+     "portB": 90,
+     "kind": "line",
+     "r": 0.0,
+     "L": 5.04
+    },
+    "path": [
+     [
+      -0.0,
+      -7.6
+     ],
+     [
+      -0.0,
+      -8.058
+     ],
+     [
+      -0.0,
+      -8.516
+     ],
+     [
+      -0.0,
+      -8.975
+     ],
+     [
+      -0.0,
+      -9.433
+     ],
+     [
+      -0.0,
+      -9.891
+     ],
+     [
+      -0.0,
+      -10.349
+     ],
+     [
+      -0.0,
+      -10.807
+     ],
+     [
+      -0.0,
+      -11.265
+     ],
+     [
+      -0.0,
+      -11.724
+     ],
+     [
+      -0.0,
+      -12.182
+     ],
+     [
+      -0.0,
+      -12.64
+     ]
+    ]
    }
   ],
   "relays": {},
@@ -2837,7 +2945,8 @@
     "3-5 L 15.0 m",
     "4-5 L 15.0 m",
     "8-10 L 16.5 m",
-    "9-10 L 16.5 m"
+    "9-10 L 16.5 m",
+    "5-2 M 5.0 m"
    ]
   }
  }

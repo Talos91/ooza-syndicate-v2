@@ -339,8 +339,8 @@
    "seconds": 4.94,
    "level": 0,
    "state": null,
-   "relay": 6,
-   "retracts": true,
+   "relay": null,
+   "retracts": false,
    "deckMetres": 9.88,
    "modules": 2.47,
    "centreDistance": 25.08,
@@ -356,8 +356,8 @@
    "seconds": 4.94,
    "level": 0,
    "state": null,
-   "relay": 7,
-   "retracts": true,
+   "relay": null,
+   "retracts": false,
    "deckMetres": 9.88,
    "modules": 2.47,
    "centreDistance": 25.08,
@@ -563,7 +563,8 @@
   "N04": "3.0 WP2b: clusters + longer bridges leave some platforms on one fixed deck and their joints; every relay state keeps the homes linked",
   "N11": "3.0 WP2b: the box at R 7.6 holds short chains (cluster platforms count their joints, not decks)",
   "N12": "3.0 WP2b: 4.x routing guidance (relays on the fastest route); relays are placed by the G map's identity",
-  "G09": "3.0 WP2b: the 4.x one-front-door art rule; 3.0 platforms have two doors (Rules.TWO_DOORS) and relay views are WP3's slots3 (flag for WP3)"
+  "G09": "3.0 WP2b: the 4.x one-front-door art rule; 3.0 platforms have two doors (Rules.TWO_DOORS) and relay views are WP3's slots3 (flag for WP3)",
+  "N16": "12-17 (no node is ever cut off): each retract relay keeps its home deck fixed and moves only the crescent deck; it opens and shuts its side's own lane to the crescent"
  },
  "geometricSymmetry": true,
  "tags": {

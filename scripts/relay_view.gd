@@ -493,7 +493,7 @@ func _links() -> void:
 		if gone:
 			continue
 		var phase: String = n["relay_phase"]
-		var ready: bool = n["owner"] != "" and phase == "" and n["relay_cd"] <= 0.0 and not sim.is_relay_locked(ctrl)
+		var ready: bool = n["owner"] != "" and phase == "" and n["relay_cd"] <= 0.0 and not sim.is_relay_locked(ctrl) and not sim.relay_held(ctrl)
 		var flash := 0.0
 		if phase == "warning":
 			flash = 0.9 if int(sim.time * 5.0) % 2 == 0 else 0.45

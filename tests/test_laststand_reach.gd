@@ -9,7 +9,8 @@ extends SceneTree
 ## neutral relay stays where it was left) one of its decks open in that state, or a fixed deck, leads to a standing platform, so
 ## a line can always walk onto it, take it and fire it. A relay resting on a state whose platforms all launched holds its other
 ## decks closed for good ("relay blocking permanently access to parts of the map"): its decks join nothing. Independent of
-## Sim._quota_parts (it reads only the map's decks and states).
+## Sim's own check (it reads only the map's decks and states, and Sim.relay_cut: a held relay rests nowhere else).
+## The stricter rule of 2026-12-17 (every node, whatever state the relays rest in) is tests/test_connectivity.
 ##   Godot --headless --path . --script res://tests/test_laststand_reach.gd [-- seeds=N]     Exit code 0 = all passed.
 
 var failures := 0
@@ -38,6 +39,8 @@ static func relay_alive(sim: Sim, c: int) -> bool:
 	var n: Dictionary = sim.nodes[c]
 	var states: Array = sim.relay_states(n)
 	var rest: Array = [0] if (n["relay"] == "retract" or states.is_empty()) else range(states.size())
+	if sim.relay_cut(c):                                # 12-17 (no node is ever cut off): a held relay stays in the state it is in
+		rest = [int(n["relay_index"])]
 	for idx in rest:
 		var ok := false
 		for i in range(sim.edges.size()):

@@ -316,7 +316,7 @@ func _relay_beacon(n: Dictionary, entry: Dictionary, col: Color, phase: String) 
 	label.visible = not entry.has("relay_button") or entry["relay_button"].get("glyph_hidden", false)   # RELAY V2: the button's
 	# own glyph is the symbol (it breathes: mat); RELAYS 3.0 prototypes on a stand-in button keep the label
 	var owned: bool = n["owner"] != ""
-	var ready: bool = owned and phase == "" and n["relay_cd"] <= 0.0 and not sim.is_relay_locked(id)
+	var ready: bool = owned and phase == "" and n["relay_cd"] <= 0.0 and not sim.is_relay_locked(id) and not sim.relay_held(id)
 	var energy := 1.6
 	var alpha := 0.55
 	var size := 1.0
@@ -699,7 +699,7 @@ var ready_hold := -1.0               # strip frames: the arc's swell held at thi
 func _ready_tick(n: Dictionary, arc: MeshInstance3D, phase: String) -> void:
 	var id: int = n["id"]
 	var owner: String = n["owner"]
-	var ready: bool = owner != "" and phase == "" and n["relay_cd"] <= 0.0 and not sim.is_relay_locked(id) and not sim.collapsed.get(id, false)
+	var ready: bool = owner != "" and phase == "" and n["relay_cd"] <= 0.0 and not sim.is_relay_locked(id) and not sim.relay_held(id) and not sim.collapsed.get(id, false)
 	var was: Array = _ready_was.get(id, [])
 	_ready_was[id] = [ready, owner]
 	if ready and not was.is_empty() and not bool(was[0]) and str(was[1]) == owner and not Juice.reduced():

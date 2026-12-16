@@ -697,6 +697,8 @@ func _relays(sim: Sim) -> void:
 			if _proto_fire(sim, n):
 				_order(sim.fire_relay(n["id"]))
 			continue
+		if sim.relay_cut(n["id"]):                        # 12-17: refused (it would cut a node off) - not tried again and again
+			continue
 		var closing := _closing(sim, n)
 		if closing.is_empty():
 			# 0.18.7: a retract left in / a remote left off after a kill blocks its own shortcut - put
@@ -813,6 +815,8 @@ func _relay_opens_route(sim: Sim, src: int, dst: int, units: float) -> Array:
 			continue
 		if n["owner"] != seat or n["relay"] == "" or n["relay_cd"] > 0.0 or n["relay_phase"] != "" or Rules.is_proto(n["relay"]):
 			continue                                      # (RELAYS 3.0 prototypes: routing only, never a probe)
+		if sim.relay_cut(n["id"]):                        # 12-17: held, it cannot be fired
+			continue
 		var closing := _closing(sim, n)
 		if _cut_toll(sim, closing, Rules.RELAY_WARNING)[1] > 0.5:
 			continue                                      # an own line still has to cross a deck it closes
@@ -852,6 +856,8 @@ func _open_route(sim: Sim, plan: Dictionary) -> bool:
 	for n in sim.nodes:
 		if n["owner"] != seat or n["relay"] == "" or n["relay_cd"] > 0.0 or n["relay_phase"] != "" or Rules.is_proto(n["relay"]):
 			continue                                      # (RELAYS 3.0 prototypes: routing only, never a probe)
+		if sim.relay_cut(n["id"]):                        # 12-17: held, it cannot be fired
+			continue
 		var closing := _closing(sim, n)
 		if _cut_toll(sim, closing, Rules.RELAY_WARNING)[1] > 0.5:
 			continue                                      # an own line still has to cross a deck it closes

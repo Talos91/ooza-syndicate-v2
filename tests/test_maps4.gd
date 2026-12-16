@@ -594,6 +594,7 @@ func _relay_multi() -> void:
 		seats[int(s["node"])] = s["seat"]
 	var sim := Sim.new()
 	sim.setup(m, MapBuilder.layout(m), seats, {"A": "null", "B": "ember"}, 1)
+	sim.keep_whole = false                            # 12-17: this fixture hangs whole nodes on its relays to show every ghost
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var vis := MapBuilder.build3(holder, sim, m)

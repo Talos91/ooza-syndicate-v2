@@ -2403,7 +2403,7 @@ func _refresh_inspector(cam: Camera3D) -> void:
 			"upgrade":
 				why = sim.can_upgrade(inspector_id, human)
 			"switch":
-				why = "" if n["relay_cd"] <= 0.0 and n["relay_phase"] == "" else \
+				why = (Sim.RELAY_CUT_WHY if sim.relay_held(inspector_id) else "") if n["relay_cd"] <= 0.0 and n["relay_phase"] == "" else \
 						("Relay on cooldown" if n["relay_cd"] > 0.0 else "Relay is already switching")
 				if is_instance_valid(switch_ring):
 					var ring := switch_ring as SwitchRing
@@ -2480,6 +2480,8 @@ func _status_line(n: Dictionary, hidden_pop: bool) -> String:
 			return "%s → %s · MOVING" % [cur, nxt]
 		if n["relay_cd"] > 0.0:
 			return "%s · NEXT %s · %d s" % [cur, nxt, int(ceil(n["relay_cd"]))]
+		if sim.relay_held(n["id"]):                          # 12-17: firing it would cut a node off
+			return "%s · HELD · ITS BRIDGE KEEPS THE MAP WHOLE" % cur
 		return "%s · NEXT %s · READY" % [cur, nxt]
 	if hidden_pop:
 		return "POPULATION HIDDEN"
@@ -2510,6 +2512,8 @@ func _short_why(why: String) -> String:
 	var w := why.to_upper()
 	if "UNIT" in w or "AFFORD" in w or "ENOUGH" in w:
 		return ""                                     # the price in red on the greyed slice says it
+	if "HOLDS THE MAP" in w:                          # NO NODE IS EVER CUT OFF (12-17)
+		return "ONLY LINK"
 	if "COOLDOWN" in w:
 		return "COOLDOWN"
 	if "SWITCHING" in w or "MOVING" in w:

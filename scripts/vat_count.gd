@@ -377,7 +377,7 @@ func screen_state(n: Dictionary, s: Dictionary, tiers: Dictionary) -> Dictionary
 			if secs <= FINAL_S:
 				return {"vs": 8, "frame": VatScreen.RED, "frame_w": 4.0, "stripes": 16.0, "secs": str(maxi(int(ceil(secs)), 1))}
 			return {"vs": 7, "frame": VatScreen.RED, "frame_w": 4.0, "stripes": 16.0, "frac": frac,
-					"pts": Sim.launch_points(n) if Rules.quota else 0}
+					"pts": Sim.launch_points(n) if Rules.quota and Sim.launchable(n) else 0}
 		return {"vs": 9, "frame": VatScreen.AMBER, "frame_w": 4.0, "stripes": 10.0, "frac": frac}
 	s.erase("ls_full")
 	if _shows("danger") and sim.launch_waits(id):     # 0.30.7 QUOTA rule A: a launch that would cut the map WAITS (VLS)
@@ -620,7 +620,7 @@ func relay_ready(id: int) -> bool:
 	var n: Dictionary = sim.nodes[id]
 	if n["relay"] == "" or n["owner"] != hud.human or sim.collapsed.get(id, false) or sim.relay_fixed(id):
 		return false
-	return n["relay_cd"] <= 0.0 and n["relay_phase"] == "" and not sim.is_relay_locked(id) and not sim.relay_states(n).is_empty()
+	return n["relay_cd"] <= 0.0 and n["relay_phase"] == "" and not sim.is_relay_locked(id) and not sim.relay_held(id) and not sim.relay_states(n).is_empty()
 
 
 func count_text(n: Dictionary) -> String:
