@@ -1,5 +1,11 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.18 "rush 1.8x" - 2026-12-16 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel03118-release on ooze3 c328d9b6 (balance d343a833 + verify-known; tag v0.31.18-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.18.
+  - Rush (surge) speed 2.0x -> 1.8x (+80 %; it was +75 % before 0.31.17). VEX's speed passive multiplies with Rush: a VEX line under Rush now peaks at 1.98x (2.20x in 0.31.17). Door speed unchanged. The 0.31.17 entry's "Rush 2.0x" is superseded.
+  - tools/verify-known.json: the two test_ai_curve entries match the check names, not their measured numbers.
+
 ## 0.31.17 "balance pass" - 2026-12-16 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel03117-release on ooze3 (balance eb1d2233 + telemetry 52dfd6af as d894531b; tag v0.31.17-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.17 so the staging room server runs the same rules. All numbers in scripts/rules.gd; table: handoffs/worker-reports 2026-12/balance-0317-data/change-table.md.
