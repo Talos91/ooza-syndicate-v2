@@ -735,11 +735,11 @@ static func look_across(faction: String) -> int:
 # a horde takes (divides it), attack = damage dealt, production = vat output, garrison = damage a
 # garrison takes (divides it). Baseline 1.0 everywhere.
 static var FACTION_STATS := {
-	"vex": {"speed": 1.15, "garrison": 0.93},   # 0.90 -> 0.95 (bal-02321-c2) -> 0.93 with vat armour (Daniele 2026-11-03; 6-shard study VEX 56.5 -> 51.3 %)
+	"vex": {"speed": 1.10, "garrison": 0.93},   # speed 1.15 -> 1.10 (0.31.17 balance pass: VEX led every study at 56-62 %); garrison 0.90 -> 0.95 (bal-02321-c2) -> 0.93 with vat armour (Daniele 2026-11-03; 6-shard study VEX 56.5 -> 51.3 %)
 	"null": {"production": 1.03},
-	"bloom": {"speed": 0.90, "production": 1.00},   # 1.06 -> 1.00 (0.23.21 balance, Daniele 2026-11-01 Hub Desk bal-abilities (a): set R1)
-	"ember": {"attack": 1.10, "production": 0.90},   # 1.02 -> 1.10 (0.23.21, set R1; reverses Daniele's 0.23.15 EMBER attack, accepted via (a))
-	"solar": {"health": 1.10, "garrison": 1.05, "speed": 0.90, "production": 0.915},   # 0.93 -> 0.915 (bal-02321-c2 proposal: SOLAR 58 -> 50 %)
+	"bloom": {"speed": 0.95, "production": 1.00},   # speed 0.90 -> 0.95 (0.31.17 balance pass); production 1.06 -> 1.00 (0.23.21 balance, Daniele 2026-11-01 Hub Desk bal-abilities (a): set R1)
+	"ember": {"attack": 1.07, "production": 0.90},   # attack 1.10 -> 1.07 (0.31.17: pays for the stronger Burnout); 1.02 -> 1.10 (0.23.21, set R1; reverses Daniele's 0.23.15 EMBER attack, accepted via (a))
+	"solar": {"health": 1.10, "garrison": 1.05, "speed": 0.90, "production": 0.94},   # production 0.915 -> 0.94 (0.31.17 balance pass: AEGIS was last at Expert); 0.93 -> 0.915 (bal-02321-c2 proposal: SOLAR 58 -> 50 %)
 }
 
 # BALANCE PRESETS (0.18.7 balance study - Daniele: "another thing we should revisit is balancing ... vat
@@ -945,11 +945,13 @@ const SKILLS := {
 	# ---- active pool (combat), every map
 	# 0.19.2 (Daniele, 2026-09-27): +75 % speed (was +50 %) and its units leave and enter doors twice as fast
 	# ("door": the door-rate multiplier, Sim.door_mult)
+	# 0.31.17 balance pass: mult 1.75 -> 2.0 (lift +4, one of the weakest)
 	"surge": {"name": "Rush", "slot": "active", "cd": 22.0, "target": "own_line",
-			"desc": "One of your lines moves 75 % faster for 8 s, and pours out of and into doors twice as fast.",
-			"mult": 1.75, "door": 2.0, "dur": 8.0},
+			"desc": "One of your lines moves twice as fast for 8 s, and pours out of and into doors twice as fast.",
+			"mult": 2.0, "door": 2.0, "dur": 8.0},
 	# 0.23.21 (set R1, Daniele 2026-11-01): mult 1.8 -> 1.5 (AI lift +22 -> +17, bal-audit)
-	"spore_burst": {"name": "Overtime", "slot": "active", "cd": 35.0, "target": "own_vat",
+	# 0.31.17 balance pass: cd 35 -> 40 (lift +16, second of the pool, and the cast a person times best)
+	"spore_burst": {"name": "Overtime", "slot": "active", "cd": 40.0, "target": "own_vat",
 			"desc": "One vat produces 1.5x for 10 s, within its cap.", "mult": 1.5, "dur": 10.0},
 	"fortify": {"name": "Brace", "slot": "active", "cd": 35.0, "target": "own_node",
 			"desc": "One node's garrison takes 1.65x less damage for 10 s.", "div": 1.65, "dur": 10.0},
@@ -990,7 +992,8 @@ const SKILLS := {
 			"desc": "A wave shoves every enemy line on a deck back to the end it came from. No losses."},
 	# a vat / Machinegoon drops one tier; a T1 or single-tier structure (Laser, Forge, Monster hub) is destroyed.
 	# Like a capture it never touches a T4, and a home keeps at least a T1 vat (conservative readings, OPEN-QUESTIONS).
-	"sinkhole": {"name": "Demote", "slot": "active", "cd": 75.0, "target": "enemy_structure",
+	# 0.31.17 balance pass: cd 75 -> 110 (lift +26, twice any other ability)
+	"sinkhole": {"name": "Demote", "slot": "active", "cd": 110.0, "target": "enemy_structure",
 			"desc": "An enemy structure sinks one tier; a T1 or single-tier one is destroyed."},
 	# every seat outside the caster's side sees nothing inside the circle (radius_m around the tapped node):
 	# nodes, counts, lines, structures (client-side hiding for now; online the data still travels)
@@ -1007,22 +1010,24 @@ const SKILLS := {
 	# monsters and falls hit it like any line.
 	# OFFENSIVE (Daniele, 2026-10-07: "emergency evac isn't a defensive power but an offensive one so that the defender has
 	# his troops force evac"): cast on a rival's node, its owner's garrison is forced out toward THEIR nearest safe node.
+	# 0.31.17 balance pass: cd 32 -> 26, share 0.65 -> 0.75 (lift +2 even when the attack is planned around it)
 	"evac": {"name": "Evict",   # (shown name: Daniele 11-18 "change emergency evac to evac so it fits in 1 line")
-				 "slot": "active", "cd": 32.0, "target": "enemy_node",
-			"desc": "Two thirds of an enemy node's garrison is forced out at once and runs for their nearest safe node.",
-			"share": 0.65, "burst": 8.0},
+				 "slot": "active", "cd": 26.0, "target": "enemy_node",
+			"desc": "Three quarters of an enemy node's garrison is forced out at once and runs for their nearest safe node.",
+			"share": 0.75, "burst": 8.0},
 	# ---- ultimates (one per faction; "cd" is the natural charge time, see ULT_CHARGE_TIME)
 	# Overdrive (was Rewire; renamed by Daniele, 2026-11-01, Hub Desk bal-rewire (a)): while it lasts, the ultimate slot
 	# fires any relay once (target = relay id), `fires` at most.
 	# ULTIMATES REWORK (proposal, 2026-10-27; was dur 10, mult 1.5, no door): every line gets Surge's speed and doors, longer
 	# 0.23.21 (bal-rewire (a)): dur 12 -> 15, mult 1.75 -> 2.0, door 2 -> 3, and its own charge: "charge" 75 s natural
 	# (ULT_CHARGE_TIME 120 for the others), "charge_min" 60 s (ULT_MIN_TIME 90). AI lift +5 -> +17 (bal-audit).
-	"overdrive": {"name": "Blitz", "slot": "ultimate", "faction": "vex", "cd": 75.0, "target": "none",
+	# 0.31.17 balance pass: charge 75 -> 90, charge_min 60 -> 75 (the strongest ultimate, and 5 casts a match to the others' 3)
+	"overdrive": {"name": "Blitz", "slot": "ultimate", "faction": "vex", "cd": 90.0, "target": "none",
 			"desc": "15 s: all your lines move twice as fast and pour through doors 3x as fast; fire up to 3 relays anywhere, enemy ones too.",
-			"dur": 15.0, "mult": 2.0, "door": 3.0, "fires": 3, "charge": 75.0, "charge_min": 60.0},
+			"dur": 15.0, "mult": 2.0, "door": 3.0, "fires": 3, "charge": 90.0, "charge_min": 75.0},
 	"echo_split": {"name": "Echoes", "slot": "ultimate", "faction": "null", "cd": 120.0, "target": "none",
-			"desc": "Up to 3 moving lines spawn decoy echoes; an echo landing on an enemy node stops its vat, Laser tower and Googatling for 8 s.",
-			"echoes": 3, "disrupt": 8.0},
+			"desc": "Up to 3 moving lines spawn decoy echoes; an echo landing on an enemy node stops its vat, Laser tower and Googatling for 12 s.",
+			"echoes": 3, "disrupt": 12.0},   # disrupt 8 -> 12 (0.31.17 balance pass)
 	# Daniele (0.18.7): "i don't like that super bloom can be casted only under attack but i like the cap"
 	# ULTIMATES REWORK (proposal, 2026-10-27; was mult 1.5, cap_shown 40, no stacking): double, uncapped (cap_shown 0 = no
 	# cap), and on top of Spore Burst / Relay Aegis ("stack": the multipliers multiply)
@@ -1034,9 +1039,10 @@ const SKILLS := {
 	# a node that isn't yours or an ally's. POWERS (0.22.2, Daniele 2026-09-28): 4 per unit (was 3), cap 90 (was
 	# 60), castable from the START of the trip - the line is armed and it goes off when the head is within
 	# `range` metres of the target (or pouring in); a line that dies, falls or loses its target first wastes it.
+	# 0.31.17 balance pass: kills_per 4 -> 8: the average cast killed 13 units every 2 minutes, so the 90 cap never mattered
 	"core_meltdown": {"name": "Burnout", "slot": "ultimate", "faction": "ember", "cd": 120.0, "target": "own_line",
-			"desc": "Arm an attacking line: on arrival 25 % of it melts down, 4 defenders die per unit; a garrison at zero is captured.",
-			"share": 0.25, "min_shown": 4.0, "kills_per": 4.0, "cap_shown": 90.0, "range": 12.0},   # 0.23.21 (set R1): 3 / 70 -> 4 / 90 (the 0.23.14 numbers)
+			"desc": "Arm an attacking line: on arrival 25 % of it melts down, 8 defenders die per unit; a garrison at zero is captured.",
+			"share": 0.25, "min_shown": 4.0, "kills_per": 8.0, "cap_shown": 90.0, "range": 12.0},   # 0.23.21 (set R1): 3 / 70 -> 4 / 90 (the 0.23.14 numbers)
 	# the node + its adjacent own nodes: garrison damage / div, production x prod, the decks between them anchored
 	# and any relay among them locked (nobody can fire it)
 	# ULTIMATES REWORK (proposal, 2026-10-27; was div 1.8, prod 1.2, 12 s). "rings" = how many bridges out it reaches (1; 2 rings
@@ -1105,12 +1111,12 @@ const ULT_KILL_SECONDS := 0.3
 
 
 static func ult_charge_time(id: String) -> float:
-	## An ultimate's natural charge (s): its own "charge" (Overdrive 75) or ULT_CHARGE_TIME.
+	## An ultimate's natural charge (s): its own "charge" (Overdrive 90) or ULT_CHARGE_TIME.
 	return float(SKILLS.get(id, {}).get("charge", ULT_CHARGE_TIME))
 
 
 static func ult_min_time(id: String) -> float:
-	## The least time between two casts of that ultimate: its own "charge_min" (Overdrive 60) or ULT_MIN_TIME.
+	## The least time between two casts of that ultimate: its own "charge_min" (Overdrive 75) or ULT_MIN_TIME.
 	return float(SKILLS.get(id, {}).get("charge_min", ULT_MIN_TIME))
 # Superbloom variant (Daniele, 0.18.7, "cap" chosen): "cap" = castable any time, extra production capped
 # at SKILLS.superbloom.cap_shown; "under_attack" = no cap, castable only while one of your nodes is under

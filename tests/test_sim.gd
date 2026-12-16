@@ -597,7 +597,7 @@ func _init() -> void:
 
 	# faction stat profiles (Alpha 11's leans, GAME-RULES sec3): VEX travels faster, Bloom produces
 	# more, Ember hits harder, Solar takes less
-	check(absf(Rules.stat("vex", "speed") - 1.15) < 0.001 and Rules.stat("null", "speed") == 1.0, "VEX is 15 % faster, NULL baseline")
+	check(absf(Rules.stat("vex", "speed") - 1.10) < 0.001 and Rules.stat("null", "speed") == 1.0, "VEX is 10 % faster (0.31.17: was 15 %), NULL baseline")
 	var sim25 := Sim.new()
 	sim25.setup(map, pos, {3: "A", 4: "B"}, {"A": "vex", "B": "null"}, 1)
 	var sim25b := Sim.new()
@@ -611,7 +611,7 @@ func _init() -> void:
 	sim26.setup(map, pos, {3: "A", 4: "B"}, {"A": "bloom", "B": "ember"}, 1)
 	check(absf(sim26.production(sim26.nodes[3]) - Rules.PROD[1] * 1.00) < 0.001, "Bloom's home produces as much as anyone's (0.23.21 set R1: was 6 % more)")
 	check(absf(sim26.production(sim26.nodes[4]) - Rules.PROD[1] * 0.9) < 0.001, "Ember's home produces 10 % less")
-	check(absf(sim26.attack_of("B") - 1.10) < 0.001 and absf(sim26.attack_of("A") - 1.0) < 0.001, "Ember deals 10 % more damage (0.23.21 set R1: was 2 %)")
+	check(absf(sim26.attack_of("B") - 1.07) < 0.001 and absf(sim26.attack_of("A") - 1.0) < 0.001, "Ember deals 7 % more damage (0.31.17: was 10 %)")
 
 	# CLASSIC = Alpha 11's landing rule: each arriving unit is resolved at once, one-for-one at
 	# baseline; nothing waits outside; survivors take the node
@@ -2049,7 +2049,7 @@ func _skills_tests() -> void:
 		check(s.cast("A", "active", h["id"]), tag + ": Surge on a moving line")
 		a0 = h["s"]
 		_steps(s, 1.0)
-		check(absf((h["s"] - a0) / plain - 1.75) < 0.05, tag + ": Surge = +75 %% speed (%.2f)" % ((h["s"] - a0) / plain))
+		check(absf((h["s"] - a0) / plain - 2.0) < 0.05, tag + ": Surge = double speed (0.31.17: was +75 %%) (%.2f)" % ((h["s"] - a0) / plain))
 		check(s.door_mult(h) == 2.0, tag + ": ...and its door rate doubles (Sim.door_mult)")
 		_steps(s, 7.5)
 		check(s.effects_on("horde", h["id"]).is_empty() and s.door_mult(h) == 1.0, tag + ": Surge ends after 8 s (or with the line)")
@@ -2336,10 +2336,10 @@ func _skills_tests() -> void:
 	_steps(s, 1.1)
 	check(s.overdrive_left("A") == 0 and s.skill_speed(hv) == 1.0 and s.door_mult(hv) == 1.0, "Overdrive ends after 15 s (0.23.21; Rewire 12)")
 	var od := _mk(sw, "vex", "null")
-	_steps(od, 59.0, 0.5)
-	check(od.charge("A") < 1.0 and absf(od.charge("B") - od.time / Rules.ULT_CHARGE_TIME) < 0.001, "Overdrive's own charge: not ready before 60 s; Echo Split charges on 120 s")
+	_steps(od, 74.0, 0.5)
+	check(od.charge("A") < 1.0 and absf(od.charge("B") - od.time / Rules.ULT_CHARGE_TIME) < 0.001, "Overdrive's own charge: not ready before 75 s; Echo Split charges on 120 s")
 	_steps(od, 16.5, 0.5)
-	check(od.charge("A") >= 1.0 and od.charge("B") < 1.0, "Overdrive charges in 75 s with no kills (0.23.21; the others 120 s)")
+	check(od.charge("A") >= 1.0 and od.charge("B") < 1.0, "Overdrive charges in 90 s with no kills (0.31.17: was 75 s; the others 120 s)")
 	# ---------------------------------------------------------------- Echo Split: up to 3 echoes; a landing jams the node
 	s = _mk(rot, "null", "null", {}, {7: "A", 10: "B"})
 	for id in [8, 9, 12]:
@@ -2370,8 +2370,8 @@ func _skills_tests() -> void:
 	s._decoy_arrive(s.nodes[4], {"id": 998, "owner": "A", "decoy": true, "echo": true})
 	run_until(s, func(): return (Sim.sample(hx, hx["s"])[0] as Vector3).distance_to(s.nodes[4]["pos"]) < Rules.LASER_RANGE - 1.0 or not (hx in s.hordes), 30.0)
 	check(not s.events.any(func(e): return e["type"] == "cannon_burst"), "...and its cannon")
-	_steps(s, 8.0)
-	check(not s.is_disrupted(2), "the jam lasts 8 s")
+	_steps(s, 12.0)
+	check(not s.is_disrupted(2), "the jam lasts 12 s (0.31.17: was 8 s)")
 	# ---------------------------------------------------------------- Superbloom: "cap" (default) and "under_attack"
 	check(Rules.SUPERBLOOM_MODE == "cap", "Superbloom defaults to the cap variant (Daniele, 0.18.7)")
 	s = _mk(tp, "bloom", "null")
@@ -2448,13 +2448,13 @@ func _skills_tests() -> void:
 			check(not ev.is_empty() and left <= 12.0 + 0.5, tag + ": it goes off within 12 m of the target (%.1f m)" % left)
 			var sac: float = maxf(line * 0.25, 20.0)
 			var div: float = s.garrison_div(s.nodes[1])   # Fortify / forge / VAT ARMOUR (2026-11-03) divide the kills
-			var kills: float = minf(sac * 4.0, 450.0) / div
+			var kills: float = minf(sac * 8.0, 450.0) / div
 			if g0 <= kills:
 				check(s.nodes[1]["owner"] == "A" and not (h in s.hordes) and bool(ev.get("captured", false)),
 						tag + ": the garrison hits zero and the rest of the line captures")
 			else:
-				check(s.nodes[1]["owner"] == "B" and absf(float(ev["sacrificed"]) - sac) < 0.6 and absf(float(ev["killed"]) - minf(float(ev["sacrificed"]) * 4.0, 450.0) / div) < 0.01,
-						tag + ": 25 %% sacrificed (%.0f), 4 defenders each (0.23.21: was 3), / armour x%.2f (%.0f killed)" % [float(ev["sacrificed"]), div, float(ev["killed"])])
+				check(s.nodes[1]["owner"] == "B" and absf(float(ev["sacrificed"]) - sac) < 0.6 and absf(float(ev["killed"]) - minf(float(ev["sacrificed"]) * 8.0, 450.0) / div) < 0.01,
+						tag + ": 25 %% sacrificed (%.0f), 8 defenders each (0.31.17: was 4), / armour x%.2f (%.0f killed)" % [float(ev["sacrificed"]), div, float(ev["killed"])])
 			check(absf(s.charge("B") - charge_b - 0.05 / Rules.ULT_CHARGE_TIME) < 0.0001, tag + ": no charge from the meltdown")
 	s = _mk(tp, "ember", "null")
 	s.nodes[3]["units"] = 1000.0
@@ -2469,7 +2469,7 @@ func _skills_tests() -> void:
 	var lm: float = hm["units"]
 	var gdiv: float = s.garrison_div(s.nodes[2])          # VAT ARMOUR (2026-11-03): the T4's armour divides the 450
 	s.cast("A", "ultimate", hm["id"])
-	check(lm * 0.25 * 4.0 > 450.0 and absf(gm - s.nodes[2]["units"] - 450.0 / gdiv) < 0.01 and absf(lm - hm["units"] - lm * 0.25) < 0.01, "a big line: no cap on the sacrifice, 90 shown kills at most (0.23.21 set R1: was 70) (cast in range: it goes off at once)")
+	check(lm * 0.25 * 8.0 > 450.0 and absf(gm - s.nodes[2]["units"] - 450.0 / gdiv) < 0.01 and absf(lm - hm["units"] - lm * 0.25) < 0.01, "a big line: no cap on the sacrifice, 90 shown kills at most (0.23.21 set R1: was 70) (cast in range: it goes off at once)")
 	# ---------------------------------------------------------------- Relay Aegis
 	s = _mk(tp, "solar", "null")
 	for id in [1, 0]:
@@ -2777,7 +2777,7 @@ func _powers_tests() -> void:
 	s.nodes[2]["units"] = 10.0
 	s.nodes[4]["units"] = 200.0
 	var n_ev := s.fx_events.size()
-	check(s.cast("A", "active", 4) and absf(s.nodes[4]["units"] - 70.0) < 0.01, "Evac: 65 % of the defender's garrison is forced out at once (0.23.15: was half)")
+	check(s.cast("A", "active", 4) and absf(s.nodes[4]["units"] - 50.0) < 0.01, "Evac: 75 % of the defender's garrison is forced out at once (0.31.17: was 65 %)")
 	var ev_h: Dictionary = s.hordes.filter(func(x): return x.get("evac", false))[0]
 	var evac_ev: Array = s.fx_events.slice(n_ev).filter(func(e): return e["type"] == "skill")
 	check(ev_h["owner"] == "B" and ev_h["target"] == 2 and not evac_ev.is_empty() and "B" in evac_ev[0]["affects"],

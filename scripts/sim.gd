@@ -4283,7 +4283,7 @@ func cooldown(seat: String, slot: String) -> float:
 		var c := charge(seat)
 		if c >= 1.0:
 			return 0.0
-		var u := skill_id(seat, "ultimate")            # 0.23.21: each ultimate's own charge (Overdrive 75 / 60 s)
+		var u := skill_id(seat, "ultimate")            # 0.23.21: each ultimate's own charge (Overdrive 90 / 75 s)
 		return maxf((1.0 - c) * Rules.ult_charge_time(u), Rules.ult_min_time(u) - float(ult_since.get(seat, 0.0)))
 	return float(skill_cd.get(seat, {}).get(slot, 0.0))
 
@@ -4578,7 +4578,7 @@ func _step_charge(dt: float) -> void:
 		if eliminated.has(seat):
 			continue
 		ult_since[seat] = float(ult_since[seat]) + dt
-		var u := skill_id(seat, "ultimate")            # 0.23.21: each ultimate's own charge (Overdrive 75 / 60 s)
+		var u := skill_id(seat, "ultimate")            # 0.23.21: each ultimate's own charge (Overdrive 90 / 75 s)
 		var gain: float = dt / Rules.ult_charge_time(u) \
 				+ Rules.shown_f(_kill_credit.get(seat, 0.0)) * Rules.ULT_KILL_SECONDS / Rules.ult_charge_time(u)
 		ult_charge[seat] = minf(minf(1.0, float(ult_charge[seat]) + gain), float(ult_since[seat]) / Rules.ult_min_time(u))

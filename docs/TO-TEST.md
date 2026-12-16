@@ -37,7 +37,7 @@ Live build: https://oozesyndicate.com
 ## 0.23.21 (staging: https://oozesyndicate.com/staging/)
 - [ ] **Vat armour**: tap an upgraded vat of yours - the inspector shows "Armour x1.x"; capture one and watch it climb back ("-> x1.6 in 60 s" on a T4).
 - [ ] **Balance R1 + c2**: Demolish / Sever / Scorch / Quake slower to recharge, Spore Burst 1.5x, Core Meltdown 4 per unit; BLOOM no production lean, EMBER attack 1.10, SOLAR vats a little slower, VEX garrisons 8 % softer (was 11 %).
-- [ ] **Overdrive** (was Rewire): VEX's ultimate, 15 s, lines 2x, doors 3x, charge ~75 s - name, icon and charge line right everywhere?
+- [ ] **Overdrive** (was Rewire): VEX's ultimate, 15 s, lines 2x, doors 3x, charge ~90 s - name, icon and charge line right everywhere?
 - [ ] **Rotor cooldown 14 s**: a rotation relay waits 14 s before it fires again; other relays still 5 s.
 - [ ] Mire, Anchor and Bypass are gone from the ARMIES picker and the shop.
 
@@ -69,7 +69,7 @@ Live build: https://oozesyndicate.com
 ## 0.23.15 (balance pass - phone check on staging: https://oozesyndicate.com/staging/)
 - [ ] **Ember** no longer runs away with games (attack +2 %, Core Meltdown 3 kills per unit, 70 at most) - does it still feel like the hard-hitting faction?
 - [ ] **Powers**: Sinkhole / Sever / Quake come back slower (75 / 70 / 90 s), Sever's deck is back after 6 s; Evac / Ghost Line / Surge / Portal / Backwash come back sooner. Does any power now feel spammy or useless?
-- [ ] **Evac** forces two thirds of the garrison out (was half) - still fair?
+- [ ] **Evict** (Evac) forces three quarters of the garrison out (0.31.17; was two thirds) - still fair?
 - [ ] **Catch-up**: fall behind (fewer than half the leader's nodes) - the CATCH-UP +15 % tag shows under your chips and you can claw back; it never shows in lessons or missions.
 - [ ] **1v1 map pool**: N-24 K-Crossing and N-04 Console never come up in 1v1.
 

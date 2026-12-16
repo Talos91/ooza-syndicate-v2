@@ -218,7 +218,7 @@ static func skill_name(id: String) -> String:
 
 
 static func cd_text(id: String) -> String:
-	## "28 s" for the pools; the ultimate's charge: "~120 s charge" (Overdrive "~75 s charge").
+	## "28 s" for the pools; the ultimate's charge: "~120 s charge" (Overdrive "~90 s charge").
 	var sk: Dictionary = Rules.SKILLS.get(id, {})
 	if str(sk.get("slot", "")) == "ultimate":
 		return "~%d s charge" % int(Rules.ult_charge_time(id))

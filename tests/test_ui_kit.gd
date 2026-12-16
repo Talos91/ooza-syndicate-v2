@@ -42,8 +42,8 @@ func _initialize() -> void:
 		var tr: Array = Rules.faction_trait(f)
 		print("      trait %s: %s - %s" % [f, tr[0], tr[1]])
 		check(str(tr[0]) != "" and str(tr[1]).ends_with(".") and not str(tr[1]).contains("No stat"), "ARMIES trait of " + f + " names its stat leans")
-	check(Rules.faction_trait("vex")[1].contains("15 % faster") and Rules.faction_trait("vex")[1].contains("8 % more damage"),
-			"VEX's trait reads its speed 1.15 / garrison 0.93 (%s)" % Rules.faction_trait("vex")[1])
+	check(Rules.faction_trait("vex")[1].contains("10 % faster") and Rules.faction_trait("vex")[1].contains("8 % more damage"),
+			"VEX's trait reads its speed 1.10 / garrison 0.93 (%s)" % Rules.faction_trait("vex")[1])
 	# FrameCard / TouchScroll are loaded at runtime, never named: their dependencies reach hud.gd, which names the Net autoload,
 	# and under --script a static reference compiles hud.gd before Net exists (5 SCRIPT ERRORs; same trick as test_net's Hud probe).
 	var card = load("res://scripts/frame_card.gd").new()
