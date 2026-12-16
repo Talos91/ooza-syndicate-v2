@@ -18,8 +18,8 @@
    "note": "19 old-map fails (relay buttons over platforms / decks, N-17 deck heights): TEST RULE, not blockers; maps are rebaked in 3.0 WP2"
   },
   "test_ai_curve": {
-   "fails": ["FAIL  Casual beats Training more often than not (0.31)", "FAIL  Veteran beats Standard more often than not (0.50)", "re:^FAILURES \\(\\d+ failed\\)$"],
-   "note": "2026-12-14 tech-debt: the curve now runs on the 27 offered 3.0 maps (Z-01..08, Y-01..19; it ran on 0 before, group filter G); Training 6 / Casual 18 / Standard 31 / Veteran 50 / Expert 57 %. The two FAILs are balance results (win rates 0.31 and 0.50 on this pool), not test bugs: orchestrator's call, no balance change in the tech-debt pass. ~11 min"
+   "fails": ["re:^FAIL  Casual beats Training more often than not", "re:^FAIL  Veteran beats Standard more often than not", "re:^FAILURES \\(\\d+ failed\\)$"],
+   "note": "2026-12-14 tech-debt: the curve now runs on the 27 offered 3.0 maps (Z-01..08, Y-01..19; it ran on 0 before, group filter G); Training 6 / Casual 18 / Standard 31 / Veteran 50 / Expert 57 %. The two FAILs are balance results (win rates 0.31 and 0.50 on this pool at 0.31.16; 0.34 and 0.46 at 0.31.17: matched by name, numbers stay in each release report), not test bugs: orchestrator's call, no balance change in the tech-debt pass. ~11 min"
   },
   "test_send_ring12": {
    "fails": ["FAIL  C: after 0.31 s at rest: the ring opens ON node 3", "FAIL  C: finger arrives on node 3: candidate, ring still closed", "FAIL  C: quick release at the start value sends ALL (400)", "FAIL  C: quick release before the ring opens sends the LAST share (50% = 200) to node 3", "FAIL  C: quick: the source shows the quick send  (want -40)", "FAILURES (5 failed)"],
