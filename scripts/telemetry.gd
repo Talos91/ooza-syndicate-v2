@@ -262,7 +262,7 @@ static func event(kind: String, data: Dictionary) -> bool:
 	_load()
 	if _seen and not _share:
 		return false
-	var e := {"kind": kind, "t": int(Time.get_unix_time_from_system()), "data": clean(data)}
+	var e := {"kind": kind, "t": int(Time.get_unix_time_from_system()), "data": clean_fields(data)}
 	if JSON.stringify(e).to_utf8_buffer().size() > int(Rules.TELEMETRY["event_bytes"]):
 		return false
 	_queue_load()
@@ -294,6 +294,15 @@ static func clean(v, depth := 0):
 			out[str(k)] = clean(v[k], depth + 1)
 		return out
 	return null
+
+
+static func clean_fields(data: Dictionary) -> Dictionary:
+	## The same depth rule the telemetry function applies: each top-level field is cleaned on its own (a field may hold
+	## a dict of dicts, e.g. match stats.casts), at most 24 fields. Was clean(data), which cut stats.casts to null.
+	var out := {}
+	for k in data.keys().slice(0, 24):
+		out[str(k)] = clean(data[k])
+	return out
 
 
 static func scrub(s: String, max_len := 500) -> String:
@@ -621,6 +630,7 @@ static func match_event(sim: Sim, seat: String, info: Dictionary) -> bool:
 			if nid >= 0 and nid < sim.nodes.size():
 				var kind := str(sim.nodes[nid]["relay"])
 				relay_types[kind] = int(relay_types.get(kind, 0)) + 1
+	var ab := ability_stats(sim, seat)
 	# match id: online the room's "<room>-<round>" (the server report's match_id starts with it); offline a local id
 	var mid := str(info.get("match_id", ""))
 	if mid == "":
@@ -637,8 +647,40 @@ static func match_event(sim: Sim, seat: String, info: Dictionary) -> bool:
 			"stats": {"captures": st["captures"], "sends": st["sends"], "relay_fires": st["relay_fires"],
 					"void_drops": st["void_drops"], "monster_launches": st["monster_launches"],
 					"monster_kicks": st["monster_kicks"], "skills": st["skills"], "nodes_lost": st["nodes_lost"],
-					"units_lost_combat": st["units_lost_combat"], "units_lost_falls": st["units_lost_falls"]},
+					"units_lost_combat": st["units_lost_combat"], "units_lost_falls": st["units_lost_falls"],
+					"casts": ab["casts"], "ult_casts": ab["ult_casts"], "loadout": ab["loadout"],
+					"opp_faction": ab["opp_faction"]},
 			"net": _net_numbers(info.get("net", {}))})   # NET (🖥️ Server): a guest's connection over the round; {} otherwise
+
+
+static func ability_stats(sim: Sim, seat: String) -> Dictionary:
+	## 2026-12-16 (balance pass): WHICH abilities this seat cast, not only how many. Rides inside the match event's
+	## existing "stats" field (the telemetry function already passes it, no server change): casts = {ability id: count}
+	## (activations only: an Overdrive relay fire is not a new cast, relay_fires counts it), ult_casts = the ultimate's
+	## activations, loadout = {active, map, ultimate} ids, opp_faction = the faction(s) of the seats against this one
+	## ("+"-joined, sorted, "" if none). Ability / faction ids are game enums: no player id, name or other personal data.
+	var casts := {}
+	var ult := 0
+	for e in sim.events:
+		if str(e.get("type", "")) != "skill" or e.get("seat") != seat or e.has("fire"):
+			continue
+		var id := str(e.get("id", ""))
+		if id == "":
+			continue
+		casts[id] = int(casts.get(id, 0)) + 1
+		if str(e.get("slot", "")) == "ultimate":
+			ult += 1
+	var lo: Dictionary = sim.loadouts.get(seat, {})
+	var opp := []
+	for s2 in sim.factions:
+		if s2 != seat and not sim.allied(str(s2), seat):
+			var f := str(sim.factions[s2])
+			if f != "" and not opp.has(f):
+				opp.append(f)
+	opp.sort()
+	return {"casts": casts, "ult_casts": ult,
+			"loadout": {"active": str(lo.get("active", "")), "map": str(lo.get("map", "")), "ultimate": str(lo.get("ultimate", ""))},
+			"opp_faction": "+".join(opp)}
 
 
 static func _net_numbers(n) -> Dictionary:

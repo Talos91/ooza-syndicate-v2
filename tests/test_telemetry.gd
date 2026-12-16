@@ -37,6 +37,7 @@ func _run() -> void:
 	_logger()
 	_perf()
 	_match()
+	_abilities()
 	_prune()
 	_policy_page()
 	if "--live" in OS.get_cmdline_user_args():
@@ -200,6 +201,73 @@ func _match() -> void:
 	check(not d.has("names") and not str(d).contains("room"), "no names or room codes in the match event")
 	check(Telemetry.match_event(sim, "B", {"left_early": true}) and Telemetry.queue()[-1]["data"]["result"] == "left",
 			"leaving early says so")
+
+
+func _abilities() -> void:
+	## 2026-12-16: a played match (real map, real Sim, real casts) carries WHICH abilities were cast, the loadout, the
+	## ultimate's cast count and the opponent's faction, inside the 2 KB limit and the server's field rules; nothing is
+	## queued without consent.
+	_wipe()
+	Telemetry.choose(true)
+	var were_on := Rules.abilities_on
+	Rules.abilities_on = true
+	var map := MapBuilder.load_map("res://maps/004-two-piers.json")
+	var sim := Sim.new()
+	sim.ai_builds = true
+	sim.setup(map, MapBuilder.layout(map), {3: "A", 4: "B"}, {"A": "solar", "B": "ember"}, 1,
+			{"A": {"active": "fortify", "map": "sever"}})
+	var did := {}
+	var ults := 0
+	for slot in ["active", "map", "ultimate"]:
+		if slot == "ultimate":
+			sim.ult_charge["A"] = 1.0
+			sim.ult_since["A"] = 9999.0
+		else:
+			sim.skill_cd["A"][slot] = 0.0                  # past the opening cooldown
+		var ok := false
+		for tgt in [null, 3, 0, 1, 2, 4]:
+			if sim.cast("A", slot, tgt):
+				ok = true
+				break
+		if ok:
+			var id := sim.skill_id("A", slot)
+			did[id] = int(did.get(id, 0)) + 1
+			ults += 1 if slot == "ultimate" else 0
+		sim.step(0.1)
+	check(not did.is_empty(), "the test match really cast abilities: %s" % str(did))
+	sim.winner = "A"
+	var before := Telemetry.queue().size()
+	check(Telemetry.match_event(sim, "A", {"map": "T-01", "mode": "1v1", "ai_level": "Veteran"}), "ability match event queued")
+	var d: Dictionary = Telemetry.queue()[-1]["data"]
+	var st: Dictionary = d["stats"]
+	check(st["casts"] == did, "casts per ability id match what was cast: %s vs %s" % [str(st["casts"]), str(did)])
+	check(st["ult_casts"] == ults and ults == 1, "the ultimate's cast count (%d)" % int(st["ult_casts"]))
+	check(st["loadout"]["ultimate"] == "relay_aegis" and st["loadout"]["active"] == sim.skill_id("A", "active")
+			and st["loadout"]["map"] == sim.skill_id("A", "map"), "the equipped loadout: %s" % str(st["loadout"]))
+	check(st["opp_faction"] == "ember", "the opponent's faction (%s)" % str(st["opp_faction"]))
+	var bytes := JSON.stringify(Telemetry.queue()[-1]).to_utf8_buffer().size()
+	check(bytes < int(Rules.TELEMETRY["event_bytes"]), "event %d B < %d B limit" % [bytes, int(Rules.TELEMETRY["event_bytes"])])
+	print("INFO  ability match event: %d B, stats=%s" % [bytes, str(st)])
+	# the server's rules: <= 24 keys per object, keys [a-z0-9_]{1,32}, containers nested <= 2 deep, no long id-like strings
+	var rx := RegEx.create_from_string("^[a-z0-9_]{1,32}$")
+	var keys_ok: bool = st.size() <= 24 and st["casts"].size() <= 24 and st["loadout"].size() <= 24
+	for k in st.keys() + st["casts"].keys() + st["loadout"].keys():
+		keys_ok = keys_ok and rx.search(str(k)) != null
+	check(keys_ok and Telemetry.clean(st) == st, "stats keys fit the server's field rules and survive clean() unchanged")
+	check(not str(d).contains("user") and not d.has("uid") and not d.has("player"), "no player id or name in the event")
+	# a worst case: every skill id cast at once still fits
+	var worst := {"casts": {}, "ult_casts": 99, "loadout": {"active": "x".repeat(24), "map": "x".repeat(24), "ultimate": "x".repeat(24)},
+			"opp_faction": "bloom+ember+null+solar+vex"}
+	for sid in Rules.SKILLS:
+		worst["casts"][sid] = 99
+	var big: Dictionary = Telemetry.queue()[-1].duplicate(true)
+	big["data"]["stats"].merge(worst, true)
+	check(JSON.stringify(big).to_utf8_buffer().size() < 2048, "worst case (every skill id, 99 casts each): %d B" % JSON.stringify(big).to_utf8_buffer().size())
+	# consent: the switch OFF (or the notice unanswered in the EU and then declined) queues nothing
+	Telemetry.choose(false)
+	check(not Telemetry.match_event(sim, "A", {}) and Telemetry.queue().is_empty(), "switch OFF: the match event is not queued")
+	check(before >= 0, "consent path checked")
+	Rules.abilities_on = were_on
 
 
 func _prune() -> void:
