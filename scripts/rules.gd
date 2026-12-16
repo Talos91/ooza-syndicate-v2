@@ -945,10 +945,11 @@ const SKILLS := {
 	# ---- active pool (combat), every map
 	# 0.19.2 (Daniele, 2026-09-27): +75 % speed (was +50 %) and its units leave and enter doors twice as fast
 	# ("door": the door-rate multiplier, Sim.door_mult)
-	# 0.31.17 balance pass: mult 1.75 -> 2.0 (lift +4, one of the weakest)
+	# balance pass: mult 1.75 -> 2.0 (0.31.17) -> 1.8: speed passive x Rush multiply; a VEX line under Rush peaks at 1.98x (it was 2.01x when Daniele
+	# called that stack too strong, 2.20x in 0.31.17). Lift +7, VEX wins the same (2x2 study, balance-0317-report.md)
 	"surge": {"name": "Rush", "slot": "active", "cd": 22.0, "target": "own_line",
-			"desc": "One of your lines moves twice as fast for 8 s, and pours out of and into doors twice as fast.",
-			"mult": 2.0, "door": 2.0, "dur": 8.0},
+			"desc": "One of your lines moves 80 % faster for 8 s, and pours out of and into doors twice as fast.",
+			"mult": 1.8, "door": 2.0, "dur": 8.0},
 	# 0.23.21 (set R1, Daniele 2026-11-01): mult 1.8 -> 1.5 (AI lift +22 -> +17, bal-audit)
 	# 0.31.17 balance pass: cd 35 -> 40 (lift +16, second of the pool, and the cast a person times best)
 	"spore_burst": {"name": "Overtime", "slot": "active", "cd": 40.0, "target": "own_vat",

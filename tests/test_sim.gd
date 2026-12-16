@@ -2049,7 +2049,7 @@ func _skills_tests() -> void:
 		check(s.cast("A", "active", h["id"]), tag + ": Surge on a moving line")
 		a0 = h["s"]
 		_steps(s, 1.0)
-		check(absf((h["s"] - a0) / plain - 2.0) < 0.05, tag + ": Surge = double speed (0.31.17: was +75 %%) (%.2f)" % ((h["s"] - a0) / plain))
+		check(absf((h["s"] - a0) / plain - 1.8) < 0.05, tag + ": Surge = +80 %% speed (0.31.17: was double) (%.2f)" % ((h["s"] - a0) / plain))
 		check(s.door_mult(h) == 2.0, tag + ": ...and its door rate doubles (Sim.door_mult)")
 		_steps(s, 7.5)
 		check(s.effects_on("horde", h["id"]).is_empty() and s.door_mult(h) == 1.0, tag + ": Surge ends after 8 s (or with the line)")
