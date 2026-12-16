@@ -1,5 +1,12 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.17 "balance pass" - 2026-12-16 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel03117-release on ooze3 (balance eb1d2233 + telemetry 52dfd6af as d894531b; tag v0.31.17-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.17 so the staging room server runs the same rules. All numbers in scripts/rules.gd; table: handoffs/worker-reports 2026-12/balance-0317-data/change-table.md.
+  - Factions: VEX speed 1.15 -> 1.10, BLOOM speed 0.90 -> 0.95, EMBER attack 1.10 -> 1.07, AEGIS production 0.915 -> 0.94.
+  - Abilities: Burnout kills_per 4 -> 8, Blitz charge 75/60 -> 90/75 s, Echoes disrupt 8 -> 12 s, Demote cd 75 -> 110 s, Overtime cd 35 -> 40 s, Rush 1.75x -> 2.0x, Evict cd 32 -> 26 s and share 65 -> 75 %.
+  - Telemetry: the match event's stats gain casts, ult_casts, loadout, opp_faction (consent rules unchanged; scripts/telemetry.gd only).
+
 ## 0.31.16 "idle life" - 2026-12-15 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel03116-release on ooze3 f2c1a4a7 (tag v0.31.16-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.16. Source: anim-s5 (2 commits, presentation only; sim.gd untouched).
