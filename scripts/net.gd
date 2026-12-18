@@ -103,6 +103,8 @@ const CHAT_MAX := 256
 const NAME_MAX := 16                               # NAMES: a player's name in the room, in characters
 const CHAT_HISTORY := 50
 const HOST_GRACE := 10.0                           # guests wait this long for a silent host (Daniele: 10 s)
+const LOADED_RESEND := 2.0                         # 12-19: a loaded guest still without "begin" says "loaded" again this often
+const LOAD_WAIT_MAX := 120.0                       # 12-19: ... and gives up after this long (the menu says RECONNECT)
 const RELAY_URL := "wss://rooms.oozesyndicate.com/ooze"   # server/relay.py behind Caddy on the Vultr box (the domain since 0.21.11; wss://45-32-126-20.sslip.io/ooze still answers for older builds)
 const DEDICATED_FPS := 40                          # the server's match host: a steady Sim step, no screen to draw; 2 frames a snapshot
 const DEDICATED_IDLE := 30.0                       # a server match everyone dropped out of waits this long for a RECONNECT (0.22.1: was 90; the relay also closes it at 30 s)
@@ -185,6 +187,8 @@ var _fresh := false                                # guest: the first snapshot o
 var _snap_clock := 0.0
 var _snap_count := 0
 var _since_snapshot := 0.0
+var _loaded_t := 0.0                               # guest: s since "loaded" was last sent while no "begin" came (12-19)
+var _load_wait := 0.0                              # guest: s since this round's world was ready, while no "begin" came
 var _play_q: Array = []                            # server-room guest: ["state" | "effects", data] waiting to be shown
 var _play_t := -1.0                                # the host time the guest shows now (-1: not started)
 var _latest_t := 0.0                               # the newest snapshot's host time
@@ -1163,6 +1167,8 @@ func world_ready(s: Sim, m: Node) -> void:
 		mark_ready(1)
 	else:
 		_send_to_host({"op": "loaded", "round": match_round})
+		_loaded_t = 0.0
+		_load_wait = 0.0
 
 
 func mark_ready(id: int) -> void:
@@ -1936,6 +1942,18 @@ func _process(dt: float) -> void:
 			return
 		if _idle_check(dt):
 			return
+	if active and not started and not hosting and sim != null:
+		# 12-19 (staging 0.31.19, one phone stuck on WAITING FOR EVERY PLAYER TO LOAD while the other played): a guest
+		# that has loaded but heard no "begin" keeps saying "loaded" - the host answers a late one with "begin" (mark_ready)
+		# - so one lost packet can no longer leave it waiting for ever with no word.
+		_loaded_t += dt
+		_load_wait += minf(dt, 0.25)
+		if _load_wait > LOAD_WAIT_MAX:                 # the slowest phone loads in well under this: never wait with no word
+			fail("The round never started (no word from the host for %d s). RECONNECT to try the room again." % int(LOAD_WAIT_MAX))
+			return
+		if _loaded_t >= LOADED_RESEND:
+			_loaded_t = 0.0
+			_send_to_host({"op": "loaded", "round": match_round})
 	if not active or not started or sim == null:
 		return
 	if hosting:
@@ -2169,6 +2187,8 @@ func _guest_handle(kind: String, bytes: PackedByteArray) -> void:
 			if data is Dictionary:
 				data = _unwire_state(data)            # net-5: a delta becomes the whole snapshot (or {} without its keyframe)
 			if data is Dictionary and not data.is_empty() and int(data.get("round", -1)) == match_round and sim != null and active:
+				if not started:                        # 12-19: the host sends snapshots only once its round runs - "begin"
+					_begin()                           # was lost on the way: the round is on here too
 				_since_snapshot = 0.0
 				var now_ms := Time.get_ticks_msec()
 				if _last_arrival > 0 and (now_ms - _last_arrival) / 1000.0 > STALL:   # a stall: hold more in hand next time

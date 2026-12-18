@@ -30,9 +30,9 @@ jobs:
       - id: list
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.long }}" = "true" ]; then
-            echo 'suites=["sim","net","maps4","map_pool","connectivity","round_r","ui_kit","ai_curve"]' >> "$GITHUB_OUTPUT"
+            echo 'suites=["sim","net","net_begin","maps4","map_pool","connectivity","round_r","ui_kit","ai_curve"]' >> "$GITHUB_OUTPUT"
           else
-            echo 'suites=["sim","net","maps4","map_pool","connectivity","round_r","ui_kit"]' >> "$GITHUB_OUTPUT"
+            echo 'suites=["sim","net","net_begin","maps4","map_pool","connectivity","round_r","ui_kit"]' >> "$GITHUB_OUTPUT"
           fi
 
   suite:

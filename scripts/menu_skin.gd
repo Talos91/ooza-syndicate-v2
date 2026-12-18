@@ -295,12 +295,13 @@ static func _lum(c: Color) -> float:
 	return 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
 
 
-static func _settle(b: Button) -> void:
+static func _settle(key) -> void:                      # (untyped: a key freed before this deferred call is skipped, not an engine error - 12-19 crash row)
 	## Cream is for compact keys that carry only their own lettering. A key that is big (rows, tiles, cards), or has children laid
 	## over it (emblems, captions, numbers in light ink), takes the plum glass card instead; picked = the same card with the
 	## SELECTED marks (bronze ring + seat lamp) the keys carry, never the old flat rim (note 1).
-	if not is_instance_valid(b) or not b.is_inside_tree():
+	if not is_instance_valid(key) or not key is Button or not (key as Button).is_inside_tree():
 		return
+	var b: Button = key
 	var big := b.size.y > 190.0 or b.get_child_count() > 0
 	var tab: bool = str(b.get_meta("mskin", "")) == "tab"
 	if big:
