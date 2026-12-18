@@ -1,5 +1,10 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.20 "guest never waits for ever" - 2026-12-19 (STAGING only; live stays 0.25.3)
+
+- Release = branch rel03120-release on ooze3 acdcb33b (branch freeze-guest-begin). Protocol unchanged (ooze20-net-9); the room pack is re-keyed to 0.31.20.
+- 0.31.20 = online: a phone that loaded but missed the round's start no longer waits for ever on WAITING FOR EVERY PLAYER TO LOAD (re-asks every 2 s, starts on the host's first snapshot, gives up after 120 s with RECONNECT); menu key crash-log fix.
+
 ## 0.31.19 "no isolated nodes" - 2026-12-17 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel03119-release on ooze3 ee4ef65c (tag v0.31.19-staging). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.19. The sim rules changed, so site and room server must match.
