@@ -18,7 +18,7 @@ static func _read_parts() -> PackedStringArray:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--aa-only="):
 			return a.substr(10).split(",")
-	return ["platform", "road", "rock"]
+	return ["platform", "road", "rock"] + (["relay", "roots", "shelves"] if "--aa-b2" in OS.get_cmdline_user_args() else [])
 
 
 static func switch_to(v: bool) -> void:
@@ -30,6 +30,7 @@ static func switch_to(v: bool) -> void:
 	Look._deck_done = false
 	_road = null
 	_deck = null
+	_relay = {}
 
 
 static func has(part: String) -> bool:
@@ -278,6 +279,109 @@ static func place(pit: Node3D, sim: Sim) -> void:
 		_drop_unused(pit)
 	print("PTROCK %s: %d pieces, %d tris%s" % [pit.get("code"), taken.size(), tris, said])
 	_check(put, mesh, decks)
+	_batch2(pit, decks, mat)
+
+
+# ------------------------------------------------------------------ batch 2 (--aa-b2 until it is painted): roots, bed shelves, moving bridges
+static func _batch2(pit: Node3D, decks: Array, rock: Material) -> void:
+	## Where every piece lies is baked per map by tools/arena_a/place_b2.py (it looks at the real rock, the decks and the camera).
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--pt-dump="):
+			var o := []
+			for d in decks:
+				o.append([d[0].x, d[0].y, d[1]])
+			FileAccess.open(a.substr(10) + "/decks.json", FileAccess.WRITE).store_string(JSON.stringify(o))
+	if not (has("roots") or has("shelves")) or not paint:
+		return
+	var here: Dictionary = _places().get(str(pit.get("code")), {})
+	for part in [["roots", "root-kit.glb"], ["shelves", "bed-shelves.glb"]]:
+		if not has(part[0]) or not here.has(part[0]):
+			continue
+		var kit: Node = (load(DIR + "b2/" + part[1]) as PackedScene).instantiate()
+		var m := rock.duplicate() as ShaderMaterial
+		if part[0] == "roots":
+			m.set_shader_parameter("tile_tex", load(DIR + "b2/root-bark.png"))
+			m.set_shader_parameter("v_scale", 1.0)
+			m.set_shader_parameter("gain", PaintedTrial.knob("--aa-root=", 1.35))
+		else:
+			m.set_shader_parameter("bed", 1.0)
+			m.set_shader_parameter("gain", PaintedTrial.knob("--aa-shelf=", 0.75))
+		(pit.get("rock_mats") as Array).append(m)
+		for key in here[part[0]]:
+			var src := kit.find_child(String(key).trim_suffix("_M"), true, false) as MeshInstance3D
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = _piece(src.mesh, String(key).ends_with("_M"))
+			mm.instance_count = (here[part[0]][key] as Array).size()
+			for i in range(mm.instance_count):
+				var t: Array = here[part[0]][key][i]
+				mm.set_instance_transform(i, Transform3D(Vector3(t[0], t[1], t[2]), Vector3(t[3], t[4], t[5]), Vector3(t[6], t[7], t[8]), Vector3(t[9], t[10], t[11])))
+			var node := MultiMeshInstance3D.new()
+			node.name = "ArenaB2_" + key
+			node.multimesh = mm
+			node.material_override = m
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			pit.get_parent().add_child(node)
+			print("PTB2 %s x%d" % [key, mm.instance_count])
+		kit.free()
+
+
+static func _places() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(DIR + "b2/places.json"))
+
+
+static func _piece(src: Mesh, mirror: bool) -> ArrayMesh:
+	## The artist's grey mesh with the vertex channels the rock shader reads (white, no pool light, no worn edge); `mirror` flips Z.
+	var a := src.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var c := PackedColorArray()
+	c.resize(v.size())
+	c.fill(Color(1, 0, 0, 0))
+	if a[Mesh.ARRAY_COLOR] == null:
+		a[Mesh.ARRAY_COLOR] = c
+	if mirror:
+		var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for i in range(v.size()):
+			v[i].z = -v[i].z
+			n[i].z = -n[i].z
+		for i in range(0, idx.size(), 3):
+			var q := idx[i]
+			idx[i] = idx[i + 1]
+			idx[i + 1] = q
+		a[Mesh.ARRAY_VERTEX] = v
+		a[Mesh.ARRAY_NORMAL] = n
+		a[Mesh.ARRAY_INDEX] = idx
+	a[Mesh.ARRAY_TANGENT] = null
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
+
+
+static var _relay := {}
+
+
+static func relay(art: Node3D) -> void:
+	## The moving bridges' steel (posts, rams, honeycomb, rotor ring): new paint on the same UVs. Neon and buttons stay the game's.
+	for mi in art.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (mi as MeshInstance3D).mesh
+		for s in range(mesh.get_surface_count()):
+			var nm := mesh.surface_get_material(s).resource_name if mesh.surface_get_material(s) != null else ""
+			var k := nm.get_slice("_", 0).to_lower()
+			if not k in ["rbpost", "rbram", "rbhex", "rbrot"]:
+				continue
+			if not _relay.has(k):
+				var m := grey(1.0, "ARENA_A_" + k)
+				m.albedo_texture = load(DIR + "b2/%s.png" % k)
+				m.albedo_color = Color(0.95, 0.96, 1.08) * PaintedTrial.knob("--aa-deck=", 0.95)
+				m.roughness = 0.72
+				m.metallic = PaintedTrial.knob("--aa-metal=", 0.6)
+				if "--aa-loud" in OS.get_cmdline_user_args():      # area check: the layout's flat colours, bright
+					m.emission_enabled = true
+					m.emission_texture = m.albedo_texture
+					m.emission_energy_multiplier = 2.2
+				_relay[k] = m
+			(mi as MeshInstance3D).set_surface_override_material(s, _relay[k])
 
 
 static func _covers(p: Vector2, r: float, top: float, eye: Vector3, decks: Array) -> bool:
@@ -361,12 +465,27 @@ static func _carve(mi: MeshInstance3D, sim: Sim, pit: Node3D) -> void:
 	var a := mi.mesh.surface_get_arrays(0)
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var at := mi.global_transform
+	var room := []                                        # [inverse, half x, half z, foot]: the bed meets a shelf at its foot
+	if has("shelves"):
+		var half := {"BD1": Vector2(9, 4.5), "BD2": Vector2(7, 4), "BD3": Vector2(4, 3)}
+		var sh: Dictionary = (_places().get(str(pit.get("code")), {}) as Dictionary).get("shelves", {})
+		for key in sh:
+			for t in sh[key]:
+				var b := Basis(Vector3(t[0], t[1], t[2]), Vector3(t[3], t[4], t[5]), Vector3(t[6], t[7], t[8]))
+				var hv: Vector2 = half[String(key).substr(0, 3)]
+				room.append([Transform3D(b.orthonormalized(), Vector3(t[9], t[10], t[11])).affine_inverse(), hv.x * b.x.length(), hv.y * b.z.length(), float(t[10]) + 0.15])
 	for i in range(v.size()):
 		var w := at * v[i]
 		var near := 1e9
 		for n in sim.nodes:
 			near = minf(near, Vector2(w.x - n["pos"].x, w.z - n["pos"].z).length())
 		v[i].y = minf(v[i].y, lerpf(-9.6, 4.0, smoothstep(6.0, 13.0, near)))
+		for r in room:
+			var q: Vector3 = r[0] * w
+			var d := Vector2(maxf(absf(q.x) - r[1], 0.0), maxf(absf(q.z) - r[2], 0.0)).length()
+			if d < 5.0:
+				w.y = lerpf(r[3], (at * v[i]).y, smoothstep(1.0, 5.0, d))
+				v[i].y = (at.affine_inverse() * w).y
 	a[Mesh.ARRAY_VERTEX] = v
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)

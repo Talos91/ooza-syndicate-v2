@@ -141,6 +141,7 @@ class Stats extends Node:
 	var t := 0.0
 	var frames := 0
 	var worst := 0.0
+	var fired := false
 	var shots: Array[float] = []                  # --pt-shots=8,20: print "ptshot <t>" when the match clock passes each (Web capture)
 
 	func _ready() -> void:
@@ -162,6 +163,13 @@ class Stats extends Node:
 
 	func _process(delta: float) -> void:
 		var host := get_parent()
+		var fire := PaintedTrial.knob("--aa-fire=", -1.0)   # every relay fires at this second (to photograph a move)
+		if fire >= 0.0 and not fired and host.get("sim") != null and float(host.sim.time) >= fire:
+			fired = true
+			for n in host.sim.nodes:
+				if str(n["relay"]) != "":
+					n["relay_cd"] = 0.0
+					print("PTFIRE t=%.2f node %d %s %s" % [host.sim.time, n["id"], n["relay"], host.sim._fire_relay_by(n, n["owner"] if n["owner"] != "" else "A")])
 		if "--pt-uncap" in OS.get_cmdline_user_args():
 			Engine.max_fps = 0                             # frame time without the profile's 45 fps cap
 		if "--pt-nohud" in OS.get_cmdline_user_args() and host.get("hud") != null:

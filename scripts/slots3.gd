@@ -88,6 +88,8 @@ static func kit3_art(piece: String, neon_state := false) -> Node3D:
 			if nd:
 				nd.name = pair[1]
 	kit3_mats(art, false, neon_state)
+	if piece.begins_with("Relay") and ArenaA.has("relay"):   # ARENA A batch 2 (debug only, --aa-b2)
+		ArenaA.relay(art)
 	if PaintedTrial.mode in ["B", "C"] and piece == "VatT1":
 		PaintedTrial.apply_vat(art)
 	elif PaintedTrial.mode == "L" and piece == "VatT1":

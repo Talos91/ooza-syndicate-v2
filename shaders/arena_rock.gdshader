@@ -11,6 +11,7 @@ uniform float map_origin_y = 0.0;
 uniform float full_y = -3.0;
 uniform vec3 glow; uniform vec3 shore;                           // goo olive / goo bright line
 uniform float glow_h = 3.4;
+uniform float v_scale = 1.428173;                              // rows 0-716 of the artist's rock tile fill the game copy (bark: 1)
 uniform float gain = 1.0;                                        // brightness of the dry stone
 varying vec3 wpos;
 varying float lit;
@@ -35,7 +36,7 @@ void vertex() {
 }
 void fragment() {
 	float y = wpos.y - (map_origin_y + lake_level * map_scale);  // height over the goo now
-	vec4 k = texture(tile_tex, vec2(UV.x, UV.y * 1.428173));     // rows 0-716 of the artist's tile; alpha = 0.25 + 0.75 wetness
+	vec4 k = texture(tile_tex, vec2(UV.x, UV.y * v_scale));     // rows 0-716 of the artist's tile; alpha = 0.25 + 0.75 wetness
 	k.a = (k.a - 0.25) * 1.333;
 	vec3 c = k.rgb * lit * mix(vec3(1.0), vec3(0.94, 1.0, 1.10), bed);
 	c += vec3(0.075, 0.09, 0.105) * smoothstep(0.90, 0.97, rim.x) * rim.y;   // worn light edge where a plate drops
