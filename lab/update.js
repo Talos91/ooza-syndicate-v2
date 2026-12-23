@@ -3,31 +3,64 @@
    and installed apps kept showing an old alpha. This asks for the new worker on every load and, once
    it is installed, tells it to take over ('update' is handled by Godot's own worker: skipWaiting,
    claim, reload the page), unless a match or a room is on: then it waits until the game is back on
-   the menu. */
+   the menu.
+   0.31.5 (ROOM FULL bug, 2026-12-07: one phone still ran 0.31.3 a day after 0.31.4, so the two phones
+   could never share a room): a page whose worker was swapped under it without the reload (a phone tab
+   kept in the background) is STALE and reloads on the menu; every new worker gets its own kick (one
+   failed kick no longer blocks the next build); the game asks before opening a room (oozeStale) and
+   when a room says it runs a newer build (oozeUpdateNow). */
 (()=>{
  if (!('serviceWorker' in navigator)) return;
- let kicked = false, pending = null;
+ const sw = navigator.serviceWorker;
+ const loadCtl = sw.controller;                  // the worker that served this page's game files
+ let kicked = null, pending = null, reg = null, reloading = false;
  // The game sets window.oozeBusy while a match or an online room is on (Net.set_busy): a reload
  // then would end the match (and close the room for everyone if this is the host), so the new
  // worker waits for the menu.
  const busy = () => { try { return !!window.oozeBusy; } catch (e) { return false; } };
- const kick = w => { if (!w || kicked) return; if (busy()) { pending = w; return; } kicked = true; w.postMessage('update'); };
- setInterval(() => { if (pending && !busy()) kick(pending); }, 5000);
- function watch(reg) {
-  if (!reg) return;
-  if (reg.waiting && navigator.serviceWorker.controller) kick(reg.waiting);
-  reg.addEventListener('updatefound', () => {
-   const nw = reg.installing;
+ const kick = (w, force) => { if (!w || (w === kicked && !force)) return; if (busy() && !force) { pending = w; return; } kicked = w; pending = null; w.postMessage('update'); };
+ // A new worker took over without reloading this page: the game in memory is the old build.
+ const stale = () => !!(loadCtl && sw.controller && sw.controller !== loadCtl);
+ const reload = () => { if (reloading) return; reloading = true; location.reload(); };
+ sw.addEventListener('controllerchange', () => { if (loadCtl && !busy() && !kicked) reload(); });   // after a kick Godot's worker reloads us itself
+ setInterval(() => { if (busy()) return; if (pending) kick(pending); else if (stale()) reload(); }, 5000);
+ function watch(r) {
+  if (!r) return;
+  reg = r;
+  if (r.waiting && sw.controller) kick(r.waiting);
+  r.addEventListener('updatefound', () => {
+   const nw = r.installing;
    if (!nw) return;
    nw.addEventListener('statechange', () => {
-    if (nw.state === 'installed' && navigator.serviceWorker.controller) kick(nw);
+    if (nw.state === 'installed' && sw.controller) kick(nw);
    });
   });
-  if (reg.installing) reg.installing.addEventListener('statechange', () => { if (reg.waiting && navigator.serviceWorker.controller) kick(reg.waiting); });
-  reg.update().catch(() => {});
+  if (r.installing) r.installing.addEventListener('statechange', () => { if (r.waiting && sw.controller) kick(r.waiting); });
+  r.update().catch(() => {});
   let tries = 0;                                  // the new worker may install before we listen
-  const poll = setInterval(() => { if (reg.waiting && navigator.serviceWorker.controller) kick(reg.waiting); if (kicked || ++tries > 15) clearInterval(poll); }, 2000);
+  const poll = setInterval(() => { if (r.waiting && sw.controller) kick(r.waiting); if (kicked || ++tries > 15) clearInterval(poll); }, 2000);
  }
- addEventListener('load', () => navigator.serviceWorker.getRegistration().then(watch).catch(() => {}));
- setInterval(() => navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}), 10 * 60 * 1000);
+ // The game, before it opens a room: true = this page is not the newest build here and is updating now
+ // (the room would only meet phones on the new build with "another version").
+ window.oozeStale = () => {
+  if (stale()) { reload(); return true; }
+  if (reg && reg.waiting && sw.controller) { kick(reg.waiting, true); return true; }
+  if (reg) reg.update().catch(() => {});
+  return false;
+ };
+ // The game, when a room runs a newer build than this page: fetch it and take it now (we are on the menu).
+ window.oozeUpdateNow = () => {
+  if (window.oozeStale()) return;
+  sw.getRegistration().then(r => {
+   if (!r) return reload();
+   reg = reg || r;
+   return r.update().then(() => {
+    if (r.waiting) return kick(r.waiting, true);
+    if (r.installing) return r.installing.addEventListener('statechange', () => { if (r.waiting) kick(r.waiting, true); });
+    reload();                                      // no newer worker: a plain reload (HTTP cache or no worker at all)
+   });
+  }).catch(() => reload());
+ };
+ addEventListener('load', () => sw.getRegistration().then(watch).catch(() => {}));
+ setInterval(() => sw.getRegistration().then(r => r && r.update()).catch(() => {}), 10 * 60 * 1000);
 })();
