@@ -70,7 +70,7 @@ static func _rim_mat(base: StandardMaterial3D, c: Color, shared: bool) -> Standa
 	var m := base.duplicate() as StandardMaterial3D
 	m.resource_name = base.resource_name + "_rim"
 	m.emission_enabled = true
-	m.emission_texture = load(ArenaA.DIR + ("platform-owner.png" if ArenaA.paint else "platform-mask-line.png" if "--aa-line" in OS.get_cmdline_user_args() else "platform-mask-grey.png") if ArenaA.has("platform") else RIM_GLOW_TEX)   # ARENA A (debug only)
+	m.emission_texture = load(ArenaA.DIR + ("platform-owner-s.png" if ArenaA.paint else "platform-mask-line.png" if "--aa-line" in OS.get_cmdline_user_args() else "platform-mask-grey.png") if ArenaA.has("platform") else RIM_GLOW_TEX)   # ARENA A (debug only)
 	m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY   # colour x mask (the default ADD lit the whole platform)
 	m.emission = c
 	m.emission_energy_multiplier = RIM_ENERGY

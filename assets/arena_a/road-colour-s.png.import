@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://xwmvbg2g1dfx"
-path="res://.godot/imported/road-colour.png-9f8c6ca9af8a03cdd703ae4ea4049fc2.ctex"
+uid="uid://pfp1wjvf8nof"
+path="res://.godot/imported/road-colour-s.png-72d2c4cbaf37376cc10145fc20dbeed0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/arena_a/road-colour.png"
-dest_files=["res://.godot/imported/road-colour.png-9f8c6ca9af8a03cdd703ae4ea4049fc2.ctex"]
+source_file="res://assets/arena_a/road-colour-s.png"
+dest_files=["res://.godot/imported/road-colour-s.png-72d2c4cbaf37376cc10145fc20dbeed0.ctex"]
 
 [params]
 

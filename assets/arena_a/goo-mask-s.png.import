@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://xpoqbef7y6j"
-path="res://.godot/imported/platform-colour.png-3e3446c428c89d837d80b2b726388720.ctex"
+uid="uid://ny7stm3do71f"
+path="res://.godot/imported/goo-mask-s.png-c537ff9dc1c6171cda7a3cb4c6e2813a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/arena_a/platform-colour.png"
-dest_files=["res://.godot/imported/platform-colour.png-3e3446c428c89d837d80b2b726388720.ctex"]
+source_file="res://assets/arena_a/goo-mask-s.png"
+dest_files=["res://.godot/imported/goo-mask-s.png-c537ff9dc1c6171cda7a3cb4c6e2813a.ctex"]
 
 [params]
 

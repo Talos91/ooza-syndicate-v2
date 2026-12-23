@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cb2nnjtg5lwrk"
-path="res://.godot/imported/goo-mask.png-e292ddabc7b786e8f8ca5162c7480f4f.ctex"
+uid="uid://csusmax2h2r7f"
+path="res://.godot/imported/goo-sprites-s.png-3e2caf09fcc55d660913382482a14487.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/arena_a/goo-mask.png"
-dest_files=["res://.godot/imported/goo-mask.png-e292ddabc7b786e8f8ca5162c7480f4f.ctex"]
+source_file="res://assets/arena_a/goo-sprites-s.png"
+dest_files=["res://.godot/imported/goo-sprites-s.png-3e2caf09fcc55d660913382482a14487.ctex"]
 
 [params]
 

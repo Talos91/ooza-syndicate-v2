@@ -6,7 +6,7 @@ class_name ArenaA
 
 const DIR := "res://assets/arena_a/"
 const BASE_Y := -17.0                    # rock feet: under the dry lake (-15.9) and the bed
-static var on := "--arena-a" in OS.get_cmdline_user_args()
+static var on := "--arena-a" in OS.get_cmdline_user_args() or OS.has_feature("arena_lab") or "--arena-lab" in OS.get_cmdline_user_args()   # the lab build starts with arena A
 static var _parts := _read_parts()
 static var _road: StandardMaterial3D
 static var _deck: StandardMaterial3D
@@ -19,6 +19,17 @@ static func _read_parts() -> PackedStringArray:
 		if a.begins_with("--aa-only="):
 			return a.substr(10).split(",")
 	return ["platform", "road", "rock"]
+
+
+static func switch_to(v: bool) -> void:
+	## LAB BUILD: today / arena A; the match must restart after it (LabArena). Forgets what the other look cached.
+	if v == on:
+		return
+	on = v
+	load("res://scripts/bridge_kit.gd").set("_strips", [])
+	Look._deck_done = false
+	_road = null
+	_deck = null
 
 
 static func has(part: String) -> bool:
@@ -39,7 +50,7 @@ static func platform() -> Node3D:
 		_deck = grey(0.12, "PLATFORM_ATLAS_A")
 		if paint:
 			_deck.albedo_color = Color(0.95, 0.96, 1.08) * PaintedTrial.knob("--aa-deck=", 0.95)
-			_deck.albedo_texture = load(DIR + "platform-colour.png")
+			_deck.albedo_texture = load(DIR + "platform-colour-s.png")
 			_deck.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			_deck.roughness = PaintedTrial.knob("--aa-rough=", 0.75)
 			_deck.metallic = PaintedTrial.knob("--aa-metal=", 0.6)
@@ -60,13 +71,46 @@ static func road_mat() -> StandardMaterial3D:
 		_road = grey(0.15, "ARENA_A_road")
 		if paint:
 			_road.albedo_color = Color(0.95, 0.96, 1.08) * PaintedTrial.knob("--aa-deck=", 0.95)
-			_road.albedo_texture = load(DIR + "road-colour.png")
+			_road.albedo_texture = load(DIR + "road-colour-s.png")
 			_road.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			_road.roughness = 1.0                             # x the mask's blue
-			_road.roughness_texture = load(DIR + "road-mask.png")
-			_road.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+			_road.roughness = PaintedTrial.knob("--aa-roadrough=", 0.72)   # the mask's blue, averaged: no visible difference, one texture less
 			_road.metallic = PaintedTrial.knob("--aa-metal=", 0.6)
+			_road.emission_enabled = true                      # the goo's light on the lower side of a span
+			_road.emission_texture = _road_glow()
+			_road.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			_road.emission = Color("#8A9630")
+			_road.emission_energy_multiplier = ROAD_GLOW
 	return _road
+
+
+const ROAD_GLOW := 0.9
+
+
+static func _road_glow() -> Texture2D:
+	## Grey, 4 x 256: light only on the pixel rows of the span's lower side (road_strips: 150 px and less from the foot).
+	var im := Image.create(4, 256, false, Image.FORMAT_L8)
+	for r in range(256):
+		var v := pow(clampf((150.0 - (2048.0 - (r + 0.5) * 8.0)) / 110.0, 0.0, 1.0), 1.5)
+		for x in range(4):
+			im.set_pixel(x, r, Color(v, v, v))
+	im.generate_mipmaps()
+	return ImageTexture.create_from_image(im)
+
+
+class Tick extends Node:
+	## The spans' goo light fades with the lake, like the platforms' (arena_glow.gdshader `near`).
+	var pit: Node3D
+	var t := 0.0
+
+	func _process(dt: float) -> void:
+		t -= dt
+		if t > 0.0 or pit == null or ArenaA._road == null or not ArenaA.paint:
+			return
+		t = 0.5
+		var lake: Node3D = pit.get("lake")
+		if lake != null:
+			var z := (lake.global_position.y - pit.global_position.y) / float(pit.get("map_scale"))
+			ArenaA._road.emission_energy_multiplier = ROAD_GLOW * clampf(1.0 - (-2.9 - z) / 14.0, 0.12, 1.0)
 
 
 static func road_strips() -> Array:
@@ -213,6 +257,9 @@ static func place(pit: Node3D, sim: Sim) -> void:
 		pit.get_parent().add_child(node)
 		said += " %s x%d" % [k, mm.instance_count]
 	_goo_live(pit, decks)
+	if paint:
+		_glow_live(pit, sim)
+		_drop_unused(pit)
 	print("PTROCK %s: %d pieces, %d tris%s" % [pit.get("code"), taken.size(), tris, said])
 	_check(put, mesh, decks)
 
@@ -277,8 +324,8 @@ static func _rock_mat(pit: Node3D) -> Material:
 	m.set_shader_parameter("dark", screen("#14171C", g))
 	m.set_shader_parameter("mid", screen("#2B313B", g))
 	m.set_shader_parameter("light", screen("#666A70", g))
-	m.set_shader_parameter("glow", screen("#4A4A1E", PaintedTrial.knob("--aa-glow=", 2.4)))
-	m.set_shader_parameter("shore", screen("#A39A5E"))
+	m.set_shader_parameter("glow", screen("#3F4A0C", PaintedTrial.knob("--aa-glow=", 2.4)))   # the goo's own light
+	m.set_shader_parameter("shore", screen("#A8AC46"))
 	m.set_shader_parameter("map_scale", pit.get("map_scale"))
 	m.set_shader_parameter("map_origin_y", pit.global_position.y)
 	m.set_shader_parameter("full_y", pit.call("full_y"))
@@ -306,12 +353,11 @@ static func _goo_live(pit: Node3D, decks: Array) -> void:
 		return
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/arena_goo.gdshader")
-	m.set_shader_parameter("mask_tex", load(DIR + "goo-mask.png"))
-	m.set_shader_parameter("grad_tex", load(DIR + "goo-gradient.png"))
-	m.set_shader_parameter("gain", PaintedTrial.knob("--aa-goo=", 1.12))
+	m.set_shader_parameter("mask_tex", load(DIR + "goo-mask-s.png"))
+	m.set_shader_parameter("gain", PaintedTrial.knob("--aa-goo=", 1.0))
 	tone(m)
 	m.set_shader_parameter("calib", PaintedTrial.knob("--aa-calib=", 0.0))
-	for k in [["tile_m", "--aa-tile=", 34.0], ["deep_ridge", "--aa-deep=", 0.12], ["body", "--aa-body=", 1.35], ["swell", "--aa-swell=", 0.9]]:
+	for k in [["tile_m", "--aa-tile=", 34.0], ["deep_ridge", "--aa-deep=", 0.10], ["halo", "--aa-halo=", 0.85], ["body", "--aa-body=", 1.5], ["swell", "--aa-swell=", 0.9]]:
 		m.set_shader_parameter(k[0], PaintedTrial.knob(k[1], k[2]))
 	m.set_shader_parameter("speed", PaintedTrial.knob("--aa-speed=", 1.0))
 	for mi in pit.find_children("*", "MeshInstance3D", true, false):
@@ -347,11 +393,11 @@ static func _goo_live(pit: Node3D, decks: Array) -> void:
 		mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf_range(7.0, 12.0), 0.0 if bubble else 1.0, rng.randf()))
 	var sm := ShaderMaterial.new()
 	sm.shader = load("res://shaders/arena_sprite.gdshader")
-	sm.set_shader_parameter("sheet", load(DIR + "goo-sprites.png"))
+	sm.set_shader_parameter("sheet", load(DIR + "goo-sprites-s.png"))
 	tone(sm)
-	sm.set_shader_parameter("dark", screen("#23260F"))
-	sm.set_shader_parameter("mid", screen("#4A4A1E"))
-	sm.set_shader_parameter("light", screen("#A39A5E", 1.25))
+	sm.set_shader_parameter("dark", screen("#1A2807"))
+	sm.set_shader_parameter("mid", screen("#56640F"))
+	sm.set_shader_parameter("light", screen("#D6D88A"))
 	var node := MultiMeshInstance3D.new()
 	node.name = "ArenaGooSprites"
 	node.multimesh = mm
@@ -360,3 +406,70 @@ static func _goo_live(pit: Node3D, decks: Array) -> void:
 	lake.add_child(node)                                  # it sinks with the lake
 	node.global_transform = Transform3D(Basis.IDENTITY, Vector3(0, pit.call("full_y"), 0))
 	print("PTGOO %d sprites" % at.size())
+
+
+static func _glow_live(pit: Node3D, sim: Sim) -> void:
+	## The goo's light on and round the platforms: one MultiMesh for the light pools (sinks with the lake), one for the skirts.
+	var lake: Node3D = pit.get("lake")
+	if lake == null:
+		return
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/arena_glow.gdshader")
+	tone(m)
+	m.set_shader_parameter("mask_tex", load(DIR + "goo-mask-s.png"))
+	m.set_shader_parameter("pool_k", PaintedTrial.knob("--aa-pool=", 1.0))
+	m.set_shader_parameter("skirt_k", PaintedTrial.knob("--aa-skirt=", 1.4))
+	(pit.get("rock_mats") as Array).append(m)             # Pit3D.set_time writes lake_level
+	var tick := Tick.new()
+	tick.pit = pit
+	pit.add_child(tick)
+	var at := []
+	for n in sim.nodes:
+		if not (n["pos"] as Vector3).is_equal_approx(Vector3.INF):
+			at.append(n["pos"])
+	var R := 11.0
+	var q := SurfaceTool.new()
+	q.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v in [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]:
+		q.set_uv(Vector2(v[0], v[1]))
+		q.set_uv2(Vector2.ZERO)
+		q.add_vertex(Vector3(v[0] * R, 0, v[1] * R))
+	var k := SurfaceTool.new()                             # [height, radius, strength]: the deck's lower edge, just proud of it (the bevel under it faces away from the camera)
+	k.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var prof := [[-0.66, 7.64, 0.0], [-1.0, 7.66, 0.45], [-1.55, 7.60, 1.0]]
+	for s in range(40):
+		for j in range(prof.size() - 1):
+			for c in [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]:
+				var a: float = TAU * float(s + c[0]) / 40.0
+				var p: Array = prof[j + c[1]]
+				k.set_uv(Vector2(0, p[2]))
+				k.set_uv2(Vector2.ONE)
+				k.add_vertex(Vector3(cos(a) * p[1], p[0], sin(a) * p[1]))
+	for e in [["ArenaGlowPool", q.commit(), lake, float(pit.call("full_y")) + 0.04], ["ArenaGlowSkirt", k.commit(), pit.get_parent(), 0.0]]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = e[1]
+		mm.instance_count = at.size()
+		for i in range(at.size()):
+			mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(at[i].x, 0.0, at[i].z)))
+		var node := MultiMeshInstance3D.new()
+		node.name = e[0]
+		node.multimesh = mm
+		node.material_override = m
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		(e[2] as Node).add_child(node)
+		node.global_transform = Transform3D(Basis.IDENTITY, Vector3(0, e[3], 0))
+
+
+static func _drop_unused(pit: Node3D) -> void:
+	## The pit's own rock maps the arena never reads (normal, roughness): out of memory while this match is on. The GLB is loaded
+	## again, whole, by the next match (nothing keeps the scene).
+	for mi in pit.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (mi as MeshInstance3D).mesh
+		for i in range(mesh.get_surface_count()):
+			var b := mesh.surface_get_material(i) as BaseMaterial3D
+			if b != null and String(b.resource_name).begins_with("OOZE3_PIT_rock"):
+				b.normal_texture = null
+				b.roughness_texture = null
+				b.metallic_texture = null
+				b.ao_texture = null

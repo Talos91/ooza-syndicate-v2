@@ -202,6 +202,7 @@ func _ready() -> void:
 	PerfProfile.apply(self)                            # Alpha 21 OPT-RENDER: graphics profile, fps cap, map batching (perf_profile.gd)
 	Sfx.attach(self)                                   # SOUND: the match's sounds + the saved volume (sfx.gd; never on the room server)
 	PaintedTrial.boot(self)                            # PAINTED TRIAL (debug, --pt-stats): frame / draw-call readout
+	LabArena.boot(self)                                # LAB BUILD (feature arena_lab): Y-06 key, today / arena A switch, readout
 	Music.attach(self)                                 # MUSIC: the soundtrack follows this scene (music.gd; never on the room server)
 	MissionDirector.restore_settings()                 # CAMPAIGN / TUTORIAL: a mission's or lesson's pinned settings go back
 	if Net.online():                                   # a room launched (or relaunched) a round

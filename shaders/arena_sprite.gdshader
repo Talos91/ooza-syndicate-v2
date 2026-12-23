@@ -26,5 +26,5 @@ void fragment() {
 	vec4 c = texture(sheet, UV);
 	ALBEDO = c.r < 0.5 ? mix(dark, mid, c.r * 2.0) : mix(mid, light, c.r * 2.0 - 1.0);
 	ALBEDO = to_scene(ALBEDO);
-	ALPHA = c.a * fade * 0.85;
+	ALPHA = c.a * fade * 0.95;
 }

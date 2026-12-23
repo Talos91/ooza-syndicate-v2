@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b6rkaebpcm7u1"
-path="res://.godot/imported/goo-gradient.png-f486bf776d7853654875848b789a1c2c.ctex"
+uid="uid://cey6a0ekydudd"
+path="res://.godot/imported/platform-owner-s.png-0ed1d26df706d9fdc4a4dd4a36632ec9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/arena_a/goo-gradient.png"
-dest_files=["res://.godot/imported/goo-gradient.png-f486bf776d7853654875848b789a1c2c.ctex"]
+source_file="res://assets/arena_a/platform-owner-s.png"
+dest_files=["res://.godot/imported/platform-owner-s.png-0ed1d26df706d9fdc4a4dd4a36632ec9.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

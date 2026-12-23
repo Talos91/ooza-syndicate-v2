@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bm1nr8ncwe62j"
-path="res://.godot/imported/goo-sprites.png-f6ec7239f0a567562963c3833515fe9e.ctex"
+uid="uid://gt2yp1rkx5vs"
+path="res://.godot/imported/platform-colour-s.png-340e62da7b78393243173b664d858bad.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/arena_a/goo-sprites.png"
-dest_files=["res://.godot/imported/goo-sprites.png-f6ec7239f0a567562963c3833515fe9e.ctex"]
+source_file="res://assets/arena_a/platform-colour-s.png"
+dest_files=["res://.godot/imported/platform-colour-s.png-340e62da7b78393243173b664d858bad.ctex"]
 
 [params]
 

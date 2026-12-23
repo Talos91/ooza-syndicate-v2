@@ -1,11 +1,18 @@
-// ARENA A "Blackglass Well" goo (debug only, --arena-a). Unshaded: 3 texture reads (mask twice, gradient once), no lights, no hash noise
+// ARENA A "Blackglass Well" goo (debug only, --arena-a). Unshaded: 3 texture reads (mask: sharp, blurred, deep layer), no lights, no hash noise
 // (the live pit_goo_r1 = lit, 0 reads, but a 9-cell Voronoi + 3 octaves of value noise per pixel).
 // Layer A = the surface, layer B = deeper, seen through it (parallax from the view ray). A slow swell bends both, so the 24 m tile
-// never repeats exactly. to_scene() cancels the scene's screen curve, so the gradient arrives on screen as painted.
+// never repeats exactly. to_scene() cancels the scene's screen curve, so the colours arrive on screen as written here.
 shader_type spatial;
 render_mode unshaded, depth_draw_opaque, cull_back, shadows_disabled, fog_disabled;
 uniform sampler2D mask_tex : filter_linear_mipmap, repeat_enable;
-uniform sampler2D grad_tex : filter_linear, repeat_disable;     // read as display colours
+// the artist's gradient as five stops (no texture read), pushed toward picture A: the depth greener and deeper, the bright lines yellower and
+// paler, so they stay between the BLOOM green (hue 81+) and gold (hue 45-58, saturated)
+uniform vec3 g0 = vec3(0.028, 0.055, 0.016);
+uniform vec3 g1 = vec3(0.095, 0.155, 0.022);
+uniform vec3 g2 = vec3(0.250, 0.315, 0.040);
+uniform vec3 g3 = vec3(0.500, 0.540, 0.130);
+uniform vec3 g4 = vec3(0.830, 0.840, 0.420);
+uniform float halo = 0.55;                                       // the soft light round the bright lines
 uniform float tile_m = 24.0;
 uniform float speed = 1.0;
 uniform float deep_ridge = 0.3;                                  // how much of layer B's ridges shows
@@ -28,14 +35,20 @@ void fragment() {
 	vec2 b = p + deep + w.yx * swell * 0.7;
 	a = mat2(vec2(0.94, 0.342), vec2(-0.342, 0.94)) * a;         // 20 deg: no ridge row lines up with the screen
 	b = mat2(vec2(0.82, -0.572), vec2(0.572, 0.82)) * b;         // -35 deg
-	vec3 A = texture(mask_tex, a / tile_m + vec2(0.0065, 0.0035) * t).rgb;
+	vec2 ua = a / tile_m + vec2(0.0065, 0.0035) * t;
+	vec3 A = texture(mask_tex, ua).rgb;
+	float soft = textureLod(mask_tex, ua, 3.4).r;                // the same lines, 10 texels wide: their glow
 	vec3 B = texture(mask_tex, b * 1.6667 / tile_m + vec2(-0.0050, 0.0060) * t + vec2(0.35, 0.18)).rgb;
-	float zone = 0.62 + 0.38 * sin(p.x * 0.083 + p.y * 0.052 + 1.0) * sin(p.y * 0.097 - p.x * 0.031);   // calm and busy water, 60-90 m
-	float base = min(0.796, 0.032 + 0.60 * A.g + 0.19 * B.g + 0.22 * (A.b - 0.41) + 0.11 * (B.b - 0.41));
-	base = clamp((base - 0.36) * body + 0.36, 0.0, 0.796);
-	float ridge = max(A.r * zone, deep_ridge * B.r);
-	float weight = ridge * (0.61 + 0.39 * clamp(A.g + 0.12, 0.0, 1.0));
-	float k = clamp(mix(base, 0.76 + 0.24 * A.b, weight), 0.0, 1.0);
-	ALBEDO = to_scene(texture(grad_tex, vec2((0.5 + 255.0 * k) / 256.0, 0.5)).rgb * gain);
+	// a few busy streams, calm dark pools between them (60-90 m waves, so no tile shows)
+	float zone = smoothstep(-0.50, 0.45, sin(p.x * 0.103 + p.y * 0.062 + 0.6 + t * 0.02) * sin(p.y * 0.117 - p.x * 0.041 + 0.4) + 0.25 * sin(p.x * 0.21 - p.y * 0.17));
+	float depth = clamp((0.60 * A.g + 0.40 * B.g + 0.25 * (A.b - 0.41) - 0.36) * body + 0.36, 0.0, 1.0);
+	float k = depth * (0.50 + 0.32 * zone) + halo * soft * (0.15 + 0.85 * zone) + deep_ridge * B.r;
+	k = mix(k, 0.80 + 0.20 * A.b, A.r * (0.10 + 0.90 * zone) * (0.55 + 0.45 * A.g));
+	k = clamp(k, 0.0, 1.0);
+	vec3 c = mix(g0, g1, smoothstep(0.0, 0.28, k));
+	c = mix(c, g2, smoothstep(0.24, 0.55, k));
+	c = mix(c, g3, smoothstep(0.52, 0.80, k));
+	c = mix(c, g4, smoothstep(0.78, 1.0, k));
+	ALBEDO = to_scene(c * gain);
 	if (calib > 0.5) ALBEDO = vec3(pow(2.0, floor(SCREEN_UV.x * 24.0) * 0.4 - 8.8));
 }
