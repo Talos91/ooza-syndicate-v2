@@ -213,6 +213,8 @@ func setup(_main: Node3D, s: Sim, v: Dictionary, mobile := false) -> void:
 	if flat and sc != null and sc.get("pit") != null:
 		var mp = _main.get("map")
 		pit3d = (sc.pit as PitBackdrop).build_pit(self, str(mp.get("code", "")) if mp is Dictionary else "")
+		if ArenaA.has("rock"):
+			ArenaA.place(pit3d, sim)                      # ARENA A (debug only, --arena-a)
 		floor_y = pit3d.full_y()
 		floor_haze = 0.0
 	else:

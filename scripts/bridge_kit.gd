@@ -62,6 +62,8 @@ static var _landing_cache := {}      # "L" / "T" -> [PackedScene, Vector3 deck-s
 
 
 static func strips() -> Array:
+	if _strips.is_empty() and ArenaA.has("road"):       # ARENA A (debug only, --arena-a): the artist's section
+		_strips = ArenaA.road_strips()
 	if _strips.is_empty():
 		var deck := [Vector3(-HALF_W, -0.02, _v_deck(-HALF_W))]
 		for y in [-HALF_W + 0.02, -1.68, -1.12, -0.56, 0.0, 0.56, 1.12, 1.68, HALF_W - 0.02]:
@@ -223,7 +225,7 @@ static func sweep(start: Vector2, heading_deg: float, segs: Array, cap_start = n
 				M.quad(A0[0], A1[0], B1[0], B0[0], Vector2(uf.call(A0[1]), a.z), Vector2(uf.call(A1[1]), a.z),
 						Vector2(uf.call(B1[1]), b.z), Vector2(uf.call(B0[1]), b.z), 0, want)
 	# brass bars (4-sided tubes), 0.05 m short of a capped end's rim
-	for side in bars:
+	for side in ([] if ArenaA.has("road") else bars):  # (ARENA A: the section has its own ledges, no bars)
 		for bz in BAR_Z:
 			for i in range(pts.size() - 1):
 				for k in range(BAR_SIDES):
@@ -291,7 +293,7 @@ static func sweep(start: Vector2, heading_deg: float, segs: Array, cap_start = n
 				for ss in [s0, s1]:
 					var r: Array = at.call(ss)
 					var nv := Vector2(-(r[1] as Vector2).y, (r[1] as Vector2).x)
-					var p: Vector2 = (r[0] as Vector2) + nv * side * WIN["y"]
+					var p: Vector2 = (r[0] as Vector2) + nv * side * (2.172 if ArenaA.has("road") else WIN["y"])
 					c.append([Vector3(p.x, p.y, WIN["z0"]), Vector3(p.x, p.y, WIN["z1"])])
 				var rm: Array = at.call((s0 + s1) / 2.0)
 				var tm: Vector2 = rm[1]
@@ -301,6 +303,8 @@ static func sweep(start: Vector2, heading_deg: float, segs: Array, cap_start = n
 
 
 static func trim_mat() -> Material:
+	if ArenaA.has("road"):                              # ARENA A (debug only)
+		return ArenaA.road_mat()
 	## The trim material of the designer's landing GLB (BRIDGEKIT_trim on the shared 512 px trim): one material for every kit piece.
 	if _trim == null:
 		var probe: Node3D = (load(LANDING["L"]) as PackedScene).instantiate()
@@ -336,6 +340,8 @@ static func _art(root: Node3D, mesh: Mesh) -> void:
 
 
 static func rim_r() -> float:
+	if ArenaA.has("road") and not "--aa-oldcut" in OS.get_cmdline_user_args():
+		return 7.30                                      # ARENA A (debug only): the new deck is flat to 7.28, then a 0.21 m bevel
 	return R_CAP * Rules.R / KIT_PLATFORM_R          # the rim circle at the game's platform scale
 
 

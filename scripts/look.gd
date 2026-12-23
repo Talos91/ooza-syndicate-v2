@@ -243,7 +243,7 @@ static func deck_tone() -> void:
 							(m as StandardMaterial3D).albedo_color = c
 		root.free()
 	var trim: Material = _BridgeKit.trim_mat()                   # the routed bridges' sweep holds its own trim (it may be fetched before this)
-	if trim is StandardMaterial3D:
+	if trim is StandardMaterial3D and not ArenaA.has("road"):   # (ARENA A, debug only: its own grey)
 		(trim as StandardMaterial3D).albedo_color = c
 
 

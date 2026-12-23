@@ -71,6 +71,10 @@ static func kit3_piece(slot: String, key: String) -> String:
 
 static func kit3_art(piece: String, neon_state := false) -> Node3D:
 	## One kit3 piece, its live materials renamed onto the game's tint slots, the model's own digits hidden.
+	if piece == "Platform" and ArenaA.has("platform"):  # ARENA A (debug only, --arena-a)
+		var pa := ArenaA.platform()
+		kit3_mats(pa, false, neon_state)
+		return pa
 	var path := KIT3 % piece
 	var trial := PaintedTrial.vat_piece(piece)       # PAINTED TRIAL (debug only, --painted=B|C)
 	if trial != "":
