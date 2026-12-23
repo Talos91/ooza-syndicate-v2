@@ -11,6 +11,7 @@ static var _parts := _read_parts()
 static var _road: StandardMaterial3D
 static var _deck: StandardMaterial3D
 static var _goo: StandardMaterial3D
+static var paint := not "--aa-grey" in OS.get_cmdline_user_args()   # the artist's step 2 paint (--aa-grey = step 1 grey)
 
 
 static func _read_parts() -> PackedStringArray:
@@ -36,6 +37,12 @@ static func platform() -> Node3D:
 	## The new platform, modelled at 7.60 m; slot_platform scales kit3 art by Rules.R / 7.66, so it is wrapped to cancel that.
 	if _deck == null:
 		_deck = grey(0.12, "PLATFORM_ATLAS_A")
+		if paint:
+			_deck.albedo_color = Color(0.95, 0.96, 1.08) * PaintedTrial.knob("--aa-deck=", 0.95)
+			_deck.albedo_texture = load(DIR + "platform-colour.png")
+			_deck.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			_deck.roughness = PaintedTrial.knob("--aa-rough=", 0.75)
+			_deck.metallic = PaintedTrial.knob("--aa-metal=", 0.6)
 		_goo = grey(0.5, "VAT_Goo_A")
 	var root := Node3D.new()
 	var art: Node3D = (load(DIR + "platform.glb") as PackedScene).instantiate()
@@ -51,6 +58,14 @@ static func platform() -> Node3D:
 static func road_mat() -> StandardMaterial3D:
 	if _road == null:
 		_road = grey(0.15, "ARENA_A_road")
+		if paint:
+			_road.albedo_color = Color(0.95, 0.96, 1.08) * PaintedTrial.knob("--aa-deck=", 0.95)
+			_road.albedo_texture = load(DIR + "road-colour.png")
+			_road.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			_road.roughness = 1.0                             # x the mask's blue
+			_road.roughness_texture = load(DIR + "road-mask.png")
+			_road.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+			_road.metallic = PaintedTrial.knob("--aa-metal=", 0.6)
 	return _road
 
 
@@ -107,7 +122,7 @@ static func _gap(p: Vector2, decks: Array) -> float:
 
 static func place(pit: Node3D, sim: Sim) -> void:
 	## Rule-based ring round the lake: the nearer a deck, the lower the piece; deterministic per map. The pit's painted walls go.
-	var kit: Node = (load(DIR + "rock-kit.glb") as PackedScene).instantiate()
+	var kit: Node = (load(DIR + "rock-kit-v2.glb") as PackedScene).instantiate()
 	var mesh := {}
 	for mi in kit.find_children("*", "MeshInstance3D", true, false):
 		mesh[String(mi.name).substr(0, 2)] = (mi as MeshInstance3D).mesh
@@ -134,7 +149,7 @@ static func place(pit: Node3D, sim: Sim) -> void:
 				continue
 			var gp := _gap(p, decks)
 			var rr := rng.randf()
-			if gp < PaintedTrial.knob("--aa-gap=", 40.0):
+			if gp < PaintedTrial.knob("--aa-gap=", 44.0):
 				cands.append([gp, p, rr])
 	cands.sort_custom(func(a, b): return a[0] > b[0])
 	# piece: [mesh key, half width, half depth, height, least gap from a deck's edge to the piece's centre]
@@ -164,13 +179,14 @@ static func place(pit: Node3D, sim: Sim) -> void:
 			if not free:
 				continue
 			# sideways to the lake's centre line, with a turn of its own; the curtains stand along the edge
-			var yaw: float = (0.0 if p.y < -38.0 else PI * 0.5) + (c[2] - 0.5) * 0.5 if kd[0] == "R1" else float(int(c[2] * 97.0) % 12) * PI / 6.0
+			var yaw: float = (0.0 if p.y < -38.0 else PI * 0.5) + (c[2] - 0.5) * 0.5 if kd[0] == "R1" else fposmod(c[2] * 977.0, TAU)
 			var sink := -float(int(c[2] * 31.0) % 4) * 0.8
 			if kd[0] in ["R1", "R2"] and p.y > -30.0:
 				sink -= 6.0                               # the side walls lower than the back wall
 			var base := BASE_Y + sink
 			if p.y > 8.0:
-				base = minf(base, -3.0 - float(kd[3]) - float(int(c[2] * 13.0) % 4))   # in front: always under the decks
+				# in front: under the decks, except well clear of them (the front corners), where a few rise to frame the picture
+				base = minf(base, (2.5 if gap > 12.0 else -3.0) - float(kd[3]) - float(int(c[2] * 13.0) % 4))
 			var top := base + float(kd[3])
 			if _covers(p, r, top, eye, decks):
 				continue
@@ -180,7 +196,7 @@ static func place(pit: Node3D, sim: Sim) -> void:
 			(put[kd[0]] as Array).append(Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, base, p.y)))
 			tris += (mesh[kd[0]] as Mesh).surface_get_array_index_len(0) / 3
 			break
-	var mat := grey(0.085, "ARENA_A_rock")
+	var mat := _rock_mat(pit)
 	var said := ""
 	for k in put:
 		var mm := MultiMesh.new()
@@ -196,6 +212,7 @@ static func place(pit: Node3D, sim: Sim) -> void:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pit.get_parent().add_child(node)
 		said += " %s x%d" % [k, mm.instance_count]
+	_goo_live(pit, decks)
 	print("PTROCK %s: %d pieces, %d tris%s" % [pit.get("code"), taken.size(), tris, said])
 	_check(put, mesh, decks)
 
@@ -231,3 +248,115 @@ static func _check(put: Dictionary, mesh: Dictionary, decks: Array) -> void:
 				elif w.y > -3.7 and _gap(Vector2(w.x, w.z), decks) < 0.0:
 					under += 1
 	print("PTROCKCHECK nearest rock above -2.5 m to a deck edge %.2f m; rock corners inside a platform's body %d" % [near, under])
+
+
+# ------------------------------------------------------------------ goo, sprites, rock light
+# The arena shaders are unshaded and mix colours as they should look ON SCREEN (display values, like a painting program); `tone` turns
+# the result into what the scene's screen curve needs. MEASURED in the Web build with --aa-calib=1: filmic x exposure 0.9 x contrast 1.06
+# makes everything under 0.1 linear pure black. iPhones run without the contrast step (Scenery.ios_safe), so they have their own curve.
+const TONE := Vector4(0.0956, 0.4531, 0.0052, 0.2863)
+const TONE_IOS := Vector4(0.0252, 0.7853, -0.0517, 0.2904)
+
+
+static func tone(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("tone", TONE_IOS if Scenery.ios_safe() else TONE)
+
+
+static func screen(hex: String, gain := 1.0) -> Vector3:
+	var c := Color(hex) * gain
+	return Vector3(c.r, c.g, c.b)
+
+
+static func _rock_mat(pit: Node3D) -> Material:
+	if not paint:
+		return grey(0.085, "ARENA_A_rock")
+	var sh: Shader = load("res://shaders/arena_rock.gdshader")
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	var g := PaintedTrial.knob("--aa-rock=", 1.35)
+	m.set_shader_parameter("dark", screen("#14171C", g))
+	m.set_shader_parameter("mid", screen("#2B313B", g))
+	m.set_shader_parameter("light", screen("#666A70", g))
+	m.set_shader_parameter("glow", screen("#4A4A1E", PaintedTrial.knob("--aa-glow=", 2.4)))
+	m.set_shader_parameter("shore", screen("#A39A5E"))
+	m.set_shader_parameter("map_scale", pit.get("map_scale"))
+	m.set_shader_parameter("map_origin_y", pit.global_position.y)
+	m.set_shader_parameter("full_y", pit.call("full_y"))
+	tone(m)
+	var mats: Array = pit.get("rock_mats")
+	for mi in pit.find_children("*", "MeshInstance3D", true, false):       # the bed: the same light, its baked paint only as grain
+		var old := (mi as MeshInstance3D).material_override as ShaderMaterial
+		if old == null or not old in mats:
+			continue
+		var b := m.duplicate() as ShaderMaterial
+		b.set_shader_parameter("use_tex", 1.0)
+		b.set_shader_parameter("top_k", PaintedTrial.knob("--aa-bed=", 0.6))
+		b.set_shader_parameter("albedo_tex", old.get_shader_parameter("albedo_tex"))
+		(mi as MeshInstance3D).material_override = b
+		mats.erase(old)
+		mats.append(b)
+	mats.append(m)
+	for x in mats:                                        # Pit3D.set_time writes the lake level into every rock material
+		(x as ShaderMaterial).set_shader_parameter("lake_level", pit.call("lake_z_at", 0.0))
+	return m
+
+
+static func _goo_live(pit: Node3D, decks: Array) -> void:
+	if not paint:
+		return
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/arena_goo.gdshader")
+	m.set_shader_parameter("mask_tex", load(DIR + "goo-mask.png"))
+	m.set_shader_parameter("grad_tex", load(DIR + "goo-gradient.png"))
+	m.set_shader_parameter("gain", PaintedTrial.knob("--aa-goo=", 1.12))
+	tone(m)
+	m.set_shader_parameter("calib", PaintedTrial.knob("--aa-calib=", 0.0))
+	for k in [["tile_m", "--aa-tile=", 34.0], ["deep_ridge", "--aa-deep=", 0.12], ["body", "--aa-body=", 1.35], ["swell", "--aa-swell=", 0.9]]:
+		m.set_shader_parameter(k[0], PaintedTrial.knob(k[1], k[2]))
+	m.set_shader_parameter("speed", PaintedTrial.knob("--aa-speed=", 1.0))
+	for mi in pit.find_children("*", "MeshInstance3D", true, false):
+		if (mi as MeshInstance3D).material_override == pit.get("goo"):
+			(mi as MeshInstance3D).material_override = m
+	pit.set("goo", m)
+	var lake: Node3D = pit.get("lake")
+	if lake == null:
+		return
+	# the sprites: open goo only, 3 m clear of every deck, 9 m from each other
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var at := []
+	for i in range(4000):
+		var p := Vector2(rng.randf_range(-58, 58), rng.randf_range(-32, 30))
+		if at.size() >= int(PaintedTrial.knob("--aa-sprites=", 26.0)):
+			break
+		if _gap(p, decks) < 3.0 or not pit.call("inside", Vector3(p.x, 0, p.y)):
+			continue
+		if at.all(func(q): return p.distance_to(q) > 9.0):
+			at.append(p)
+	var quad := QuadMesh.new()
+	quad.orientation = PlaneMesh.FACE_Y
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = quad
+	mm.instance_count = at.size()
+	for i in range(at.size()):
+		var bubble := rng.randf() < 0.65
+		var w := rng.randf_range(4.2, 6.4) if bubble else rng.randf_range(3.0, 4.5)
+		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(w, 1.0, w * 1.42)), Vector3(at[i].x, 0.06, at[i].y)))
+		mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf_range(7.0, 12.0), 0.0 if bubble else 1.0, rng.randf()))
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://shaders/arena_sprite.gdshader")
+	sm.set_shader_parameter("sheet", load(DIR + "goo-sprites.png"))
+	tone(sm)
+	sm.set_shader_parameter("dark", screen("#23260F"))
+	sm.set_shader_parameter("mid", screen("#4A4A1E"))
+	sm.set_shader_parameter("light", screen("#A39A5E", 1.25))
+	var node := MultiMeshInstance3D.new()
+	node.name = "ArenaGooSprites"
+	node.multimesh = mm
+	node.material_override = sm
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lake.add_child(node)                                  # it sinks with the lake
+	node.global_transform = Transform3D(Basis.IDENTITY, Vector3(0, pit.call("full_y"), 0))
+	print("PTGOO %d sprites" % at.size())
