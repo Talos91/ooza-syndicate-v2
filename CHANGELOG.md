@@ -1,5 +1,12 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.31.21 "lobby fixes" - 2026-12-23 (STAGING; live promote waits for the room server)
+
+- Release = branch rel03121-release on ooze3 59bb2bcb (branch lobby-fixes), with main a5939967 merged in (changelog only). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.21 and is owed (server unreachable).
+  - Daniele 12-23: in a room, tapping ARMY then SKILL no longer leaves the room. HOME returns to the lobby, ARMIES opens with SAVE - LOBBY; only LEAVE ROOM leaves.
+  - Daniele 12-23: the old arena SETTING selector (5 looks) is removed from match setup and the lobby; each arena keeps its own background.
+  - New suite tests/test_lobby_stay.tscn.
+
 ## 0.31.20 "guest never waits for ever" - 2026-12-19 (STAGING only; live stays 0.25.3)
 
 - Release = branch rel03120-release on ooze3 acdcb33b (branch freeze-guest-begin). Protocol unchanged (ooze20-net-9); the room pack is re-keyed to 0.31.20.
