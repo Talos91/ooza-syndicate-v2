@@ -312,30 +312,28 @@ func _decks_down(code: String, path: String) -> void:
 
 # ------------------------------------------------------------------ 5
 func _held() -> void:
-	var path := ""
-	for p in MapPool.all():
-		if str(p).get_file().begins_with("Y-06"):
-			path = p
-	var sim := _load(path, 1)
+	## On the EARLIER Y-06 (mirror; the pool's until 2026-12-24), kept as a fixture: its relays 2 and 10 together would cut 2 and 5
+	## off. The diagonal Y-06 of the pool has no such state (part 1 walks them all).
+	var sim := _load("res://tests/fixtures/Y-06-strait-2-mirror.json", 1)
 	if not sim.has_method("relay_cut"):
 		check(false, "a relay that would cut a node off is refused")
 		return
 	for id in [2, 10]:
 		sim.nodes[id]["owner"] = "A"
-	check(sim.fire_relay(2), "Y-06: relay 2 retracts")
-	check(not sim.fire_relay(10), "Y-06: relay 10 is refused while 2 is still warning (both in would cut 2 and 5 off)")
+	check(sim.fire_relay(2), "Y-06 mirror: relay 2 retracts")
+	check(not sim.fire_relay(10), "Y-06 mirror: relay 10 is refused while 2 is still warning (both in would cut 2 and 5 off)")
 	for k in range(12):
 		sim.step(0.25)
-	check(sim.relay_held(10) and not sim.fire_relay(10) and sim.nodes[10]["relay_phase"] == "", "Y-06: relay 10 is held once 2 is in")
+	check(sim.relay_held(10) and not sim.fire_relay(10) and sim.nodes[10]["relay_phase"] == "", "Y-06 mirror: relay 10 is held once 2 is in")
 	sim.nodes[2]["relay_cd"] = 0.0
-	check(not sim.relay_held(2), "Y-06: relay 2 itself may go back out")
-	check(sim._target_check("B", "relay_hack", [10, "fire"]) == Sim.RELAY_CUT_WHY, "Y-06: Hijack is told why")
-	check(sim._target_check("B", "relay_hack", [10, "jam"]) == "", "Y-06: Hijack may still jam it")
-	check(sim._check_overdrive_fire("B", 10) == Sim.RELAY_CUT_WHY, "Y-06: Blitz is told why")
-	check(sim.fire_relay(2), "Y-06: relay 2 goes back out")
+	check(not sim.relay_held(2), "Y-06 mirror: relay 2 itself may go back out")
+	check(sim._target_check("B", "relay_hack", [10, "fire"]) == Sim.RELAY_CUT_WHY, "Y-06 mirror: Hijack is told why")
+	check(sim._target_check("B", "relay_hack", [10, "jam"]) == "", "Y-06 mirror: Hijack may still jam it")
+	check(sim._check_overdrive_fire("B", 10) == Sim.RELAY_CUT_WHY, "Y-06 mirror: Blitz is told why")
+	check(sim.fire_relay(2), "Y-06 mirror: relay 2 goes back out")
 	for k in range(12):
 		sim.step(0.25)
-	check(not sim.relay_held(10) and sim.fire_relay(10), "Y-06: relay 10 fires again")
+	check(not sim.relay_held(10) and sim.fire_relay(10), "Y-06 mirror: relay 10 fires again")
 
 
 func _run() -> void:

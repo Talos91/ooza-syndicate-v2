@@ -1,5 +1,5 @@
 {
- "_about": "ROUTED BRIDGES 0.30.7 (bridges-0307): every deck's 0.30.6 length before the spread + routes (ooze3 1c3f3028 maps4): L = rim to rim (what a crossing was timed at), deck = L - piers. tests/test_routes.gd checks the routed bake keeps these seconds (0 diffs).",
+ "_about": "ROUTED BRIDGES 0.30.7 (bridges-0307): every deck's 0.30.6 length before the spread + routes (ooze3 1c3f3028 maps4): L = rim to rim (what a crossing was timed at), deck = L - piers. tests/test_routes.gd checks the routed bake keeps these seconds (0 diffs). Y-06: re-laid 2026-12-24 (diagonal, Daniele's option A): its lengths are that bake's own, not 0.30.6's.",
  "base": "1c3f3028",
  "maps": {
   "Z-01": {
@@ -683,44 +683,44 @@
    "file": "Y-06-strait-2.json",
    "edges": {
     "6": [
-     9.3738,
-     8.8874
+     6.2296,
+     6.0569
     ],
     "7": [
-     9.3738,
-     8.8874
+     6.2296,
+     6.0569
     ],
     "8": [
-     12.7776,
-     12.4051
+     4.8335,
+     4.5897
     ],
     "9": [
-     12.7776,
-     12.4051
+     4.8335,
+     4.5897
     ],
     "10": [
-     12.5172,
-     12.517
+     8.868,
+     8.8678
     ],
     "11": [
-     12.5172,
-     12.517
+     8.868,
+     8.8678
     ],
     "12": [
-     11.8377,
-     11.8377
+     11.973,
+     11.973
     ],
     "13": [
-     11.8377,
-     11.8377
+     11.973,
+     11.973
     ],
     "14": [
-     4.54,
-     4.54
+     5.535,
+     5.5348
     ],
     "15": [
-     3.412,
-     3.412
+     5.535,
+     5.5348
     ]
    }
   },
