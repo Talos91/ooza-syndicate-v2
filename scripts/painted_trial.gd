@@ -182,6 +182,9 @@ class Stats extends Node:
 			print("PT3D size=%s msaa=%d scale=%.2f fps_cap=%d" % [vp.get_visible_rect().size if RenderScale.current == null else Vector2(vp.size), vp.msaa_3d, RenderScale.scale_now(), Engine.max_fps])
 			print("PTCAM pitch=%.1f fov=%.1f vat_yaw_vs_view=%s exposure=%s" % [-rad_to_deg(cam.global_rotation.x), cam.fov, yaws, env.tonemap_exposure if env else -1.0])
 			shots.pop_front()
+			for da in OS.get_cmdline_user_args():
+				if da.begins_with("--pt-dump="):                 # what stands on the board, for the artist templates
+					load("res://tools/painted_trial/dump_board.gd").run(host, da.substr(10))
 			if "--pt-freeze" in OS.get_cmdline_user_args():    # every candidate is photographed in the very same instant
 				get_tree().paused = true
 		t += delta
