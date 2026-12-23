@@ -51,7 +51,7 @@ H = 1024; vd = lambda y: (1 - (.01 + (y + 2.244) / 5.9)) * H; vw = lambda z: (1 
 for y0, y1, t in ((vw(-1.25), vw(-.02), 'SIDE PLATE 1.23 m, used on both sides'), (vd(2.244), vd(1.68), 'edge kerb'), (vd(1.68), vd(1.36), 'LANE LINE (code draws it): plain, dark'), (vd(1.36), vd(-1.36), 'WALKING DECK 2.7 m: units stand here'), (vd(-1.36), vd(-1.68), 'LANE LINE (code draws it): plain, dark'), (vd(-1.68), vd(-2.244), 'edge kerb')):
     d.line((0, y0, 1023, y0), (255, 210, 70), 2); d.line((0, y1, 1023, y1), (255, 210, 70), 2); d.text((530, (y0 + y1) / 2 - 10), '%s  y %d-%d' % (t, y0, y1), (240, 240, 220), F(20))
 for q in ((73, 599, 205, 649), (307, 599, 438, 649), (392, 69, 511, 156), (0, 69, 120, 156)): d.rectangle(q, outline=(90, 220, 240), width=3)
-d.text((530, 610), 'blue boxes = the game lights these: flat, dark', (90, 220, 240), F(20)); d.text((530, 990), '512 px along the road = 3.84 m, loops left-right', (255, 210, 70), F(20)); i.save(T + 'G5-road-trim-guide.png')
+d.text((530, 660), 'blue boxes = the game lights these: flat, dark', (90, 220, 240), F(20)); d.text((530, 990), '512 px along the road = 3.84 m, loops left-right', (255, 210, 70), F(20)); i.save(T + 'G5-road-trim-guide.png')
 
 S = P + '/sources/'
 for a, n in (('PLATFORM_ATLAS_basecolor_rim', 'platform-today-colour'), ('PLATFORM_ATLAS_rimglow', 'platform-today-owner-rim-mask'), ('BK_trim_basecolor_512_rim', 'road-trim-today-colour'), ('BK_trim_mr_512_rim', 'road-trim-today-metal-rough')): shutil.copyfile(C + '/assets/kit3/tex/%s.png' % a, S + n + '.png')
