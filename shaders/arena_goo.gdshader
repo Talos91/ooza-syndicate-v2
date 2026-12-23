@@ -14,7 +14,10 @@ uniform vec3 g3 = vec3(0.500, 0.540, 0.130);
 uniform vec3 g4 = vec3(0.830, 0.840, 0.420);
 uniform float halo = 0.55;                                       // the soft light round the bright lines
 uniform float tile_m = 24.0;
-uniform float speed = 1.0;
+uniform float speed = 1.0;                                      // ArenaA.GOO_LOOKS
+uniform float clock = -1.0;                                     // >= 0: the goo stands still at this second (comparison pictures)
+uniform float line = 1.0;                                       // how much of the bright part (lines and patches) stays
+uniform float thin = -1.0;                                      // 0.1-0.3: only the heart of a line stays
 uniform float deep_ridge = 0.3;                                  // how much of layer B's ridges shows
 uniform float body = 1.0;                                        // contrast of the dark and light depth
 uniform float depth_m = 2.2;                                     // layer B lies this far under the surface
@@ -26,7 +29,7 @@ uniform vec4 tone = vec4(0.1, 0.4, 0.5, 0.2);                    // display colo
 vec3 to_scene(vec3 c) { c = clamp(c, 0.0, 1.0); vec3 q = c * c; return tone.x + tone.y * c + tone.z * q + tone.w * q * q * q; }
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
-	float t = TIME * speed;
+	float t = clock >= 0.0 ? clock : TIME * speed;
 	vec2 p = wpos.xz;
 	vec2 w = vec2(sin(p.y * 0.21 + t * 0.33) + 0.6 * sin(p.x * 0.13 - p.y * 0.09 + t * 0.21), sin(p.x * 0.19 - t * 0.27) + 0.6 * sin(p.y * 0.15 + p.x * 0.07 - t * 0.24));
 	vec3 v = wpos - CAMERA_POSITION_WORLD;
@@ -43,7 +46,9 @@ void fragment() {
 	float zone = smoothstep(-0.50, 0.45, sin(p.x * 0.103 + p.y * 0.062 + 0.6 + t * 0.02) * sin(p.y * 0.117 - p.x * 0.041 + 0.4) + 0.25 * sin(p.x * 0.21 - p.y * 0.17));
 	float depth = clamp((0.60 * A.g + 0.40 * B.g + 0.25 * (A.b - 0.41) - 0.36) * body + 0.36, 0.0, 1.0);
 	float k = depth * (0.50 + 0.32 * zone) + halo * soft * (0.15 + 0.85 * zone) + deep_ridge * B.r;
-	k = mix(k, 0.80 + 0.20 * A.b, A.r * (0.10 + 0.90 * zone) * (0.55 + 0.45 * A.g));
+	float ridge = A.r * smoothstep(thin, thin + 0.15, soft);
+	k = mix(k, 0.80 + 0.20 * A.b, ridge * (0.10 + 0.90 * zone) * (0.55 + 0.45 * A.g));
+	k -= max(k - 0.5, 0.0) * (1.0 - line);                       // everything brighter than the middle olive comes down together
 	k = clamp(k, 0.0, 1.0);
 	vec3 c = mix(g0, g1, smoothstep(0.0, 0.28, k));
 	c = mix(c, g2, smoothstep(0.24, 0.55, k));

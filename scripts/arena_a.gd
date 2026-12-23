@@ -14,6 +14,30 @@ static var _goo: StandardMaterial3D
 static var paint := not "--aa-grey" in OS.get_cmdline_user_args()   # the artist's step 2 paint (--aa-grey = step 1 grey)
 
 
+# HOW LIVELY THE GOO IS. The one place to change it: GOO is the look in use (--aa-calm=current|soft|softer tries another).
+# line = how much of the brightness above the middle olive stays (lines and patches), thin = how much of their width goes, halo = soft light round them, deep = lines of the lower layer,
+# speed = drift, sprites = bubbles and glints (26 = all), strength / sparkle = how visible they are, pool = goo light round the platform feet
+const GOO := "soft"
+const GOO_LOOKS := {
+	"current": {"line": 1.0, "thin": -1.0, "halo": 0.85, "deep": 0.10, "speed": 1.0, "sprites": 26, "strength": 1.0, "sparkle": 1.0, "pool": 1.0},
+	"soft": {"line": 0.55, "thin": 0.16, "halo": 0.70, "deep": 0.07, "speed": 0.6, "sprites": 16, "strength": 0.8, "sparkle": 0.6, "pool": 0.9},
+	"softer": {"line": 0.25, "thin": 0.24, "halo": 0.55, "deep": 0.04, "speed": 0.4, "sprites": 10, "strength": 0.65, "sparkle": 0.35, "pool": 0.8},
+}
+
+
+static func goo(key: String) -> float:
+	var look := GOO
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--aa-calm=") and GOO_LOOKS.has(a.substr(10)):
+			look = a.substr(10)
+	return PaintedTrial.knob("--aa-%s=" % key, float(GOO_LOOKS[look][key]))
+
+
+static func _goo_clock(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("speed", goo("speed"))
+	m.set_shader_parameter("clock", PaintedTrial.knob("--aa-clock=", -1.0))
+
+
 static func _read_parts() -> PackedStringArray:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--aa-only="):
@@ -409,9 +433,11 @@ static func _goo_live(pit: Node3D, decks: Array) -> void:
 	m.set_shader_parameter("gain", PaintedTrial.knob("--aa-goo=", 1.0))
 	tone(m)
 	m.set_shader_parameter("calib", PaintedTrial.knob("--aa-calib=", 0.0))
-	for k in [["tile_m", "--aa-tile=", 34.0], ["deep_ridge", "--aa-deep=", 0.10], ["halo", "--aa-halo=", 0.85], ["body", "--aa-body=", 1.5], ["swell", "--aa-swell=", 0.9]]:
+	for k in [["tile_m", "--aa-tile=", 34.0], ["body", "--aa-body=", 1.5], ["swell", "--aa-swell=", 0.9]]:
 		m.set_shader_parameter(k[0], PaintedTrial.knob(k[1], k[2]))
-	m.set_shader_parameter("speed", PaintedTrial.knob("--aa-speed=", 1.0))
+	for k in [["deep_ridge", "deep"], ["halo", "halo"], ["line", "line"], ["thin", "thin"]]:
+		m.set_shader_parameter(k[0], goo(k[1]))
+	_goo_clock(m)
 	for mi in pit.find_children("*", "MeshInstance3D", true, false):
 		if (mi as MeshInstance3D).material_override == pit.get("goo"):
 			(mi as MeshInstance3D).material_override = m
@@ -425,7 +451,7 @@ static func _goo_live(pit: Node3D, decks: Array) -> void:
 	var at := []
 	for i in range(4000):
 		var p := Vector2(rng.randf_range(-58, 58), rng.randf_range(-32, 30))
-		if at.size() >= int(PaintedTrial.knob("--aa-sprites=", 26.0)):
+		if at.size() >= 26:
 			break
 		if _gap(p, decks) < 3.0 or not pit.call("inside", Vector3(p.x, 0, p.y)):
 			continue
@@ -438,6 +464,7 @@ static func _goo_live(pit: Node3D, decks: Array) -> void:
 	mm.use_custom_data = true
 	mm.mesh = quad
 	mm.instance_count = at.size()
+	mm.visible_instance_count = mini(int(goo("sprites")), at.size())
 	for i in range(at.size()):
 		var bubble := rng.randf() < 0.65
 		var w := rng.randf_range(4.2, 6.4) if bubble else rng.randf_range(3.0, 4.5)
@@ -447,6 +474,9 @@ static func _goo_live(pit: Node3D, decks: Array) -> void:
 	sm.shader = load("res://shaders/arena_sprite.gdshader")
 	sm.set_shader_parameter("sheet", load(DIR + "goo-sprites-s.png"))
 	tone(sm)
+	_goo_clock(sm)
+	sm.set_shader_parameter("strength", goo("strength"))
+	sm.set_shader_parameter("sparkle", goo("sparkle"))
 	sm.set_shader_parameter("dark", screen("#1A2807"))
 	sm.set_shader_parameter("mid", screen("#56640F"))
 	sm.set_shader_parameter("light", screen("#D6D88A"))
@@ -457,7 +487,7 @@ static func _goo_live(pit: Node3D, decks: Array) -> void:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lake.add_child(node)                                  # it sinks with the lake
 	node.global_transform = Transform3D(Basis.IDENTITY, Vector3(0, pit.call("full_y"), 0))
-	print("PTGOO %d sprites" % at.size())
+	print("PTGOO %d sprites" % mm.visible_instance_count)
 
 
 static func _glow_live(pit: Node3D, sim: Sim) -> void:
@@ -469,7 +499,8 @@ static func _glow_live(pit: Node3D, sim: Sim) -> void:
 	m.shader = load("res://shaders/arena_glow.gdshader")
 	tone(m)
 	m.set_shader_parameter("mask_tex", load(DIR + "goo-mask-s.png"))
-	m.set_shader_parameter("pool_k", PaintedTrial.knob("--aa-pool=", 1.0))
+	m.set_shader_parameter("pool_k", goo("pool"))
+	_goo_clock(m)
 	m.set_shader_parameter("skirt_k", PaintedTrial.knob("--aa-skirt=", 1.4))
 	(pit.get("rock_mats") as Array).append(m)             # Pit3D.set_time writes lake_level
 	var tick := Tick.new()
