@@ -164,6 +164,8 @@ class Stats extends Node:
 		var host := get_parent()
 		if "--pt-uncap" in OS.get_cmdline_user_args():
 			Engine.max_fps = 0                             # frame time without the profile's 45 fps cap
+		if "--pt-nohud" in OS.get_cmdline_user_args() and host.get("hud") != null:
+			host.hud.visible = false                        # source pictures without the HUD
 		var aa := PaintedTrial.knob("--pt-msaa=", -1.0)
 		if aa >= 0.0 and host.get("cam") != null and (host.cam as Camera3D).is_inside_tree():
 			(host.cam as Camera3D).get_viewport().msaa_3d = int(aa) as Viewport.MSAA
