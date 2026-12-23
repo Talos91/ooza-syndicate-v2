@@ -339,6 +339,7 @@ static func _bed(pit: Node3D, floor_mi: MeshInstance3D, sim: Sim) -> void:
 	var level: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "lake-bed.json")).get("pools", {})
 	(pit.get("rock_mats") as Array).erase(floor_mi.material_override)
 	floor_mi.mesh = null
+	floor_mi.material_override = null                     # it holds the old bed's 1k pictures
 	var art: Node3D = (load(DIR + "lake-bed.glb") as PackedScene).instantiate()
 	floor_mi.add_child(art)
 	art.position = Vector3(-0.0019, 0, 4.4123)            # the old floor's own origin in the pit
