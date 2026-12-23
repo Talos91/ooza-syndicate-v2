@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # One headless suite, judged against the line's known failures. Used by CI (.github/workflows/suites.yml) and locally:
-#   tools/ci/run_suite.sh <suite>            e.g. sim, net, maps4, map_pool, round_r, ui_kit, ai_curve
+#   tools/ci/run_suite.sh <suite>            e.g. sim, net, maps4, map_pool, round_r, ui_kit, lobby_stay, ai_curve
+#   (tests/test_<suite>.tscn when there is one: a scene suite with the autoloads, -- --no-notice --no-account)
 #   GODOT=<Godot 4.6.1 binary> (default: godot on PATH)   CAP=<timeout in s> (default 900)   LINE=main|proto|demo
 # The line comes from Rules.VERSION ("-proto" -> proto, "-demo" -> demo, else main) unless LINE is set.
 #   tools/ci/baseline/<line>/<suite>.txt   FAIL lines that are known and allowed (exactly as printed, one per line)
@@ -33,7 +34,11 @@ if [ ! -f "tests/test_$suite.gd" ]; then
 fi
 
 start=$(date +%s)
-timeout "$CAP" "$GODOT" --headless --path . --script "res://tests/test_$suite.gd" > "$log" 2>&1
+if [ -f "tests/test_$suite.tscn" ]; then          # a scene suite (it needs the autoloads, e.g. the real Menu + Net: lobby_stay)
+	timeout "$CAP" "$GODOT" --headless --path . "res://tests/test_$suite.tscn" -- --no-notice --no-account > "$log" 2>&1
+else
+	timeout "$CAP" "$GODOT" --headless --path . --script "res://tests/test_$suite.gd" > "$log" 2>&1
+fi
 code=$?
 secs=$(( $(date +%s) - start ))
 

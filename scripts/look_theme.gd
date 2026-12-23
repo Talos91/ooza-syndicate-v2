@@ -107,17 +107,14 @@ static func preview(id: String) -> Texture2D:
 	return load(p) if ResourceLoader.exists(p) else null
 
 
-static func pick(map_code: String, use_choice := true) -> String:
-	## The match's setting, called before the map is built: the dev flag; else online the room's (match_info "backdrop");
-	## else (use_choice: not a campaign mission) your SETTING pick on a battle map; else the map's own (MapPool.THEMES, lab).
+static func pick(map_code: String, _use_choice := true) -> String:
+	## The match's setting, called before the map is built: the --theme= dev flag, else the map's own (MapPool.THEMES, lab).
+	## LOBBY FIXES (0.31.21, Daniele 12-23): every arena has its own fixed background, so the SETTING pick is gone from the
+	## menus; an old saved pick (ui.cfg match/setting) or a room's backdrop value (net-9 match_info "backdrop", kept in the
+	## protocol) no longer applies: always the map's own, unless the --theme= dev flag forces one.
 	var f := forced()
-	var room := room_index()
 	if f != "":
 		current = f
-	elif room >= 0:
-		current = IDS[room % IDS.size()]
-	elif room == -2 and use_choice and map_code != "" and not map_code.begins_with("T-") and not map_code.begins_with("D-") 			and DisplayServer.get_name() != "headless":
-		current = UiKit.setting_choice()
 	else:
 		current = str(MapPool.THEMES.get(map_code, LAB))
 	if not current in IDS:

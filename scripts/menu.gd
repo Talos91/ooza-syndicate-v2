@@ -588,6 +588,14 @@ func shell_raise() -> void:
 
 
 func _on_tab(id: String) -> void:
+	# LOBBY FIXES (0.31.21, Daniele 12-23: "in lobbies when you click army if then you click skill you automatically leave the
+	# room and then you have to reconnect"): the nav bar shows on every page, the room's too. Its HOME and ARMIES led out of
+	# the room's pages, ARMIES with no way back to the lobby, and HOME showed RECONNECT <code> (the rejoin details are kept
+	# from the join on) - the room looked gone, and its RECONNECT really dropped and re-joined. In a room the lobby is home:
+	# HOME returns to it (show_main), ARMIES opens as the lobby's subflow (SAVE · LOBBY). Only LEAVE ROOM leaves.
+	if Net.in_room() and id in ["home", "play"]:
+		show_lobby()
+		return
 	match id:
 		"home":
 			show_main()
@@ -763,6 +771,9 @@ func show_main() -> void:
 	## row of tiles at the foot - ONLINE (HOST ROOM straight into a room; JOIN WITH CODE: the code sheet over HOME), CAMPAIGN
 	## (the next mission, CONTINUE), TRAINING / HOW TO PLAY, and PLAY LAST SETUP (its summary, CHANGE -> MATCH SETUP, PLAY =
 	## DEPLOY with the last setup: one tap to a match). The PLAY hub page is gone.
+	if Net.in_room():                                  # LOBBY FIXES (0.31.21): in a room HOME is the lobby (_on_tab); every
+		show_lobby()                                   # way back to HOME (a picker's or ARMIES' BACK) lands there too
+		return
 	if _last_show != show_main:                 # HOME just opened (a rebuild of HOME keeps its words): the next pair
 		_home_words = _next_words(_home_words)
 	_last_show = show_main                  # a resize that changes the phone sizing rebuilds it (_fit)
@@ -2771,11 +2782,15 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 		_army_back = back
 	if not _army_back.is_valid():
 		_army_back = show_main
+	if Net.in_room() and _army_back == show_main:      # LOBBY FIXES (0.31.21): in a room ARMIES is the lobby's subflow
+		_army_back = show_lobby                        # (SAVE · LOBBY sends the pick to the room)
+	var rlock := Net.in_room() and Net.ready_locked()  # READY in a room: the room keeps your skills until you UN-READY
 	var sub := _army_back != show_main
 	## menu44 03 / 04 (Daniele "Yes, lock and build" 2026-12-03): ARMIES + its sub-line; the faction row (five 104 pt keys,
 	## their dots) with SKILLS / CUSTOM at the right; SKILLS = the faction panel (name, picture, trait, stats) and the skills
 	## panel (the ultimate + RESET, the ACTIVE and MAP rows of 50 pt keys); CUSTOM = the wardrobe (_customize_body).
-	var st := _page44("OOZE / ARMIES", "armies", "ARMIES", "SKILLS · PICK ONE OF EACH" if _army_tab != "customize" else "CUSTOMIZE · COMING SOON",
+	var st := _page44("OOZE / ARMIES", "armies", "ARMIES", ("YOU'RE READY · UN-READY IN THE ROOM TO CHANGE" if rlock else "SKILLS · PICK ONE OF EACH")
+			if _army_tab != "customize" else "CUSTOMIZE · COMING SOON",
 			(func(): _leave_armies()) if sub else Callable(), _army)
 	var R := st.W - 22.0
 	if sub:                                            # ROUND 4 (Daniele: "no way to go back to the room lobby"): one big way back, in the header
@@ -2847,7 +2862,7 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 	st.key("KEY44", R - 8.0 - 96.0, 122, 96, 44, "RESET", func():
 		ArmyPresets.reset(_army)
 		_preset_changed()
-		show_armies(), false, ArmyPresets.is_default(_army)).size_pt = 13.0
+		show_armies(), false, rlock or ArmyPresets.is_default(_army)).size_pt = 13.0
 	var lo := ArmyPresets.loadout_for(_army)
 	var rows := [["ACTIVE SKILL · PICK ONE", Rules.ACTIVE_SKILLS, "active"], ["MAP SKILL · PICK ONE", Rules.MAP_SKILLS, "map"]]
 	for row in range(2):
@@ -2862,7 +2877,7 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 			var kx := x0 + 8.0 + i * (w + 6.0)
 			var open := Progression.is_unlocked("skill:" + sid)
 			var kb := st.key("KEY44", kx, y + 14.0, w, 50, "", func():
-				if Progression.is_unlocked("skill:" + sid):
+				if Progression.is_unlocked("skill:" + sid) and not rlock:   # (READY: the tip shows, nothing changes)
 					ArmyPresets.set_pick(_army, slot, sid)
 					_preset_changed()
 				_skill_tip = sid
@@ -3941,7 +3956,7 @@ func _selected_map() -> Dictionary:
 func show_setup() -> void:
 	_last_show = show_setup                  # a resize that changes the phone sizing rebuilds it (_fit)
 	## MATCH SETUP = menu44 01 (Daniele "Yes, lock and build" 2026-12-03; SCREENS/painted/01): one panel of 44 pt selectors in
-	## three columns (MAP, SETTING, RULES | AI LEVEL, ARMY, COLOUR | RIVAL), each opening its sheet / page; MODE is gone (1V1
+	## three columns (MAP | ARMY | AI LEVEL, RIVAL, RULES, COLOUR), each opening its sheet / page; MODE is gone (1V1
 	## only, UX #6); BACK, the hint, and PLAY (gold) saves the setup and starts the match (CONFIRM SETUP is gone).
 	if _lobby_sheet == "":
 		_draft = {}
@@ -3972,28 +3987,24 @@ func show_setup() -> void:
 	_t44(st, 352, 218, 120, str(UiKit.NAMES[faction]), 18.0, Kit45.INK44, true)
 	var x0 := 496.0
 	var cw := (R - 8.0 - x0 - 8.0) / 2.0
+	var kh := 66.0                                     # two rows of keys, then the summary line: down to the cards' foot (y 250)
 	var small := func(i: int, kicker: String, value: String, call: Callable) -> Rect2:
-		return _life_key(st, x0 + (i % 2) * (cw + 8.0), 70.0 + (i / 2) * 62.0, cw, 54.0, kicker, value, call, false, 56.0 if i in [2, 4] else 0.0)
+		return _life_key(st, x0 + (i % 2) * (cw + 8.0), 70.0 + (i / 2) * (kh + 8.0), cw, kh, kicker, value, call, false, 56.0 if i == 3 else 0.0)
 	var q := small.call(0, "AI LEVEL", ai_level.to_upper(), func(): _open_setup_sheet("seat:" + first)) as Rect2
-	Life44.pips(st, q.position.x + 14.0, q.position.y + 45.0, Rules.AI_LEVELS.keys().map(func(k): return str(k).to_lower()).find(ai_level.to_lower()) + 1)
+	Life44.pips(st, q.position.x + 14.0, q.position.y + 52.0, Rules.AI_LEVELS.keys().map(func(k): return str(k).to_lower()).find(ai_level.to_lower()) + 1)
 	q = small.call(1, "RIVAL " + first, str(UiKit.NAMES.get(rf, "RANDOM")), func(): _open_setup_sheet("seat:" + first))
 	var rcols := []
 	for f in (FACTIONS.filter(func(x): return x != faction) if not UiKit.NAMES.has(rf) else [rf]):
 		rcols.append(UiKit.accent(f))
-	Life44.dots(st, q.position.x + 16.0, q.position.y + 45.0, rcols, 4.5, 14.0)
-	var set_id := UiKit.setting_choice()
-	q = small.call(2, "SETTING", str(LookTheme.SHORT_NAMES[set_id]), func(): _open_setup_sheet("setting"))
-	var spv := LookTheme.preview(set_id)
-	if spv != null:
-		Life44.inset(st, spv, q.end.x - 58.0, q.position.y + 8.0, 50, 38, 4.5, Vector2(0.0, 0.0))   # the backdrop corner of the setting's shot
-	q = small.call(3, "RULES", "STANDARD" if dflt else "CUSTOM", func(): _open_setup_sheet("rules"))
-	_t44(st, q.position.x + 12.0, q.position.y + 39.0, q.size.x - 24.0, "COLLECTION DAY · SKILLS" if Rules.last_stand and Rules.abilities_on else
+	Life44.dots(st, q.position.x + 16.0, q.position.y + 52.0, rcols, 4.5, 14.0)
+	# LOBBY FIXES (0.31.21): no SETTING key (every arena has its own fixed background; see show_lobby). RULES and COLOUR move
+	# up a key; the summary line sits centred under them.
+	q = small.call(2, "RULES", "STANDARD" if dflt else "CUSTOM", func(): _open_setup_sheet("rules"))
+	_t44(st, q.position.x + 12.0, q.position.y + 44.0, q.size.x - 24.0, "COLLECTION DAY · SKILLS" if Rules.last_stand and Rules.abilities_on else
 			"COLLECTION DAY %s · SKILLS %s" % ["ON" if Rules.last_stand else "OFF", "ON" if Rules.abilities_on else "OFF"], 11.0, Kit45.MUTED44)
-	q = small.call(4, "COLOUR", str(COLOUR_NAMES[colour]), func(): _open_setup_sheet("colour"))
-	Life44.glow_dot(st, q.end.x - 22.0, q.position.y + 27.0, 7.0, Rules.FACTIONS[faction][1] if colour == "faction" else Rules.SEATS[colour])
-	var q5 := Rect2(x0 + cw + 8.0, 194, cw, 54)
-	_t44(st, q5.position.x + 10.0, q5.position.y + 14.0, q5.size.x - 20.0, "YOU + %d AI" % enemies.size(), 13.0, Kit45.INK44_OFF, true)
-	_t44(st, q5.position.x + 10.0, q5.position.y + 32.0, q5.size.x - 20.0, "picks are saved", 12.0, Kit45.INK44_OFF)
+	q = small.call(3, "COLOUR", str(COLOUR_NAMES[colour]), func(): _open_setup_sheet("colour"))
+	Life44.glow_dot(st, q.end.x - 22.0, q.position.y + kh / 2.0, 7.0, Rules.FACTIONS[faction][1] if colour == "faction" else Rules.SEATS[colour])
+	_t44(st, x0 + cw + 4.0, 232.0, cw * 2.0 + 8.0, "YOU + %d AI · picks are saved" % enemies.size(), 13.0, Kit45.INK44_OFF, false, 1, true)
 	var by := st.H - 110.0
 	st.key("KEY44", 22, by, 90, 44, "BACK", show_main)
 	Life44.vesk(self, st, 128, by, R - 148.0 - 144.0, "setup")
@@ -4768,7 +4779,7 @@ func show_lobby() -> void:
 	## ONLINE ROOM = the remake (45B, sizes.json ONLINE-ROOM-4P): LEAVE ROOM at the top right; the MAP-CARD (name, nodes,
 	## the map; host: tap = MAP PICKER); up to four SEAT-CARDs (letter + edge in the seat's room colour, the army in the
 	## avatar well, name, HOST / READY / AWAY / OPEN, the three chosen skills; tap = the seat's sheet); the ROOM-CODE-PANEL (code, SHARE, the latest chat lines, the message field);
-	## six SELECTOR-CARDs (MODE, MAP, SETTING, ARMY, COLOUR, RULES: each opens its sheet over the room); the STATUS-STRIP
+	## four SELECTOR-CARDs (MAP, ARMY, COLOUR, RULES: each opens its sheet over the room); the STATUS-STRIP
 	## (seats, Net's status, the host's notice) and DEPLOY (host, once every seat is ready) / READY (guest).
 	if not Net.in_room():
 		show_online()
@@ -4776,8 +4787,8 @@ func show_lobby() -> void:
 	if Net.roster.has(Net.local_id()):
 		faction = str(Net.roster[Net.local_id()]["faction"])
 	## menu44 13 (MODE dropped, Daniele "Yes, lock and build"): the map panel (host: tap = MAP PICKER), the seat panels (two
-	## 160 x 146; four = 2 x 2 compact), the room code panel (code, SHARE, the newest chat lines, the message field), five
-	## selectors (MAP, SETTING, ARMY, COLOUR, RULES: each opens its sheet), LEAVE ROOM + the status line + DEPLOY / READY.
+	## 160 x 146; four = 2 x 2 compact), the room code panel (code, SHARE, the newest chat lines, the message field), four
+	## selectors (MAP, ARMY, COLOUR, RULES: each opens its sheet), LEAVE ROOM + the status line + DEPLOY / READY.
 	var st := _page44("OOZE / ROOM", "home", "ONLINE ROOM", "CODE %s · %d / %d SEATS" % [Net.room_code if Net.room_code != "" else "····",
 			Net.roster.size(), Net.slots()], _lobby_back, faction)
 	_page = "lobby"
@@ -4810,29 +4821,27 @@ func show_lobby() -> void:
 		else:
 			_seat44(st, k, by_slot.get(k, -1), colours, 188.0 + 158.0 * (k % 2), 62.0 + 77.0 * (k / 2), 150, 69)
 	_room_chat44(st, 512.0, R, false)
-	var w := (R - 22.0 - 32.0) / 5.0
+	# LOBBY FIXES (0.31.21, Daniele 12-23: "the selector for the arena type is still there (with the 5 old looks) but actually
+	# they are no longer in the game as we fixed the background per arena"): no SETTING key. Every arena has its own fixed
+	# background (PitBackdrop / Pit3D per map); the five LookTheme settings only ever showed on the --look=lab2 dev path. Four
+	# keys share the row. The room's backdrop field stays in net-9 (an older client's pick is harmless): nothing sends it.
+	var w := (R - 22.0 - 24.0) / 4.0
 	var xs := []
-	for i in range(5):
+	for i in range(4):
 		xs.append(22.0 + i * (w + 8.0))
 	var ys := 214.0
 	_life_key(st, xs[0], ys, w, 44, "MAP", mname if mname != "" else ("CHANGE" if host else "HOST PICKS"), _open_maps, not host or locked)
 	if mshot != null:
 		Life44.inset(st, mshot, xs[0] + w - 52.0, ys + 6.0, 44, 32)
-	_setting_owner_remembered(host)
-	var room_set := LookTheme.of_room_value(Net.room_backdrop)
-	_life_key(st, xs[1], ys, w, 44, "SETTING", str(LookTheme.SHORT_NAMES[room_set]), func(): _open_lobby_sheet("setting"))
-	var spv := LookTheme.preview(room_set)
-	if spv != null:
-		Life44.inset(st, spv, xs[1] + w - 52.0, ys + 6.0, 44, 32, 4.5, Vector2(0.0, 0.0))
-	_life_key(st, xs[2], ys, w, 44, "ARMY", str(UiKit.NAMES[faction]), func():
+	_life_key(st, xs[1], ys, w, 44, "ARMY", str(UiKit.NAMES[faction]), func():
 		_lobby_sheet = ""
 		_pick(show_factions), locked, 44.0)
-	Life44.inset(st, Life44.avatar_tex(faction), xs[2] + w - 40.0, ys + 6.0, 32, 32, 6.0)
+	Life44.inset(st, Life44.avatar_tex(faction), xs[1] + w - 40.0, ys + 6.0, 32, 32, 6.0)
 	var mine_c := Net.colour_of(Net.local_id())
-	_life_key(st, xs[3], ys, w, 44, "COLOUR", mine_c.to_upper() if mine_c != "" else "AUTO", func(): _open_lobby_sheet("colour"), locked, 40.0)
-	Life44.glow_dot(st, xs[3] + w - 22.0, ys + 22.0, 7.0, Rules.HUES.get(mine_c, Color.WHITE) if mine_c != "" else UiKit.accent(faction))
+	_life_key(st, xs[2], ys, w, 44, "COLOUR", mine_c.to_upper() if mine_c != "" else "AUTO", func(): _open_lobby_sheet("colour"), locked, 40.0)
+	Life44.glow_dot(st, xs[2] + w - 22.0, ys + 22.0, 7.0, Rules.HUES.get(mine_c, Color.WHITE) if mine_c != "" else UiKit.accent(faction))
 	var rdef := Net.last_stand and Net.abilities
-	_life_key(st, xs[4], ys, w, 44, "RULES", "DEFAULT" if rdef else "CUSTOM", func(): _open_lobby_sheet("rules"), false, 0.0)
+	_life_key(st, xs[3], ys, w, 44, "RULES", "DEFAULT" if rdef else "CUSTOM", func(): _open_lobby_sheet("rules"), false, 0.0)
 	st.key("KEY44", 22, by, 130, 44, "LEAVE ROOM", _leave_room).size_pt = 14.0
 	var hint := ""
 	var waiting := Net.present_ids().filter(func(id): return not Net.is_ready(int(id))).size()
@@ -4867,6 +4876,7 @@ var _chat_seen := -1                               # ROUND 4: the last chat line
 
 func _leave_room() -> void:
 	_lobby_sheet = ""
+	_army_back = Callable()                            # LOBBY FIXES (0.31.21): ARMIES' way back is not the lobby any more
 	Net.leave()
 	main.restore_own_settings()                        # AUDIT FIX: a round's settings don't outlive the room
 	_join_open = false
