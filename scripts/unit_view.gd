@@ -114,6 +114,8 @@ func _ready() -> void:
 		_scale[f] = UNIT_SIZE * Rules.look_size(f) / maxf(maxf(aabb.size.x, aabb.size.z), 0.001)   # FACTION LOOK size
 		var src := (_mesh[f] as Mesh).surface_get_material(0) as BaseMaterial3D
 		_tex[f] = src.albedo_texture if src else null
+		if PaintedTrial.unit_on(f):                      # PAINTED TRIAL (debug only, --painted=B|C): the trial mesh, same scale
+			_mesh[f] = PaintedTrial.unit_mesh(f)
 
 
 func _instance(faction: String, seat: String, ghost := false) -> MultiMeshInstance3D:
@@ -133,10 +135,14 @@ func _instance(faction: String, seat: String, ghost := false) -> MultiMeshInstan
 				m = ShaderMaterial.new()
 				m.shader = SkillFx.ghost_shader()
 				m.set_shader_parameter("albedo_tex", _tex[faction])
+			elif PaintedTrial.unit_on(faction):
+				m = PaintedTrial.unit_material(faction)
 			else:
 				m = (Mats.creature(faction, seat, _tex[faction]) as ShaderMaterial).duplicate()
 			style(m, faction, seat, _goo)
 			inst.material_override = m
+			if not ghost:
+				PaintedTrial.tune(inst, faction)           # PAINTED TRIAL (debug only)
 		add_child(inst)
 		_mm[key] = inst
 		_xf[key] = Batch.new(mm.instance_count)

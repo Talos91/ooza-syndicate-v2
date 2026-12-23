@@ -72,6 +72,9 @@ static func kit3_piece(slot: String, key: String) -> String:
 static func kit3_art(piece: String, neon_state := false) -> Node3D:
 	## One kit3 piece, its live materials renamed onto the game's tint slots, the model's own digits hidden.
 	var path := KIT3 % piece
+	var trial := PaintedTrial.vat_piece(piece)       # PAINTED TRIAL (debug only, --painted=B|C)
+	if trial != "":
+		path = trial
 	if not _scenes.has(path):
 		_scenes[path] = load(path)
 	var art: Node3D = (_scenes[path] as PackedScene).instantiate()
@@ -81,6 +84,10 @@ static func kit3_art(piece: String, neon_state := false) -> Node3D:
 			if nd:
 				nd.name = pair[1]
 	kit3_mats(art, false, neon_state)
+	if PaintedTrial.mode in ["B", "C"] and piece == "VatT1":
+		PaintedTrial.apply_vat(art)
+	elif PaintedTrial.mode == "L" and piece == "VatT1":
+		PaintedTrial.repair_vat(art)
 	return art
 
 
