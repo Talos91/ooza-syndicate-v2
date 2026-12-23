@@ -123,12 +123,12 @@ func build(map_code: String) -> void:
 
 func _drain_k() -> float:
 	## the drain table was authored for a 240 s drain; the pit runs on the rules' Last Stand time
-	return Rules.LAST_STAND_TIME / maxf(float(drain.get("dry_at_s", 240.0)), 1.0)
+	return Rules.lake_dry_at() / maxf(float(drain.get("dry_at_s", 240.0)), 1.0)
 
 
 func lake_z_at(t: float) -> float:
 	## pit metres: full -> dry, linear over Rules.LAST_STAND_TIME (the drain table's dry_at_s is just its authoring clock)
-	var f := clampf(t / maxf(Rules.LAST_STAND_TIME, 1.0), 0.0, 1.0)
+	var f := clampf(t / maxf(Rules.lake_dry_at(), 1.0), 0.0, 1.0)
 	return lerpf(float(drain.get("full_z", -2.9)), float(drain.get("dry_z", -15.5)), f)
 
 

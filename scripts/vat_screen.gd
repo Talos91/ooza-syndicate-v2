@@ -245,6 +245,12 @@ func _draw_state(c: Control) -> void:
 		10:                                              # LAST STAND, waits (its launch would cut the map): WAIT + count
 			_text(c, Vector2(76, 100), "WAIT", 40.0, GREY, 84.0)
 			_count_at(c, text, ink, Vector2(196, 96), 96.0, Rect2(124, ART_SAFE.position.y, ART_SAFE.end.x - 124, ART_SAFE.size.y))
+		11:                                              # GOO SURGE (lab trial) coming: count + amber bar running out
+			_count_at(c, text, ink, Vector2(154, 76), 100.0, Rect2(ART_SAFE.position.x, ART_SAFE.position.y, ART_SAFE.size.x, 112))
+			_bar(c, Rect2(40, 142, 228, 32), frac, AMBER)
+		12:                                              # GOO SURGE on: count + SURGE
+			_count_at(c, text, ink, Vector2(154, 80), 104.0, Rect2(ART_SAFE.position.x, ART_SAFE.position.y, ART_SAFE.size.x, 118))
+			_text(c, Vector2(154, 160), "SURGE", 40.0, GOLD, 220.0)
 		_:                                               # 1 yours / 2 rival or neutral: the count (the 0.30.6 size)
 			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)   # (centred on the whole glass)
 			_draw_count(c, text, ink, float(look.get("pulse", 0.0)))

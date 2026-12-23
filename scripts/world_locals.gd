@@ -1946,7 +1946,7 @@ func vat_rate(n: Dictionary) -> float:
 	if n["owner"] != "":
 		if float(n["units"]) >= float(Rules.CAPS[n["tier"]]) - 0.001:
 			return 0.0
-		return Rules.shown_f(sim._base_production(n) * float(sim._prod_info(n)[0]))
+		return Rules.shown_f(sim.production(n))
 	if Rules.NEUTRAL_REGEN and float(n["units"]) < float(n.get("regen_cap", Rules.NEUTRAL_UNITS.get(n["tier"], 0))):
 		return Rules.shown_f(Rules.PROD[n["tier"]])
 	return 0.0

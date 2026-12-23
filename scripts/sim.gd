@@ -71,6 +71,12 @@ var _next_monster := 1
 var quota: Dictionary = {}
 var quota_last_side = ""             # the side that held the latest platform to launch ("" = neutral / none yet)
 var quota_reason := ""               # how a quota match ended: "unreachable" | "final" | "" (elimination, or not over)
+# GOO SURGE, the lab trial ending (Rules.goo_surge): this match's own copy and its state
+var surge_on := false
+var surge_even := false
+var surge_started := false
+var surge_overtime := false                # the lake ran dry on a tie: the first lead wins
+var _surge_k: Dictionary = {}              # seat -> extra production as a share of its vats' own rate, while the surge runs
 var end_reason := ""                 # END RULES (12-11): how the match ended - "knockout" | "towers_only" | "quota" | "time" | ""
 var draw_line := ""                # 7:00 with a neutral last platform: the DRAW call-out (Rules.DRAW_LINES)
 var _forge_seats: Dictionary = {}    # seats holding a completed forge last step ("forge_lost" events)
@@ -96,6 +102,8 @@ var _catchup: Dictionary = {}        # side (the seat) -> true while it trails; 
 
 
 func setup(map: Dictionary, positions: Dictionary, seats: Dictionary, seat_factions: Dictionary, seed_value: int = -1, seat_loadouts: Dictionary = {}) -> void:
+	surge_on = Rules.goo_surge
+	surge_even = Rules.surge_even
 	rng.seed = seed_value if seed_value >= 0 else int(Time.get_unix_time_from_system()) % 100000
 	match_seed = int(rng.seed)
 	factions = resolve_factions(seat_factions, seats.values() if not seats.is_empty() else seat_factions.keys(), match_seed)
@@ -479,7 +487,8 @@ static func _sync_legacy(n: Dictionary) -> void:
 
 func production(n: Dictionary) -> float:
 	## Units/s this vat makes now: tier x faction x skills (Spore Burst, Superbloom, Aegis; Echo jams it).
-	return _base_production(n) * prod_mult(n)
+	var m := prod_mult(n)
+	return _base_production(n) * m + surge_extra(n, m)
 
 
 static func gat_cap(n: Dictionary) -> float:
@@ -2054,12 +2063,15 @@ func step(dt: float) -> void:
 	if over:
 		return
 	time += dt
-	_step_last_stand(dt)
-	_step_very_last_stand(dt)
-	if Rules.quota and not over and last_stand_active:
-		_check_quota_end()
-	if time >= match_hard_end and not over:
-		_force_end()
+	if surge_on:                                       # LAB TRIAL: no Last Stand, no launches, no quota
+		_step_surge()
+	else:
+		_step_last_stand(dt)
+		_step_very_last_stand(dt)
+		if Rules.quota and not over and last_stand_active:
+			_check_quota_end()
+		if time >= match_hard_end and not over:
+			_force_end()
 	if over:
 		return
 	_catchup = catchup_sides()                        # CATCH-UP: who trails, from this step's node count
@@ -3322,14 +3334,14 @@ func debug_add_units(id: int, seat: String, shown_units: int = Rules.DEBUG_ADD_U
 func start_last_stand_now() -> void:
 	## The Last Stand at once - the real reveal (fx "last_stand": the banner), rings, warnings and drops -
 	## instead of at Rules.LAST_STAND_TIME. A map without Last Stand methods reveals nothing, as at 3:00.
-	if last_stand_active or over:
+	if last_stand_active or over or surge_on:
 		return
 	_start_last_stand()
 
 
 func start_very_last_stand_now(gap := -1.0) -> void:
 	## The Very Last Stand at once; `gap` > 0 fixes the seconds between drops (else the usual derived gap).
-	if very_last_stand_active or over:
+	if very_last_stand_active or over or surge_on:
 		return
 	vls_enabled = true
 	vls_gap_override = gap
@@ -3788,9 +3800,142 @@ func _check_towers_only() -> void:
 	for i in 2:
 		var me: String = left[i]
 		var rival: String = left[1 - i]
-		if towers_only(me) and quota_of(rival) >= Rules.TOWERS_ONLY_QUOTA and not towers_only(rival):
+		if towers_only(me) and _towers_lose_to(rival) and not towers_only(rival):
 			_end_now(rival, "towers_only")
 			return
+
+
+func _towers_lose_to(rival: String) -> bool:
+	## TOWERS ONLY: is the rival far enough? The quota; GOO SURGE has none: platforms held.
+	return platforms_held(rival) >= Rules.SURGE_TOWERS_ONLY_HELD if surge_on else quota_of(rival) >= Rules.TOWERS_ONLY_QUOTA
+
+
+# ---------------------------------------------------------- ENDING, LAB TRIAL: GOO SURGE (Rules.goo_surge, numbers there)
+func platforms_held(seat: String) -> int:
+	## Every platform the seat owns (vats, towers, relays, specials): one each, whatever the tier.
+	var k := 0
+	for n in nodes:
+		if n["owner"] == seat and seat != "" and not collapsed.get(n["id"], false):
+			k += 1
+	return k
+
+
+func platform_leader() -> String:
+	## The seat holding the most platforms; "" = tied (or nobody holds any).
+	var best := ""
+	var top := 0
+	for s in factions.keys():
+		var k := 0 if eliminated.has(s) else platforms_held(s)
+		if k > top:
+			top = k
+			best = s
+		elif k == top:
+			best = ""
+	return best
+
+
+func surge_running() -> bool:
+	return surge_on and time >= Rules.SURGE_START and not over
+
+
+func surge_warning() -> float:
+	## s to the surge while it is announced, else -1.
+	var left := Rules.SURGE_START - time
+	return left if surge_on and not over and left > 0.0 and left <= Rules.SURGE_WARNING else -1.0
+
+
+func surge_extra(n: Dictionary, mult: float, base := -1.0) -> float:
+	## The surge's extra units/s of this vat: a share of its own rate (_surge_k), beside the skills, not multiplied by them, so (b)
+	## gives both players the same total. 0 for a GooGat, a jammed vat (mult 0) and outside the surge.
+	if _surge_k.is_empty() or mult <= 0.0 or not has_vat(n):
+		return 0.0
+	return (base if base >= 0.0 else _base_production(n)) * float(_surge_k.get(n["owner"], 0.0))
+
+
+func _surge_shares() -> Dictionary:
+	var k: float = Rules.SURGE_MULT - 1.0
+	var out := {}
+	var total := {}
+	var sum := 0.0
+	for s in factions.keys():
+		if not eliminated.has(s):
+			out[s] = k
+			total[s] = 0.0
+	if not surge_even or out.is_empty():
+		return out
+	for n in nodes:
+		if total.has(n["owner"]) and has_vat(n) and not collapsed.get(n["id"], false):
+			var p := _base_production(n)
+			total[n["owner"]] += p
+			sum += p
+	for s in out:
+		out[s] = k * sum / float(out.size()) / float(total[s]) if float(total[s]) > 0.0 else 0.0
+	return out
+
+
+func _step_surge() -> void:
+	if time < Rules.SURGE_START:
+		return
+	if not surge_started:
+		surge_started = true
+		events.append({"t": time, "type": "surge"})
+		fx_events.append({"type": "surge"})
+	_surge_k = _surge_shares()
+	if time < Rules.SURGE_DRY:
+		return
+	var lead := platform_leader()
+	if lead != "":
+		_surge_end(lead, "platforms")
+		return
+	if not surge_overtime:
+		surge_overtime = true
+		events.append({"t": time, "type": "surge_tie"})
+	if time < Rules.SURGE_HARD_END:
+		return
+	var best := ""                                     # 8:00, still tied: total units as the player reads them, then a draw
+	var top := -1
+	for s in factions.keys():
+		var u: int = Rules.shown(seat_strength(s))
+		if u > top:
+			top = u
+			best = s
+		elif u == top:
+			best = ""
+	_surge_end(best, "units")
+
+
+func _surge_end(win: String, reason: String) -> void:
+	## Ends the match, but never for a player left with towers only (Daniele 2026-12-11: "that player cannot win").
+	if win != "" and towers_only(win):
+		var other: Array = factions.keys().filter(func(s): return s != win and not eliminated.has(s) and not towers_only(s))
+		if other.size() == 1:
+			_end_now(other[0], "towers_only")
+			return
+	if win == "":
+		draw_line = str(Rules.DRAW_LINES[absi(match_seed) % Rules.DRAW_LINES.size()])
+		events.append({"t": time, "type": "draw", "line": draw_line})
+		fx_events.append({"type": "draw", "line": draw_line})
+	_end_now(win, reason)
+
+
+func score_of(seat: String) -> int:
+	## The top bar's number: platforms held in a GOO SURGE match, else the quota.
+	return platforms_held(seat) if surge_on else quota_of(seat)
+
+
+func score_text(seat: String) -> String:
+	return ("PLATFORMS %d" if surge_on else "QUOTA %d") % score_of(seat)
+
+
+func surge_status() -> String:
+	## The status line of a GOO SURGE match.
+	if over:
+		return ""
+	if surge_overtime:
+		return "TIED: NEXT LEAD WINS"
+	if surge_running():
+		return "GOO SURGE: DRY in %d s" % int(ceil(Rules.SURGE_DRY - time))
+	return "GOO SURGE in %d s" % int(ceil(surge_warning())) if surge_warning() > 0.0 else ""
 
 
 func end_reason_line() -> String:
@@ -3801,6 +3946,10 @@ func end_reason_line() -> String:
 			return "KNOCKOUT  ·  NOTHING LEFT ON THE BOARD"
 		"towers_only":
 			return "ONLY TOWERS LEFT  ·  NO VAT, NO UNITS"
+		"platforms":
+			return "FIRST TO LEAD AFTER THE TIE" if surge_overtime else "MOST PLATFORMS WHEN THE LAKE RAN DRY"
+		"units":
+			return "TIED ON PLATFORMS  ·  " + ("AND ON UNITS" if winner == "" else "MOST UNITS")
 		"quota", "time":
 			if Rules.quota and last_stand_active:
 				return {"unreachable": "QUOTA LEAD NOBODY COULD CATCH", "final": "QUOTA AFTER THE LAST LAUNCH"}.get(quota_reason, "QUOTA")
@@ -4629,9 +4778,10 @@ func _produce(n: Dictionary, dt: float) -> void:
 	if bloom != null and float(bloom["left"]) > 0.0:      # Superbloom "cap": at most `left` extra units in all
 		var extra: float = minf(add - base * dt, float(bloom["left"]))
 		add = base * dt + extra
-	n["units"] = minf(cap, before + add)
+	var surge: float = surge_extra(n, float(info[0]), base) * dt   # GOO SURGE (0 outside it)
+	n["units"] = minf(cap, before + add + surge)
 	if bloom != null and float(bloom["left"]) > 0.0:
-		bloom["left"] = maxf(0.0, float(bloom["left"]) - maxf(0.0, n["units"] - before - base * dt))
+		bloom["left"] = maxf(0.0, float(bloom["left"]) - maxf(0.0, n["units"] - before - base * dt - surge))
 
 
 func skill_speed(h: Dictionary) -> float:

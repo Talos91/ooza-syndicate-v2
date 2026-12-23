@@ -1064,7 +1064,7 @@ func _quota_sync() -> void:
 	## launches / points still on the board under it, in the top band beside the score capsule (left of it, else right of it,
 	## else under the status line), never over another HUD piece. Only in a quota match. (lab4 job 6: was a 13 pt bare line
 	## under the clock, over the status line.)
-	if not Rules.quota or nav12 != null or (ai_screens != null and ai_screens.visible):   # round 12: the quotas are in the nav   # 3.0: the score is on the AI screens' plates (AiScreens._draw_quota)
+	if not Rules.quota or sim.surge_on or nav12 != null or (ai_screens != null and ai_screens.visible):   # round 12: the quotas are in the nav   # 3.0: the score is on the AI screens' plates (AiScreens._draw_quota)
 		if _quota_box:
 			_quota_box.visible = false
 		return
@@ -1170,6 +1170,8 @@ func sync(dt: float, cam: Camera3D) -> void:
 				(c["panel"] as Control).add_theme_stylebox_override("panel", _score_box(seat, "score_pill_out"))
 	if not shows("status_line"):
 		status_label.text = ""
+	elif sim.surge_on:                                # GOO SURGE (lab trial)
+		status_label.text = sim.surge_status()
 	elif not sim.over and sim.vls_enabled and not sim.very_last_stand_active and sim.time > Rules.VERY_LAST_STAND_TIME - 15.0 and sim.time < Rules.VERY_LAST_STAND_TIME:
 		# 0.31.2 names (Daniele 12-04, all recommended): the Very Last Stand is FINAL NOTICE, warned 15 s ahead like
 		# Collection Day (the conservative reading of the approved banner "FINAL NOTICE IN 15 S"); mirrors sim._step_very_last_stand
@@ -3113,12 +3115,14 @@ func _build_end() -> void:
 		return
 	var line := MatchScreens.verdict(won, draw, int(main.seed_value))   # the syndicate's joke for it (Daniele)
 	var kicker: String = line[0]
-	var sub := where + "  ·  " + ("decided on Collection Day" if sim.last_stand_active else "decided before Collection Day")   # 0.25.3: no INWARD / OUTWARD
+	var sub := where + "  ·  " + ("GOO SURGE ending" if sim.surge_on else "decided on Collection Day" if sim.last_stand_active else "decided before Collection Day")   # 0.25.3: no INWARD / OUTWARD
 	sub = _versus_line(seats) + "\n" + sub           # HUD pass: who played - a human by name, an AI by faction and level
 	if draw and sim.draw_line != "":                   # 7:00, a neutral last platform: the funny call-out (0.19.0)
 		sub = str(sim.draw_line) + "\n" + sub
 	var why: String = sim.end_reason_line()           # END RULES (12-11): KNOCKOUT / ONLY TOWERS LEFT / the quota's reason
-	if Rules.quota and sim.last_stand_active:          # LAST STAND = QUOTA (lab): the score and how it was decided
+	if sim.surge_on:
+		sub = "PLATFORMS  A %d · B %d" % [sim.platforms_held("A"), sim.platforms_held("B")] + ("  ·  " + why if why != "" else "") + "\n" + sub
+	elif Rules.quota and sim.last_stand_active:          # LAST STAND = QUOTA (lab): the score and how it was decided
 		sub = "QUOTA  A %d · B %d  ·  %s" % [sim.quota_of("A"), sim.quota_of("B"), why] + "\n" + sub
 	elif why != "":
 		sub = why + "\n" + sub

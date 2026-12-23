@@ -224,6 +224,34 @@ const QUOTA_AI_BONUS := 30.0        # AI target-score bonus for a doomed (warned
 const QUOTA_AI_ARRIVE := 2.0         # s: the AI's line must land at least this long before the liftoff
 const QUOTA_AI_KEEP := 3.0           # shown units the AI leaves on its own doomed platform when it evacuates (to hold it)
 
+# ENDING, LAB TRIAL (Daniele 2026-12-24 on quota / departing platforms / Last Stand: "feels.. imposed, the extra production seems
+# honestly more fun we need to do it in the lab"). GOO SURGE replaces the whole Last Stand: no platform leaves, no quota, relays
+# work to the end. The lake is the clock (dry at SURGE_DRY); the last SURGE_DRY - SURGE_START s every vat makes more; when the lake
+# is dry the player holding the most platforms wins (relay platforms count, junctions have no owner); tied = play on, surge still
+# running, and the first lead wins; SURGE_HARD_END: total units, then a draw. OFF by default: only the lab panel (LabArena) turns it
+# on, main turns it off for rooms, lessons and missions. Sim.surge_on is the match's own copy (taken in setup).
+static var goo_surge: bool = false
+static var surge_even: bool = false          # false = (a) x SURGE_MULT on every vat; true = (b) the same total bonus for each player, shared over
+                                             # the player's vats by their rate (the pool = what (a) would add on average per player)
+const SURGE_START := 300.0                   # s: 5:00
+const SURGE_DRY := 360.0                     # s: 6:00, the lake is dry
+const SURGE_HARD_END := 480.0                # s: 8:00
+const SURGE_WARNING := 15.0                  # s before the surge the vat screens and the status line count down
+const SURGE_MULT := 2.0                      # vat production during the surge (GooGat ammo unchanged)
+const SURGE_TOWERS_ONLY_HELD := 3            # TOWERS ONLY without a quota: the rival holds this many platforms (was: this much quota)
+const SURGE_AI_FROM := 240.0                 # s: the AI starts to weigh platforms held; full weight at SURGE_START
+const SURGE_AI_BONUS := 25.0                 # target score per platform of swing (a rival's platform = 2, a neutral one = 1)
+const SURGE_AI_ARRIVE := 2.0                 # s: a line must land this long before the lake is dry
+const SURGE_AI_HOLD_FROM := 45.0             # s before the lake is dry (and in a tie) every platform keeps a guard ...
+const SURGE_AI_KEEP := 4.0                   # ... of this many shown units
+const SURGE_AI_NO_BUILD := 20.0              # s before the lake is dry (and in a tie) the AI stops paying for builds
+
+
+static func lake_dry_at() -> float:
+	## s: when the goo lake is dry (view: Pit3D, ArenaA).
+	return SURGE_DRY if goo_surge else LAST_STAND_TIME
+
+
 
 # KIT2 at drill node SIZE D (Daniele 2026-11-18 "also in staging gogogogo"; kit2-staging, from bg-44b4 ea662788 / demo2-kit 24c346f):
 # the platform + vats baked from Models/2.0/kit-v2-detail at x0.68 (bake_demo2.py) and the full-size column (r 1.088) with its

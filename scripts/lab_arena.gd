@@ -1,7 +1,8 @@
 class_name LabArena
 extends CanvasLayer
 ## LAB BUILD, ARENA A TEST (2026-12-24; export preset "Web Lab Arena", feature arena_lab, or --arena-lab for a test run). VIEW ONLY.
-## HOME: a panel over the TV - PLAY Y-06 VS AI (your army and AI level as set) and the LOOK switch.
+## HOME: a panel over the TV - PLAY Y-06 VS AI (your army and AI level as set), the LOOK switch and the ENDING switch (LAST STAND /
+## GOO SURGE, Rules.goo_surge: it counts for every vs-AI match on any map; --lab-ending=surge / surge-even starts with it on).
 ## MATCH: bottom left, the frame-time readout (screenshot it) and the LOOK switch: it restarts the same match in the other look.
 ## Any other build never creates this node, and ArenaA.on stays false there.
 
@@ -26,6 +27,9 @@ var _sum_all := 0.0
 static var _flips := int(PaintedTrial.knob("--lab-flip=", 0.0))   # tests: press the switch this many times, then play on
 
 
+static var _asked := false                           # the start argument is read once (a restart reloads the scene)
+
+
 static func boot(host: Node) -> void:
 	if on and not Net.dedicated:
 		var l := LabArena.new()
@@ -39,6 +43,11 @@ static func look_name() -> String:
 
 func _ready() -> void:
 	name = "LabArena"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--lab-ending=") and not _asked:
+			Rules.goo_surge = arg.contains("surge")
+			Rules.surge_even = arg.contains("even")
+	_asked = true
 	layer = 2                                        # over the HUD (1), under the VERSUS card (6)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
@@ -73,7 +82,7 @@ func _label(p: Control, r: Rect2, text: String, pt: float) -> Label:
 	return l
 
 
-func _key(p: Control, id: String, r: Rect2, text: String, lit: bool, call: Callable) -> void:
+func _key(p: Control, id: String, r: Rect2, text: String, lit: bool, call: Callable, pt := 14.0) -> void:
 	var b := Button.new()
 	b.name = id
 	b.text = text
@@ -81,7 +90,7 @@ func _key(p: Control, id: String, r: Rect2, text: String, lit: bool, call: Calla
 	b.size = r.size * _u
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", UiKit.BODY)
-	b.add_theme_font_size_override("font_size", int(round(14.0 * _u)))
+	b.add_theme_font_size_override("font_size", int(round(pt * _u)))
 	for st in ["normal", "hover", "pressed"]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.93, 0.72, 0.25) if lit else Color(0.14, 0.18, 0.22)
@@ -109,10 +118,14 @@ func _build(home: bool) -> void:
 		_home = _box(tv.position, tv.size)
 		var w := tv.size.x / _u
 		var h := tv.size.y / _u
-		_label(_home, Rect2(8, 2, w - 16, h - 104), "LAB: ARENA A TEST  %s" % Rules.VERSION, 13.0)
+		_label(_home, Rect2(8, 2, w - 16, h - 104), "LAB  %s   LOOK + ENDING" % Rules.VERSION, 13.0)
 		_key(_home, "Play", Rect2(8, h - 100, w - 16, 44), "PLAY Y-06 VS AI", true, play)
-		_key(_home, "Today", Rect2(8, h - 50, (w - 24) * 0.5, 44), "TODAY", not ArenaA.on, look.bind(false))
-		_key(_home, "Arena", Rect2(16 + (w - 24) * 0.5, h - 50, (w - 24) * 0.5, 44), "ARENA A", ArenaA.on, look.bind(true))
+		var a := (w - 34.0) * 0.21                      # look keys; the ending keys are wider
+		var e := (w - 34.0) * 0.29
+		_key(_home, "Today", Rect2(8, h - 50, a, 44), "LOOK\nTODAY", not ArenaA.on, look.bind(false), 11.5)
+		_key(_home, "Arena", Rect2(12 + a, h - 50, a, 44), "LOOK\nARENA A", ArenaA.on, look.bind(true), 11.5)
+		_key(_home, "LastStand", Rect2(22 + 2.0 * a, h - 50, e, 44), "ENDING\nLAST STAND", not Rules.goo_surge, ending.bind(false), 11.5)
+		_key(_home, "GooSurge", Rect2(26 + 2.0 * a + e, h - 50, e, 44), "ENDING\nGOO SURGE", Rules.goo_surge, ending.bind(true), 11.5)
 	else:
 		var vp := get_viewport().get_visible_rect().size
 		var safe := _inset()
@@ -178,7 +191,7 @@ func readout() -> String:
 	var s := _ms.duplicate()
 	s.sort()
 	var avg := _sum / maxf(1.0, s.size())
-	return "%s  %d FPS (cap %d)  avg %.1f ms\n5%% slow %.1f ms  worst %.0f ms\nmatch avg %.1f ms  3D x%.2f  draw %d" % [look_name(), roundi(1000.0 / maxf(avg, 0.01)),
+	return "%s %s  %d FPS (cap %d)  avg %.1f ms\n5%% slow %.1f ms  worst %.0f ms\nmatch avg %.1f ms  3D x%.2f  draw %d" % [look_name(), "SURGE" if main.sim.surge_on else "LS", roundi(1000.0 / maxf(avg, 0.01)),
 		Engine.max_fps, avg, s[int((s.size() - 1) * 0.95)], s[-1], _sum_all / maxf(1.0, _n_all), RenderScale.scale_now(),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))]
 
@@ -190,6 +203,14 @@ func play() -> void:
 	m.map_path = MAP
 	m.mode = "1v1"
 	m.deploy()
+
+
+func ending(surge: bool) -> void:
+	## Home only: the ending counts from the next match on.
+	if surge == Rules.goo_surge or Net.online() or Net.in_room() or main.get("menu_layer") == null:
+		return
+	Rules.goo_surge = surge
+	_build.call_deferred(true)
 
 
 func look(arena: bool) -> void:

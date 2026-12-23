@@ -419,7 +419,7 @@ class Nav extends Control:
 		_acc = 0.0
 		if Rules.quota:                               # J4: a quota that changed ticks (scale + brighten, 0.25 s)
 			for i in range(2):
-				var q := int(hud.sim.quota_of(me if i == 0 else foe)) if hud.sim.factions.has(me if i == 0 else foe) else -1
+				var q := int(hud.sim.score_of(me if i == 0 else foe)) if hud.sim.factions.has(me if i == 0 else foe) else -1
 				if _q_last[i] >= 0 and q != _q_last[i] and not Juice.reduced():
 					qpop[i] = 1.0
 				_q_last[i] = q
@@ -492,7 +492,7 @@ class Nav extends Control:
 			var cf := Hud12.fs(Hud12.FLOOR_PT, s)
 			draw_string(font, Vector2(cap.position.x * s, (cap.position.y + cap.size.y / 2.0) * s + font.get_ascent(cf) * 0.36),
 					"YOU" if i == 0 else "RIVAL", HORIZONTAL_ALIGNMENT_LEFT, -1, cf, Color(Hud12.INK, 0.75))
-			var q := "QUOTA %d" % int(sim.quota_of(seat)) if Rules.quota else ""
+			var q: String = sim.score_text(seat) if Rules.quota else ""
 			var vf := HudLab.fit_px(q, 15.0 * s, val.size.x * s, font, Hud12.FLOOR_PT * s)
 			draw_string(font, Vector2(val.position.x * s, (val.position.y + val.size.y / 2.0) * s + font.get_ascent(vf) * 0.36),
 					q, HORIZONTAL_ALIGNMENT_LEFT, -1, vf, Rules.seat_color(seat).lightened(0.3))

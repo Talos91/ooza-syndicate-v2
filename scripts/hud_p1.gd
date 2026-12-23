@@ -261,7 +261,7 @@ static func draw_bar(nav) -> void:
 		var al: int = -1 if i == 0 else 1
 		text(nav, "YOU" if i == 0 else "RIVAL", BAR_YOU[i] * s, fpx(11.0, s), TEAL, RAJ, al)
 		if Rules.quota:
-			var q := "QUOTA %d" % int(sim.quota_of(seat))
+			var q: String = sim.score_text(seat)
 			var pop: float = float(nav.qpop[i]) if nav.get("qpop") != null else 0.0   # J4: the number ticks when it changes
 			var qc := Color(main_col.lightened(0.15).lerp(Color.WHITE, 0.45 * pop), 0.5 if out else 1.0)
 			glow_text(nav, q, BAR_QUOTA[i] * s, int(round(fit(q, 15.0, s, 80.0 * s, RUSSO) * (1.0 + (0.10 * sin(PI * (1.0 - pop)) if pop > 0.0 else 0.0)))), qc, RUSSO, s, al)
@@ -290,7 +290,7 @@ static func status(hud) -> Dictionary:
 	if force != "" and force != "catchup":
 		t = force
 	if t != "":
-		return {"text": t.to_upper(), "col": GOLD, "icon": "E22_last_stand", "a": 1.0}
+		return {"text": t.to_upper(), "col": GOLD, "icon": "E21_upgrade" if hud.sim.surge_on else "E22_last_stand", "a": 1.0}
 	var a: float = hud.catchup_tag.modulate.a if hud.catchup_tag else 0.0
 	if force == "catchup":
 		a = 1.0

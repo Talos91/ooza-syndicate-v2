@@ -390,6 +390,9 @@ func screen_state(n: Dictionary, s: Dictionary, tiers: Dictionary) -> Dictionary
 					"frac": snappedf(Sim.build_progress(n), 0.01)}
 		if attacked:
 			return {"vs": 6, "frame": atk, "frame_w": 12.0}
+		var early := _surge_state(n)                     # GOO SURGE (lab trial): over "upgrade ready", "full" and the plain count
+		if not early.is_empty():
+			return early
 		if owner == human and _shows("upgrade_arrow") and upgrade_ready(id):
 			var pulse := 0.5 + 0.5 * sin(_clock * TAU * GOLD_HZ)   # slow pulse (stepped: redrawn at the 10 Hz tick)
 			return {"vs": 3, "frame": Color(VatScreen.GOLD, snappedf(0.55 + 0.45 * pulse, 0.05)), "frame_w": 10.0}
@@ -397,7 +400,23 @@ func screen_state(n: Dictionary, s: Dictionary, tiers: Dictionary) -> Dictionary
 		if cap > 0.0 and float(n["units"]) >= cap - 0.01:
 			return {"vs": 5, "frame": seat_col, "frame_w": 6.0}
 		return {"vs": 1, "frame": seat_col, "frame_w": 6.0}
-	return {"vs": 2, "frame": seat_col, "frame_w": 6.0}
+	var late := _surge_state(n)
+	return late if not late.is_empty() else {"vs": 2, "frame": seat_col, "frame_w": 6.0}
+
+
+func _surge_state(n: Dictionary) -> Dictionary:
+	## GOO SURGE (lab trial): the warning (hazard stripes, a bar running out) and the surge (gold pulse, SURGE) on every owned vat's
+	## screen. A full vat of either side gains nothing: it keeps its own state.
+	var sim = main.sim
+	if not sim.surge_on or n["owner"] == "" or not Sim.has_vat(n) or float(n["units"]) >= float(Rules.CAPS[n["tier"]]) - 0.01:
+		return {}
+	var warn: float = sim.surge_warning()
+	if warn > 0.0:
+		return {"vs": 11, "frame": VatScreen.AMBER, "frame_w": 4.0, "stripes": 12.0, "frac": snappedf(warn / Rules.SURGE_WARNING, 0.01)}
+	if sim.surge_running():
+		var pulse := 0.5 + 0.5 * sin(_clock * TAU * GOLD_HZ * 2.0)
+		return {"vs": 12, "frame": Color(VatScreen.GOLD, snappedf(0.5 + 0.5 * pulse, 0.05)), "frame_w": 12.0}
+	return {}
 
 
 static func face_ink(owner: String) -> Color:

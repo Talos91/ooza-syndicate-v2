@@ -789,7 +789,7 @@ func _draw_plate(i: int, ci: Node2D) -> void:
 func quota_shown() -> bool:
 	## 3.0 LAST STAND = QUOTA: the score sits on the AI screens from the Last Stand's countdown on (and on the end screen's frame).
 	var sim = hud.sim if hud != null else null
-	if sim == null or not Rules.quota:
+	if sim == null or not Rules.quota or sim.surge_on:
 		return false
 	return sim.last_stand_active or sim.very_last_stand_active or sim.over 			or (Rules.last_stand and sim.time > Rules.LAST_STAND_TIME - 15.0) or sim.quota_of("A") + sim.quota_of("B") > 0
 

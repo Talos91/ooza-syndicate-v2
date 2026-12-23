@@ -442,6 +442,8 @@ func _start_map(path: String) -> void:
 	else:
 		Rules.assign_colors(seats.values(), SEAT_FACTIONS, HUMAN, color_choice)
 	Rules.apply_colour_blind(seats.values(), HUMAN)   # UI: SETTINGS > COLOUR-BLIND (your screen only)
+	if Rules.goo_surge and (online or Net.dedicated or Net.in_room() or director != null or mission != null):
+		Rules.goo_surge = false                        # GOO SURGE is a vs-AI lab trial: never a room, a lesson or a mission
 	sim = Sim.new()
 	sim.ai_builds = true                               # POWERS: AI seats mix their builds (Rules.AI_LOADOUTS)
 	sim.setup(map, MapBuilder.layout(map), seats, SEAT_FACTIONS, seed_value, LOADOUTS)

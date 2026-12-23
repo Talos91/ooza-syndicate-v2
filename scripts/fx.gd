@@ -86,6 +86,8 @@ func handle(ev: Dictionary) -> void:
 	match ev["type"]:
 		"capture":
 			_pulse(sim.nodes[ev["node"]]["pos"], Rules.seat_color(ev["seat"]), Rules.R + 1.0, 1.0)
+		"surge":
+			_surge_t = 0.0
 		"build_done":
 			var n: Dictionary = sim.nodes[ev["node"]]
 			_pulse(n["pos"], Rules.state_color("build"), 4.0, 0.6)
@@ -102,6 +104,22 @@ func handle(ev: Dictionary) -> void:
 			_deck_break(int(ev["edge"]), int(ev["node"]), float(ev["to"]), bool(ev.get("done", false)))
 
 
+var _surge_t := 0.0
+
+
+func _surge(dt: float) -> void:
+	## GOO SURGE (lab trial): while it runs every owned vat sends a ring out in its seat colour, the visible half of the faster vats.
+	if not sim.surge_running() or sim._surge_k.is_empty():
+		return
+	_surge_t -= dt
+	if _surge_t > 0.0:
+		return
+	_surge_t = 3.0 if not Juice.reduced() else 9.0
+	for n in sim.nodes:
+		if n["owner"] != "" and Sim.has_vat(n):
+			_pulse(n["pos"], Rules.seat_color(n["owner"]), Rules.R * 0.62, 0.7)
+
+
 func _pulse(pos: Vector3, color: Color, radius: float, dur: float) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _thin_ring
@@ -115,6 +133,7 @@ func _pulse(pos: Vector3, color: Color, radius: float, dur: float) -> void:
 # ------------------------------------------------------------------ per frame
 func sync(dt: float) -> void:
 	var _pt := Time.get_ticks_usec()                 # perf pass: PerfProfile.lap (off in play)
+	_surge(dt)
 	if not _neon_built:
 		_build_neon()
 	if not _lights_classic:                           # the first frame: the kit deck lights dimmed under the trims

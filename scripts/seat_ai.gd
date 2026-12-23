@@ -136,7 +136,25 @@ func _reserve(sim: Sim, n: Dictionary) -> float:
 		var o: Dictionary = sim.nodes[link[0]]
 		if o["owner"] != "" and not sim.allied(o["owner"], seat):
 			nearby = maxf(nearby, o["units"] * 0.15)
-	return nearby + (4.0 * Rules.SCALE if n["id"] == sim.homes.get(seat, -1) else 0.0) + _slot_hold(sim, n)
+	return nearby + (4.0 * Rules.SCALE if n["id"] == sim.homes.get(seat, -1) else 0.0) + _slot_hold(sim, n) + _surge_guard(sim)
+
+
+# GOO SURGE (Rules.goo_surge, lab trial): the AI plays for platforms held
+func _surge_guard(sim: Sim) -> float:
+	## Near the end and in a tie no platform is left empty: any single unit would flip it.
+	return Rules.SURGE_AI_KEEP * Rules.SCALE if sim.surge_on and sim.time >= Rules.SURGE_DRY - Rules.SURGE_AI_HOLD_FROM else 0.0
+
+
+func _surge_score(sim: Sim, target: Dictionary, travel: float, worth: float) -> float:
+	## What a target adds when platforms decide: the swing (a rival's platform counts twice, a neutral once), growing from
+	## SURGE_AI_FROM to SURGE_START while the tier matters less. A line that lands after the lake is dry is only worth sending in a tie.
+	if not sim.surge_on or sim.time < Rules.SURGE_AI_FROM:
+		return 0.0
+	var u := clampf((sim.time - Rules.SURGE_AI_FROM) / (Rules.SURGE_START - Rules.SURGE_AI_FROM), 0.0, 1.0)
+	var s := u * (Rules.SURGE_AI_BONUS * (2.0 if target["owner"] != "" else 1.0) - worth * 0.5)
+	if sim.time < Rules.SURGE_DRY and sim.time + travel + Rules.SURGE_AI_ARRIVE > Rules.SURGE_DRY and sim.platform_leader() != "":
+		s -= 100.0
+	return s
 
 
 func _incoming(sim: Sim, node_id: int, hostile: bool) -> float:
@@ -563,7 +581,7 @@ func _attack(sim: Sim) -> void:
 		var worth: float = target["tier"] * 8.0 if target["structure"] in ["vat", "machinegoon"] else 0.0
 		var score: float = 70.0 + worth + (12.0 if target["category"] == "strategic" else 0.0) \
 				+ (18.0 if target["owner"] == "" else 0.0) - needed / Rules.SCALE * 0.6 - travel * 2.0
-		score += _rival_adjustment(sim, target) + _relay_value(sim, target)
+		score += _rival_adjustment(sim, target) + _relay_value(sim, target) + _surge_score(sim, target, travel, worth)
 		if donors.any(func(d): return d["risky"]):
 			score -= Rules.AI_RELAY_RISK                  # its only way in crosses a deck a rival can change
 		if sim.last_stand_active and sim.is_final(target["id"]):
@@ -1077,6 +1095,8 @@ func _build(sim: Sim) -> void:
 	## once it has three vats, a monster hub, lasers on free relay slots, a machinegoon on a raided frontline.
 	if sim.time < _invest_after:
 		return
+	if sim.surge_on and sim.time >= Rules.SURGE_DRY - Rules.SURGE_AI_NO_BUILD:
+		return                                            # GOO SURGE: too late to pay back
 	var owned := _mine(sim)
 	for n in owned:
 		if n["build_kind"] != "" or _incoming(sim, n["id"], true) > 0.0 or _drops_soon(sim, n["id"]):

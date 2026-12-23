@@ -545,6 +545,8 @@ static func clock_pulse(sim) -> float:
 	var stages: Array = [Rules.VERY_LAST_STAND_TIME, float(sim._hard_end())]
 	if Rules.last_stand:
 		stages.append(Rules.LAST_STAND_TIME)
+	if sim.surge_on:
+		stages = [Rules.SURGE_START, Rules.SURGE_DRY, Rules.SURGE_HARD_END]
 	for T in stages:
 		if t >= float(T) - CLOCK_LAST and t < float(T):
 			var f: float = t - floorf(t)

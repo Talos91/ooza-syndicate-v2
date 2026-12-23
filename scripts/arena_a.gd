@@ -372,7 +372,7 @@ static func _bed(pit: Node3D, floor_mi: MeshInstance3D, sim: Sim) -> void:
 		var nm := String(mi.name)
 		if level.has(nm):
 			(mi as MeshInstance3D).material_override = pit.get("goo")
-			(pit.get("pools") as Dictionary)[mi] = (full - float(level[nm])) / (full - dry) * Rules.LAST_STAND_TIME
+			(pit.get("pools") as Dictionary)[mi] = (full - float(level[nm])) / (full - dry) * Rules.lake_dry_at()
 			mi.visible = false
 		else:
 			mi.name = "ArenaBed"
