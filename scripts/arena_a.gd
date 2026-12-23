@@ -109,7 +109,23 @@ class Tick extends Node:
 		t = 0.5
 		var lake: Node3D = pit.get("lake")
 		if lake != null:
+			if OS.get_cmdline_user_args().has("--aa-holes"):       # hole test: no goo, everything behind the rock magenta
+				lake.visible = false
+				if pit.get_node_or_null("HoleShell") == null:
+					var sh := MeshInstance3D.new()
+					sh.name = "HoleShell"
+					sh.mesh = SphereMesh.new()
+					(sh.mesh as SphereMesh).radius = 260.0
+					(sh.mesh as SphereMesh).height = 520.0
+					var mm := StandardMaterial3D.new()
+					mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+					mm.cull_mode = BaseMaterial3D.CULL_DISABLED
+					mm.disable_fog = true
+					mm.albedo_color = Color(1, 0, 1)
+					sh.material_override = mm
+					pit.add_child(sh)
 			var z := (lake.global_position.y - pit.global_position.y) / float(pit.get("map_scale"))
+			(pit.get("goo") as ShaderMaterial).set_shader_parameter("gain", PaintedTrial.knob("--aa-goo=", 1.0) * lerpf(0.75, 1.0, smoothstep(-13.0, -4.0, z)))   # dull last pools
 			ArenaA._road.emission_energy_multiplier = ROAD_GLOW * clampf(1.0 - (-2.9 - z) / 14.0, 0.12, 1.0)
 
 
@@ -166,7 +182,7 @@ static func _gap(p: Vector2, decks: Array) -> float:
 
 static func place(pit: Node3D, sim: Sim) -> void:
 	## Rule-based ring round the lake: the nearer a deck, the lower the piece; deterministic per map. The pit's painted walls go.
-	var kit: Node = (load(DIR + "rock-kit-v2.glb") as PackedScene).instantiate()
+	var kit: Node = (load(DIR + "rock-kit-painted.glb") as PackedScene).instantiate()
 	var mesh := {}
 	for mi in kit.find_children("*", "MeshInstance3D", true, false):
 		mesh[String(mi.name).substr(0, 2)] = (mi as MeshInstance3D).mesh
@@ -175,11 +191,11 @@ static func place(pit: Node3D, sim: Sim) -> void:
 		var nm := String(mi.name)
 		if nm.contains("wall"):
 			mi.free()
-		elif nm.contains("pool"):
-			var c: Vector3 = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb().get_center()
-			if not pit.call("inside", c):
-				(pit.get("pools") as Dictionary).erase(mi)
-				mi.free()
+		elif paint and nm.contains("pool"):
+			(pit.get("pools") as Dictionary).erase(mi)
+			mi.free()
+		elif paint and nm.contains("FLOOR"):
+			_bed(pit, mi, sim)
 	var decks := _decks(sim)
 	var eye := Vector3(0, 52.972, 53.372)               # the play camera (occlusion test only)
 	var rng := RandomNumberGenerator.new()
@@ -314,16 +330,55 @@ static func screen(hex: String, gain := 1.0) -> Vector3:
 	return Vector3(c.r, c.g, c.b)
 
 
+static func _bed(pit: Node3D, floor_mi: MeshInstance3D, sim: Sim) -> void:
+	## The new lake bed (broken basalt, tools/arena_a/make_bed.py) and its last pools in the old floor's place: same frame, so the map's
+	## flip, scale and view widening hold. A pool shows when the lake has fallen to its level.
+	var drain: Dictionary = pit.get("drain")
+	var full := float(drain.get("full_z", -2.9))
+	var dry := float(drain.get("dry_z", -15.5))
+	var level: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "lake-bed.json")).get("pools", {})
+	(pit.get("rock_mats") as Array).erase(floor_mi.material_override)
+	floor_mi.mesh = null
+	var art: Node3D = (load(DIR + "lake-bed.glb") as PackedScene).instantiate()
+	floor_mi.add_child(art)
+	art.position = Vector3(-0.0019, 0, 4.4123)            # the old floor's own origin in the pit
+	for mi in art.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var nm := String(mi.name)
+		if level.has(nm):
+			(mi as MeshInstance3D).material_override = pit.get("goo")
+			(pit.get("pools") as Dictionary)[mi] = (full - float(level[nm])) / (full - dry) * Rules.LAST_STAND_TIME
+			mi.visible = false
+		else:
+			mi.name = "ArenaBed"
+			_carve(mi, sim, pit)
+
+
+static func _carve(mi: MeshInstance3D, sim: Sim, pit: Node3D) -> void:
+	## Room for the machines under the decks: near a deck's middle the bed stays under -9.6 pit m. Height = a function of the place
+	## only, so shared corners move together and no hole can open. Every pool lies lower (make_bed.py), so none is cut.
+	var a := mi.mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var at := mi.global_transform
+	for i in range(v.size()):
+		var w := at * v[i]
+		var near := 1e9
+		for n in sim.nodes:
+			near = minf(near, Vector2(w.x - n["pos"].x, w.z - n["pos"].z).length())
+		v[i].y = minf(v[i].y, lerpf(-9.6, 4.0, smoothstep(6.0, 13.0, near)))
+	a[Mesh.ARRAY_VERTEX] = v
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	mi.mesh = m
+
+
 static func _rock_mat(pit: Node3D) -> Material:
 	if not paint:
 		return grey(0.085, "ARENA_A_rock")
-	var sh: Shader = load("res://shaders/arena_rock.gdshader")
 	var m := ShaderMaterial.new()
-	m.shader = sh
-	var g := PaintedTrial.knob("--aa-rock=", 1.35)
-	m.set_shader_parameter("dark", screen("#14171C", g))
-	m.set_shader_parameter("mid", screen("#2B313B", g))
-	m.set_shader_parameter("light", screen("#666A70", g))
+	m.shader = load("res://shaders/arena_rock.gdshader")
+	m.set_shader_parameter("tile_tex", load(DIR + "rock-tile-s.png"))
+	m.set_shader_parameter("gain", PaintedTrial.knob("--aa-rock=", 0.95))
 	m.set_shader_parameter("glow", screen("#3F4A0C", PaintedTrial.knob("--aa-glow=", 2.4)))   # the goo's own light
 	m.set_shader_parameter("shore", screen("#A8AC46"))
 	m.set_shader_parameter("map_scale", pit.get("map_scale"))
@@ -331,16 +386,12 @@ static func _rock_mat(pit: Node3D) -> Material:
 	m.set_shader_parameter("full_y", pit.call("full_y"))
 	tone(m)
 	var mats: Array = pit.get("rock_mats")
-	for mi in pit.find_children("*", "MeshInstance3D", true, false):       # the bed: the same light, its baked paint only as grain
-		var old := (mi as MeshInstance3D).material_override as ShaderMaterial
-		if old == null or not old in mats:
-			continue
+	var bed := pit.find_child("ArenaBed", true, false) as MeshInstance3D
+	if bed != null:
 		var b := m.duplicate() as ShaderMaterial
-		b.set_shader_parameter("use_tex", 1.0)
-		b.set_shader_parameter("top_k", PaintedTrial.knob("--aa-bed=", 0.6))
-		b.set_shader_parameter("albedo_tex", old.get_shader_parameter("albedo_tex"))
-		(mi as MeshInstance3D).material_override = b
-		mats.erase(old)
+		b.set_shader_parameter("bed", 1.0)
+		b.set_shader_parameter("gain", PaintedTrial.knob("--aa-bed=", 0.50))
+		bed.material_override = b
 		mats.append(b)
 	mats.append(m)
 	for x in mats:                                        # Pit3D.set_time writes the lake level into every rock material
@@ -466,7 +517,7 @@ static func _drop_unused(pit: Node3D) -> void:
 	## again, whole, by the next match (nothing keeps the scene).
 	for mi in pit.find_children("*", "MeshInstance3D", true, false):
 		var mesh := (mi as MeshInstance3D).mesh
-		for i in range(mesh.get_surface_count()):
+		for i in range(mesh.get_surface_count() if mesh != null else 0):
 			var b := mesh.surface_get_material(i) as BaseMaterial3D
 			if b != null and String(b.resource_name).begins_with("OOZE3_PIT_rock"):
 				b.normal_texture = null

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cg6md0e4yq5w2"
-path="res://.godot/imported/rock-kit-v2.glb-d1ca6f646fc9c2b5b2fd994df6273399.scn"
+uid="uid://bqrosv13av44"
+path="res://.godot/imported/lake-bed.glb-4499d5a2d1d23898d1beb761473837c8.scn"
 
 [deps]
 
-source_file="res://assets/arena_a/rock-kit-v2.glb"
-dest_files=["res://.godot/imported/rock-kit-v2.glb-d1ca6f646fc9c2b5b2fd994df6273399.scn"]
+source_file="res://assets/arena_a/lake-bed.glb"
+dest_files=["res://.godot/imported/lake-bed.glb-4499d5a2d1d23898d1beb761473837c8.scn"]
 
 [params]
 
@@ -21,12 +21,12 @@ nodes/root_scale=1.0
 nodes/import_as_skeleton_bones=false
 nodes/use_name_suffixes=true
 nodes/use_node_type_suffixes=true
-meshes/ensure_tangents=true
-meshes/generate_lods=true
-meshes/create_shadow_meshes=true
+meshes/ensure_tangents=false
+meshes/generate_lods=false
+meshes/create_shadow_meshes=false
 meshes/light_baking=1
 meshes/lightmap_texel_size=0.2
-meshes/force_disable_compression=false
+meshes/force_disable_compression=true
 skins/use_named_skins=true
 animation/import=true
 animation/fps=30
