@@ -137,6 +137,8 @@ func _instance(faction: String, seat: String, ghost := false) -> MultiMeshInstan
 				m.set_shader_parameter("albedo_tex", _tex[faction])
 			elif PaintedTrial.unit_on(faction):
 				m = PaintedTrial.unit_material(faction)
+			elif Repaint.unit_on(faction):                 # REPAINT TEST (debug only, --repaint)
+				m = Repaint.unit_material(faction)
 			else:
 				m = (Mats.creature(faction, seat, _tex[faction]) as ShaderMaterial).duplicate()
 			style(m, faction, seat, _goo)

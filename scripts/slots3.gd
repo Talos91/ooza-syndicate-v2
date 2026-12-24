@@ -79,6 +79,9 @@ static func kit3_art(piece: String, neon_state := false) -> Node3D:
 	var trial := PaintedTrial.vat_piece(piece)       # PAINTED TRIAL (debug only, --painted=B|C)
 	if trial != "":
 		path = trial
+	var repaint := Repaint.vat(piece)                # REPAINT TEST (debug only, --repaint)
+	if repaint != "":
+		path = repaint
 	if not _scenes.has(path):
 		_scenes[path] = load(path)
 	var art: Node3D = (_scenes[path] as PackedScene).instantiate()
@@ -94,6 +97,8 @@ static func kit3_art(piece: String, neon_state := false) -> Node3D:
 		PaintedTrial.apply_vat(art)
 	elif PaintedTrial.mode == "L" and piece == "VatT1":
 		PaintedTrial.repair_vat(art)
+	if repaint != "":
+		Repaint.apply(art, piece)
 	return art
 
 
