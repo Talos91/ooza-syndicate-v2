@@ -9,7 +9,7 @@ class_name LowStructures
 ## The game copies are made by tools/low_structures/ (screen UVs, paint layout); Astra's files are only read.
 
 const DIR := "res://assets/low_structures/"
-static var on := "--low-structures" in OS.get_cmdline_user_args()
+static var on := ArenaA.all or "--low-structures" in OS.get_cmdline_user_args()
 static var _mat := {}
 
 # the leap (metres; tests/low_structures_probe.gd checks every drawn body against the real model)

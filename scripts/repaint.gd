@@ -15,6 +15,8 @@ static var _hand := "" if "--rp-standin" in OS.get_cmdline_user_args() else "_a"
 
 
 static func _read() -> String:
+	if ArenaA.all:                                          # --new-look
+		return "vat,unit"
 	for a in OS.get_cmdline_user_args():
 		if a == "--repaint":
 			return "vat,unit"

@@ -1,6 +1,7 @@
 class_name LabArena
 extends CanvasLayer
 ## LAB BUILD, ARENA A TEST (2026-12-24; export preset "Web Lab Arena", feature arena_lab, or --arena-lab for a test run). VIEW ONLY.
+## The LOOK switch turns the whole new look on or off (ArenaA.all: arena, goo, painted machines and units, low machines).
 ## HOME: a panel over the TV - PLAY Y-06 VS AI (your army and AI level as set) and the LOOK switch.
 ## MATCH: bottom left, the frame-time readout (screenshot it) and the LOOK switch: it restarts the same match in the other look.
 ## Any other build never creates this node, and ArenaA.on stays false there.
@@ -34,7 +35,7 @@ static func boot(host: Node) -> void:
 
 
 static func look_name() -> String:
-	return "ARENA A" if ArenaA.on else "TODAY"
+	return "NEW LOOK" if ArenaA.on else "TODAY"
 
 
 func _ready() -> void:
@@ -109,17 +110,17 @@ func _build(home: bool) -> void:
 		_home = _box(tv.position, tv.size)
 		var w := tv.size.x / _u
 		var h := tv.size.y / _u
-		_label(_home, Rect2(8, 2, w - 16, h - 104), "LAB: ARENA A TEST  %s" % Rules.VERSION, 13.0)
+		_label(_home, Rect2(8, 2, w - 16, h - 104), "LAB: NEW LOOK TEST  %s" % Rules.VERSION, 13.0)
 		_key(_home, "Play", Rect2(8, h - 100, w - 16, 44), "PLAY Y-06 VS AI", true, play)
 		_key(_home, "Today", Rect2(8, h - 50, (w - 24) * 0.5, 44), "TODAY", not ArenaA.on, look.bind(false))
-		_key(_home, "Arena", Rect2(16 + (w - 24) * 0.5, h - 50, (w - 24) * 0.5, 44), "ARENA A", ArenaA.on, look.bind(true))
+		_key(_home, "Arena", Rect2(16 + (w - 24) * 0.5, h - 50, (w - 24) * 0.5, 44), "NEW LOOK", ArenaA.on, look.bind(true))
 	else:
 		var vp := get_viewport().get_visible_rect().size
 		var safe := _inset()
 		_match = _box(Vector2(safe + 6.0 * _u, vp.y - 89.0 * _u), Vector2(160, 86) * _u)   # clear of the nearest platform (its taps); over the map's name
 		_text = _label(_match, Rect2(5, 47, 153, 36), "", 9.5)
 		_key(_match, "Today", Rect2(3, 3, 75, 44), "TODAY", not ArenaA.on, look.bind(false))
-		_key(_match, "Arena", Rect2(82, 3, 75, 44), "ARENA A", ArenaA.on, look.bind(true))
+		_key(_match, "Arena", Rect2(82, 3, 75, 44), "NEW LOOK", ArenaA.on, look.bind(true))
 
 
 func _inset() -> float:

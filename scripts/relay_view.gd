@@ -96,12 +96,39 @@ static func place(sim: Sim, id: int) -> Dictionary:
 			if a1 - a0 > gap:
 				gap = a1 - a0
 				mid = (a0 + a1) / 2.0
+	var out := 0.0
+	if LowStructures.on:                              # NEW LOOK: the low laser / juicer would stand in front of a button right behind it
+		var b := _beside(sim.nodes[id]["pos"], mid, gap)
+		mid = b[0]
+		out = b[1]
 	var tight := gap < 2.0 * deg_to_rad(Rules.RELAY_MIN_SEP)
-	var dist := Rules.RELAY_RIM_DIST
+	var dist := Rules.RELAY_RIM_DIST + out
 	if tight:
 		dist = maxf(dist, Rules.RELAY_BUTTON_CLEAR / maxf(sin(gap / 2.0), 0.05))
 	return {"dir": Vector3(cos(mid), 0.0, sin(mid)), "dist": dist, "gap": rad_to_deg(gap), "tight": tight,
 			"strut": dist - Rules.RELAY_PAD_R - STRUT_BASE}
+
+
+# NEW LOOK: where a pad shows whole past the low laser / juicer (tests/relay_sight.gd): BESIDE deg off the camera's line of sight over the
+# node, or, in a gap too narrow for that, BEYOND metres further out. EYE = the play camera's place seen from above (as ArenaA's rocks).
+const BESIDE := 46.0
+const BEYOND := 2.6
+const EYE := Vector2(0.0, 53.4)
+
+
+static func _beside(at: Vector3, mid: float, gap: float) -> Array:
+	## [heading, metres further out]: the pad slides round the rim, inside its own gap, out from behind the machine, to the nearer side with room.
+	var back := (Vector2(at.x, at.z) - EYE).angle()
+	var off := wrapf(mid - back, -PI, PI)
+	var want := deg_to_rad(BESIDE)
+	if absf(off) >= want:
+		return [mid, 0.0]
+	var room := maxf(0.0, gap / 2.0 - deg_to_rad(Rules.RELAY_MIN_SEP))
+	var first := 1.0 if off >= 0.0 else -1.0
+	for s in [first, -first]:
+		if absf(s * want - off) <= room:
+			return [back + s * want, 0.0]
+	return [mid, BEYOND]
 
 
 static func gate_end(sim: Sim, ei: int) -> int:

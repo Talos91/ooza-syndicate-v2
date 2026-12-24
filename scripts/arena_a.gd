@@ -6,11 +6,14 @@ class_name ArenaA
 
 const DIR := "res://assets/arena_a/"
 const BASE_Y := -17.0                    # rock feet: under the dry lake (-15.9) and the bed
-static var on := "--arena-a" in OS.get_cmdline_user_args() or OS.has_feature("arena_lab") or "--arena-lab" in OS.get_cmdline_user_args()   # the lab build starts with arena A
+# THE WHOLE NEW LOOK IN ONE SWITCH (--new-look; the lab build starts with it): arena + cartoon rock + calm goo + repainted machines and units + low
+# machines. View only. Off = today's game; the older switches still turn on one part each. Repaint and LowStructures read this one.
+static var all := "--new-look" in OS.get_cmdline_user_args() or OS.has_feature("arena_lab") or "--arena-lab" in OS.get_cmdline_user_args()
+static var on := all or "--arena-a" in OS.get_cmdline_user_args()
 static var _road: StandardMaterial3D
 static var _deck: StandardMaterial3D
 static var _goo: StandardMaterial3D
-static var toon := "--aa-toon" in OS.get_cmdline_user_args()    # the artist's cartoon rock and platform sheets (tools/arena_a/shrink_toon.py)
+static var toon := all or "--aa-toon" in OS.get_cmdline_user_args()    # the artist's cartoon rock and platform sheets (tools/arena_a/shrink_toon.py)
 static var _parts := _read_parts()
 static var paint := not "--aa-grey" in OS.get_cmdline_user_args()   # the artist's step 2 paint (--aa-grey = step 1 grey)
 
@@ -49,10 +52,15 @@ static func _read_parts() -> PackedStringArray:
 
 
 static func switch_to(v: bool) -> void:
-	## LAB BUILD: today / arena A; the match must restart after it (LabArena). Forgets what the other look cached.
+	## LAB BUILD: today / the whole new look; the match must restart after it (LabArena). Forgets what the other look cached.
 	if v == on:
 		return
 	on = v
+	toon = v
+	_parts = _read_parts()
+	Repaint.which = "vat,unit" if v else ""
+	LowStructures.on = v
+	Slots3._kit3_points.clear()                      # muzzles and emitters are measured on the machine
 	load("res://scripts/bridge_kit.gd").set("_strips", [])
 	Look._deck_done = false
 	_road = null
@@ -186,6 +194,10 @@ static func _decks(sim: Sim) -> Array:
 	var out := []
 	for n in sim.nodes:
 		out.append([Vector2(n["pos"].x, n["pos"].z), Rules.R])
+		if str(n["relay"]) != "":                     # and the relay's button: a tap target like the platform
+			var pl := RelayView.place(sim, n["id"])
+			var pad: Vector3 = n["pos"] + (pl["dir"] as Vector3) * float(pl["dist"])
+			out.append([Vector2(pad.x, pad.z), Rules.RELAY_PAD_R])
 	for i in range(sim.edges.size()):
 		var g: Dictionary = sim.edges[i]["geo"]
 		if g.has("route"):
