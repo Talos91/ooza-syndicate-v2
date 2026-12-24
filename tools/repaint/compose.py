@@ -19,6 +19,8 @@ def unit(f, n=512):
     hue = np.where(mx == r, (g - bl) / k % 6, np.where(mx == g, (bl - r) / k + 2, (r - g) / k + 4)) / 6
     base = HUE[f][0]; dh = np.abs((hue - base + .5) % 1 - .5)
     goo = np.clip((.048 - dh) / .012, 0, 1) * np.clip((s - .4) / .15, 0, 1) * np.clip((mx - .3) / .15, 0, 1); goo = np.maximum(goo, t)
+    if f != "vex": goo = np.where((np.abs(hue - .52) < .07) & (s > .45) & (mx > .35), 1, goo)      # rests of the old cyan glow strip: goo like the strip round them
+    if f == "bloom": goo = np.where((mx > .5) & (np.abs(hue - .19) < .09) & (bl < .88 * mx) & (g >= r * .97), 1, goo)      # highlights baked into the old picture: the game adds its own
     # goo: light top, dark underside (from above only, so it holds for every heading), crevices darker in the same colour
     lit = np.clip(-.04 + .56 * up ** 1.7 + .26 * h, 0, 1) * (.45 + .55 * np.clip(ao, 0, 1) ** 1.2)
     stops = np.array(HUE[f][1]) / 255; x = np.clip(lit, 0, 1) * 4; i = np.minimum(x.astype(int), 3); fr = (x - i)[..., None]

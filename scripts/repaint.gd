@@ -1,12 +1,13 @@
 class_name Repaint
 ## REPAINT TEST (2026-12-24, debug only: nothing changes without --repaint). VatT1 and the VEX unit with paint that carries its own light:
-## the same models, the vat on a new one-picture layout (assets/repaint/, made by tools/repaint/). Stand-in paint, not the artist's.
+## the same models, the vat on a new one-picture layout (assets/repaint/, made by tools/repaint/). *_paint_a.png = the artist's (Astra); --rp-standin shows my stand-in.
 ##   --repaint            both    --repaint=vat | --repaint=unit   one of them
 ##   --rp-vat= --rp-unit=  brightness of the paint    --rp-hi= --rp-edge=  the unit's highlight and dark edge
 
 const DIR := "res://assets/repaint/"
 static var which := _read()
 static var _mat := {}
+static var _hand := "" if "--rp-standin" in OS.get_cmdline_user_args() else "_a"
 
 
 static func _read() -> String:
@@ -18,6 +19,11 @@ static func _read() -> String:
 	return ""
 
 
+static func _paint(k: String) -> Texture2D:
+	var p := DIR + k + "_paint%s.png"
+	return load(p % _hand) if ResourceLoader.exists(p % _hand) else load(p % "")
+
+
 static func vat(piece: String) -> String:
 	## The repainted copy of a kit3 structure ("" = the normal one).
 	return DIR + piece + ".glb" if "vat" in which and ResourceLoader.exists(DIR + piece + ".glb") else ""
@@ -27,7 +33,7 @@ static func apply(art: Node, piece: String) -> void:
 	if not _mat.has(piece):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/repaint.gdshader")
-		m.set_shader_parameter("paint", load(DIR + piece + "_paint.png"))
+		m.set_shader_parameter("paint", _paint(piece))
 		m.set_shader_parameter("gain", PaintedTrial.knob("--rp-vat=", 1.0))
 		ArenaA.tone(m)
 		_mat[piece] = m
@@ -49,7 +55,7 @@ static func unit_material(faction: String) -> ShaderMaterial:
 	## UnitView.style then sets the player's hue on it, as on Mats.creature.
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/repaint_unit.gdshader")
-	m.set_shader_parameter("paint", load(DIR + faction + "_paint.png"))
+	m.set_shader_parameter("paint", _paint(faction))
 	m.set_shader_parameter("tint_glow", 1.0)
 	m.set_shader_parameter("gain", PaintedTrial.knob("--rp-unit=", 1.15))
 	m.set_shader_parameter("highlight", PaintedTrial.knob("--rp-hi=", 0.75))

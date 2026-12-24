@@ -10,9 +10,9 @@ def idbuf(P, az, pitch, ppm):
     S = np.stack([P @ r, -(P @ u)], -1) * ppm; S -= S.reshape(-1, 2).min(0) - 2; W, H = (S.reshape(-1, 2).max(0) + 3).astype(int)
     z = P @ f; zb = np.full(H * W, -1e9); ib = np.full(H * W, -1)
     lo = np.floor(S.min(1)).astype(int); hi = np.ceil(S.max(1)).astype(int); w = hi - lo + 1; area2 = w[:, 0] * w[:, 1]
-    order = np.argsort(area2); start = 0                              # batches of similar box size
+    sz = np.ceil(np.log2(w)).astype(int); key = sz[:, 0] * 64 + sz[:, 1]; order = np.argsort(key, kind='stable'); start = 0      # batches of the same box shape
     while start < len(order):
-        n = max(1, min(4000, int(4e6 // max(area2[order[min(start + 3999, len(order) - 1)]], 1)))); b = order[start:start + n]; start += n
+        c = key[order[start]]; e = start + np.searchsorted(key[order[start:]], c, 'right'); n = max(1, min(4000, int(4e6 // 2.0 ** (c // 64 + c % 64)))); b = order[start:min(start + n, e)]; start += len(b)
         mw, mh = w[b].max(0); gx, gy = np.meshgrid(np.arange(mw), np.arange(mh)); X = lo[b, 0][:, None] + gx.ravel(); Y = lo[b, 1][:, None] + gy.ravel()
         px, py = X + .5, Y + .5; A, B, C = S[b, 0], S[b, 1], S[b, 2]
         d = (B[:, 1] - C[:, 1]) * (A[:, 0] - C[:, 0]) + (C[:, 0] - B[:, 0]) * (A[:, 1] - C[:, 1]); d = np.where(np.abs(d) < 1e-9, np.nan, d)[:, None]

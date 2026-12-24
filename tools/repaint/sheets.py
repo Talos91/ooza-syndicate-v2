@@ -7,6 +7,7 @@ import sys, os, json, numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage as nd
 sys.path.insert(0, os.path.dirname(__file__)); import glb, vis, view
+EYES = {"vex": (223, 587, 76)}                                       # x, y, radius in the FRONT view of the sheet: painted there only, a side view would smear the iris
 UN = ("vex", "null", "bloom", "ember", "solar"); W, H = 2048, 1024; BG = (255, 255, 255)
 
 def load(R, M):
@@ -51,6 +52,15 @@ def make(R, Wk, O, M):
     half = lambda a: Image.fromarray(a.clip(0, 255).astype('u1')).resize((W, HS), Image.BOX); os.makedirs(O, exist_ok=True)
     half(A).save(f"{O}/{M}-paint.png"); half(K).save(f"{O}/{M}-mask.png"); json.dump(info, open(f"{O}/{M}-views.json", "w"), indent=1); print("SHEET", M, "%.0f px/m" % ppm)
 
+def bleed(im, info, pr, u, R, Wk, M, uv):
+    """The white background never reaches the model: 2 px inside each outline the paint is stretched outward."""
+    out = im.copy()
+    for v in info['views']:
+        ib = cell(pr, u, (v['name'], v['az'], v['pitch'], v['turn']), None, info['ppm'])[3]; h, w = ib.shape; k = np.zeros((h + 24, w + 24), bool); k[12:-12, 12:-12] = ib >= 0; k = nd.binary_erosion(k, iterations=2)
+        y0, x0 = v['oy'] - 12, v['ox'] - 12; yy, xx = np.mgrid[y0:y0 + h + 24, x0:x0 + w + 24]; src = im[yy.clip(0, im.shape[0] - 1), xx.clip(0, im.shape[1] - 1)]
+        j = nd.distance_transform_edt(~k, return_distances=False, return_indices=True); near = nd.distance_transform_edt(~k) < 12; ok = near & ~k & (yy >= 0) & (yy < im.shape[0]) & (xx >= 0) & (xx < im.shape[1]); out[yy[ok], xx[ok]] = src[j[0], j[1]][ok]
+    return out
+
 def back(R, Wk, sheet, vj, M, out, N=512):
     info = json.load(open(vj)); u, pr = load(R, M); uv = uvs(R, Wk, M, u, pr); im = np.asarray(Image.open(sheet).convert("RGB").resize((W, info.get('height', H)), Image.LANCZOS)).astype(float); ppm = info['ppm']
     pa = [g for g in pr if glb.painted(g, u)]; P = np.concatenate([g['pos'][g['idx']] for g in pa]); Nn = np.concatenate([g['nrm'][g['idx']] for g in pa])
@@ -59,15 +69,31 @@ def back(R, Wk, sheet, vj, M, out, N=512):
     for i, y, x, b in raster(S2, N, N): lo[y, x] = i; bc[y, x] = b
     y, x = np.nonzero(lo >= 0); t = lo[y, x]; pos = (bc[y, x][..., None] * P[t]).sum(1); nr = (bc[y, x][..., None] * Nn[t]).sum(1); nr /= np.maximum(np.linalg.norm(nr, axis=1, keepdims=True), 1e-9)
     acc = np.zeros((len(t), 3)); wt = np.zeros(len(t))
+    im = bleed(im, info, pr, u, R, Wk, M, uv)
+    eye = np.zeros(len(t), bool)
+    if M in EYES:
+        v = info['views'][0]; vv = (v['name'], v['az'], v['pitch'], v['turn']); s, Q, S, ib, f = cell(pr, u, vv, None, ppm); up = np.cross(f, [1, 0, 0]); q0 = np.stack([Q[..., 0], -(Q @ up)], -1).reshape(-1, 2).min(0) * ppm - 2
+        ex, ey, er = EYES[M]; eye = (np.hypot(pos[:, 0] * ppm - q0[0] + v['ox'] - ex, -(pos @ up) * ppm - q0[1] + v['oy'] - ey) < er) & (nr @ f > 0.3)
     for v in info['views']:
         vv = (v['name'], v['az'], v['pitch'], v['turn']); s, Q, S, ib, f = cell(pr, u, vv, None, ppm); own = paint_uv(s, pr, u, uv); a = np.radians(v['az']); r = np.array([np.cos(a), 0, -np.sin(a)]); up = np.cross(f, r)
         o = np.stack([Q @ r, -(Q @ up)], -1).reshape(-1, 2).min(0) * ppm - 2; px = pos @ r * ppm - o[0]; py = -(pos @ up) * ppm - o[1]
         yy, xx, tt, w = view.bary(S, ib); zb = np.full(ib.shape, -1e9); zb[yy, xx] = (w * (Q @ f)[tt]).sum(1); zb = nd.maximum_filter(zb, 1)
         ix, iy = np.clip(px.astype(int), 0, ib.shape[1] - 1), np.clip(py.astype(int), 0, ib.shape[0] - 1); vis_ = pos @ f > zb[iy, ix] - 2.5 / ppm
-        c = np.stack([nd.map_coordinates(im[..., k], [py + v['oy'] - .5, px + v['ox'] - .5], order=1, mode='nearest') for k in range(3)], 1); ww = np.where(vis_ & (TR[t] | (not v['turn'])), np.clip(nr @ f, 0.02, 1) ** 4, 0); acc += c * ww[:, None]; wt += ww
+        c = np.stack([nd.map_coordinates(im[..., k], [py + v['oy'] - .5, px + v['ox'] - .5], order=1, mode='nearest') for k in range(3)], 1); ww = np.where(vis_ & (TR[t] | (not v['turn'])), np.clip(nr @ f, 0.02, 1) ** 6, 0)
+        rim = nd.distance_transform_edt(ib >= 0); zc = np.where(ib >= 0, zb, zb[ib >= 0].min()); step = nd.maximum_filter(zc, 7)[iy, ix] - pos @ f      # px to the outline; something in front within 3 px
+        ww = ww * np.where(rim[iy, ix] < 4, 0.02, 1) * np.where(step > (0.10 if not u else 0.03) + 6 / ppm, 0.02, 1)
+        if u and v['name'] != 'front': ww = ww * np.where(eye, 1e-4, 1)          # the eye comes from the front view alone
+        acc += c * ww[:, None]; wt += ww
     got = wt > 1e-9; T = np.zeros((N, N, 3)); m = np.zeros((N, N), bool); T[y[got], x[got]] = acc[got] / wt[got][:, None]; m[y[got], x[got]] = True
     j = nd.distance_transform_edt(~m, return_distances=False, return_indices=True); T = T[j[0], j[1]]
-    fb = np.asarray(Image.open(f"{Wk}/{M}_paint.png").convert("RGB").resize((N, N), Image.LANCZOS)).astype(float); hole = (lo >= 0) & ~m; T[hole] = fb[hole]      # what no view shows keeps the stand-in
+    from scipy.spatial import cKDTree
+    F = np.concatenate([pos * [0.5, 2.5, 0.5], nr * 0.5], 1) if not u else np.concatenate([pos, nr * 0.2], 1); k = cKDTree(F[got]).query(F[~got])[1]; hid = acc[got] / wt[got][:, None]
+    T[y[~got], x[~got]] = hid[k]                                    # what no view shows: the nearest painted spot of the model at the same height
+    if not u:                                                       # the back of a machine is never on screen (it does not turn, the camera stays in front): the plain stand-in
+        fb = np.asarray(Image.open(f"{Wk}/{M}_paint.png").convert("RGB").resize((N, N), Image.LANCZOS)).astype(float); bk = ~got & (nr[:, 2] < -0.05); T[y[bk], x[bk]] = fb[y[bk], x[bk]]
+    if M in EYES:                                                   # alpha = 0.25 + 0.75 goo, from the artist's own blue; the eye is never goo
+        mx, mn = T.max(-1), T.min(-1); sat = (mx - mn) / np.maximum(mx, 1); blue = T[..., 2] >= T[..., 0] * 1.2; g = np.clip((sat - 0.30) / 0.25, 0, 1) * blue; e = np.zeros((N, N), bool); e[y[eye], x[eye]] = True
+        g = np.where(e, 0, g); T = np.dstack([T, 255 * (0.25 + 0.75 * g)]); print("GOO share %.2f" % g[lo >= 0].mean())
     Image.fromarray(T.clip(0, 255).round().astype('u1')).save(out)
     # what counts: painted pixels in the game's views, not texels (big triangles run on under their neighbours)
     a = b = 0; hits = {}; m |= lo < 0                                  # gutter texels take the nearest paint
@@ -81,8 +107,16 @@ def drift(mask, sheet):
     m = nd.binary_fill_holes(np.abs(g - bg).max(-1) > 14); m = nd.binary_opening(m, iterations=2); e1, e2 = k ^ nd.binary_erosion(k), m ^ nd.binary_erosion(m)
     d = nd.distance_transform_edt(~e1)[e2]; d2 = nd.distance_transform_edt(~e2)[e1]; print("DRIFT outline mean %.1f px, 95 %% %.1f px (template -> paint 95 %% %.1f); pass = 95 %% under 4 px both ways" % (d.mean(), np.percentile(d, 95), np.percentile(d2, 95)))
 
+def goo(R, Wk, O, M):
+    """<model>-goo.png: the units' goo as white on the same sheet (what the game recolours)"""
+    from PIL import Image as I; t = f"{Wk}/{M}_paint.png"; keep = open(t, "rb").read(); al = I.open(t).getchannel("A").point(lambda v: max(0, min(255, (v - 64) * 4 // 3)))
+    try: I.merge("RGB", [al] * 3).save(t); make(R, Wk, O + "/_g", M)
+    finally: open(t, "wb").write(keep)
+    g = np.asarray(I.open(f"{O}/_g/{M}-paint.png").convert("L")).astype(float); k = np.asarray(I.open(f"{O}/_g/{M}-mask.png").convert("L")); g[k < 128] = 0; I.fromarray(g.astype("u1")).save(f"{O}/{M}-goo.png")
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == 'make': [make(a[1], a[2], a[3], m) for m in a[4:]]
+    elif a[0] == 'goo': [goo(a[1], a[2], a[3], m) for m in a[4:]]
     elif a[0] == 'back': back(a[1], a[2], a[3], a[4], a[5], a[6], int(a[7]) if len(a) > 7 else 512)
     else: drift(a[1], a[2])
