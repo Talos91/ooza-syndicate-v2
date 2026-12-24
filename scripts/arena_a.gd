@@ -7,11 +7,11 @@ class_name ArenaA
 const DIR := "res://assets/arena_a/"
 const BASE_Y := -17.0                    # rock feet: under the dry lake (-15.9) and the bed
 static var on := "--arena-a" in OS.get_cmdline_user_args() or OS.has_feature("arena_lab") or "--arena-lab" in OS.get_cmdline_user_args()   # the lab build starts with arena A
-static var _parts := _read_parts()
 static var _road: StandardMaterial3D
 static var _deck: StandardMaterial3D
 static var _goo: StandardMaterial3D
 static var toon := "--aa-toon" in OS.get_cmdline_user_args()    # the artist's cartoon rock and platform sheets (tools/arena_a/shrink_toon.py)
+static var _parts := _read_parts()
 static var paint := not "--aa-grey" in OS.get_cmdline_user_args()   # the artist's step 2 paint (--aa-grey = step 1 grey)
 
 
@@ -23,16 +23,17 @@ const GOO_LOOKS := {
 	"current": {"line": 1.0, "thin": -1.0, "halo": 0.85, "deep": 0.10, "speed": 1.0, "sprites": 26, "strength": 1.0, "sparkle": 1.0, "pool": 1.0},
 	"soft": {"line": 0.55, "thin": 0.16, "halo": 0.70, "deep": 0.07, "speed": 0.6, "sprites": 16, "strength": 0.8, "sparkle": 0.6, "pool": 0.9},
 	"broad": {"line": 0.55, "thin": 0.18, "halo": 0.62, "deep": 0.03, "speed": 0.5, "sprites": 12, "strength": 0.8, "sparkle": 0.5, "pool": 0.85, "tile": 52.0, "goo": 0.72},   # SOFT, one step to the target: fewer, wider bands, darker
+	"crisp": {"line": 0.75, "thin": -1.0, "halo": 0.28, "deep": 0.12, "speed": 0.5, "sprites": 12, "strength": 0.8, "sparkle": 0.5, "pool": 0.7, "tile": 48.0, "goo": 0.80, "body": 1.5, "black": 0.20},   # BROAD with thin, crisp light lines on a blacker base
 	"softer": {"line": 0.25, "thin": 0.24, "halo": 0.55, "deep": 0.04, "speed": 0.4, "sprites": 10, "strength": 0.65, "sparkle": 0.35, "pool": 0.8},
 }
 
 
 static func goo(key: String) -> float:
-	var look := "broad" if toon else GOO
+	var look := "crisp" if toon else GOO
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--aa-calm=") and GOO_LOOKS.has(a.substr(10)):
 			look = a.substr(10)
-	return PaintedTrial.knob("--aa-%s=" % key, float(GOO_LOOKS[look].get(key, {"tile": 34.0, "goo": 1.0}.get(key, 0.0))))
+	return PaintedTrial.knob("--aa-%s=" % key, float(GOO_LOOKS[look].get(key, {"tile": 34.0, "goo": 1.0, "body": 1.5}.get(key, 0.0))))
 
 
 static func _goo_clock(m: ShaderMaterial) -> void:
@@ -44,7 +45,7 @@ static func _read_parts() -> PackedStringArray:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--aa-only="):
 			return a.substr(10).split(",")
-	return ["platform", "road", "rock"] + (["relay", "roots", "shelves"] if "--aa-b2" in OS.get_cmdline_user_args() else [])
+	return ["platform", "road", "rock"] + (["relay", "roots", "shelves"] if toon or "--aa-b2" in OS.get_cmdline_user_args() else [])
 
 
 static func switch_to(v: bool) -> void:
@@ -97,8 +98,8 @@ static func road_mat() -> StandardMaterial3D:
 	if _road == null:
 		_road = grey(0.15, "ARENA_A_road")
 		if paint:
-			_road.albedo_color = Color(0.95, 0.96, 1.08) * PaintedTrial.knob("--aa-deck=", 0.95)
-			_road.albedo_texture = load(DIR + "road-colour-s.png")
+			_road.albedo_color = _steel(ROAD_TOON) if toon else Color(0.95, 0.96, 1.08) * PaintedTrial.knob("--aa-deck=", 0.95)
+			_road.albedo_texture = load(DIR + ("road-colour-c.png" if toon else "road-colour-s.png"))
 			_road.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			_road.roughness = PaintedTrial.knob("--aa-roadrough=", 0.72)   # the mask's blue, averaged: no visible difference, one texture less
 			_road.metallic = PaintedTrial.knob("--aa-metal=", 0.6)
@@ -111,6 +112,12 @@ static func road_mat() -> StandardMaterial3D:
 
 
 const ROAD_GLOW := 0.9
+const ROAD_TOON := 1.08                  # the platforms have 1.55: a road stays a little darker than the platform it leaves
+
+
+static func _steel(k: float) -> Color:
+	## The cartoon steel's tint (the platforms' own) at brightness k.
+	return Color(0.95, 0.96, 1.08 - 0.13 * PaintedTrial.knob("--aa-deckgrey=", 0.5)) * PaintedTrial.knob("--aa-road=", ROAD_TOON) / ROAD_TOON * k
 
 
 static func _road_glow() -> Texture2D:
@@ -306,6 +313,8 @@ static func place(pit: Node3D, sim: Sim) -> void:
 	print("PTROCK %s: %d pieces, %d tris%s" % [pit.get("code"), taken.size(), tris, said])
 	_check(put, mesh, decks)
 	_batch2(pit, decks, mat)
+	if toon:
+		pit.get_tree().process_frame.connect(func(): ArenaA.buttons(pit.get_tree().root), CONNECT_ONE_SHOT)
 
 
 # ------------------------------------------------------------------ batch 2 (--aa-b2 until it is painted): roots, bed shelves, moving bridges
@@ -320,15 +329,22 @@ static func _batch2(pit: Node3D, decks: Array, rock: Material) -> void:
 	if not (has("roots") or has("shelves")) or not paint:
 		return
 	var here: Dictionary = _places().get(str(pit.get("code")), {})
-	for part in [["roots", "root-kit.glb"], ["shelves", "bed-shelves.glb"]]:
+	for part in [["roots", "root-kit-c.glb" if toon else "root-kit.glb"], ["shelves", "bed-shelves-c.glb" if toon else "bed-shelves.glb"]]:
 		if not has(part[0]) or not here.has(part[0]):
 			continue
 		var kit: Node = (load(DIR + "b2/" + part[1]) as PackedScene).instantiate()
 		var m := rock.duplicate() as ShaderMaterial
 		if part[0] == "roots":
-			m.set_shader_parameter("tile_tex", load(DIR + "b2/root-bark.png"))
+			m.set_shader_parameter("tile_tex", load(DIR + ("b2/root-bark-c.png" if toon else "b2/root-bark.png")))
 			m.set_shader_parameter("v_scale", 1.0)
-			m.set_shader_parameter("gain", PaintedTrial.knob("--aa-root=", 1.35))
+			m.set_shader_parameter("gain", PaintedTrial.knob("--aa-root=", 0.72 if toon else 1.35))
+			m.set_shader_parameter("tint", Vector3(1.10, 1.0, 0.86) if toon else Vector3.ONE)      # wood stays warm beside the blue stone
+			m.set_shader_parameter("edge_k", 0.0)
+			m.set_shader_parameter("con", 1.0)
+			m.set_shader_parameter("form", PaintedTrial.knob("--aa-rootform=", 1.5 if toon else 1.0))
+		elif toon:                                             # stone like the rest of the kit: its tint, form light and edge lines
+			m.set_shader_parameter("gain", PaintedTrial.knob("--aa-shelf=", 0.76))
+			m.set_shader_parameter("edge_w", 0.18)             # the pieces are scaled up 1.2-1.9
 		else:
 			m.set_shader_parameter("bed", 1.0)
 			m.set_shader_parameter("gain", PaintedTrial.knob("--aa-shelf=", 0.75))
@@ -398,8 +414,11 @@ static func relay(art: Node3D) -> void:
 				continue
 			if not _relay.has(k):
 				var m := grey(1.0, "ARENA_A_" + k)
-				m.albedo_texture = load(DIR + "b2/%s.png" % k)
-				m.albedo_color = Color(0.95, 0.96, 1.08) * PaintedTrial.knob("--aa-deck=", 0.95)
+				m.albedo_texture = load(DIR + ("b2/%s-c.png" if toon else "b2/%s.png") % k)
+				m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				m.albedo_color = _steel(PaintedTrial.knob("--aa-" + k + "=", {"rbpost": 2.1, "rbram": 1.7}.get(k, ROAD_TOON)))   # upright parts catch less light; the post sheet is also darker
+				if not toon:
+					m.albedo_color = Color(0.95, 0.96, 1.08) * PaintedTrial.knob("--aa-deck=", 0.95)
 				m.roughness = 0.72
 				m.metallic = PaintedTrial.knob("--aa-metal=", 0.6)
 				if "--aa-loud" in OS.get_cmdline_user_args():      # area check: the layout's flat colours, bright
@@ -408,6 +427,36 @@ static func relay(art: Node3D) -> void:
 					m.emission_energy_multiplier = 2.2
 				_relay[k] = m
 			(mi as MeshInstance3D).set_surface_override_material(s, _relay[k])
+
+
+const OS_TOON := {"OS_Plate": ["#191F25", 0.63], "OS_Dark": ["#101419", 0.72], "OS_Steel": ["#343D46", 0.41], "OS_Recess": ["#090C10", 0.84], "OS_Shell": ["#151B21", 0.68]}
+
+
+static func buttons(root: Node) -> void:
+	## The artist's five flat colours on what still wears the kit's own steel (relay buttons, the turning platform and its gates).
+	if not (toon and has("relay")):
+		return
+	var n := {}
+	for g in root.find_children("*", "GeometryInstance3D", true, false):
+		var mesh: Mesh = g.mesh if g is MeshInstance3D else (g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh != null else null)
+		var at := str(g.get_path())
+		if g is MultiMeshInstance3D and mesh != null and mesh.get_surface_count() > 0 and mesh.surface_get_material(0) != null and String(mesh.surface_get_material(0).resource_name).begins_with("OS_"):
+			n["BATCHED %s" % g.name] = 1
+		for s in range(mesh.get_surface_count() if mesh != null else 0):
+			var old: Material = (g as MeshInstance3D).get_active_material(s) if g is MeshInstance3D else (g.material_override if g.material_override != null else mesh.surface_get_material(s))
+			var k := String(old.resource_name).get_slice(".", 0) if old != null else ""
+			if not OS_TOON.has(k) or not ("Relay" in at or "Platform_Rotation" in at):
+				continue
+			n["%s %s" % [g.name, k]] = 1
+			if not _relay.has(k):
+				var m := grey(1.0, k)
+				m.albedo_color = Color(str(OS_TOON[k][0])) * PaintedTrial.knob("--aa-button=", 1.0)
+				m.roughness = OS_TOON[k][1]
+				m.metallic = 0.6
+				_relay[k] = m
+			if g is MeshInstance3D:
+				(g as MeshInstance3D).set_surface_override_material(s, _relay[k])
+	print("PTOS ", n.keys())
 
 
 static func _covers(p: Vector2, r: float, top: float, eye: Vector3, decks: Array) -> bool:
@@ -564,9 +613,9 @@ static func _goo_live(pit: Node3D, decks: Array) -> void:
 	m.set_shader_parameter("gain", goo("goo"))
 	tone(m)
 	m.set_shader_parameter("calib", PaintedTrial.knob("--aa-calib=", 0.0))
-	for k in [["body", "--aa-body=", 1.5], ["swell", "--aa-swell=", 0.9]]:
+	for k in [["swell", "--aa-swell=", 0.9]]:
 		m.set_shader_parameter(k[0], PaintedTrial.knob(k[1], k[2]))
-	for k in [["deep_ridge", "deep"], ["halo", "halo"], ["line", "line"], ["thin", "thin"], ["tile_m", "tile"]]:
+	for k in [["deep_ridge", "deep"], ["halo", "halo"], ["line", "line"], ["thin", "thin"], ["tile_m", "tile"], ["body", "body"], ["black", "black"]]:
 		m.set_shader_parameter(k[0], goo(k[1]))
 	_goo_clock(m)
 	for mi in pit.find_children("*", "MeshInstance3D", true, false):

@@ -18,6 +18,7 @@ uniform float speed = 1.0;                                      // ArenaA.GOO_LO
 uniform float clock = -1.0;                                     // >= 0: the goo stands still at this second (comparison pictures)
 uniform float line = 1.0;                                       // how much of the bright part (lines and patches) stays
 uniform float thin = -1.0;                                      // 0.1-0.3: only the heart of a line stays
+uniform float black = 0.0;                                      // sinks the darkest part of the depth to black
 uniform float deep_ridge = 0.3;                                  // how much of layer B's ridges shows
 uniform float body = 1.0;                                        // contrast of the dark and light depth
 uniform float depth_m = 2.2;                                     // layer B lies this far under the surface
@@ -48,6 +49,7 @@ void fragment() {
 	float k = depth * (0.50 + 0.32 * zone) + halo * soft * (0.15 + 0.85 * zone) + deep_ridge * B.r;
 	float ridge = A.r * smoothstep(thin, thin + 0.15, soft);
 	k = mix(k, 0.80 + 0.20 * A.b, ridge * (0.10 + 0.90 * zone) * (0.55 + 0.45 * A.g));
+	k -= black * (1.0 - smoothstep(0.15, 0.55, k));
 	k -= max(k - 0.5, 0.0) * (1.0 - line);                       // everything brighter than the middle olive comes down together
 	k = clamp(k, 0.0, 1.0);
 	vec3 c = mix(g0, g1, smoothstep(0.0, 0.28, k));

@@ -1,9 +1,9 @@
 """ARENA A: the rock kit again (same triangles, normals, UVs, shade) with the distance to the top edges of every plate in the free vertex
-colours, so arena_rock can draw a painted light edge there. python tools/arena_a/rock_edges.py -> assets/arena_a/rock-kit-edges.glb
+colours, so arena_rock can draw a painted light edge there. python tools/arena_a/rock_edges.py [<painted.glb> <out.glb>]   default: the rock kit -> assets/arena_a/rock-kit-edges.glb
 COLOR_0: R = the artist's shade; G, B, A = distance of this point to the triangle's three sides / 16 m (1 = that side is no top edge)."""
 import json, struct, os, sys, numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "repaint")); import glb
-A = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "arena_a"); b = open(A + "/rock-kit-painted.glb", "rb").read()
+A = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "arena_a"); SRC, OUT = sys.argv[1:3] if len(sys.argv) > 2 else (A + "/rock-kit-painted.glb", A + "/rock-kit-edges.glb"); b = open(SRC, "rb").read()
 n = struct.unpack("<I", b[12:16])[0]; j = json.loads(b[20:20 + n]); bn = b[28 + n:]; D = 16.0; out = bytearray(); acc, bv = [], []
 def put(a, typ, ct, norm=False, mm=False):
     while len(out) % 4: out.append(0)
@@ -33,4 +33,4 @@ for m in j['meshes']:
         p['indices'] = put(np.arange(len(F)).astype('<u2'), 'SCALAR', 5123); print(m['name'], "tris", len(T), "verts", len(P), "->", len(F), "top edge sides", hits)
 for k in ('images', 'textures', 'samplers'): j.pop(k, None)
 j['materials'] = [dict(name=x['name']) for x in j.get('materials', [])]; j.update(accessors=acc, bufferViews=bv, buffers=[dict(byteLength=len(out))]); out += b'\0' * (-len(out) % 4)
-t = json.dumps(j).encode(); t += b' ' * (-len(t) % 4); open(A + "/rock-kit-edges.glb", "wb").write(b'glTF' + struct.pack('<II', 2, 28 + len(t) + len(out)) + struct.pack('<I', len(t)) + b'JSON' + t + struct.pack('<I', len(out)) + b'BIN\0' + bytes(out))
+t = json.dumps(j).encode(); t += b' ' * (-len(t) % 4); open(OUT, "wb").write(b'glTF' + struct.pack('<II', 2, 28 + len(t) + len(out)) + struct.pack('<I', len(t)) + b'JSON' + t + struct.pack('<I', len(out)) + b'BIN\0' + bytes(out))
