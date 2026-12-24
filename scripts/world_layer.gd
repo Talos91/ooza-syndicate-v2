@@ -420,6 +420,8 @@ func _build_tube(n: Dictionary) -> void:
 	m.set_shader_parameter("fade_top", Scenery.FOG_HEIGHT)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if Hover.on:                                      # HOVER TRIAL (--hover): the column stays in the books, nobody sees it
+		mi.layers = 0
 	add_child(mi)
 	var owner: String = n["owner"]
 	var tb := {"id": id, "mi": mi, "mat": m, "r": r, "top_off": TUBE_TOP_PILLAR if pillar else (TUBE_TOP_KIT2 if kit2 else TUBE_TOP),
@@ -866,7 +868,7 @@ func _blobs_step(_dt: float) -> void:
 			p = from.lerp(end, k)
 			p.y = floor_y + 0.12
 			squash = 1.0 + 0.25 * sin(age * 9.0 + float(b["ph"]))
-		elif not tb.is_empty() and _hostile(tb, str(b["seat"])):   # an ENEMY tube: its door lasers the goo
+		elif not Hover.on and not tb.is_empty() and _hostile(tb, str(b["seat"])):   # an ENEMY tube: its door lasers the goo
 			_zap(tb, p, b["col"])                       # the blob pops (not kept)
 			continue
 		elif age < 0.35 + float(b["dur"]) + 0.3 and not tb.is_empty():   # squeeze into the tube

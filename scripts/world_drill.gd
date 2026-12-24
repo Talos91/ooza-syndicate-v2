@@ -311,7 +311,7 @@ func _place(i: int) -> void:
 	if _k3:                                            # KIT3 drill: origin = the platform's deck centre, scaled as the platform art;
 		var tmi := tb["mi"] as MeshInstance3D          # shown with its column (none on a hidden tube: no structure)
 		d["k3_vis"] = tmi.visible
-		if d["gone"] or not tmi.visible or not bool(tb.get("alive", true)):
+		if Hover.on or d["gone"] or not tmi.visible or not bool(tb.get("alive", true)):
 			(_pk[0] as Pack).off(i)
 		else:
 			var k := Slots3.k(true)

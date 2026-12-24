@@ -322,7 +322,7 @@ static func place(pit: Node3D, sim: Sim) -> void:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pit.get_parent().add_child(node)
 		said += " %s x%d" % [k, mm.instance_count]
-	_goo_live(pit, decks)
+	_goo_live(pit, decks, sim)
 	if paint:
 		_glow_live(pit, sim)
 		_drop_unused(pit)
@@ -620,11 +620,16 @@ static func _rock_mat(pit: Node3D) -> Material:
 	return m
 
 
-static func _goo_live(pit: Node3D, decks: Array) -> void:
+static func _goo_live(pit: Node3D, decks: Array, sim: Sim = null) -> void:
 	if not paint:
 		return
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/arena_goo.gdshader")
+	if Hover.on:                                          # HOVER TRIAL (--hover): the goo flows into the producing platforms
+		m.shader = Hover.shader(m.shader)
+		m.set_shader_parameter("tint_k", PaintedTrial.knob("--hv-tint=", 0.4) if Hover.tint else 0.0)
+		for k in [["flow_mps", "--hv-speed=", 2.2], ["flow_gain", "--hv-gain=", 0.7], ["stretch", "--hv-stretch=", 0.83], ["flow_tile", "--hv-tile=", 13.0], ["flow_line", "--hv-line=", 2.4], ["lift", "--hv-lift=", 0.6], ["shade_k", "--hv-shade=", 0.45]]:
+			m.set_shader_parameter(k[0], PaintedTrial.knob(k[1], k[2]))
 	m.set_shader_parameter("mask_tex", load(DIR + "goo-mask-s.png"))
 	m.set_shader_parameter("gain", goo("goo"))
 	tone(m)
@@ -638,6 +643,8 @@ static func _goo_live(pit: Node3D, decks: Array) -> void:
 		if (mi as MeshInstance3D).material_override == pit.get("goo"):
 			(mi as MeshInstance3D).material_override = m
 	pit.set("goo", m)
+	if Hover.on and sim != null:
+		Hover.start(pit, sim, m)
 	var lake: Node3D = pit.get("lake")
 	if lake == null:
 		return
@@ -725,6 +732,8 @@ static func _glow_live(pit: Node3D, sim: Sim) -> void:
 				k.set_uv2(Vector2.ONE)
 				k.add_vertex(Vector3(cos(a) * p[1], p[0], sin(a) * p[1]))
 	for e in [["ArenaGlowPool", q.commit(), lake, float(pit.call("full_y")) + 0.04], ["ArenaGlowSkirt", k.commit(), pit.get_parent(), 0.0]]:
+		if Hover.on and e[0] == "ArenaGlowPool":            # no column foot: the platform's shadow lies there instead
+			continue
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = e[1]
