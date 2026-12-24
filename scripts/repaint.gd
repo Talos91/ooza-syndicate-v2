@@ -5,8 +5,9 @@ class_name Repaint
 ##   --rp-vat= --rp-unit=  brightness of the paint    --rp-hi= --rp-edge=  the unit's highlight and dark edge    --rp-rim= --rp-shine=  light edge and reflection on dome and pipes
 
 const DIR := "res://assets/repaint/"
-# the artist's goo hue is not quite Mats.V4_BODY_HUE: what to add so that the player's colour comes out exactly
-const HUE_FIX := {"null": 0.018, "bloom": -0.018, "ember": 0.0, "solar": 0.012}
+# ONE BODY COLOUR PER PLAYER: VEX's paint is the reference (the locked style); the others' goo follows its hue and brightness.
+# The number lifts the darker paints to VEX's median brightness (a power on the goo's value; 1 = as painted).
+const LIKE_VEX := {"null": 0.67, "bloom": 0.65, "ember": 1.0, "solar": 1.0}
 static var which := _read()
 static var _mat := {}
 static var _cam: Camera3D
@@ -65,7 +66,10 @@ static func unit_material(faction: String) -> ShaderMaterial:
 	m.shader = load("res://shaders/repaint_unit.gdshader")
 	m.set_shader_parameter("paint", _paint(faction))
 	m.set_shader_parameter("tint_glow", 1.0)
-	m.set_shader_parameter("hue_fix", HUE_FIX.get(faction, 0.0) if _hand != "" else 0.0)
+	if _hand != "" and LIKE_VEX.has(faction) and PaintedTrial.knob("--rp-likevex=", 1.0) > 0.0:
+		m.set_shader_parameter("like_vex", 1.0)
+		m.set_shader_parameter("own_hue", Mats.V4_BODY_HUE[faction])
+		m.set_shader_parameter("lift", LIKE_VEX[faction])
 	m.set_shader_parameter("gain", PaintedTrial.knob("--rp-unit=", 1.15))
 	m.set_shader_parameter("highlight", PaintedTrial.knob("--rp-hi=", 0.75))
 	m.set_shader_parameter("edge", PaintedTrial.knob("--rp-edge=", 0.6))
@@ -114,6 +118,13 @@ static func parade(view: UnitView) -> void:
 	var near := (cam.global_basis.z * Vector3(1, 0, 1)).normalized()
 	var mid := cam.global_position - cam.global_basis.z * cam.global_position.y * PaintedTrial.knob("--rp-parade-at=", 0.8) \
 			+ right * PaintedTrial.knob("--rp-parade-x=", 0.0) + near * PaintedTrial.knob("--rp-parade-z=", 0.0)
+	if PaintedTrial.knob("--rp-parade-colours=", 0.0) > 0.0:   # every player colour: two blocks of four rows, each row the five units of one player
+		for i in range(8):
+			var key: String = ["cyan", "blue", "purple", "rose", "green", "gold", "orange", "red"][i]
+			Rules.seat_colors[key] = Rules.HUES[key]
+			for u in range(5):
+				view.add_unit(["vex", "null", "bloom", "ember", "solar"][u], key, mid + right * gap * (u - 5.0 + (i / 4) * 6.0) + near * gap * 1.3 * ((i % 4) - 1.5), Rules.heading(near))
+		return
 	var cast := [["vex", "A", "D"], ["null", "F", "green"], ["bloom", "green", "C"], ["ember", "orange", "A"], ["solar", "E", "F"]]
 	for k in ["green", "orange"]:                           # a match recolours seats: these two stay what they say
 		Rules.seat_colors[k] = Rules.HUES[k]
