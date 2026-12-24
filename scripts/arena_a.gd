@@ -11,6 +11,7 @@ static var _parts := _read_parts()
 static var _road: StandardMaterial3D
 static var _deck: StandardMaterial3D
 static var _goo: StandardMaterial3D
+static var toon := "--aa-toon" in OS.get_cmdline_user_args()    # the artist's cartoon rock and platform sheets (tools/arena_a/shrink_toon.py)
 static var paint := not "--aa-grey" in OS.get_cmdline_user_args()   # the artist's step 2 paint (--aa-grey = step 1 grey)
 
 
@@ -74,8 +75,8 @@ static func platform() -> Node3D:
 	if _deck == null:
 		_deck = grey(0.12, "PLATFORM_ATLAS_A")
 		if paint:
-			_deck.albedo_color = Color(0.95, 0.96, 1.08) * PaintedTrial.knob("--aa-deck=", 0.95)
-			_deck.albedo_texture = load(DIR + "platform-colour-s.png")
+			_deck.albedo_color = Color(0.95, 0.96, 1.08 - 0.13 * PaintedTrial.knob("--aa-deckgrey=", 0.0)) * PaintedTrial.knob("--aa-deck=", 0.95)
+			_deck.albedo_texture = load(DIR + ("platform-colour-c.png" if toon else "platform-colour-s.png"))
 			_deck.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			_deck.roughness = PaintedTrial.knob("--aa-rough=", 0.75)
 			_deck.metallic = PaintedTrial.knob("--aa-metal=", 0.6)
@@ -207,7 +208,7 @@ static func _gap(p: Vector2, decks: Array) -> float:
 
 static func place(pit: Node3D, sim: Sim) -> void:
 	## Rule-based ring round the lake: the nearer a deck, the lower the piece; deterministic per map. The pit's painted walls go.
-	var kit: Node = (load(DIR + "rock-kit-painted.glb") as PackedScene).instantiate()
+	var kit: Node = (load(DIR + ("rock-kit-edges.glb" if toon else "rock-kit-painted.glb")) as PackedScene).instantiate()
 	var mesh := {}
 	for mi in kit.find_children("*", "MeshInstance3D", true, false):
 		mesh[String(mi.name).substr(0, 2)] = (mi as MeshInstance3D).mesh
@@ -521,9 +522,13 @@ static func _rock_mat(pit: Node3D) -> Material:
 		return grey(0.085, "ARENA_A_rock")
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/arena_rock.gdshader")
-	m.set_shader_parameter("tile_tex", load(DIR + "rock-tile-s.png"))
-	m.set_shader_parameter("gain", PaintedTrial.knob("--aa-rock=", 0.95))
-	m.set_shader_parameter("glow", screen("#3F4A0C", PaintedTrial.knob("--aa-glow=", 2.4)))   # the goo's own light
+	m.set_shader_parameter("tile_tex", load(DIR + ("rock-tile-c.png" if toon else "rock-tile-s.png")))
+	m.set_shader_parameter("gain", PaintedTrial.knob("--aa-rock=", 1.12 if toon else 0.95))
+	m.set_shader_parameter("con", PaintedTrial.knob("--aa-rockcon=", 1.35 if toon else 1.0))
+	m.set_shader_parameter("form", PaintedTrial.knob("--aa-rockform=", 1.8 if toon else 1.0))
+	var blue := PaintedTrial.knob("--aa-rockblue=", 0.5 if toon else 0.0)      # 0 = the sheet's grey, 1 = the target's blue slate
+	m.set_shader_parameter("tint", Vector3(1.0 - 0.22 * blue, 1.0 + 0.02 * blue, 1.0 + 0.30 * blue))
+	m.set_shader_parameter("glow", screen("#3F4A0C", PaintedTrial.knob("--aa-glow=", 1.8 if toon else 2.4)))   # the goo's own light
 	m.set_shader_parameter("shore", screen("#A8AC46"))
 	m.set_shader_parameter("map_scale", pit.get("map_scale"))
 	m.set_shader_parameter("map_origin_y", pit.global_position.y)
@@ -534,9 +539,12 @@ static func _rock_mat(pit: Node3D) -> Material:
 	if bed != null:
 		var b := m.duplicate() as ShaderMaterial
 		b.set_shader_parameter("bed", 1.0)
-		b.set_shader_parameter("gain", PaintedTrial.knob("--aa-bed=", 0.50))
+		b.set_shader_parameter("gain", PaintedTrial.knob("--aa-bed=", 0.60 if toon else 0.50))
+		b.set_shader_parameter("rim_k", PaintedTrial.knob("--aa-bedrim=", 3.0 if toon else 1.0))
 		bed.material_override = b
 		mats.append(b)
+	m.set_shader_parameter("edge_k", PaintedTrial.knob("--aa-rockedge=", 1.4) if toon else 0.0)      # the kit only: the bed has no edge data
+	m.set_shader_parameter("edge_w", PaintedTrial.knob("--aa-rockedgew=", 0.30))
 	mats.append(m)
 	for x in mats:                                        # Pit3D.set_time writes the lake level into every rock material
 		(x as ShaderMaterial).set_shader_parameter("lake_level", pit.call("lake_z_at", 0.0))

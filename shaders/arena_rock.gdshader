@@ -13,6 +13,14 @@ uniform vec3 glow; uniform vec3 shore;                           // goo olive / 
 uniform float glow_h = 3.4;
 uniform float v_scale = 1.428173;                              // rows 0-716 of the artist's rock tile fill the game copy (bark: 1)
 uniform float gain = 1.0;                                        // brightness of the dry stone
+uniform float con = 1.0;                                         // contrast of the paint round its middle value (1 = as painted)
+uniform float form = 1.0;                                        // light on tops / shade on sides, over the artist's paint (1 = as before)
+uniform vec3 tint = vec3(1.0);
+uniform float edge_k = 0.0;                                      // painted light along the top edges of the plates (rock-kit-edges.glb only)
+uniform float rim_k = 1.0;                                       // the lake bed's own light edge (its plates carry it in COLOR.ba)
+uniform float edge_w = 0.30;                                     // its width in metres
+varying vec3 top_edge;
+varying float edge_lit;
 varying vec3 wpos;
 varying float lit;
 varying float pool;
@@ -28,6 +36,9 @@ void vertex() {
 	float plate = clamp(-n.x * 1.6 + n.z * 0.8 + 0.45, 0.0, 1.0);   // tops tilted to the light
 	float h = smoothstep(-16.0, 12.0, wpos.y);
 	lit = COLOR.r * gain * mix(mix(0.55, 1.30, side * side), mix(0.62, 1.12, plate), up) * mix(0.72 + 0.35 * h, 1.0, bed);
+	lit *= mix(mix(1.0, 0.80, form - 1.0), mix(1.0, 1.45, form - 1.0), up);
+	top_edge = COLOR.gba * 16.0;
+	edge_lit = mix(0.35 + 0.65 * side, 1.0, up) * (0.7 + 0.3 * h);
 	pool = COLOR.g * bed;
 	facing = 1.0 - 0.75 * up;
 	rim = COLOR.ba * bed;
@@ -38,8 +49,17 @@ void fragment() {
 	float y = wpos.y - (map_origin_y + lake_level * map_scale);  // height over the goo now
 	vec4 k = texture(tile_tex, vec2(UV.x, UV.y * v_scale));     // rows 0-716 of the artist's tile; alpha = 0.25 + 0.75 wetness
 	k.a = (k.a - 0.25) * 1.333;
+	k.rgb = tint * k.rgb * pow(max(dot(k.rgb, vec3(0.333)), 0.004) / 0.23, con - 1.0);
 	vec3 c = k.rgb * lit * mix(vec3(1.0), vec3(0.94, 1.0, 1.10), bed);
-	c += vec3(0.075, 0.09, 0.105) * smoothstep(0.90, 0.97, rim.x) * rim.y;   // worn light edge where a plate drops
+	c += rim_k * vec3(0.075, 0.09, 0.105) * smoothstep(0.90, 0.97, rim.x) * rim.y;   // worn light edge where a plate drops
+	if (edge_k > 0.0) {                                           // width and strength follow the paint, so the line looks drawn; never under 1.2 pixels wide
+		vec3 px = fwidth(top_edge) * 1.2;
+		float drawn = clamp(dot(k.rgb, vec3(0.333)) * 4.0, 0.65, 1.15);
+		vec3 e = smoothstep(max(vec3(edge_w * drawn), px), max(vec3(edge_w * drawn * 0.35), px * 0.3), top_edge);
+		float top = dot(c, vec3(0.3, 0.5, 0.2));
+		c *= mix(1.0, (0.24 + 0.09 * (1.0 - exp((0.24 - top) * 5.0))) / max(top, 0.01), step(0.24, top));      // no top goes near white
+		c += vec3(0.20, 0.27, 0.33) * edge_k * edge_lit * drawn * max(e.x, max(e.y, e.z)) * smoothstep(0.02, 0.15, y);
+	}
 	float below = clamp((full_y - wpos.y) * 2.0, 0.0, 1.0);      // was under goo at the start: stained, with 5 tide marks
 	float tide = smoothstep(0.80, 0.97, fract((full_y - wpos.y) / 2.6)) * below;
 	c = mix(c, c * vec3(0.84, 0.88, 0.82), below * 0.35);
