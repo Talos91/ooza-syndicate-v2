@@ -123,6 +123,8 @@ static func goo(vat_node: Node, mat: ShaderMaterial) -> void:
 			if m and m.shader.resource_path.ends_with("repaint.gdshader"):
 				mat.shader = load("res://shaders/repaint_vat_liquid.gdshader")
 				ArenaA.tone(mat)
+				if m == LowStructures._mat.get("VatT4"):
+					mat.set_shader_parameter("ball", Vector3(1.86, 2.70, 6.06))
 				return
 
 

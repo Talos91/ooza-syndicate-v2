@@ -54,7 +54,11 @@ static func apply(art: Node, name: String) -> void:
 	if not _mat.has(name):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/repaint.gdshader")
-		m.set_shader_parameter("paint", load(DIR + name + "_paint.png"))
+		var hand := Repaint._hand if ResourceLoader.exists(DIR + name + "_paint_a.png") else ""   # Astra's paint (--rp-standin = the old stand-in)
+		m.set_shader_parameter("paint", load(DIR + name + "_paint%s.png" % hand))
+		if hand != "":
+			m.set_shader_parameter("rim", PaintedTrial.knob("--rp-rim=", 0.75))
+			m.set_shader_parameter("shine", PaintedTrial.knob("--rp-shine=", 0.45))
 		ArenaA.tone(m)
 		_mat[name] = m
 	for mi in art.find_children("*", "MeshInstance3D", true, false):
