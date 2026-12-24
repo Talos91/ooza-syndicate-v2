@@ -37,6 +37,8 @@ static func apply(art: Node, piece: String) -> void:
 			var m := mesh.surface_get_material(s)
 			if m and m.resource_name.begins_with("RP_BODY"):
 				(mi as MeshInstance3D).set_surface_override_material(s, _mat[piece])
+			elif m and m.resource_name.begins_with("VAT_Glass") and PaintedTrial.knob("--rp-glass=", 1.0) > 0.0:
+				(mi as MeshInstance3D).set_surface_override_material(s, _smoke())
 
 
 static func unit_on(faction: String) -> bool:
@@ -49,7 +51,7 @@ static func unit_material(faction: String) -> ShaderMaterial:
 	m.shader = load("res://shaders/repaint_unit.gdshader")
 	m.set_shader_parameter("paint", load(DIR + faction + "_paint.png"))
 	m.set_shader_parameter("tint_glow", 1.0)
-	m.set_shader_parameter("gain", PaintedTrial.knob("--rp-unit=", 1.0))
+	m.set_shader_parameter("gain", PaintedTrial.knob("--rp-unit=", 1.15))
 	m.set_shader_parameter("highlight", PaintedTrial.knob("--rp-hi=", 0.75))
 	m.set_shader_parameter("edge", PaintedTrial.knob("--rp-edge=", 0.6))
 	var leg: Array = Mats.V4_LEGS.get(faction, [0.0, 0.3, 0.45])
@@ -57,3 +59,14 @@ static func unit_material(faction: String) -> ShaderMaterial:
 	m.set_shader_parameter("leg_r", Vector2(leg[1], leg[2]))
 	ArenaA.tone(m)
 	return m
+
+
+static func _smoke() -> ShaderMaterial:
+	## Smoky glass of the locked picture: dark body, two light streaks and a lit rim. The goo behind it stays the game's.
+	if not _mat.has("glass"):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/repaint_glass.gdshader")
+		m.set_shader_parameter("body", PaintedTrial.knob("--rp-smoke=", 0.30))
+		ArenaA.tone(m)
+		_mat["glass"] = m
+	return _mat["glass"]
