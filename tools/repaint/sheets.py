@@ -91,6 +91,9 @@ def back(R, Wk, sheet, vj, M, out, N=512):
     T[y[~got], x[~got]] = hid[k]                                    # what no view shows: the nearest painted spot of the model at the same height
     if not u:                                                       # the back of a machine is never on screen (it does not turn, the camera stays in front): the plain stand-in
         fb = np.asarray(Image.open(f"{Wk}/{M}_paint.png").convert("RGB").resize((N, N), Image.LANCZOS)).astype(float); bk = ~got & (nr[:, 2] < -0.05); T[y[bk], x[bk]] = fb[y[bk], x[bk]]
+    if not u:                                                       # alpha = round dark metal (dome, pipes): there the game adds the light edge, an outline cannot live in a texture
+        NT = np.concatenate([g['nrm'][g['idx']] for g in pa]); NT = NT / np.maximum(np.linalg.norm(NT, axis=2, keepdims=True), 1e-9); rd = (NT * np.roll(NT, 1, 1)).sum(-1).min(1) < 0.9995
+        R_ = np.zeros((N, N)); R_[y, x] = rd[t]; L_ = nd.gaussian_filter(T.mean(-1), 6); R_ = nd.gaussian_filter(R_[j[0], j[1]] * np.clip((125 - L_) / 40, 0, 1), 1); T = np.dstack([T, 255 * (0.25 + 0.75 * R_)]); print("ROUND share %.2f" % R_[lo >= 0].mean())
     if M in EYES:                                                   # alpha = 0.25 + 0.75 goo, from the artist's own blue; the eye is never goo
         mx, mn = T.max(-1), T.min(-1); sat = (mx - mn) / np.maximum(mx, 1); blue = T[..., 2] >= T[..., 0] * 1.2; g = np.clip((sat - 0.30) / 0.25, 0, 1) * blue; e = np.zeros((N, N), bool); e[y[eye], x[eye]] = True
         g = np.where(e, 0, g); T = np.dstack([T, 255 * (0.25 + 0.75 * g)]); print("GOO share %.2f" % g[lo >= 0].mean())

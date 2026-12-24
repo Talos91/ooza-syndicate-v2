@@ -5,7 +5,18 @@ render_mode unshaded, cull_back;
 uniform sampler2D paint : filter_linear_mipmap;          // display values on purpose (no source_color)
 uniform vec4 tone = vec4(0.1, 0.45, 0.0, 0.29);
 uniform float gain = 1.0;
+uniform float rim = 0.0;                                  // light edge on round dark metal (paint alpha = 0.25 + 0.75 * round; never 0, or the importer rewrites the colour): dome, pipes. Flat parts have none
+uniform float shine = 0.0;
 vec3 to_scene(vec3 c) { c = clamp(c, 0.0, 1.0); vec3 q = c * c; return tone.x + tone.y * c + tone.z * q + tone.w * q * q * q; }
 void fragment() {
-	ALBEDO = to_scene(texture(paint, UV).rgb * gain);
+	vec4 k = texture(paint, UV);
+	vec3 c = k.rgb * gain;
+	vec3 n = normalize(NORMAL);
+	float facing = clamp(dot(n, VIEW), 0.0, 1.0);
+	float up = smoothstep(-0.35, 0.35, dot(n, normalize(vec3(-0.45, 0.8, 0.0))));        // the lit side, upper left
+	float line = smoothstep(0.80, 0.45, facing) * mix(0.35, 1.0, up);
+	float h = smoothstep(0.86, 0.97, dot(n, normalize(vec3(-0.42, 0.62, 0.66))));          // one soft reflection on a dome,
+	h = max(h, smoothstep(0.20, 0.05, abs(n.x + 0.42)) * smoothstep(0.45, 0.25, abs(n.y)));  // one long streak on a pipe
+	c = mix(c, vec3(0.80, 0.86, 0.92), clamp(clamp((k.a - 0.25) * 1.3333, 0.0, 1.0) * (rim * line + shine * h), 0.0, 1.0));
+	ALBEDO = to_scene(c);
 }

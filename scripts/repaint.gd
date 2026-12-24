@@ -2,7 +2,7 @@ class_name Repaint
 ## REPAINT TEST (2026-12-24, debug only: nothing changes without --repaint). VatT1 and the VEX unit with paint that carries its own light:
 ## the same models, the vat on a new one-picture layout (assets/repaint/, made by tools/repaint/). *_paint_a.png = the artist's (Astra); --rp-standin shows my stand-in.
 ##   --repaint            both    --repaint=vat | --repaint=unit   one of them
-##   --rp-vat= --rp-unit=  brightness of the paint    --rp-hi= --rp-edge=  the unit's highlight and dark edge
+##   --rp-vat= --rp-unit=  brightness of the paint    --rp-hi= --rp-edge=  the unit's highlight and dark edge    --rp-rim= --rp-shine=  light edge and reflection on dome and pipes
 
 const DIR := "res://assets/repaint/"
 static var which := _read()
@@ -35,6 +35,9 @@ static func apply(art: Node, piece: String) -> void:
 		m.shader = load("res://shaders/repaint.gdshader")
 		m.set_shader_parameter("paint", _paint(piece))
 		m.set_shader_parameter("gain", PaintedTrial.knob("--rp-vat=", 1.0))
+		if _hand != "":                                          # the stand-in's alpha says nothing
+			m.set_shader_parameter("rim", PaintedTrial.knob("--rp-rim=", 0.75))
+			m.set_shader_parameter("shine", PaintedTrial.knob("--rp-shine=", 0.45))
 		ArenaA.tone(m)
 		_mat[piece] = m
 	for mi in art.find_children("*", "MeshInstance3D", true, false):
