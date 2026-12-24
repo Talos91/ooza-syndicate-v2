@@ -570,6 +570,8 @@ func _start_map(path: String) -> void:
 	for seat in seats.values():
 		if (seat != HUMAN or demo) and scenario == "" and not online and director == null:   # (a lesson scripts its rival)
 			ais.append(SeatAI.new(seat, 2.5, ai_level))
+	if Repaint.staged:                                 # REPAINT TEST (debug only, --rp-stage): nobody plays
+		ais.clear()
 	if ff_to > 0.0 and not online and scenario == "" and director == null:
 		var ff_dt := 0.1                                # coarser than real frames (~0.05): still exact,
 		while sim.time < ff_to and not sim.over:         # much faster - only the end state is rendered

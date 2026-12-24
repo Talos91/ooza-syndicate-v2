@@ -85,17 +85,21 @@ static var aim := deg_to_rad(PaintedTrial.knob("--rp-aim=", 0.0)) if PaintedTria
 static var aim_step := deg_to_rad(PaintedTrial.knob("--rp-aimstep=", 0.0))
 
 
+static var staged := false
+
+
 static func stage(sim: Sim) -> void:
 	## Debug picture (--rp-stage: owned, --rp-stage=n: nobody's): one of every machine. --rp-aim=<deg> holds the guns, --rp-aimstep=<deg> adds that much per node.
 	var a := OS.get_cmdline_user_args()
 	if not ("--rp-stage" in a or "--rp-stage=n" in a):
 		return
+	staged = true
 	for id in STAGE:
 		var n: Dictionary = sim.nodes[id]
 		n["structure"] = STAGE[id][0]
 		n["tier"] = STAGE[id][1]
 		n["owner"] = "" if "--rp-stage=n" in a and not id in [6, 7] else STAGE[id][2]
-		n["units"] = 18.0
+		n["units"] = PaintedTrial.knob("--rp-units=", 18.0)
 
 
 static func _smoke() -> ShaderMaterial:

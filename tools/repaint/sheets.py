@@ -103,7 +103,17 @@ def back(R, Wk, sheet, vj, M, out, N=512):
     if not u:                                                       # alpha = round dark metal (dome, pipes): there the game adds the light edge, an outline cannot live in a texture
         NT = np.concatenate([g['nrm'][g['idx']] for g in pa]); NT = NT / np.maximum(np.linalg.norm(NT, axis=2, keepdims=True), 1e-9); rd = (NT * np.roll(NT, 1, 1)).sum(-1).min(1) < 0.9995
         fc = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); ar = np.linalg.norm(fc, axis=1); fc /= np.maximum(ar, 1e-12)[:, None]; dv = (NT * fc[:, None]).sum(-1).min(1)
-        if (ar * (dv < 0.87)).sum() > 0.15 * ar.sum(): rd &= dv > 0.88      # a model smoothed over its hard edges (the low machines): a box is not round there
+        if (ar * (dv < 0.87)).sum() > 0.15 * ar.sum():                 # a model smoothed over its hard edges (the low machines): judge whole pieces, a box or a blade is not round
+            uq, iv = np.unique(P.reshape(-1, 3).round(3), axis=0, return_inverse=True); F_ = iv.reshape(-1, 3); lb = np.arange(len(uq))
+            while True:
+                kk = lb.copy(); mm = lb[F_].min(1)
+                for i in range(3): np.minimum.at(kk, F_[:, i], mm)
+                if (kk == lb).all(): break
+                lb = kk
+            sh = lb[F_[:, 0]]
+            for q_ in np.unique(sh):
+                w_ = sh == q_; dr = np.unique(fc[w_].round(1), axis=0, return_inverse=True)[1].ravel()
+                if np.bincount(dr, ar[w_]).max() > 0.15 * ar[w_].sum(): rd[w_] = False
         R_ = np.zeros((N, N)); R_[y, x] = rd[t]; L_ = nd.gaussian_filter(T.mean(-1), 6); R_ = nd.gaussian_filter(R_[j[0], j[1]] * np.clip((125 - L_) / 40, 0, 1), 1); T = np.dstack([T, 255 * (0.25 + 0.75 * R_)]); print("ROUND share %.2f" % R_[lo >= 0].mean())
     if M in EYES and M != "vex":                                    # gear that no view shows well can catch the body's colour: take the nearest painted steel instead
         import matplotlib.colors as mc; sg = np.asarray(Image.open(f"{Wk}/{M}_paint.png").getchannel("A").resize((N, N), Image.LANCZOS)).astype(float); gear = nd.binary_erosion(sg < 90, iterations=2)[y, x]
