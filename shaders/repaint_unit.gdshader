@@ -6,6 +6,7 @@ render_mode unshaded, cull_back;
 uniform sampler2D paint : filter_linear_mipmap;
 uniform vec4 tone = vec4(0.1, 0.45, 0.0, 0.29);
 uniform float hue_shift = 0.0;
+uniform float hue_fix = 0.0;                 // the paint's own hue against Mats.V4_BODY_HUE
 uniform float highlight = 0.75;
 uniform float edge = 0.60;
 uniform float gain = 1.0;
@@ -53,7 +54,7 @@ void fragment() {
 	vec4 k = texture(paint, UV);
 	float goo = clamp((k.a - 0.25) * 1.3333, 0.0, 1.0);
 	vec3 hsv = rgb2hsv(k.rgb);
-	hsv.x = fract(hsv.x + hue_shift);
+	hsv.x = fract(hsv.x + hue_shift + hue_fix);
 	vec3 c = mix(k.rgb, hsv2rgb(hsv), goo) * gain;
 	vec3 n = normalize(NORMAL);
 	float facing = clamp(dot(n, VIEW), 0.0, 1.0);

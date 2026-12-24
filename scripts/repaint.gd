@@ -5,8 +5,11 @@ class_name Repaint
 ##   --rp-vat= --rp-unit=  brightness of the paint    --rp-hi= --rp-edge=  the unit's highlight and dark edge    --rp-rim= --rp-shine=  light edge and reflection on dome and pipes
 
 const DIR := "res://assets/repaint/"
+# the artist's goo hue is not quite Mats.V4_BODY_HUE: what to add so that the player's colour comes out exactly
+const HUE_FIX := {"null": 0.018, "bloom": -0.018, "ember": 0.0, "solar": 0.012}
 static var which := _read()
 static var _mat := {}
+static var _cam: Camera3D
 static var _hand := "" if "--rp-standin" in OS.get_cmdline_user_args() else "_a"
 
 
@@ -21,6 +24,8 @@ static func _read() -> String:
 
 static func _paint(k: String) -> Texture2D:
 	var p := DIR + k + "_paint%s.png"
+	if k == "ember" and _hand != "" and "--rp-visor" in OS.get_cmdline_user_args():     # our mock-up of a taller visor, to judge the size only
+		return load(p % "_v")
 	return load(p % _hand) if ResourceLoader.exists(p % _hand) else load(p % "")
 
 
@@ -51,7 +56,7 @@ static func apply(art: Node, piece: String) -> void:
 
 
 static func unit_on(faction: String) -> bool:
-	return "unit" in which and ResourceLoader.exists(DIR + faction + "_paint.png")
+	return "unit" in which and (ResourceLoader.exists(DIR + faction + "_paint.png") or (_hand != "" and ResourceLoader.exists(DIR + faction + "_paint_a.png")))
 
 
 static func unit_material(faction: String) -> ShaderMaterial:
@@ -60,6 +65,7 @@ static func unit_material(faction: String) -> ShaderMaterial:
 	m.shader = load("res://shaders/repaint_unit.gdshader")
 	m.set_shader_parameter("paint", _paint(faction))
 	m.set_shader_parameter("tint_glow", 1.0)
+	m.set_shader_parameter("hue_fix", HUE_FIX.get(faction, 0.0) if _hand != "" else 0.0)
 	m.set_shader_parameter("gain", PaintedTrial.knob("--rp-unit=", 1.15))
 	m.set_shader_parameter("highlight", PaintedTrial.knob("--rp-hi=", 0.75))
 	m.set_shader_parameter("edge", PaintedTrial.knob("--rp-edge=", 0.6))
@@ -79,3 +85,40 @@ static func _smoke() -> ShaderMaterial:
 		ArenaA.tone(m)
 		_mat["glass"] = m
 	return _mat["glass"]
+
+
+static func goo(vat_node: Node, mat: ShaderMaterial) -> void:
+	## Scenery's liquid in a repainted tank: calm, thick goo (vat_liquid flickers under the smoky glass). --rp-goo=0 = the game's.
+	if which == "" or PaintedTrial.knob("--rp-goo=", 1.0) <= 0.0:
+		return
+	for mi in vat_node.find_children("*", "MeshInstance3D", true, false):
+		for s in range((mi as MeshInstance3D).get_surface_override_material_count()):
+			var m := (mi as MeshInstance3D).get_surface_override_material(s) as ShaderMaterial
+			if m and m.shader.resource_path.ends_with("repaint.gdshader"):
+				mat.shader = load("res://shaders/repaint_vat_liquid.gdshader")
+				ArenaA.tone(mat)
+				return
+
+
+static func parade(view: UnitView) -> void:
+	## Debug picture (--rp-parade=<metres between bodies>): all five units, own colour and one other, walking towards the camera (front row), across and away.
+	var gap := PaintedTrial.knob("--rp-parade=", 0.0)
+	if gap <= 0.0:
+		return
+	if not is_instance_valid(_cam):                         # RenderScale moves the 3D scene to its own viewport: ask once, keep it
+		_cam = view.get_viewport().get_camera_3d()
+	if _cam == null:
+		return
+	var cam := _cam
+	var right := cam.global_basis.x
+	var near := (cam.global_basis.z * Vector3(1, 0, 1)).normalized()
+	var mid := cam.global_position - cam.global_basis.z * cam.global_position.y * PaintedTrial.knob("--rp-parade-at=", 0.8) \
+			+ right * PaintedTrial.knob("--rp-parade-x=", 0.0) + near * PaintedTrial.knob("--rp-parade-z=", 0.0)
+	var cast := [["vex", "A", "D"], ["null", "F", "green"], ["bloom", "green", "C"], ["ember", "orange", "A"], ["solar", "E", "F"]]
+	for k in ["green", "orange"]:                           # a match recolours seats: these two stay what they say
+		Rules.seat_colors[k] = Rules.HUES[k]
+	for i in range(5):
+		for c in range(2):
+			for r in range(3):
+				var way: Vector3 = [near, right, -near][r]
+				view.add_unit(cast[i][0], cast[i][1 + c], mid + right * gap * (i * 2 + c - 4.5) + near * gap * 1.25 * (1 - r), Rules.heading(way))

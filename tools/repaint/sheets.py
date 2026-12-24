@@ -7,7 +7,10 @@ import sys, os, json, numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage as nd
 sys.path.insert(0, os.path.dirname(__file__)); import glb, vis, view
-EYES = {"vex": (223, 587, 76)}                                       # x, y, radius in the FRONT view of the sheet: painted there only, a side view would smear the iris
+# x, y, radius in the FRONT view of the sheet: painted there only, a side view would smear them
+EYES = {"vex": [(223, 587, 76)], "null": [(192, 577, 62), (337, 577, 62)], "bloom": [(187, 597, 44), (322, 597, 44)], "ember": [(258, 577, 76)], "solar": [(250, 332, 50), (207, 390, 50), (297, 390, 50)]}
+BADGE = {"ember": (258, 520, 40), "solar": (254, 567, 46)}          # gold shells whose hue is close to the body's: the steel clean-up leaves them alone
+BODY = {"vex": .55, "null": .895, "bloom": .215, "ember": .070, "solar": .120}      # hue of the painted goo
 UN = ("vex", "null", "bloom", "ember", "solar"); W, H = 2048, 1024; BG = (255, 255, 255)
 
 def load(R, M):
@@ -71,9 +74,14 @@ def back(R, Wk, sheet, vj, M, out, N=512):
     acc = np.zeros((len(t), 3)); wt = np.zeros(len(t))
     im = bleed(im, info, pr, u, R, Wk, M, uv)
     eye = np.zeros(len(t), bool)
+    sheetgoo = None
+    if M in EYES and M != 'vex': sheetgoo = nd.maximum_filter(np.asarray(Image.open(vj.replace('-views.json', '-goo.png')).convert('L')).astype(float), 5)      # what the template calls goo, 2 px wider
+    ga = np.zeros(len(t))
+    badge = np.zeros(len(t), bool)
     if M in EYES:
         v = info['views'][0]; vv = (v['name'], v['az'], v['pitch'], v['turn']); s, Q, S, ib, f = cell(pr, u, vv, None, ppm); up = np.cross(f, [1, 0, 0]); q0 = np.stack([Q[..., 0], -(Q @ up)], -1).reshape(-1, 2).min(0) * ppm - 2
-        ex, ey, er = EYES[M]; eye = (np.hypot(pos[:, 0] * ppm - q0[0] + v['ox'] - ex, -(pos @ up) * ppm - q0[1] + v['oy'] - ey) < er) & (nr @ f > 0.3)
+        eye = np.any([np.hypot(pos[:, 0] * ppm - q0[0] + v['ox'] - ex, -(pos @ up) * ppm - q0[1] + v['oy'] - ey) < er for ex, ey, er in EYES[M]], 0) & (nr @ f > (0.3 if M == 'vex' else 0.12))
+        if M in BADGE: ex, ey, er = BADGE[M]; badge = (np.hypot(pos[:, 0] * ppm - q0[0] + v['ox'] - ex, -(pos @ up) * ppm - q0[1] + v['oy'] - ey) < er) & (nr @ f > -0.2)
     for v in info['views']:
         vv = (v['name'], v['az'], v['pitch'], v['turn']); s, Q, S, ib, f = cell(pr, u, vv, None, ppm); own = paint_uv(s, pr, u, uv); a = np.radians(v['az']); r = np.array([np.cos(a), 0, -np.sin(a)]); up = np.cross(f, r)
         o = np.stack([Q @ r, -(Q @ up)], -1).reshape(-1, 2).min(0) * ppm - 2; px = pos @ r * ppm - o[0]; py = -(pos @ up) * ppm - o[1]
@@ -84,6 +92,7 @@ def back(R, Wk, sheet, vj, M, out, N=512):
         ww = ww * np.where(rim[iy, ix] < 4, 0.02, 1) * np.where(step > (0.10 if not u else 0.03) + 6 / ppm, 0.02, 1)
         if u and v['name'] != 'front': ww = ww * np.where(eye, 1e-4, 1)          # the eye comes from the front view alone
         acc += c * ww[:, None]; wt += ww
+        if sheetgoo is not None: ga += ww * nd.map_coordinates(sheetgoo, [py + v['oy'] - .5, px + v['ox'] - .5], order=1, mode='nearest') / 255
     got = wt > 1e-9; T = np.zeros((N, N, 3)); m = np.zeros((N, N), bool); T[y[got], x[got]] = acc[got] / wt[got][:, None]; m[y[got], x[got]] = True
     j = nd.distance_transform_edt(~m, return_distances=False, return_indices=True); T = T[j[0], j[1]]
     from scipy.spatial import cKDTree
@@ -94,8 +103,17 @@ def back(R, Wk, sheet, vj, M, out, N=512):
     if not u:                                                       # alpha = round dark metal (dome, pipes): there the game adds the light edge, an outline cannot live in a texture
         NT = np.concatenate([g['nrm'][g['idx']] for g in pa]); NT = NT / np.maximum(np.linalg.norm(NT, axis=2, keepdims=True), 1e-9); rd = (NT * np.roll(NT, 1, 1)).sum(-1).min(1) < 0.9995
         R_ = np.zeros((N, N)); R_[y, x] = rd[t]; L_ = nd.gaussian_filter(T.mean(-1), 6); R_ = nd.gaussian_filter(R_[j[0], j[1]] * np.clip((125 - L_) / 40, 0, 1), 1); T = np.dstack([T, 255 * (0.25 + 0.75 * R_)]); print("ROUND share %.2f" % R_[lo >= 0].mean())
+    if M in EYES and M != "vex":                                    # gear that no view shows well can catch the body's colour: take the nearest painted steel instead
+        import matplotlib.colors as mc; sg = np.asarray(Image.open(f"{Wk}/{M}_paint.png").getchannel("A").resize((N, N), Image.LANCZOS)).astype(float); gear = nd.binary_erosion(sg < 90, iterations=2)[y, x]
+        q = T[y, x]; h_ = mc.rgb_to_hsv(np.clip(q, 0, 255) / 255); steel = gear & (h_[:, 1] < 0.35) & (q.max(1) < 140); bad = gear & (np.abs((h_[:, 0] - BODY[M] + .5) % 1 - .5) < 0.06) & (h_[:, 1] > 0.45) & ~badge
+        if steel.any(): T[y[bad], x[bad]] = q[steel][cKDTree(pos[steel]).query(pos[bad])[1]]; print("STEEL texels cleaned", int(bad.sum()))
+        T = T[j[0], j[1]]
     if M in EYES:                                                   # alpha = 0.25 + 0.75 goo, from the artist's own blue; the eye is never goo
-        mx, mn = T.max(-1), T.min(-1); sat = (mx - mn) / np.maximum(mx, 1); blue = T[..., 2] >= T[..., 0] * 1.2; g = np.clip((sat - 0.30) / 0.25, 0, 1) * blue; e = np.zeros((N, N), bool); e[y[eye], x[eye]] = True
+        mx, mn = T.max(-1), T.min(-1); sat = (mx - mn) / np.maximum(mx, 1); e = np.zeros((N, N), bool)
+        if M == "vex": g = np.clip((sat - 0.30) / 0.25, 0, 1) * (T[..., 2] >= T[..., 0] * 1.2); e[y[eye], x[eye]] = True
+        else:                                                       # goo = the unit's own hue inside the template's goo; badges, visor, eye white and lids are not
+            import matplotlib.colors as mc; hu = mc.rgb_to_hsv(np.clip(T, 0, 255) / 255)[..., 0]; dh = np.abs((hu - BODY[M] + .5) % 1 - .5); tg = np.zeros((N, N)); tg[y[got], x[got]] = ga[got] / wt[got]; tg[y[~got], x[~got]] = tg[y[got], x[got]][k]
+            g = np.clip((sat - (0.10 if M == "null" else 0.40)) / 0.2, 0, 1) * np.clip((0.075 - dh) / 0.02, 0, 1) * np.clip((mx - 30) / 25, 0, 1) * np.clip(tg * 2, 0, 1); g = g[j[0], j[1]]
         g = np.where(e, 0, g); T = np.dstack([T, 255 * (0.25 + 0.75 * g)]); print("GOO share %.2f" % g[lo >= 0].mean())
     Image.fromarray(T.clip(0, 255).round().astype('u1')).save(out)
     # what counts: painted pixels in the game's views, not texels (big triangles run on under their neighbours)

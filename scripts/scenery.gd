@@ -290,6 +290,7 @@ func _bind(id: int, entry: Dictionary) -> Dictionary:
 			continue
 		var mat := ShaderMaterial.new()
 		mat.shader = LIQUID_SHADER
+		Repaint.goo(vn, mat)   # REPAINT TEST (debug only, --repaint)
 		mat.set_shader_parameter("y_min", info["y0"])
 		mat.set_shader_parameter("y_max", info["y1"])
 		mat.set_shader_parameter("lab_boost", 1.0 if Look.v2 else 0.0)   # LAB LOOK TEST v2
