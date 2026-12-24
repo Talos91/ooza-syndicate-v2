@@ -1,7 +1,7 @@
 class_name LabArena
 extends CanvasLayer
 ## LAB BUILD, ARENA A TEST (2026-12-24; export preset "Web Lab Arena", feature arena_lab, or --arena-lab for a test run). VIEW ONLY.
-## The LOOK switch turns the whole new look on or off (ArenaA.all: arena, goo, painted machines and units, low machines).
+## The LOOK switch turns the whole new look on or off (ArenaA.all(): arena, goo, painted machines and units, low machines).
 ## HOME: a panel over the TV - PLAY Y-06 VS AI (your army and AI level as set) and the LOOK switch.
 ## MATCH: bottom left, the frame-time readout (screenshot it) and the LOOK switch: it restarts the same match in the other look.
 ## Any other build never creates this node, and ArenaA.on stays false there.

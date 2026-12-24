@@ -147,4 +147,5 @@ for code in sys.argv[2:]:
         shelves.setdefault(k, []).append([round(float(x), 4) for x in np.concatenate([Y[:, 0] * KS[0], Y[:, 1] * KS[1], Y[:, 2] * KS[2], c])])
         print(code, 'shelf', k, 'at', c.round(1), 'seen %.2f buried %.1f m' % (fr, bury))
     res[code] = {'roots': roots, 'shelves': shelves}
-json.dump(res, open(os.path.join(A, 'b2', 'places.json'), 'w'), indent=0)
+o = os.environ.get('OUT')                               # OUT=<file>: only these maps, to run several side by side; join with place_join.py
+json.dump({c: res[c] for c in sys.argv[2:]} if o else res, open(o or os.path.join(A, 'b2', 'places.json'), 'w'), indent=0)

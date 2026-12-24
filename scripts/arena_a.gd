@@ -8,12 +8,16 @@ const DIR := "res://assets/arena_a/"
 const BASE_Y := -17.0                    # rock feet: under the dry lake (-15.9) and the bed
 # THE WHOLE NEW LOOK IN ONE SWITCH (--new-look; the lab build starts with it): arena + cartoon rock + calm goo + repainted machines and units + low
 # machines. View only. Off = today's game; the older switches still turn on one part each. Repaint and LowStructures read this one.
-static var all := "--new-look" in OS.get_cmdline_user_args() or OS.has_feature("arena_lab") or "--arena-lab" in OS.get_cmdline_user_args()
-static var on := all or "--arena-a" in OS.get_cmdline_user_args()
+# (a function, not a variable: the classes start up in any order)
+static func all() -> bool:
+	return "--new-look" in OS.get_cmdline_user_args() or OS.has_feature("arena_lab") or "--arena-lab" in OS.get_cmdline_user_args()
+
+
+static var on := all() or "--arena-a" in OS.get_cmdline_user_args()
 static var _road: StandardMaterial3D
 static var _deck: StandardMaterial3D
 static var _goo: StandardMaterial3D
-static var toon := all or "--aa-toon" in OS.get_cmdline_user_args()    # the artist's cartoon rock and platform sheets (tools/arena_a/shrink_toon.py)
+static var toon := all() or "--aa-toon" in OS.get_cmdline_user_args()    # the artist's cartoon rock and platform sheets (tools/arena_a/shrink_toon.py)
 static var _parts := _read_parts()
 static var paint := not "--aa-grey" in OS.get_cmdline_user_args()   # the artist's step 2 paint (--aa-grey = step 1 grey)
 
