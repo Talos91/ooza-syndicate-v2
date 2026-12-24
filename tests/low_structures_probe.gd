@@ -99,6 +99,7 @@ func _dump() -> void:
 	await _give("forge")
 	await _frames(40)
 	var res := []
+	for id in [0, 8]: print("CAM ", id, " ", (m.cam as Camera3D).global_position - (m.sim.nodes[id]["pos"] as Vector3))
 	for f in ["vex", "null", "bloom", "ember", "solar"]:
 		for l in LINES.values() + [[0, 5], [8, 5], [8, 6], [6, 7], [3, 4]]:
 			var h := _send(l[0], l[1], 45.0, f)
@@ -113,7 +114,7 @@ func _dump() -> void:
 					var b = u._xf[key]
 					for k in range(b.n):
 						var t: Transform3D = b.xf[k]
-						if Vector2(t.origin.x - c.x, t.origin.z - c.z).length() < 5.6:
+						if Vector2(t.origin.x - c.x, t.origin.z - c.z).length() < 9.0:
 							var g := t.basis
 							res.append([f, l, snappedf(m.sim.time, 0.001), g.x.x, g.x.y, g.x.z, g.y.x, g.y.y, g.y.z, g.z.x, g.z.y, g.z.z, t.origin.x - c.x, t.origin.y - c.y, t.origin.z - c.z])
 			print("LINE ", f, h.get("route"), " bodies ", res.size())

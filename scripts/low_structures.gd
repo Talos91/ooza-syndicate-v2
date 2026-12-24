@@ -18,6 +18,11 @@ const LAND_R := 1.3                  # it lands this far from the centre, betwee
 const LAND_Y := 4.1                  # among the blades, just over the goo (3.65); the rim is 4.15 m high
 const TOP_T := 0.68                  # share of the leap at its highest point (5.6 m)
 const SPREAD := 0.35                 # the outer lanes land this far aside
+# the front door: the number screen stands there, so bodies part to its left and right, in turn, and leap in past its edges
+const FAN := 6.8                     # they start parting this far before the path's end
+const PART := 3.6                    # metres aside at take-off (the screen's edge is at 2.2)
+const PART_LAND := 0.7               # and in the bowl
+const PART_IN := 0.35                # share of the leap before they turn in
 const RING_R := 5.75                 # nearest a body walks past the side tanks
 const NONE := Vector3(INF, INF, INF)
 # the blade
@@ -28,13 +33,14 @@ const FED_T := 0.45                  # s it keeps racing after the last one
 const SPLASH_T := 0.42
 const SPLASH_MAX := 24
 const DROPS := 4
+const EDGE_R := 2.35                 # just inside the rim
 # the beam: drawn OVER metres nearer to the camera within OVER_R of the laser's centre: in front of its own machine, behind the next
 const OVER := 9.5
 const OVER_R := Vector2(6.0, 7.6)
 
 static var _fed := {}                # node id -> time of the last body in
 static var _rotor := {}              # node id -> {"vn", "r": Node3D, "v": rad/s}
-static var _sp: Array = []           # splashes: [time, position, seat, seed]
+static var _sp: Array = []           # splashes: [time, position, seat, seed, bowl centre]
 static var _sp_next := 0
 static var _now := 0.0
 
@@ -80,14 +86,31 @@ static func leap(centre: Vector3, door: Vector3, side: Vector3, lateral: float, 
 	return [p, lerpf(1.0, 0.3, smoothstep(0.88, 1.0, u)), 0.2 * absf(1.0 - u / TOP_T) * smoothstep(0.0, 0.15, u)]
 
 
-static func fed(node: int, seat: String, at: Vector3, time: float, quiet := false) -> void:
+static func fronts(centre: Vector3, door: Vector3) -> bool:
+	return centre != NONE and (door - centre).dot(Rules.front_dir()) > 0.5
+
+
+static func parted(centre: Vector3, door: Vector3, j: int, lane: float, left: float, walk: Vector3) -> Array:
+	## As leap, for the front door: body j, `left` metres of path to go (FAN..JUMP: it parts on the deck from `walk`; under JUMP: the leap).
+	var out := Rules.front_dir()
+	var aside := Vector3.UP.cross(out) * (1.0 if j % 2 == 0 else -1.0)
+	var wide := PART + lane * 0.25
+	if left >= JUMP:
+		var p := centre + out * (JUMP + Rules.EXIT_R) + aside * wide
+		p.y = walk.y
+		return [walk.lerp(p, smoothstep(FAN, JUMP, left)), 1.0, 0.0]
+	var u := clampf(1.0 - left / JUMP, 0.0, 1.0)
+	return leap(centre, door, aside, lerpf(wide, PART_LAND, smoothstep(PART_IN, 1.0, u)), 0.0, u)
+
+
+static func fed(node: int, seat: String, centre: Vector3, at: Vector3, time: float, quiet := false) -> void:
 	## A body has gone into the bowl.
 	_fed[node] = time
 	if quiet:
 		return
 	if _sp.size() <= _sp_next:
 		_sp.append([])
-	_sp[_sp_next] = [time, at, seat, _sp_next]
+	_sp[_sp_next] = [time, at, seat, _sp_next, centre]
 	_sp_next = (_sp_next + 1) % SPLASH_MAX
 
 
@@ -127,10 +150,11 @@ static func step(units: UnitView, vis: Dictionary, sim: Sim, dt: float) -> void:
 		var k := age / SPLASH_T
 		var p: Vector3 = s[1]
 		units.add_blob(s[2], p + Vector3.DOWN * 0.25, Vector3(0.55 + 0.5 * k, 0.24 * (1.0 - k), 0.55 + 0.5 * k))   # the crown spreading on the goo
+		var c: Vector3 = s[4]                       # the ring: drops run round the bowl's edge from there, clear of the bodies
+		var a0 := atan2(p.z - c.z, p.x - c.x)
 		for d in range(DROPS):
-			var a := TAU * (float(d) + 0.37 * float(s[3])) / DROPS
-			var r := 1.5 + 0.7 * fmod(float(d * 3 + int(s[3])) * 0.618, 1.0)
-			units.add_blob(s[2], p + Vector3(cos(a) * r * age, 5.4 * age - 11.0 * age * age, sin(a) * r * age), Vector3.ONE * 0.25 * (1.0 - 0.7 * k))
+			var a := a0 + (float(d) - (DROPS - 1) * 0.5) * (0.25 + 0.75 * k)
+			units.add_blob(s[2], Vector3(c.x + cos(a) * EDGE_R, p.y + 0.15 + 2.2 * age - 5.5 * age * age, c.z + sin(a) * EDGE_R), Vector3.ONE * 0.34 * (1.0 - 0.7 * k))
 
 
 static func on_way(sim: Sim, route: Array) -> PackedVector3Array:

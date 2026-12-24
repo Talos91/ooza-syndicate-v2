@@ -9,4 +9,5 @@ Astra's low VatT4 / Laser / Juicer as game copies. Her files are read only; noth
 - `python make.py check <her models> <game root>`: same triangles as hers, screens upright.
 - `assets/low_structures/<M>_paint.png` = stand-in paint until the painted sheets come.
 - `tests/low_structures_probe.gd` = strips, beams, cost, and a dump of every drawn body; `clip.py <game root> <dump>` tests the dump against the juicer.
+- `digits.py <game root> <dump> <probe log>` = share of the juicer's digits hidden by unit bodies, from the game camera.
 - `tests/low_bridges.gd` = share of each bridge hidden (run it with the switch).
