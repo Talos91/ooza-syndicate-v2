@@ -11,6 +11,9 @@ uniform vec4 color : source_color = vec4(1.0, 0.3, 0.3, 1.0);
 uniform float width = 1.0;          // metres, the glow's full width
 uniform float power = 1.0;          // 0..1: charge-in, burst, fade-out
 uniform float seed = 0.0;
+uniform vec3 own = vec3(0.0);       // LOW STRUCTURES: the laser's centre; within over_r of it the beam is drawn `over` metres nearer to
+uniform float over = 0.0;           // the camera (same place and width on the screen), so its own machine never cuts it. 0 = off
+uniform vec2 over_r = vec2(6.0, 7.6);
 
 varying float v_len;
 
@@ -35,6 +38,7 @@ void vertex() {
 	float w = width * (0.35 + 0.65 * power) * taper;
 	pos += side * sin(t * len * 1.7 - TIME * 31.0 + seed) * 0.05 * width * power;   // a live, humming line
 	VERTEX = (VIEW_MATRIX * vec4(pos + side * VERTEX.x * w * 0.5, 1.0)).xyz;
+	VERTEX *= 1.0 - over * (1.0 - smoothstep(over_r.x, over_r.y, distance(pos.xz, own.xz))) / max(length(VERTEX), 1.0);
 	NORMAL = vec3(0.0, 0.0, 1.0);
 	v_len = len;
 }

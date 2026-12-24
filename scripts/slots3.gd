@@ -82,6 +82,9 @@ static func kit3_art(piece: String, neon_state := false) -> Node3D:
 	var repaint := Repaint.vat(piece)                # REPAINT TEST (debug only, --repaint)
 	if repaint != "":
 		path = repaint
+	var low := LowStructures.piece(piece)            # LOW STRUCTURES (debug only, --low-structures)
+	if low != "":
+		path = low
 	if not _scenes.has(path):
 		_scenes[path] = load(path)
 	var art: Node3D = (_scenes[path] as PackedScene).instantiate()
@@ -99,6 +102,8 @@ static func kit3_art(piece: String, neon_state := false) -> Node3D:
 		PaintedTrial.repair_vat(art)
 	if repaint != "":
 		Repaint.apply(art, piece)
+	if low != "":
+		LowStructures.apply(art, piece)
 	return art
 
 
@@ -169,6 +174,8 @@ static func kit3_points(key: String) -> Dictionary:
 	else:
 		var b := _box(art, art)
 		d["emitter"] = Vector3(0, b.end.y - 0.6, b.get_center().z)
+		if LowStructures.on:                             # the model's own node: the middle of its crystal
+			d["emitter"] = _xf_to_root(_find(art, "emitter")).origin
 	art.free()
 	_kit3_points[key] = d
 	return d

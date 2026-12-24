@@ -98,6 +98,9 @@ var _seen := {}                      # horde ids drawn this frame (the rest are 
 var _goo := false                    # the look the materials carry (Rules.goo_look)
 var door_rate := 1.0                 # the next add_horde's door-rate multiplier (Sim.door_mult: Surge pours in faster)
 var _ghost := false                  # add_horde is drawing its owner's Ghost Line (SkillFx.ghost_alpha, 0.18.7)
+var juicer_in := LowStructures.NONE    # LOW STRUCTURES (debug only): HordeView sets them per line - the centre of the juicer it
+var juicer_out := LowStructures.NONE   # goes into / comes out of
+var juicers := PackedVector3Array()    # every juicer on the line's way
 var fog := PackedVector3Array()      # POWERS (0.22.2): HordeView sets it per line - Fog of War circles (x, z, r^2) it hides in
 
 
@@ -356,6 +359,8 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 		if gone >= 0:
 			if k < 31:
 				mask |= 1 << k
+				if gone == 0 and absorb and juicer_in != LowStructures.NONE and travel - L < 1.0:
+					_juiced(h, lanes, col, time)
 				if gone > 0:
 					_spawn(h, gone, j, travel if gone == 1 else lip, dist - lip, time, tr)
 			continue
@@ -392,6 +397,13 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 		var row_size := mini(lanes, count - int(j / lanes) * lanes)
 		var lateral := (col - (row_size - 1) * 0.5) * lane_w * expansion
 		var yaw := face_yaw(fwd, to_cam, screen_right)
+		if juicer_in != LowStructures.NONE or juicer_out != LowStructures.NONE:   # LOW STRUCTURES: over the rim, never through the machine
+			var into := juicer_in != LowStructures.NONE and L - travel < LowStructures.JUMP
+			if into or (juicer_out != LowStructures.NONE and travel < LowStructures.JUMP):
+				var u := clampf(1.0 - (L - travel if into else travel) / LowStructures.JUMP, 0.0, 1.0)
+				var lp := LowStructures.leap(juicer_in if into else juicer_out, pts[-1] if into else pts[0], side, lateral, _lane(col, lanes), u)
+				_put_unit(batch, model_scale, owner, lp[0], yaw, 0.0, 0.0, -float(lp[2]), lp[1])
+				continue
 		var phase := fmod(j * 0.618 + float(id) * 0.137, 1.0)
 		var wave := sin(time * WAVE + phase * TAU)
 		if j < hop_n and dist < hop_run:              # J4 slice 5: the first bodies out of the door jump once (stateless: from dist)
@@ -400,7 +412,10 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 			if j == 0 and not tr.get("hopped", false):
 				tr["hopped"] = true
 				Juice.hops += 1
-		_put_unit(batch, model_scale, owner, at + side * lateral * door + Vector3.DOWN * 0.35 * (1.0 - door), yaw,
+		var spot := at + side * lateral * door + Vector3.DOWN * 0.35 * (1.0 - door)
+		if not juicers.is_empty():                    # LOW STRUCTURES: walking the ring, clear of the juicer's side tanks
+			spot = LowStructures.clear_of(juicers, spot)
+		_put_unit(batch, model_scale, owner, spot, yaw,
 				maxf(0.0, wave) * HOP * door, wave * ROLL, wave * SQUASH * soft, lerpf(0.12, 1.0, door))
 	while mask & 1:                                # the gone prefix is done with
 		mask >>= 1
@@ -410,6 +425,19 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 	if dropping and h["streaming"]:
 		_drop_bodies(h, drop, head, count, time)
 	_ghost = false
+
+
+static func _lane(col: int, lanes: int) -> float:
+	return (float(col) - (lanes - 1) * 0.5) / maxf((lanes - 1) * 0.5, 1.0)
+
+
+func _juiced(h: Dictionary, lanes: int, col: int, time: float) -> void:
+	## LOW STRUCTURES: a body has landed in the juicer's bowl (the moment it used to vanish at the door).
+	var pts: PackedVector3Array = h["pts"]
+	var out := (pts[-1] - juicer_in).normalized()
+	var at: Vector3 = LowStructures.leap(juicer_in, pts[-1], Vector3.UP.cross(out), 0.0, _lane(col, lanes), 1.0)[0]
+	if fog.is_empty() or not fogged(fog, at):
+		LowStructures.fed(int(h["route"][-1]), h["owner"], at, time, Juice.reduced())
 
 
 # ------------------------------------------------------------------ out of the vat's tanks
@@ -536,6 +564,9 @@ func _spawn(h: Dictionary, mode: int, j: int, at: float, over: float, time: floa
 	var across := Rules.look_across(faction)                # FACTION LOOK (3 lanes: col - 1, as before)
 	var col := j % across
 	var p: Vector3 = (smp[0] as Vector3) + side * (col - (across - 1) * 0.5) * LANE * Rules.look_size(faction) + Vector3(0, 0.08, 0)
+	if mode == 1 and juicer_in != LowStructures.NONE and float(h["L"]) - at < LowStructures.JUMP:   # shot in mid-leap: it pops up there
+		var pts: PackedVector3Array = h["pts"]
+		p = LowStructures.leap(juicer_in, pts[-1], side, 0.0, _lane(col, across), clampf(1.0 - (float(h["L"]) - at) / LowStructures.JUMP, 0.0, 1.0))[0]
 	var screen_right := Vector3(1, 0, 0).rotated(Vector3.UP, Rules.view_yaw)
 	var yaw := face_yaw(fwd, Rules.front_dir(), screen_right)
 	if mode == 1:

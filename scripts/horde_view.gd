@@ -65,6 +65,10 @@ func sync(sim: Sim, viewer: String) -> void:
 	for h in sim.hordes:
 		alive[h["id"]] = true
 		units.fog = _no_fog if _fog.is_empty() or viewer == "" or sim.allied(str(h["owner"]), viewer) else _fog
+		if LowStructures.on:                             # LOW STRUCTURES (debug only)
+			units.juicer_in = LowStructures.juicer(sim.nodes[int(h["route"][-1])])
+			units.juicer_out = LowStructures.juicer(sim.nodes[int(h["route"][0])])
+			units.juicers = LowStructures.on_way(sim, h["route"])
 		_draw(h, viewer, sim.time, dt, _drop_for(sim, h))
 		_draw_speed(h, sim.time)
 	units.fog = _no_fog
@@ -73,6 +77,7 @@ func sync(sim: Sim, viewer: String) -> void:
 			if pools[id].get("speed") != null:
 				(pools[id]["speed"] as Node).queue_free()
 			pools.erase(id)
+	LowStructures.step(units, vis, sim, dt)
 	units.flush()
 	PerfProfile.lap("horde", _pt)
 

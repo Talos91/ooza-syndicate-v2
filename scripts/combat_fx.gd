@@ -409,6 +409,11 @@ func _cannons_step(dt: float, cam: Camera3D) -> void:
 		bmat.set_shader_parameter("power", power)
 		bmat.set_shader_parameter("seed", c["seed"])
 		(c["beam"] as Node3D).visible = true
+		var own: Vector3 = vis.get(id, {}).get("centre", n["pos"])
+		if LowStructures.on:                              # LOW STRUCTURES (debug only): over its own machine
+			bmat.set_shader_parameter("own", own)
+			bmat.set_shader_parameter("over", LowStructures.OVER)
+			bmat.set_shader_parameter("over_r", LowStructures.OVER_R)
 		var muz: MeshInstance3D = c["muzzle"]           # muzzle flash: a spike on the charge, then a flicker
 		muz.visible = true
 		var to_cam := Vector3.UP
@@ -426,6 +431,11 @@ func _cannons_step(dt: float, cam: Camera3D) -> void:
 		hit.visible = landed > 0.0
 		hit.position = p1 + to_cam * 0.8                # in front of the bodies it hits
 		hit.scale = Vector3.ONE * (2.4 + 0.9 * absf(sin(t * 29.0 + 1.3))) * (0.6 + 0.4 * power)
+		if LowStructures.on and cam:                      # LOW STRUCTURES: a hit behind the machine flashes over it too, same size on screen
+			var eye := cam.global_position - hit.position
+			var k := LowStructures.over(own, p1) / maxf(eye.length(), 1.0)
+			hit.position += eye * k
+			hit.scale *= 1.0 - k
 		var hmat: ShaderMaterial = c["hmat"]
 		hmat.set_shader_parameter("color", col.lerp(HOT, 0.15))   # one colour per player: the hit keeps the seat colour (was 35 % white-hot)
 		hmat.set_shader_parameter("intensity", power * landed * 1.3)
