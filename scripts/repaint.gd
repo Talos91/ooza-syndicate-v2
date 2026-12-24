@@ -1,6 +1,6 @@
 class_name Repaint
-## REPAINT TEST (2026-12-24, debug only: nothing changes without --repaint). VatT1 and the VEX unit with paint that carries its own light:
-## the same models, the vat on a new one-picture layout (assets/repaint/, made by tools/repaint/). *_paint_a.png = the artist's (Astra); --rp-standin shows my stand-in.
+## REPAINT TEST (2026-12-24, debug only: nothing changes without --repaint). The vats, the guns and the units with paint that carries its own light:
+## the same models, the machines on a new one-picture layout (assets/repaint/, made by tools/repaint/). *_paint_a.png = the artist's (Astra); --rp-standin shows my stand-in.
 ##   --repaint            both    --repaint=vat | --repaint=unit   one of them
 ##   --rp-vat= --rp-unit=  brightness of the paint    --rp-hi= --rp-edge=  the unit's highlight and dark edge    --rp-rim= --rp-shine=  light edge and reflection on dome and pipes
 
@@ -25,8 +25,6 @@ static func _read() -> String:
 
 static func _paint(k: String) -> Texture2D:
 	var p := DIR + k + "_paint%s.png"
-	if k == "ember" and _hand != "" and "--rp-visor" in OS.get_cmdline_user_args():     # our mock-up of a taller visor, to judge the size only
-		return load(p % "_v")
 	return load(p % _hand) if ResourceLoader.exists(p % _hand) else load(p % "")
 
 
@@ -78,6 +76,26 @@ static func unit_material(faction: String) -> ShaderMaterial:
 	m.set_shader_parameter("leg_r", Vector2(leg[1], leg[2]))
 	ArenaA.tone(m)
 	return m
+
+
+# every machine on one map (Y-06), for pictures: node -> [structure, tier, owner]
+const STAGE := {6: ["vat", 1, "A"], 3: ["vat", 2, "A"], 8: ["vat", 3, "A"], 0: ["machinegoon", 1, "A"], 5: ["vat", 4, "A"], 1: ["machinegoon", 2, "B"],
+		4: ["machinegoon", 3, "A"], 7: ["vat", 1, "B"], 9: ["vat", 3, "B"], 2: ["laser", 1, "A"], 10: ["forge", 1, "A"]}
+static var aim := deg_to_rad(PaintedTrial.knob("--rp-aim=", 0.0)) if PaintedTrial.knob("--rp-aim=", -999.0) > -999.0 else INF
+static var aim_step := deg_to_rad(PaintedTrial.knob("--rp-aimstep=", 0.0))
+
+
+static func stage(sim: Sim) -> void:
+	## Debug picture (--rp-stage: owned, --rp-stage=n: nobody's): one of every machine. --rp-aim=<deg> holds the guns, --rp-aimstep=<deg> adds that much per node.
+	var a := OS.get_cmdline_user_args()
+	if not ("--rp-stage" in a or "--rp-stage=n" in a):
+		return
+	for id in STAGE:
+		var n: Dictionary = sim.nodes[id]
+		n["structure"] = STAGE[id][0]
+		n["tier"] = STAGE[id][1]
+		n["owner"] = "" if "--rp-stage=n" in a and not id in [6, 7] else STAGE[id][2]
+		n["units"] = 18.0
 
 
 static func _smoke() -> ShaderMaterial:

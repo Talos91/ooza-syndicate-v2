@@ -536,6 +536,8 @@ func _machinegoons_step(dt: float) -> void:
 			if float(g["idle"]) > 1.5:                   # nothing in range: a slow watchful sweep
 				want = 0.55 * sin(sim.time * 0.45 + float(id))
 		g["yaw"] = lerp_angle(float(g["yaw"]), want, minf(1.0, dt * GUN_TURN))
+		if Repaint.aim != INF:                           # REPAINT TEST (debug only, --rp-aim)
+			g["yaw"] = Repaint.aim + float(id) * Repaint.aim_step
 		if turret:
 			turret.rotation.y = g["yaw"]
 			# J4 slice 2: recoil - the head kicks back along its barrels as each barrel fires (GUN_KICK_HZ, the barrels' turn

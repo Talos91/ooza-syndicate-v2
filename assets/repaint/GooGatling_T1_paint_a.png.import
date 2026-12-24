@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b275akpd4e1nl"
-path="res://.godot/imported/ember_paint_v.png-b3f51c4f5f3d6c9c8b1ce4356905b299.ctex"
+uid="uid://d08lew3wac4u4"
+path="res://.godot/imported/GooGatling_T1_paint_a.png-56406c4d7d97044c46771c083d4a1ea0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/repaint/ember_paint_v.png"
-dest_files=["res://.godot/imported/ember_paint_v.png-b3f51c4f5f3d6c9c8b1ce4356905b299.ctex"]
+source_file="res://assets/repaint/GooGatling_T1_paint_a.png"
+dest_files=["res://.godot/imported/GooGatling_T1_paint_a.png-56406c4d7d97044c46771c083d4a1ea0.ctex"]
 
 [params]
 

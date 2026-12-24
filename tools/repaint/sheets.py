@@ -102,6 +102,8 @@ def back(R, Wk, sheet, vj, M, out, N=512):
         fb = np.asarray(Image.open(f"{Wk}/{M}_paint.png").convert("RGB").resize((N, N), Image.LANCZOS)).astype(float); bk = ~got & (nr[:, 2] < -0.05); T[y[bk], x[bk]] = fb[y[bk], x[bk]]
     if not u:                                                       # alpha = round dark metal (dome, pipes): there the game adds the light edge, an outline cannot live in a texture
         NT = np.concatenate([g['nrm'][g['idx']] for g in pa]); NT = NT / np.maximum(np.linalg.norm(NT, axis=2, keepdims=True), 1e-9); rd = (NT * np.roll(NT, 1, 1)).sum(-1).min(1) < 0.9995
+        fc = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); ar = np.linalg.norm(fc, axis=1); fc /= np.maximum(ar, 1e-12)[:, None]; dv = (NT * fc[:, None]).sum(-1).min(1)
+        if (ar * (dv < 0.87)).sum() > 0.15 * ar.sum(): rd &= dv > 0.88      # a model smoothed over its hard edges (the low machines): a box is not round there
         R_ = np.zeros((N, N)); R_[y, x] = rd[t]; L_ = nd.gaussian_filter(T.mean(-1), 6); R_ = nd.gaussian_filter(R_[j[0], j[1]] * np.clip((125 - L_) / 40, 0, 1), 1); T = np.dstack([T, 255 * (0.25 + 0.75 * R_)]); print("ROUND share %.2f" % R_[lo >= 0].mean())
     if M in EYES and M != "vex":                                    # gear that no view shows well can catch the body's colour: take the nearest painted steel instead
         import matplotlib.colors as mc; sg = np.asarray(Image.open(f"{Wk}/{M}_paint.png").getchannel("A").resize((N, N), Image.LANCZOS)).astype(float); gear = nd.binary_erosion(sg < 90, iterations=2)[y, x]

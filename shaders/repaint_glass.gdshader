@@ -4,6 +4,8 @@ render_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;
 uniform vec4 tone = vec4(0.1, 0.45, 0.0, 0.29);
 uniform float body = 0.42;               // how much the smoke covers
 vec3 to_scene(vec3 c) { c = clamp(c, 0.0, 1.0); vec3 q = c * c; return tone.x + tone.y * c + tone.z * q + tone.w * q * q * q; }
+void vertex() {
+}   // VatColumn writes its cut-off height in here (a machine growing or sinking)
 void fragment() {
 	vec3 n = normalize(NORMAL);
 	float rim = 1.0 - clamp(dot(n, VIEW), 0.0, 1.0);

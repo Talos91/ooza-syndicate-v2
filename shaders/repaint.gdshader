@@ -8,6 +8,8 @@ uniform float gain = 1.0;
 uniform float rim = 0.0;                                  // light edge on round dark metal (paint alpha = 0.25 + 0.75 * round; never 0, or the importer rewrites the colour): dome, pipes. Flat parts have none
 uniform float shine = 0.0;
 vec3 to_scene(vec3 c) { c = clamp(c, 0.0, 1.0); vec3 q = c * c; return tone.x + tone.y * c + tone.z * q + tone.w * q * q * q; }
+void vertex() {
+}   // VatColumn writes its cut-off height in here (a machine growing or sinking)
 void fragment() {
 	vec4 k = texture(paint, UV);
 	vec3 c = k.rgb * gain;

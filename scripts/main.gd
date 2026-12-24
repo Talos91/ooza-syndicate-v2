@@ -445,6 +445,7 @@ func _start_map(path: String) -> void:
 	sim = Sim.new()
 	sim.ai_builds = true                               # POWERS: AI seats mix their builds (Rules.AI_LOADOUTS)
 	sim.setup(map, MapBuilder.layout(map), seats, SEAT_FACTIONS, seed_value, LOADOUTS)
+	Repaint.stage(sim)                                 # REPAINT TEST (debug only, --rp-stage)
 	Calm.factions = sim.factions
 	GooTone.factions = sim.factions                    # goo = body tone by faction (GooTone)
 	GooTone.human = HUMAN
