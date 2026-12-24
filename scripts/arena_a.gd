@@ -22,16 +22,17 @@ const GOO := "soft"
 const GOO_LOOKS := {
 	"current": {"line": 1.0, "thin": -1.0, "halo": 0.85, "deep": 0.10, "speed": 1.0, "sprites": 26, "strength": 1.0, "sparkle": 1.0, "pool": 1.0},
 	"soft": {"line": 0.55, "thin": 0.16, "halo": 0.70, "deep": 0.07, "speed": 0.6, "sprites": 16, "strength": 0.8, "sparkle": 0.6, "pool": 0.9},
+	"broad": {"line": 0.55, "thin": 0.18, "halo": 0.62, "deep": 0.03, "speed": 0.5, "sprites": 12, "strength": 0.8, "sparkle": 0.5, "pool": 0.85, "tile": 52.0, "goo": 0.72},   # SOFT, one step to the target: fewer, wider bands, darker
 	"softer": {"line": 0.25, "thin": 0.24, "halo": 0.55, "deep": 0.04, "speed": 0.4, "sprites": 10, "strength": 0.65, "sparkle": 0.35, "pool": 0.8},
 }
 
 
 static func goo(key: String) -> float:
-	var look := GOO
+	var look := "broad" if toon else GOO
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--aa-calm=") and GOO_LOOKS.has(a.substr(10)):
 			look = a.substr(10)
-	return PaintedTrial.knob("--aa-%s=" % key, float(GOO_LOOKS[look][key]))
+	return PaintedTrial.knob("--aa-%s=" % key, float(GOO_LOOKS[look].get(key, {"tile": 34.0, "goo": 1.0}.get(key, 0.0))))
 
 
 static func _goo_clock(m: ShaderMaterial) -> void:
@@ -75,7 +76,7 @@ static func platform() -> Node3D:
 	if _deck == null:
 		_deck = grey(0.12, "PLATFORM_ATLAS_A")
 		if paint:
-			_deck.albedo_color = Color(0.95, 0.96, 1.08 - 0.13 * PaintedTrial.knob("--aa-deckgrey=", 0.0)) * PaintedTrial.knob("--aa-deck=", 0.95)
+			_deck.albedo_color = Color(0.95, 0.96, 1.08 - 0.13 * PaintedTrial.knob("--aa-deckgrey=", 0.5 if toon else 0.0)) * PaintedTrial.knob("--aa-plat=", 1.55 if toon else PaintedTrial.knob("--aa-deck=", 0.95))
 			_deck.albedo_texture = load(DIR + ("platform-colour-c.png" if toon else "platform-colour-s.png"))
 			_deck.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			_deck.roughness = PaintedTrial.knob("--aa-rough=", 0.75)
@@ -151,7 +152,7 @@ class Tick extends Node:
 					sh.material_override = mm
 					pit.add_child(sh)
 			var z := (lake.global_position.y - pit.global_position.y) / float(pit.get("map_scale"))
-			(pit.get("goo") as ShaderMaterial).set_shader_parameter("gain", PaintedTrial.knob("--aa-goo=", 1.0) * lerpf(0.75, 1.0, smoothstep(-13.0, -4.0, z)))   # dull last pools
+			(pit.get("goo") as ShaderMaterial).set_shader_parameter("gain", ArenaA.goo("goo") * lerpf(0.75, 1.0, smoothstep(-13.0, -4.0, z)))   # dull last pools
 			ArenaA._road.emission_energy_multiplier = ROAD_GLOW * clampf(1.0 - (-2.9 - z) / 14.0, 0.12, 1.0)
 
 
@@ -523,24 +524,27 @@ static func _rock_mat(pit: Node3D) -> Material:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/arena_rock.gdshader")
 	m.set_shader_parameter("tile_tex", load(DIR + ("rock-tile-c.png" if toon else "rock-tile-s.png")))
-	m.set_shader_parameter("gain", PaintedTrial.knob("--aa-rock=", 1.12 if toon else 0.95))
+	m.set_shader_parameter("gain", PaintedTrial.knob("--aa-rock=", 0.76 if toon else 0.95))
 	m.set_shader_parameter("con", PaintedTrial.knob("--aa-rockcon=", 1.35 if toon else 1.0))
 	m.set_shader_parameter("form", PaintedTrial.knob("--aa-rockform=", 1.8 if toon else 1.0))
-	var blue := PaintedTrial.knob("--aa-rockblue=", 0.5 if toon else 0.0)      # 0 = the sheet's grey, 1 = the target's blue slate
-	m.set_shader_parameter("tint", Vector3(1.0 - 0.22 * blue, 1.0 + 0.02 * blue, 1.0 + 0.30 * blue))
+	var blue := PaintedTrial.knob("--aa-rockblue=", 0.6 if toon else 0.0)      # 0 = the sheet's grey, 1 = the target's blue slate
+	m.set_shader_parameter("tint", Vector3(1.0 - 0.30 * blue, 1.0 + 0.05 * blue, 1.0 + 0.18 * blue))
 	m.set_shader_parameter("glow", screen("#3F4A0C", PaintedTrial.knob("--aa-glow=", 1.8 if toon else 2.4)))   # the goo's own light
 	m.set_shader_parameter("shore", screen("#A8AC46"))
 	m.set_shader_parameter("map_scale", pit.get("map_scale"))
 	m.set_shader_parameter("map_origin_y", pit.global_position.y)
 	m.set_shader_parameter("full_y", pit.call("full_y"))
+	m.set_shader_parameter("edge_dir", PaintedTrial.knob("--aa-edgedir=", 1.0 if toon else 0.0))
+	m.set_shader_parameter("cap", PaintedTrial.knob("--aa-rockcap=", 0.16))
 	tone(m)
 	var mats: Array = pit.get("rock_mats")
 	var bed := pit.find_child("ArenaBed", true, false) as MeshInstance3D
 	if bed != null:
 		var b := m.duplicate() as ShaderMaterial
 		b.set_shader_parameter("bed", 1.0)
-		b.set_shader_parameter("gain", PaintedTrial.knob("--aa-bed=", 0.60 if toon else 0.50))
+		b.set_shader_parameter("gain", PaintedTrial.knob("--aa-bed=", 0.44 if toon else 0.50))
 		b.set_shader_parameter("rim_k", PaintedTrial.knob("--aa-bedrim=", 3.0 if toon else 1.0))
+		b.set_shader_parameter("top_px", PaintedTrial.knob("--aa-toppx=", 48.0 if toon else 0.0))
 		bed.material_override = b
 		mats.append(b)
 	m.set_shader_parameter("edge_k", PaintedTrial.knob("--aa-rockedge=", 1.4) if toon else 0.0)      # the kit only: the bed has no edge data
@@ -557,12 +561,12 @@ static func _goo_live(pit: Node3D, decks: Array) -> void:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/arena_goo.gdshader")
 	m.set_shader_parameter("mask_tex", load(DIR + "goo-mask-s.png"))
-	m.set_shader_parameter("gain", PaintedTrial.knob("--aa-goo=", 1.0))
+	m.set_shader_parameter("gain", goo("goo"))
 	tone(m)
 	m.set_shader_parameter("calib", PaintedTrial.knob("--aa-calib=", 0.0))
-	for k in [["tile_m", "--aa-tile=", 34.0], ["body", "--aa-body=", 1.5], ["swell", "--aa-swell=", 0.9]]:
+	for k in [["body", "--aa-body=", 1.5], ["swell", "--aa-swell=", 0.9]]:
 		m.set_shader_parameter(k[0], PaintedTrial.knob(k[1], k[2]))
-	for k in [["deep_ridge", "deep"], ["halo", "halo"], ["line", "line"], ["thin", "thin"]]:
+	for k in [["deep_ridge", "deep"], ["halo", "halo"], ["line", "line"], ["thin", "thin"], ["tile_m", "tile"]]:
 		m.set_shader_parameter(k[0], goo(k[1]))
 	_goo_clock(m)
 	for mi in pit.find_children("*", "MeshInstance3D", true, false):

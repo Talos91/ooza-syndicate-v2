@@ -19,7 +19,12 @@ uniform vec3 tint = vec3(1.0);
 uniform float edge_k = 0.0;                                      // painted light along the top edges of the plates (rock-kit-edges.glb only)
 uniform float rim_k = 1.0;                                       // the lake bed's own light edge (its plates carry it in COLOR.ba)
 uniform float edge_w = 0.30;                                     // its width in metres
+uniform float edge_dir = 0.0;                                    // 0 = every edge alike, 1 = only edges that face the light, broken by the paint
+uniform float top_px = 0.0;                                      // > 0: tops take their paint straight from above at this many sheet pixels a metre
+uniform float cap = 0.24;                                        // tops above this brightness are held back
 varying vec3 top_edge;
+varying float is_top;
+varying vec3 plate_n;
 varying float edge_lit;
 varying vec3 wpos;
 varying float lit;
@@ -32,6 +37,8 @@ void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	float up = smoothstep(0.35, 0.95, n.y);
+	is_top = step(0.6, n.y);
+	plate_n = n;
 	float side = clamp(dot(n, normalize(vec3(-0.75, 0.25, 0.60))) * 0.5 + 0.5, 0.0, 1.0);
 	float plate = clamp(-n.x * 1.6 + n.z * 0.8 + 0.45, 0.0, 1.0);   // tops tilted to the light
 	float h = smoothstep(-16.0, 12.0, wpos.y);
@@ -48,17 +55,41 @@ void vertex() {
 void fragment() {
 	float y = wpos.y - (map_origin_y + lake_level * map_scale);  // height over the goo now
 	vec4 k = texture(tile_tex, vec2(UV.x, UV.y * v_scale));     // rows 0-716 of the artist's tile; alpha = 0.25 + 0.75 wetness
+	if (top_px > 0.0 && is_top > 0.5) {                          // rows 520-708 = the painted tops; the strip folds back at its ends, each plate is turned by its own tilt
+		vec2 pn = floor(normalize(plate_n).xz * 60.0 + 0.5);
+		float an = dot(pn, vec2(1.37, 2.71));
+		mat2 r = mat2(vec2(cos(an), sin(an)), vec2(-sin(an), cos(an)));
+		vec2 s = r * wpos.xz * top_px + vec2(an * 311.0, an * 97.0);
+		s.y = 520.0 + abs(mod(s.y, 376.0) - 188.0);
+		vec2 q = vec2(1.0, v_scale) / 1024.0;
+		k = textureGrad(tile_tex, s * q, r * dFdx(wpos.xz) * top_px * q, r * dFdy(wpos.xz) * top_px * q);
+	}
 	k.a = (k.a - 0.25) * 1.333;
 	k.rgb = tint * k.rgb * pow(max(dot(k.rgb, vec3(0.333)), 0.004) / 0.23, con - 1.0);
 	vec3 c = k.rgb * lit * mix(vec3(1.0), vec3(0.94, 1.0, 1.10), bed);
+	float ragged = 1.0;
+	vec3 toward = vec3(1.0);                                      // per edge: does it face the light (front left)?
+	if (edge_dir > 0.0) {
+		vec3 px_ = dFdx(wpos); vec3 py_ = dFdy(wpos); vec3 cr = cross(px_, py_);
+		mat3 inv = mat3(cross(py_, cr), cross(cr, px_), vec3(0.0));
+		vec3 ex = dFdx(top_edge); vec3 ey = dFdy(top_edge);
+		vec2 l = vec2(-0.55, 0.835);
+		float rx = dFdx(rim.x); float ry = dFdy(rim.x);
+		for (int i = 0; i < 3; i++) toward[i] = dot(-normalize((inv[0] * ex[i] + inv[1] * ey[i]).xz + 1e-9), l);
+		toward = mix(vec3(1.0), 0.10 + 0.90 * smoothstep(-0.1, 0.8, toward), edge_dir);
+		float rl = dot(normalize((inv[0] * rx + inv[1] * ry).xz + 1e-9), l);
+		float brk = sin(wpos.x * 1.9 + wpos.z * 0.8) * sin(wpos.z * 1.5 - wpos.x * 0.9 + 1.3) + 0.5 * sin(wpos.x * 4.3 - wpos.z * 3.1);
+		ragged = mix(1.0, (0.25 + 0.75 * smoothstep(-0.45, 0.55, brk)) * clamp(dot(k.rgb, vec3(0.333)) * 5.0, 0.4, 1.3), edge_dir);
+		c += rim_k * vec3(0.075, 0.09, 0.105) * smoothstep(0.90, 0.97, rim.x) * rim.y * ragged * mix(1.0, 0.10 + 0.90 * smoothstep(-0.1, 0.8, rl), edge_dir);
+	} else
 	c += rim_k * vec3(0.075, 0.09, 0.105) * smoothstep(0.90, 0.97, rim.x) * rim.y;   // worn light edge where a plate drops
 	if (edge_k > 0.0) {                                           // width and strength follow the paint, so the line looks drawn; never under 1.2 pixels wide
 		vec3 px = fwidth(top_edge) * 1.2;
-		float drawn = clamp(dot(k.rgb, vec3(0.333)) * 4.0, 0.65, 1.15);
+		float drawn = clamp(dot(k.rgb, vec3(0.333)) * 4.0, 0.65, 1.15) * mix(1.0, ragged, 0.5);
 		vec3 e = smoothstep(max(vec3(edge_w * drawn), px), max(vec3(edge_w * drawn * 0.35), px * 0.3), top_edge);
 		float top = dot(c, vec3(0.3, 0.5, 0.2));
-		c *= mix(1.0, (0.24 + 0.09 * (1.0 - exp((0.24 - top) * 5.0))) / max(top, 0.01), step(0.24, top));      // no top goes near white
-		c += vec3(0.20, 0.27, 0.33) * edge_k * edge_lit * drawn * max(e.x, max(e.y, e.z)) * smoothstep(0.02, 0.15, y);
+		c *= mix(1.0, (cap + 0.09 * (1.0 - exp((cap - top) * 5.0))) / max(top, 0.01), step(cap, top));      // no top goes near white
+		c += vec3(0.20, 0.27, 0.33) * edge_k * edge_lit * drawn * ragged * max(e.x * toward.x, max(e.y * toward.y, e.z * toward.z)) * smoothstep(0.02, 0.15, y);
 	}
 	float below = clamp((full_y - wpos.y) * 2.0, 0.0, 1.0);      // was under goo at the start: stained, with 5 tide marks
 	float tide = smoothstep(0.80, 0.97, fract((full_y - wpos.y) / 2.6)) * below;
