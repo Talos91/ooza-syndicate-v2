@@ -98,7 +98,7 @@ static func place(sim: Sim, id: int) -> Dictionary:
 				mid = (a0 + a1) / 2.0
 	var out := 0.0
 	if LowStructures.on:                              # NEW LOOK: the low laser / juicer would stand in front of a button right behind it
-		var b := _beside(sim.nodes[id]["pos"], mid, gap)
+		var b := _beside(sim, sim.nodes[id]["pos"], mid, gap)
 		mid = b[0]
 		out = b[1]
 	var tight := gap < 2.0 * deg_to_rad(Rules.RELAY_MIN_SEP)
@@ -109,26 +109,45 @@ static func place(sim: Sim, id: int) -> Dictionary:
 			"strut": dist - Rules.RELAY_PAD_R - STRUT_BASE}
 
 
-# NEW LOOK: where a pad shows whole past the low laser / juicer (tests/relay_sight.gd): BESIDE deg off the camera's line of sight over the
-# node, or, in a gap too narrow for that, BEYOND metres further out. EYE = the play camera's place seen from above (as ArenaA's rocks).
+# NEW LOOK: where a pad shows whole past the low laser / juicer (tests/relay_sight.gd) and inside the screen (tests/relay_onscreen.gd): BESIDE deg
+# off the camera's line of sight over the node, or, in a gap too narrow for that, BEYOND metres further out. EYE = the play camera's place
+# seen from above (as ArenaA's rocks). The start view always shows every platform's rim whole, so a pad no nearer to the viewer than the
+# nearest rim is on screen too, on any screen size (LIP = the pad's own near edge and the thickness under it).
 const BESIDE := 46.0
 const BEYOND := 2.6
 const EYE := Vector2(0.0, 53.4)
+const LIP := Rules.RELAY_PAD_R + 0.4
 
 
-static func _beside(at: Vector3, mid: float, gap: float) -> Array:
-	## [heading, metres further out]: the pad slides round the rim, inside its own gap, out from behind the machine, to the nearer side with room.
+static func _beside(sim: Sim, at: Vector3, mid: float, gap: float) -> Array:
+	## [heading, metres further out]: the pad slides round the rim, inside its own gap, to the nearest place where it shows whole.
 	var back := (Vector2(at.x, at.z) - EYE).angle()
-	var off := wrapf(mid - back, -PI, PI)
-	var want := deg_to_rad(BESIDE)
-	if absf(off) >= want:
-		return [mid, 0.0]
+	var low := -INF
+	for n in sim.nodes:
+		low = maxf(low, (n["pos"] as Vector3).z + Rules.R - LIP)
 	var room := maxf(0.0, gap / 2.0 - deg_to_rad(Rules.RELAY_MIN_SEP))
-	var first := 1.0 if off >= 0.0 else -1.0
-	for s in [first, -first]:
-		if absf(s * want - off) <= room:
-			return [back + s * want, 0.0]
-	return [mid, BEYOND]
+	var first := 1.0 if wrapf(mid - back, -PI, PI) >= 0.0 else -1.0
+	var turn := 0.0
+	while turn <= room:
+		for s in [first, -first]:
+			var h: float = mid + s * turn
+			if absf(wrapf(h - back, -PI, PI)) >= deg_to_rad(BESIDE) and at.z + sin(h) * Rules.RELAY_RIM_DIST <= low and _clear(sim, at + Vector3(cos(h), 0.0, sin(h)) * Rules.RELAY_RIM_DIST):
+				return [h, 0.0]
+		turn += deg_to_rad(0.25)
+	return [mid, BEYOND if absf(wrapf(mid - back, -PI, PI)) < deg_to_rad(BESIDE) else 0.0]
+
+
+static func _clear(sim: Sim, p: Vector3) -> bool:
+	## No bridge comes closer to a pad at p than the map rule allows (a bridge can bend toward it: Y-07).
+	for ei in range(sim.edges.size()):
+		var line: Array = sim.deck_line(ei)
+		for k in range(1, line.size()):
+			var a: Vector3 = line[k - 1]
+			var b: Vector3 = line[k]
+			var q := Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), Vector2(a.x, a.z), Vector2(b.x, b.z))
+			if q.distance_to(Vector2(p.x, p.z)) < Rules.RELAY_BUTTON_CLEAR:
+				return false
+	return true
 
 
 static func gate_end(sim: Sim, ei: int) -> int:
