@@ -49,8 +49,8 @@ if not UNIT:
     nt.links.new(d.outputs['Value'], rp.inputs[0]); nt.links.new(rp.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = 1.0
     def area(loc, size, power, col):
         l = bpy.data.lights.new("a", 'AREA'); l.size = size; l.energy = power; l.color = col; a = bpy.data.objects.new("a", l); a.location = loc; a.rotation_euler = (Vector((0, 0, 2.5)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(a)
-    area((-9, -7, 14), *((13, 1700) if NAME == "VatT1" else (4, 3600)), (1, .97, .92)); area((9, -8, 3), 3, 420, (1, .72, .42))
-    if NAME == "VatT1": area((8, -9, 13), 9, 1700, (.80, .90, 1.0))      # fill: no lid may sink to the deck's brightness
+    area((-9, -7, 14), *((13, 1700)), (1, .97, .92)); area((9, -8, 3), 3, 420, (1, .72, .42))
+    area((8, -9, 13), 9, 1700, (.80, .90, 1.0))      # fill: no lid may sink to the deck's brightness
     # what is not painted still shades its neighbours (goo, neon and screen stay the game's)
     rest = [g for g in prims if not glb.painted(g) and not g['mat'].startswith('VAT_Glass')]
     V = np.concatenate([g['pos'][g['idx']].reshape(-1, 3) for g in rest]); r = bpy.data.meshes.new("rest"); r.from_pydata(bl(V).tolist(), [], np.arange(len(V)).reshape(-1, 3).tolist()); r.materials.append(plain("rest", .05)); sc.collection.objects.link(bpy.data.objects.new("rest", r))
@@ -79,12 +79,12 @@ if not UNIT:
     for q in (("lid", N("a4aab2"), .42, N("ffffff"), .95, .25, .26, .08), ("black", N("191b1f"), .35, N("c9d0d8"), .55, .5, .10, .045), ("core", N("33363c"), .4, N("8c929a"), .2, .6, .2, .03), ("ring", N("8a6434"), .35, N("ffd9a0"), .3, .8, .2, .03)):
         me.materials.append(metal(q[0], q[1], q[2], q[3], q[4], metallic=q[5], streak=q[6], radius=q[7]))
     mi = np.where(brass, 1, 0)
-    if NAME == 'VatT1':                                          # the locked picture, part by part (lid, ribs, core, base ring, screen, box)
-        for q in np.unique(root):
-            k = root == q; V = P0[k].reshape(-1, 3); lo, hi = V.min(0), V.max(0); e = ext[k][0]; h = hi[1] - lo[1]; drum = 2.1 < e < 2.7 and lo[1] < 1.2 and abs((lo[0] + hi[0]) / 2) > 1.5
-            if drum: mi[k] = 6 if lo[1] < .01 else 5 if h > .5 else 3 if (abs(lo[1] - .85) < .02 or abs(lo[1] - 1.06) < .02) else 0
-            elif e > 4.4 or (e > 1.2 and abs(lo[0] + hi[0]) < .1 and hi[1] < 4.3 and lo[2] < 2.0): mi[k] = 4
-            elif lo[1] > 5.9 or (e < .5 and hi[1] < 2.3): mi[k] = 1
+    VAT = NAME.startswith('Vat'); X2 = NAME.startswith('GooG')
+    for q in np.unique(root):                                    # the locked picture, part by part (lid, ribs, core, base ring, screen, box)
+        k = root == q; V = P0[k].reshape(-1, 3); lo, hi = V.min(0), V.max(0); e = ext[k][0]; h = hi[1] - lo[1]; drum = 2.0 < e < 2.7 and lo[1] < 1.2 and hi[1] < 1.35 and abs((lo[0] + hi[0]) / 2) > 1.5
+        if drum: mi[k] = 6 if lo[1] < .01 else 5 if h > .5 else 3 if lo[1] > .8 else 0
+        elif e > 4.1 or (VAT and e > 1.2 and abs(lo[0] + hi[0]) < .1 and hi[1] < 4.3 and lo[2] < 2.0): mi[k] = 4
+        elif VAT and (lo[1] > 5.9 and e < 1 or (e < .5 and hi[1] < 2.3)): mi[k] = 1
     mi[kind[fid] != 'body'] = 2; me.polygons.foreach_set("material_index", mi.astype('i4'))
     print("BRASS %.1f %% of area" % (100 * vis.area(P0)[brass].sum() / vis.area(P0).sum()))
     cam = bpy.data.cameras.new("c"); cam.angle = math.radians(42); co = bpy.data.objects.new("c", cam); f = math.radians(50); co.location = (0, -55 * math.cos(f), 55 * math.sin(f) + 2.5); co.rotation_euler = (math.radians(90) - f, 0, 0); sc.collection.objects.link(co); sc.camera = co

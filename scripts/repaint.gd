@@ -66,7 +66,7 @@ static func _smoke() -> ShaderMaterial:
 	if not _mat.has("glass"):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/repaint_glass.gdshader")
-		m.set_shader_parameter("body", PaintedTrial.knob("--rp-smoke=", 0.30))
+		m.set_shader_parameter("body", PaintedTrial.knob("--rp-smoke=", 0.42))
 		ArenaA.tone(m)
 		_mat["glass"] = m
 	return _mat["glass"]
