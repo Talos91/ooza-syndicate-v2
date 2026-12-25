@@ -230,7 +230,7 @@ static func row(view: Node3D) -> void:
 	var cam := Camera3D.new()                                         # flat, at the game's 45 degrees: nothing leans
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.keep_aspect = Camera3D.KEEP_WIDTH
-	cam.size = names.size() * 9.6 + 1.0
+	cam.size = names.size() * 9.6 + 1.0 if names.size() > 1 else 19.0
 	_row.add_child(cam)
 	cam.rotation_degrees.x = -45.0
 	cam.position = Vector3(0, 41.5, 40)
