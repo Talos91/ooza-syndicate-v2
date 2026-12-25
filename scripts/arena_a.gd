@@ -1,16 +1,16 @@
 class_name ArenaA
-## ARENA A "Blackglass Well", batch 1 geometry in the real game (2026-12-24, debug only: nothing changes without --arena-a).
+## ARENA A "Blackglass Well", batch 1 geometry in the real game (2026-12-24; the default since 0.32.0, --old-look = without).
 ## Platform, road section and rock kit of the artist's grey step 1. Platforms go through Slots3 / slot_platform (owner rim + light
 ## blocks live), roads through BridgeKit.sweep / BridgeRoute with the new cross-section, rocks replace the pit walls (bed kept).
 ##   --aa-only=platform,road,rock   only some of the parts (cost split)
 
 const DIR := "res://assets/arena_a/"
 const BASE_Y := -17.0                    # rock feet: under the dry lake (-15.9) and the bed
-# THE WHOLE NEW LOOK IN ONE SWITCH (--new-look; the lab build starts with it): arena + cartoon rock + calm goo + repainted machines and units + low
-# machines. View only. Off = today's game; the older switches still turn on one part each. Repaint and LowStructures read this one.
+# THE NEW LOOK IS THE GAME SINCE 0.32.0: arena + cartoon rock + calm goo + repainted machines and units + low machines + hovering platforms with
+# PLAIN goo currents. View only. --old-look = the 0.31.21 look (its art files are kept); the older switches still turn on one part each. Repaint and LowStructures read this one.
 # (a function, not a variable: the classes start up in any order)
 static func all() -> bool:
-	return "--new-look" in OS.get_cmdline_user_args() or OS.has_feature("arena_lab") or "--arena-lab" in OS.get_cmdline_user_args()
+	return not "--old-look" in OS.get_cmdline_user_args()
 
 
 static var on := all() or "--arena-a" in OS.get_cmdline_user_args()

@@ -854,9 +854,10 @@ func _init() -> void:
 			for i in range(40):
 				kc.step(0.05)
 			var burst_kill: float = kc.combat_losses.get("B", 0.0) - lost1 + budget_k
-			var want_k: float = Rules.LASER_KILL if send_k > 100.0 else u0
-			check(absf(burst_kill - want_k) < 0.5 or (not (kh in kc.hordes) and burst_kill < want_k),
-					"%s: the whole burst kills its budget or the whole line, no more (%.1f of %.0f)" % [what, burst_kill, want_k])
+			var far_m: float = minf(Rules.LASER_RANGE, (Sim.sample(kh, kh["spans"][0]["s0"])[0] as Vector3).distance_to(c1))   # (this bridge starts 11.6 m away)
+			var out_m: float = (Sim.sample(kh, kh["s"])[0] as Vector3).distance_to(c1)
+			check(burst_kill <= Rules.LASER_KILL + 0.5 and cn["cannon_burst"] == 0.0 and absf(out_m - far_m) < 0.1,
+					"%s: held still, the bodies on the bridge within the laser's reach die, the burst ends there and nobody further dies (%.1f killed, head now %.2f m away)" % [what, burst_kill, out_m])
 		# a line leaving the tower: the beam hits its tail, the head is untouched
 		var kt := Sim.new()
 		kt.setup(map, pos, {3: "A", 4: "B"}, {"A": "null", "B": "ember"}, 1)
@@ -1069,6 +1070,7 @@ func _catchup_tests() -> void:
 
 # ------------------------------------------------------------------ 2026-09-28: the audit fix pass (audit-sim A1-A5, Daniele's rule fixes)
 func _audit_fixes() -> void:
+	_laser_one_bridge()
 	# a split line's front does not drain its source (_split_front: no ghost_left)
 	var sp := _tp()
 	sp.nodes[3]["units"] = 200.0
@@ -1173,6 +1175,102 @@ func _audit_fixes() -> void:
 		fell += float(x["units"])
 	check(fired and pour_fx > 20 and falls.size() <= 4 and absf(fell - sw.fall_losses.get("A", 0.0)) < 0.01,
 			"a pour logs one aggregated fall event (%d events for %d pour steps, %.0f units - all of them)" % [falls.size(), pour_fx, fell])
+
+
+func _units_between(s: Sim, seat: String, s0: float, s1: float) -> float:
+	## Units of this seat's lines standing between two points of the (one) path they all walk.
+	var out := 0.0
+	for h in s.hordes:
+		if h["owner"] == seat:
+			var len := minf(Sim.chain_length(h), h["s"])
+			out += h["units"] * maxf(0.0, minf(h["s"], s1) - maxf(h["s"] - len, s0)) / maxf(len, 0.001)
+	return out
+
+
+func _laser_one_bridge() -> void:
+	## Daniele, 2026-12-26: "the laser kills anything for the duration it shoots but only on the bridge it targets".
+	# two lines on two bridges, both in range: only the targeted one loses units, for the whole burst
+	var s := _tp()                                    # 3 - 1 - 0: the laser on 1, a line from each side
+	var ln: Dictionary = s.nodes[1]
+	ln["owner"] = "A"
+	ln["structure"] = "laser"
+	ln["cannon_cd"] = 99.0
+	for id in [0, 3]:
+		s.nodes[id]["owner"] = "B"
+		s.nodes[id]["units"] = 150.0
+	var lines := [s.send(0, 1, 1.0), s.send(3, 1, 1.0)]
+	for i in range(1500):
+		s.step(0.02)
+		for h in lines:
+			if h["s"] > float(h["spans"][0]["s1"]) - 1.0:
+				h["speed"] = 0.0
+		if lines.all(func(h): return h["speed"] == 0.0 and not h["streaming"]):
+			break
+	var in_r: bool = lines.all(func(h): return h in s._hordes_in_range(ln, Rules.LASER_RANGE))
+	var u := [lines[0]["units"], lines[1]["units"]]
+	ln["cannon_cd"] = 0.0
+	var shot_on := {}
+	for i in range(120):
+		s.step(0.02)
+		if ln["cannon_burst"] > 0.0 and not ln["shot"].is_empty():
+			shot_on[ln["shot"]["target_horde"]] = true
+	var lost := [u[0] - lines[0]["units"], u[1] - lines[1]["units"]]
+	check(in_r and lost.max() > 10.0 and lost.min() == 0.0 and shot_on.size() == 1,
+			"laser: two lines on two bridges in range, only the targeted one loses units (%.1f / %.1f)" % lost)
+	# every enemy line on the targeted bridge is hit
+	var hit: Dictionary = lines[0] if lost[0] > 0.0 else lines[1]
+	hit["s"] = float(hit["spans"][0]["s1"]) - 0.5
+	var twin: Dictionary = hit.duplicate(true)
+	twin["id"] = s._next_id
+	s._next_id += 1
+	s.hordes.append(twin)
+	ln["cannon_cd"] = 0.0
+	var ub := [hit["units"], twin["units"]]
+	for i in range(4):
+		s.step(0.02)
+	check(hit["units"] < ub[0] and twin["units"] < ub[1], "laser: every enemy line on the targeted bridge is hit")
+	# a long line passing by: only the bodies in the beam die, both ends stay where they are
+	s = _tp()
+	ln = s.nodes[1]
+	ln["owner"] = "A"
+	s.nodes[0]["owner"] = "B"
+	s.nodes[0]["units"] = 2000.0
+	s.nodes[3]["units"] = 5000.0
+	var h := s.send(0, 3, 1.0)
+	for i in range(3000):
+		if not (h in s.hordes) or _straddles(h, 1, ln["pos"], Rules.LASER_RANGE):
+			break
+		s.step(0.02)
+	var ok: bool = h in s.hordes and _straddles(h, 1, ln["pos"], Rules.LASER_RANGE)
+	s.nodes[0]["streaming"] = {}                      # the line is all out, and held still
+	h["streaming"] = false
+	h["ordered"] = h["units"]
+	h["speed"] = 0.0
+	h["units"] = minf(h["units"], (h["s"] - 0.5) / Rules.metres_per_unit())
+	ln["structure"] = "laser"
+	ln["cannon_cd"] = 0.0
+	s.step(0.02)
+	var beam: Array = s._in_beam(ln, h, ln["cannon_zone"])
+	ok = ok and not beam.is_empty()
+	if ok:
+		var head_s: float = h["s"]
+		var tail_s: float = h["s"] - Sim.chain_length(h)
+		var far0 := [_units_between(s, "B", 0.0, beam[0]), _units_between(s, "B", beam[1], INF)]
+		var in0 := _units_between(s, "B", beam[0], beam[1])
+		var n0 := s.hordes.size()
+		for i in range(110):
+			s.step(0.02)
+		var far1 := [_units_between(s, "B", 0.0, beam[0]), _units_between(s, "B", beam[1], INF)]
+		var in1 := _units_between(s, "B", beam[0], beam[1])
+		var mine := s.hordes.filter(func(x): return x["owner"] == "B")
+		var heads: float = mine.map(func(x): return x["s"]).max()
+		var tails: float = mine.map(func(x): return x["s"] - Sim.chain_length(x)).min()
+		check(in0 - in1 > 10.0 and absf(far0[0] - far1[0]) < 0.5 and absf(far0[1] - far1[1]) < 0.5,
+				"laser: a long line passing by loses only the bodies in the beam (%.1f there; before it %.1f -> %.1f, past it %.1f -> %.1f)"
+				% [in0 - in1, far0[0], far1[0], far0[1], far1[1]])
+		check(absf(heads - head_s) < 0.05 and absf(tails - tail_s) < 0.05 and s.hordes.size() == n0 + 1,
+				"laser: ... its head and tail stay where they were, one hole in between")
+	check(ok, "laser: the passing line stood across the laser's node")
 
 
 func _straddles(h: Dictionary, node_id: int, c: Vector3, reach: float) -> bool:
@@ -1487,21 +1585,25 @@ func _rules_0_18_10() -> void:
 	for i in range(int(4.0 / 0.05)):
 		sn.step(0.05)
 	check(gn2["units"] < 0.001 and sn.gat_rate(gn2) == 0.0, "a neutral googat regrows no ammo (%.1f in 4 s, rate %.2f)" % [gn2["units"], sn.gat_rate(gn2)])
-	# ---------------------------------------------------------------- laser: 19 per 2 s burst, 2 s recharge, 12 m
-	check(Rules.LASER_KILL == 96.0 and Rules.LASER_BURST == 2.0 and Rules.LASER_RECHARGE == 2.0 and Rules.LASER_RANGE == 12.0 and Rules.LASER_COST == 200,
-			"laser numbers: 19 shown per 2 s burst (-40 %, Daniele 2026-09-28), 2 s recharge, 12 m, cost 40")
+	# ---------------------------------------------------------------- laser: 19 per 2 s burst, 2.6 s recharge, 12 m
+	check(Rules.LASER_KILL == 96.0 and Rules.LASER_BURST == 2.0 and Rules.LASER_RECHARGE == 2.6 and Rules.LASER_RANGE == 12.0 and Rules.LASER_COST == 200,
+			"laser numbers: 19 shown per 2 s burst (-40 %, Daniele 2026-09-28), 2.6 s recharge (+30 %, 2026-12-25), 12 m, cost 40")
+	check(Rules.relay_cooldown("retract") == 7.5 and Rules.relay_cooldown("switch") == 7.5 and Rules.relay_cooldown("rotation") == 21.0
+			and Rules.secs(7.5) == "7.5" and Rules.secs(21.0) == "21", "relay cooldowns: 7.5 s, rotation 21 s (+50 %, Daniele 2026-12-25); shown as 7.5")
 	s = _tp()
 	s.nodes[1]["owner"] = "A"
 	s.nodes[1]["structure"] = "laser"
 	s.nodes[0]["owner"] = "B"
 	s.nodes[0]["units"] = 600.0
 	var hl := s.send(0, 3, 1.0)
+	s.nodes[1]["cannon_cd"] = 99.0                    # held until the head is near the end of the bridge
+	run_until(s, func(): return (Sim.sample(hl, hl["s"])[0] as Vector3).distance_to(s.nodes[1]["pos"]) < Rules.R + 0.6, 20.0, 0.02)
+	s.nodes[1]["cannon_cd"] = 0.0
 	run_until(s, func(): return s.nodes[1]["cannon_burst"] > 0.0, 20.0, 0.02)
-	hl["speed"] = 0.0
 	var lb0: float = s.combat_losses.get("B", 0.0)
 	run_until(s, func(): return s.nodes[1]["cannon_burst"] <= 0.0, 5.0, 0.02)
 	check(absf(s.combat_losses.get("B", 0.0) - lb0 - Rules.LASER_KILL) < 3.0 and absf(s.nodes[1]["cannon_cd"] - Rules.LASER_RECHARGE) < 0.05,
-			"a burst kills up to 32 shown, then the laser recharges 2 s (%.1f)" % (s.combat_losses.get("B", 0.0) - lb0))
+			"a burst kills up to 32 shown, then the laser recharges 2.6 s (%.1f)" % (s.combat_losses.get("B", 0.0) - lb0))
 	# ---------------------------------------------------------------- monster hub: one per player
 	var st_map := MapBuilder.load_map("res://maps/008-strait.json")
 	var sh := Sim.new()
@@ -2245,7 +2347,7 @@ func _skills_tests() -> void:
 		s.nodes[3]["streaming"] = {}
 		hc["streaming"] = false
 		hc["units"] = 300.0
-		hc["s"] = hc["spans"][0]["s1"] - 1.0
+		hc["s"] = hc["spans"][0]["s1"]                # its head at the end of the bridge: more than a burst stands on it
 		if anchored:
 			s.cast("A", "map", hc["spans"][0]["edge"])
 		for k in range(60):

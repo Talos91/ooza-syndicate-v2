@@ -161,11 +161,9 @@ func _check_screen(name: String, css: Vector2, ins_pt: Vector4, want: String) ->
 	var screen := Rect2(Vector2.ZERO, vp).grow(0.5)
 	var z := Hud12.zones(vp)
 	var parts := ["nav", "key0", "key1", "skill0", "skill1", "skill2"]
-	var h12: Script = load("res://scripts/hud12.gd")
-	var has_fit := h12.get_script_method_list().any(func(f): return f["name"] == "ai_fits")
-	var ai_on: bool = Hud12.AI_SCREENS and (bool(h12.call("ai_fits", vp)) if has_fit else true)
-	if ai_on:
-		parts.append_array(["ai_l", "ai_r"])
+	parts.append_array(["face_l", "face_r"])         # the unit portraits (2026-12-25; they stand on the bar's ends)
+	var face_w: float = (z["face_r"] as Rect2).size.x / px_pt
+	var pit_top: float = Hud12.pit(vp).position.y
 	var bad := []
 	for p in parts:
 		var r: Rect2 = z[p]
@@ -173,8 +171,12 @@ func _check_screen(name: String, css: Vector2, ins_pt: Vector4, want: String) ->
 			bad.append(p + " off")
 	for i in range(parts.size()):
 		for j in range(i + 1, parts.size()):
+			if parts[i] == "nav" and (parts[j] as String).begins_with("face"):
+				continue
 			if (z[parts[i]] as Rect2).grow(-0.5).intersects((z[parts[j]] as Rect2).grow(-0.5)):
 				bad.append("%s on %s" % [parts[i], parts[j]])
+	if (z["face_l"] as Rect2).end.y > pit_top + 0.5 or (z["face_l"] as Rect2).position.x < ins.x - 0.5:
+		bad.append("portrait over the map or the cut-out")
 	check(bad.is_empty(), "%s %dx%d: HUD in bounds, nothing on anything (%s)" % [name, css.x, css.y, ", ".join(bad)])
 	_check_result(name, css, vp, z, parts + ["key2"], ppt, screen)
 	var key_pt: float = (z["key0"] as Rect2).size.y * ppt
@@ -204,10 +206,10 @@ func _check_screen(name: String, css: Vector2, ins_pt: Vector4, want: String) ->
 	check(worst_tap >= _floor(), "%s %dx%d: smallest node tap %.1f pt (%s) >= %.0f" % [name, css.x, css.y, worst_tap, worst_map, _floor()])
 	if name.begins_with("phone-ref") or name.begins_with("control"):
 		check(absf(k_hud - 1.0) < 0.001, "%s: HUD factor %.3f == 1.0 (unchanged)" % [name, k_hud])
-		check(ai_on, "%s: the AI screens still show (unchanged)" % name)
+		check(face_w >= HudP1.FACE_IN + HudP1.FACE_OVER - 0.01, "%s: the unit portraits at full width (%.0f pt)" % [name, face_w])
 	if verbose or name in TARGETS:
-		print("      %-22s %4dx%-4d %-6s hud k %.2f  keys %4.1f pt  plate %3.0f pt  pit %4.0fx%-4.0f pt  cam %5.1f  tap %5.1f pt (%s)  ai %s" % [
-				name, css.x, css.y, st, k_hud, key_pt, (z["skill0"] as Rect2).size.y * ppt, pit.size.x * ppt, pit.size.y * ppt, max_d, worst_tap, worst_map, ai_on])
+		print("      %-22s %4dx%-4d %-6s hud k %.2f  keys %4.1f pt  plate %3.0f pt  pit %4.0fx%-4.0f pt  cam %5.1f  tap %5.1f pt (%s)  portrait %.0f pt" % [
+				name, css.x, css.y, st, k_hud, key_pt, (z["skill0"] as Rect2).size.y * ppt, pit.size.x * ppt, pit.size.y * ppt, max_d, worst_tap, worst_map, face_w])
 
 
 func _check_home_version(name: String, css: Vector2, vp: Vector2, ins: Vector4, ppt: float) -> void:

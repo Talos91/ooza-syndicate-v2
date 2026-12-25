@@ -168,7 +168,7 @@ func setup(map: Dictionary, positions: Dictionary, seats: Dictionary, seat_facti
 			"cannon_burst": 0.0,    # laser: seconds left in the current burst (0 = not firing)
 			"cannon_kill_left": 0.0,
 			"cannon_target": Vector3.ZERO,
-			"cannon_pull": {},      # horde id -> metres this burst has cut off its head (it stays the target)
+			"cannon_zone": 0,       # laser: the one bridge or platform this burst stays on (_zone_at)
 			"relay_index": int(n.get("relayStart", 0)),   # current position in this relay's state cycle (retract: 0 out / 1 in);
 			                        # 2026-10-28: a map may start a console / switch at another index (N-04 / N-24: the
 			                        # shortcuts start DOWN, the console raises them - as their notes always said)
@@ -799,8 +799,10 @@ var _next_rocket := 1
 
 func _step_structures(dt: float) -> void:
 	## Builds complete after Rules.BUILD_SECONDS. A laser bursts for LASER_BURST s, killing up to LASER_KILL
-	## units of enemy lines within LASER_RANGE outright (Alpha 11: body kills bypass HP), then recharges AFTER
-	## the burst. A machinegoon streams at the nearest enemy line in range, MACHINEGOON_RATE[tier] kills/s.
+	## units outright (Alpha 11: body kills bypass HP), then recharges AFTER the burst. ONE BRIDGE PER BURST (Daniele,
+	## 2026-12-26: "the laser kills anything for the duration it shoots but only on the bridge it targets"): a burst stays on
+	## the bridge (or platform) its beam lands on at the start; every enemy line there is hit, and only the bodies standing
+	## on it within LASER_RANGE die (_laser_kill). Nobody left there = the burst ends. A machinegoon streams at the nearest enemy line in range, MACHINEGOON_RATE[tier] kills/s.
 	## "In range" = any part of the line, not only its head (Daniele, 2026-09-28); each line's body is traced
 	## once per step (_body), for every tower.
 	_bodies.clear()
@@ -825,7 +827,9 @@ func _step_structures(dt: float) -> void:
 			n["cannon_burst"] = 0.0                       # (an Echo Split echo jams it: no burst, no recharge)
 			continue
 		if n["cannon_burst"] > 0.0:
-			var targets := _attackers_only(n, _hordes_in_range(n, Rules.LASER_RANGE, n["cannon_pull"]))
+			var zone: int = n["cannon_zone"]
+			var targets := _attackers_only(n, _hordes_in_range(n, Rules.LASER_RANGE)).filter(
+					func(h): return not _in_beam(n, h, zone).is_empty())
 			if targets.is_empty():
 				n["cannon_burst"] = 0.0
 				n["cannon_cd"] = Rules.LASER_RECHARGE
@@ -836,10 +840,10 @@ func _step_structures(dt: float) -> void:
 			var killed := 0.0
 			var first: int = targets[0]["id"]
 			for h in targets:
-				var kill: float = minf(each * _cannon_mult(h), h["units"])   # Anchor: half kills on the caster's lines
-				killed += kill
-				_structure_kill(n, h, kill, "cannon")
-			n["cannon_target"] = _hit_point(n, targets[0], Rules.LASER_RANGE)   # (after the kill: the head it pulled back)
+				var hit := _laser_kill(n, h, zone, each * _cannon_mult(h))   # Anchor: half kills on the caster's lines
+				killed += float(hit[0])
+				if h["id"] == first:
+					n["cannon_target"] = hit[1]                  # (after the kill: the head it pulled back)
 			n["shot"] = {"t": time, "target_horde": first, "kills": killed, "pos": n["cannon_target"]}
 			n["cannon_burst"] -= dt
 			if n["cannon_burst"] <= 0.0 or n["cannon_kill_left"] <= 0.0:
@@ -854,8 +858,9 @@ func _step_structures(dt: float) -> void:
 			continue
 		n["cannon_burst"] = Rules.LASER_BURST
 		n["cannon_kill_left"] = Rules.LASER_KILL
-		n["cannon_pull"] = {}
-		n["cannon_target"] = _hit_point(n, in_range[0], Rules.LASER_RANGE)
+		var land := _hit_s(n, in_range[0], Rules.LASER_RANGE)
+		n["cannon_zone"] = _zone_at(in_range[0], land)
+		n["cannon_target"] = sample(in_range[0], land)[0]
 		events.append({"t": time, "type": "cannon_burst", "node": n["id"], "seat": n["owner"]})
 		fx_events.append({"type": "cannon", "node": n["id"]})
 
@@ -989,7 +994,7 @@ func _rocket_aim(n: Dictionary, h: Dictionary, kills: float, ahead: int) -> Vect
 	var c: Vector3 = n["pos"]
 	var end: Vector3 = sample(h, h["s"] if head else h["s"] - length)[0]
 	if end.distance_to(c) > gat_reach():
-		return _body_nearest(h, c)
+		return sample(h, _body_nearest_s(h, c))[0]
 	var part: float = minf(kills * length / maxf(float(h["units"]), 0.001), length)
 	var off: float = minf(part * (ahead + 0.5), length - part * 0.5)
 	return sample(h, h["s"] - off if head else h["s"] - length + off)[0]
@@ -1020,13 +1025,11 @@ func _rocket_land(r: Dictionary) -> void:
 	for h in hordes.duplicate():
 		if allied(h["owner"], r["seat"]) or h["units"] <= 0.0 or not (h in hordes):
 			continue
-		var inside := _units_within(h, at, rad)
-		var kill: float = minf(minf(float(r["load"]) * _cannon_mult(h), inside), h["units"])
+		var kill := _rocket_kill(r, h, float(r["load"]) * _cannon_mult(h))
 		if kill <= 0.0:
 			continue
 		killed += kill
 		lines += 1
-		_rocket_kill(r, h, kill)
 	events.append({"t": time, "type": "rocket_hit", "node": r["node"], "seat": r["seat"], "kills": killed, "lines": lines})
 	var n: Dictionary = nodes[int(r["node"])]
 	if n["structure"] == "machinegoon" and n["owner"] == r["seat"]:   # its shot counts the kills of this step (fx, studies)
@@ -1035,60 +1038,170 @@ func _rocket_land(r: Dictionary) -> void:
 		n["shot"] = {"t": time, "target_horde": int(r["hid"]), "kills": killed + more, "pos": at, "trickle": false}
 
 
-func _units_within(h: Dictionary, at: Vector3, rad: float) -> float:
-	## Units of this line whose bodies stand within `rad` m of `at` (its length inside the circle x its density).
-	var v: PackedVector3Array = _body(h)[0]
-	var inside := 0.0
-	var total := 0.0
-	for k in range(v.size() - 1):
-		var d := v[k + 1] - v[k]
-		var l := d.length()
-		if l < 0.0001:
-			continue
-		total += l
-		var u := d / l
-		var mid := (at - v[k]).dot(u)
-		var half2 := rad * rad - (v[k] + u * mid).distance_squared_to(at)
-		if half2 > 0.0:
-			var half := sqrt(half2)
-			inside += maxf(0.0, minf(l, mid + half) - maxf(0.0, mid - half))
-	if total < 0.05:                                   # a line just leaving its door: all in one spot
-		return h["units"] if v[0].distance_squared_to(at) <= rad * rad else 0.0
-	return float(h["units"]) * minf(1.0, inside / total)
-
-
-func _rocket_kill(r: Dictionary, h: Dictionary, kill: float) -> void:
-	## Like _structure_kill, for the seat that fired: they die at the end of the line nearest the landing.
+func _rocket_kill(r: Dictionary, h: Dictionary, want: float) -> float:
+	## Up to `want` units of this line die, all of them bodies standing in the rocket's circle; nothing of the line outside it
+	## (Daniele, 2026-12-26, as the laser). Returns the units killed.
+	if want <= 0.0:
+		return 0.0
 	var at: Vector3 = r["at"]
-	var head: Vector3 = sample(h, h["s"])[0]
-	var tail: Vector3 = sample(h, h["s"] - chain_length(h))[0]
-	if head.distance_squared_to(at) <= tail.distance_squared_to(at) + 0.01:
+	var rad: float = Rules.GAT_ROCKET_RADIUS
+	var length := chain_length(h)
+	var kill: float
+	if length < 0.05:                                  # a line just leaving its door: all in one spot
+		if (sample(h, h["s"])[0] as Vector3).distance_to(at) > rad:
+			return 0.0
+		kill = minf(want, h["units"])
 		_cut_front(h, kill)
+		_bodies.erase(h["id"])
 	else:
-		h["units"] -= kill
-	_bodies.erase(h["id"])                             # its body changed: traced again for the next rocket / tower
+		var blast := _near_stretch(h, 0.0, INF, at, rad)
+		if blast.is_empty():
+			return 0.0
+		var head: Vector3 = sample(h, h["s"])[0]
+		var tail: Vector3 = sample(h, h["s"] - length)[0]
+		kill = _kill_stretch(h, blast, want, head.distance_squared_to(at) <= tail.distance_squared_to(at) + 0.01)[0]
 	if not h.get("decoy", false):
 		combat_losses[h["owner"]] = combat_losses.get(h["owner"], 0.0) + kill
 		_credit(r["seat"], h["owner"], kill)
 	if h["units"] <= 0.0001:
 		_kill_horde(h, "machinegoon")
+	return kill
 
 
 func _structure_kill(n: Dictionary, h: Dictionary, kill: float, why: String) -> void:
-	## Body kills from a laser or machinegoon: they die at the end of the line nearest the node.
+	## Body kills from a machinegoon (the laser: _laser_kill): they die at the end of the line nearest the node.
 	if kill <= 0.0:
 		return
 	if _hit_head(n, h):
-		var back := _cut_front(h, kill)
-		if n["structure"] == "laser":
-			n["cannon_pull"][h["id"]] = n["cannon_pull"].get(h["id"], 0.0) + back
+		_cut_front(h, kill)
 	else:
 		h["units"] -= kill                              # the tail is nearer: the line shortens from it
+	_book_kill(n, h, kill, why)
+
+
+func _book_kill(n: Dictionary, h: Dictionary, kill: float, why: String) -> void:
 	if not h.get("decoy", false):                    # a decoy draws the fire; its losses are not real
 		combat_losses[h["owner"]] = combat_losses.get(h["owner"], 0.0) + kill
 		_credit(n["owner"], h["owner"], kill)
 	if h["units"] <= 0.0:
 		_kill_horde(h, why)
+
+
+func _zone_at(h: Dictionary, s: float) -> int:
+	## What the line stands on at arc length s of its path: a bridge (its edge index) or a platform (-1 - its node id).
+	var spans: Array = h["spans"]
+	for i in range(spans.size()):
+		if s < float(spans[i]["s0"]):
+			return -1 - int(h["route"][i])
+		if s <= float(spans[i]["s1"]):
+			return int(spans[i]["edge"])
+	return -1 - int(h["route"][-1])
+
+
+func _zone_range(h: Dictionary, zone: int) -> Array:
+	## [s0, s1] of the line's path on that bridge or platform, or [].
+	if zone < 0:
+		return _platform_range(h, -1 - zone)
+	for sp in h["spans"]:
+		if int(sp["edge"]) == zone:
+			return [float(sp["s0"]), float(sp["s1"])]
+	return []
+
+
+func _in_beam(n: Dictionary, h: Dictionary, zone: int) -> Array:
+	## The stretch of this line the laser can burn: [s0, s1, s of the point nearest the tower] of its path, standing on `zone`
+	## within LASER_RANGE; [] = none. (A bridge that bends out of range and back: the stretch nearest the tower.)
+	var z := _zone_range(h, zone)
+	if z.is_empty() or h["units"] <= 0.0:
+		return []
+	return _near_stretch(h, z[0], z[1], n["pos"], Rules.LASER_RANGE)
+
+
+func _near_stretch(h: Dictionary, from: float, to: float, c: Vector3, reach: float) -> Array:
+	## The stretch of the line's body between `from` and `to` of its path that stands within `reach` m of `c`:
+	## [s0, s1, s of its point nearest c], [] = none. Two such stretches: the nearest one.
+	var cum: PackedFloat32Array = h["cum"]
+	var pts: PackedVector3Array = h["pts"]
+	var lo: float = maxf(maxf(h["s"] - chain_length(h), 0.0), from)
+	var hi: float = minf(minf(h["s"], cum[-1]), to)
+	if hi - lo < 0.001:
+		return []
+	var r2: float = reach * reach
+	var out := []
+	var best := INF
+	var run := []                                         # the stretch being walked, tail to head
+	var i := maxi(cum.bsearch(lo, false) - 1, 0)          # the segment lo is on
+	while i < cum.size() - 1 and cum[i] < hi:
+		var a := maxf(lo, cum[i])
+		var b := minf(hi, cum[i + 1])
+		if b - a > 0.00001:
+			var u := (pts[i + 1] - pts[i]).normalized()
+			var mid: float = cum[i] + (c - pts[i]).dot(u)     # where the segment's line passes the tower nearest
+			var d2 := (pts[i] + u * (mid - cum[i])).distance_squared_to(c)
+			if d2 < r2:
+				var half := sqrt(r2 - d2)
+				var a1 := maxf(a, mid - half)
+				var b1 := minf(b, mid + half)
+				if b1 > a1:
+					if run.is_empty() or a1 > float(run[1]) + 0.0005:
+						run = [a1, b1, a1]
+					run[1] = b1
+					var near := clampf(mid, a1, b1)
+					var nd := d2 + (near - mid) * (near - mid)
+					if out.is_empty() or nd < best:
+						best = nd
+						run[2] = near
+						out = run                             # (the same Array: it keeps growing with its stretch)
+		i += 1
+	return out if not out.is_empty() and float(out[1]) - float(out[0]) > 0.001 else []
+
+
+func _laser_kill(n: Dictionary, h: Dictionary, zone: int, want: float) -> Array:
+	## The laser burns up to `want` units of this line, all of them bodies standing in its beam's stretch (_in_beam): from the
+	## line's head or tail when that end is in it, else a hole at the point nearest the tower - what is past the hole walks on as
+	## a line of its own (as when a deck goes from under a line's middle). Returns [units killed, where].
+	var beam := _in_beam(n, h, zone)
+	if beam.is_empty():
+		return [0.0, n["cannon_target"]]
+	var cut := _kill_stretch(h, beam, want, _hit_head(n, h))
+	var pos: Vector3 = sample(h, cut[1])[0]
+	_book_kill(n, h, cut[0], "cannon")
+	return [cut[0], pos]
+
+
+func _kill_stretch(h: Dictionary, beam: Array, want: float, head_first: bool) -> Array:
+	## Up to `want` units of the line die, all of them bodies standing in `beam` (_near_stretch): from the head or the tail when
+	## that end is in it, else a hole at its nearest point, and what is past the hole walks on as a line of its own.
+	## Returns [units killed, where along the path]. The caller books the kills.
+	var head: float = h["s"]
+	var tail: float = maxf(head - chain_length(h), 0.0)
+	var dense: float = float(h["units"]) / maxf(head - tail, 0.001)   # units per metre
+	var lo: float = beam[0]
+	var hi: float = beam[1]
+	var kill: float = minf(minf(want, (hi - lo) * dense), h["units"])
+	var at_head: bool = hi >= head - 0.01 or (head - hi) * dense < 0.5    # (less than a body past the beam: no line of its own)
+	var at_tail: bool = lo <= tail + 0.01 or (lo - tail) * dense < 0.5
+	if at_head and at_tail:
+		at_head = head_first
+	var at: float
+	if at_head:
+		_cut_front(h, kill)
+		at = h["s"]
+	elif at_tail:
+		h["units"] -= kill
+		at = h["s"] - chain_length(h)
+	else:
+		var w := kill / dense
+		at = clampf(float(beam[2]) - w * 0.5, lo, hi - w)
+		_split_front(h, (head - at - w) * dense)
+		h["units"] = maxf(0.0, float(h["units"]) - kill)
+		h["fcut"] = h.get("fcut", 0.0) + head - at           # (view: the rest keeps its place)
+		h["s"] = at
+		h["state"] = "move"                                  # its fight, its door or its lip was at the head, gone with the front
+		h["pour"] = false
+		h["pour_lip"] = -1.0
+	_bodies.erase(h["id"])                                   # its body changed: traced again for the next shot
+	return [kill, at]
 
 
 # CANNONS KILL WHERE THE LASER HITS (Daniele, 0.18.7: "towers kills enemies blobs from the bottom instead
@@ -1103,13 +1216,18 @@ func _hit_head(n: Dictionary, h: Dictionary) -> bool:
 
 
 func _hit_point(n: Dictionary, h: Dictionary, reach := -1.0) -> Vector3:
-	## Where the beam lands on this line: the end it kills from - or, when only the line's middle is within
+	## Where the shot lands on this line (_hit_s), as a point.
+	return sample(h, _hit_s(n, h, reach))[0]
+
+
+func _hit_s(n: Dictionary, h: Dictionary, reach := -1.0) -> float:
+	## Where the shot lands on this line, along its path: the end it kills from - or, when only the line's middle is within
 	## `reach` (a line passing the tower), the nearest point of its body.
-	var end: Vector3 = sample(h, h["s"] if _hit_head(n, h) else h["s"] - chain_length(h))[0]
+	var end: float = h["s"] if _hit_head(n, h) else maxf(h["s"] - chain_length(h), 0.0)
 	var c: Vector3 = n["pos"]
-	if reach < 0.0 or end.distance_to(c) <= reach:
+	if reach < 0.0 or (sample(h, end)[0] as Vector3).distance_to(c) <= reach:
 		return end
-	return _body_nearest(h, c)
+	return _body_nearest_s(h, c)
 
 
 func _cut_front(h: Dictionary, kill: float) -> float:
@@ -1135,17 +1253,15 @@ func _cut_front(h: Dictionary, kill: float) -> float:
 	return back
 
 
-func _hordes_in_range(n: Dictionary, reach: float, pull := {}) -> Array:
+func _hordes_in_range(n: Dictionary, reach: float) -> Array:
 	## Enemy lines with any part of their body within `reach` m of the node (Daniele, 2026-09-28: "anywhere
-	## within range", not only the head). `pull` (a burst's horde id -> metres it cut off that head): a line
-	## the burst is mowing down from the front stays its target while the head it had is in range - the burst
-	## keeps its whole kill budget, as when it took the tail.
+	## within range", not only the head).
 	var out := []
 	var c: Vector3 = n["pos"]
 	for h in hordes:
 		if allied(h["owner"], n["owner"]) or h["units"] <= 0.0:
 			continue
-		var r: float = reach + pull.get(h["id"], 0.0)
+		var r := reach
 		var b: Array = _body(h)
 		if c.x < b[1] - r or c.x > b[2] + r or c.z < b[3] - r or c.z > b[4] + r:
 			continue                                      # (its whole body is further than that)
@@ -1193,18 +1309,20 @@ func _body_dist2(h: Dictionary, c: Vector3) -> float:
 	return best
 
 
-func _body_nearest(h: Dictionary, c: Vector3) -> Vector3:
-	## The point of the line's body nearest `c` (where a tower hits a line passing it by).
+func _body_nearest_s(h: Dictionary, c: Vector3) -> float:
+	## The point of the line's body nearest `c`, along its path (where a tower hits a line passing it by).
 	var v: PackedVector3Array = _body(h)[0]
-	var best_p: Vector3 = v[0]
+	var s: float = maxf(h["s"] - chain_length(h), 0.0)
+	var best_s := s
 	var best := INF
 	for k in range(v.size() - 1):
 		var p: Vector3 = Geometry3D.get_closest_point_to_segment(c, v[k], v[k + 1])
 		var d := c.distance_squared_to(p)
 		if d < best:
 			best = d
-			best_p = p
-	return best_p
+			best_s = s + v[k].distance_to(p)
+		s += v[k].distance_to(v[k + 1])
+	return best_s
 
 
 func forge_of(seat: String) -> float:

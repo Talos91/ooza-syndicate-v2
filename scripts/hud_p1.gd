@@ -4,7 +4,7 @@ extends RefCounted
 ## G1", style P1 "Yes, lock P1"; answer to his 0.31.0 note "they are actually 3 slightly different interfaces and the skill plate
 ## are a bit too tight"). Handoff References/UI direction 2026-12 - 3.0 remake/round-05-hud-vat-bezels/hud/BUILD-HANDOFF-HUD.md,
 ## parts delivery/P1 (parts.json, 2 px per pt) copied 1:1 into assets/ui/hudp1. ONE material for every HUD piece: the top bar
-## (420 x 56 pt, centred), the AI screens (84 x 52), the 44 pt PAUSE / SOUND keys, the skill plates (82 x 86 - ONE plate art for
+## (420 x 56 pt, centred), the unit portraits' frames (81 x 64), the 44 pt PAUSE / SOUND keys, the skill plates (82 x 86 - ONE plate art for
 ## every state, Daniele 12-04: the state is the game's overlays only), the status line inside the bar (CATCH-UP / LAST STAND)
 ## and the dark node card (210 x 72). The parts are opaque: the game draws its words, icons, avatars, goo and tints over them.
 ## Colour: the player's ONE MAIN COLOUR (Daniele 12-02; Rules.seat_color) for goo, quotas, avatar rings and ARMED; gold = READY.
@@ -17,15 +17,20 @@ const FLOOR_PT := 12.5                            # the project's text floor (th
 # parts.json places at 812 x 375 pt
 const BAR := Vector2(420, 56)                     # TOP-BAR, y 4, centred on the screen (x 196 at 812)
 const BAR_Y := 4.0
-const BAR_AV := [Rect2(9, 9, 38, 38), Rect2(373, 9, 38, 38)]   # hero avatars (38 pt) in the 40 pt sockets (8, 8) / (372, 8)
+# LIVING UNIT PORTRAITS (Daniele 2026-12-25: no AI screens in the bar, "increase size of your faction frame"): the bronze frame of the
+# former AI screens (9-sliced) over each end of the bar and its old 38 pt socket: 81 x 64 pt, y 1..65 (the map's pit starts at 66).
+const FACE_H := 64.0
+const FACE_Y := -3.0                              # in the bar (y 4)
+const FACE_IN := 51.0                             # its inner edge, from the bar's end (the words start at 54)
+const FACE_OVER := 30.0                           # how far it stands out past the bar's end; less where a key or a cut-out is near (face_over)
+const FACE_OVER_MIN := 6.0
+const FACE_GAP := 4.0                             # pt kept to the keys (= the keys' own gap)
+const FACE_BEZEL := 4.5
 const BAR_YOU := [Vector2(54, 17), Vector2(366, 17)]          # YOU (left-aligned) / RIVAL (right-aligned), middle y
 const BAR_QUOTA := [Vector2(54, 35), Vector2(366, 35)]
 const BAR_CLOCK := Vector2(210, 15)
 const BAR_TUBE := Rect2(150, 27, 120, 11)
 const BAR_STATUS := Vector2(210, 47)              # the status line's middle (slot 150, 40, 120 x 14)
-const AI := Vector2(84, 52)                       # AI-SCREEN at (cx - 302, 6) / (cx + 218, 6)
-const AI_WIN := Rect2(4, 4, 76, 44)
-const AI_Y := 6.0
 const KEY := 44.0                                 # KEY-UTIL: SOUND at (766, 10), PAUSE at (718, 10) = right edge 2, gap 4
 const KEY_Y := 10.0
 const KEY_EDGE := 2.0
@@ -88,7 +93,7 @@ static func fpx(pt: float, k: float) -> int:
 # ------------------------------------------------------------------------------------------------ zones (Hud12.zones swaps these)
 
 static func zones(vp: Vector2, d: Dictionary) -> void:
-	## The P1 places (screen px) over Hud12.zones' dictionary: bar, AI screens, keys, rail.
+	## The P1 places (screen px) over Hud12.zones' dictionary: bar, portraits, keys, rail.
 	var k := Hud12.px(vp)
 	var ins := UiKit.safe_insets(vp)
 	var r := vp.x - ins.z
@@ -98,8 +103,46 @@ static func zones(vp: Vector2, d: Dictionary) -> void:
 		d["key%d" % i] = Rect2(r - (KEY_EDGE + KEY + i * (KEY + KEY_GAP)) * k, KEY_Y * k, KEY * k, KEY * k)
 	for i in range(3):
 		d["skill%d" % i] = Rect2(r - (RAIL_EDGE + PLATE.x) * k, (RAIL_Y + i * (PLATE.y + RAIL_GAP)) * k, PLATE.x * k, PLATE.y * k)
-	d["ai_l"] = Rect2(cx - Hud12.AI_DX * k, AI_Y * k, AI.x * k, AI.y * k)
-	d["ai_r"] = Rect2(cx + (Hud12.AI_DX - AI.x) * k, AI_Y * k, AI.x * k, AI.y * k)
+	var over := face_over(vp, 2, d)
+	for i in range(2):
+		var f := face_rect(i, over)
+		d["face_l" if i == 0 else "face_r"] = Rect2((d["nav"] as Rect2).position + f.position * k, f.size * k)
+
+
+static func face_over(vp: Vector2, keys: int, z := {}) -> float:
+	## How far (pt) the portraits may stand out past the bar's ends: clear of the leftmost of `keys` top keys and of the cut-out, the
+	## same on both sides.
+	if z.is_empty():
+		z = Hud12.zones(vp)
+	var k := Hud12.px(vp)
+	var bar: Rect2 = z["nav"]
+	var ins := UiKit.safe_insets(vp)
+	var left_key := vp.x - ins.z - (KEY_EDGE + keys * KEY + (keys - 1) * KEY_GAP) * k
+	var room := minf(left_key - FACE_GAP * k - bar.end.x, bar.position.x - ins.x)
+	return clampf(room / k, FACE_OVER_MIN, FACE_OVER)
+
+
+static func face_rect(i: int, over: float) -> Rect2:
+	## Portrait i's frame (0 yours, 1 the rival's) in bar pt.
+	return Rect2(-over if i == 0 else BAR.x - FACE_IN, FACE_Y, FACE_IN + over, FACE_H)
+
+
+static func draw_face_frame(ci: CanvasItem, r: Rect2, k: float, seat_col: Color, out: bool) -> void:
+	## The bronze frame (AI-SCREEN-84x52pt, its corners kept) and the player's neon line round the window.
+	var t := tex("AI-SCREEN-84x52pt")
+	var m := 16.0                                     # source px of a corner (screws and the window's round corner)
+	var d := m / PX * k
+	var sx := [0.0, m, t.get_size().x - m, t.get_size().x]
+	var sy := [0.0, m, t.get_size().y - m, t.get_size().y]
+	var dx := [r.position.x, r.position.x + d, r.end.x - d, r.end.x]
+	var dy := [r.position.y, r.position.y + d, r.end.y - d, r.end.y]
+	for a in range(3):
+		for b in range(3):
+			ci.draw_texture_rect_region(t, Rect2(dx[a], dy[b], dx[a + 1] - dx[a], dy[b + 1] - dy[b]),
+					Rect2(sx[a], sy[b], sx[a + 1] - sx[a], sy[b + 1] - sy[b]))
+	var ring := round_rect_pts(r.grow(-(FACE_BEZEL - 0.5) * k), 4.5 * k)
+	ring.append(ring[0])
+	ci.draw_polyline(ring, Color(seat_col, 0.3 if out else 0.9), maxf(1.0, 1.2 * k), true)
 
 
 # ------------------------------------------------------------------------------------------------ drawing helpers
@@ -238,7 +281,7 @@ static func tube(ci: CanvasItem, r: Rect2, share: float, left: Color, right: Col
 # ------------------------------------------------------------------------------------------------ the top bar (Hud12.Nav._draw)
 
 static func draw_bar(nav) -> void:
-	## TOP-BAR 420 x 56: hero avatars (38 pt, the player's main colour ring) in the sockets, YOU / RIVAL teal, QUOTA 15 pt in the
+	## TOP-BAR 420 x 56: the two living unit portraits' frames over its ends (UnitFace draws the units), YOU / RIVAL teal, QUOTA 15 pt in the
 	## seat colour with a soft glow, the clock 17 pt, the score tube (the two seats' goo meeting), the status line (y + 47):
 	## LAST STAND gold (E22) or CATCH-UP green (E21).
 	var s: float = nav.size.x / BAR.x
@@ -251,13 +294,8 @@ static func draw_bar(nav) -> void:
 		var seat: String = me if i == 0 else foe
 		var out: bool = sim.factions.has(seat) and hud._seat_out(seat)
 		var main_col: Color = Rules.seat_color(seat)
-		var f := str(sim.factions.get(seat, "vex"))
-		var ar: Rect2 = BAR_AV[i]
-		var r: Rect2 = Rect2(ar.position * s, ar.size * s)
-		picture(nav, Life44.avatar_tex(f), r, 6.0 * s, Color(1, 1, 1, 0.45) if out else Color.WHITE)
-		var ring: PackedVector2Array = round_rect_pts(r, 6.0 * s)
-		ring.append(ring[0])
-		nav.draw_polyline(ring, Color(main_col.darkened(0.35), 0.2 if out else 0.4), maxf(1.0, 1.0 * s), true)
+		var fr := face_rect(i, nav.over)
+		draw_face_frame(nav, Rect2(fr.position * s, fr.size * s), s, main_col, out)
 		var al: int = -1 if i == 0 else 1
 		text(nav, "YOU" if i == 0 else "RIVAL", BAR_YOU[i] * s, fpx(11.0, s), TEAL, RAJ, al)
 		if Rules.quota:
@@ -297,32 +335,6 @@ static func status(hud) -> Dictionary:
 	if a > 0.0:
 		return {"text": "CATCH-UP +%d %%" % int(round((Rules.CATCHUP_PRODUCTION - 1.0) * 100.0)), "col": GOOD, "icon": "E21_upgrade", "a": a}
 	return {}
-
-
-# ------------------------------------------------------------------------------------------------ the AI screens
-
-static func draw_ai(frames) -> void:
-	## AI-SCREEN 84 x 52: the AI's face in the window (4 pt bezel), light scanlines, a glass sheen; reactions unchanged (blink).
-	var hud = frames.hud
-	for i in range(2):
-		var r: Rect2 = frames.rects[i]
-		if r.size.x <= 0.0:
-			continue
-		var k: float = r.size.x / AI.x
-		frames.draw_texture_rect(tex("AI-SCREEN-84x52pt"), r, false)
-		var win: Rect2 = Rect2(r.position + AI_WIN.position * k, AI_WIN.size * k)
-		var f := str(hud.sim.factions.get(frames.seats[i], "vex"))
-		var blink: bool = fmod(frames._t + i * 1.7, 4.3) < 0.15
-		var out: bool = hud.sim.factions.has(frames.seats[i]) and hud._seat_out(frames.seats[i])
-		var tx: Texture2D = UiKit.tex(UiKit.ai_screen_path(f, blink))
-		if tx:
-			picture(frames, tx, win, 4.5 * k, Color(0.85, 0.85, 0.85, 0.45) if out else Color(0.85, 0.85, 0.85, 1.0))   # the whole screen, cover-cropped (the mock)
-		var y: float = win.position.y + 1.0 * k                # light scanlines (every 2 pt)
-		while y < win.end.y - 1.0 * k:
-			frames.draw_line(Vector2(win.position.x + 1.5 * k, y), Vector2(win.end.x - 1.5 * k, y), Color(0, 0, 0, 0.2), maxf(1.0, 0.5 * k))
-			y += 2.0 * k
-		var sheen: Rect2 = Rect2(win.position + Vector2(1.0, 1.0) * k, Vector2(win.size.x - 2.0 * k, win.size.y * 0.42))
-		frames.draw_rect(sheen, Color(1.0, 0.96, 0.86, 0.07))
 
 
 # ------------------------------------------------------------------------------------------------ the top keys

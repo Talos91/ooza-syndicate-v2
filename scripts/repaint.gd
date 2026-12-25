@@ -15,6 +15,9 @@ static var _cam: Camera3D
 static var light := clampi(int(PaintedTrial.knob("--machines-light=", 0.0)), 0, 2)
 const LIGHT := [0.0, 0.16, 0.3]
 const LIGHT_RIM := [0.0, 0.08, 0.15]
+# COPPER MACHINES (Daniele 2026-12-25 "i want it in the next staging build aswell all of them"): Astra's copper paint is the new look's; --grey-machines = the grey one.
+static var copper := not ("--grey-machines" in OS.get_cmdline_user_args())
+const COPPER_GAIN := 1.0             # the one correction for the game's light, all machines alike (--mc-gain= to try others)
 static var _hand := "" if "--rp-standin" in OS.get_cmdline_user_args() else "_a"
 
 
@@ -27,6 +30,15 @@ static func _read() -> String:
 		if a.begins_with("--repaint="):
 			return a.substr(10)
 	return ""
+
+
+static func machine(dir: String, name: String, m: ShaderMaterial) -> Texture2D:
+	## A machine's paint: Astra's copper (*_paint_c.png) unless --grey-machines; the grey one where no copper sheet exists yet.
+	var p := dir + name + "_paint_c.png"
+	if _hand == "" or not copper or not ResourceLoader.exists(p):
+		return _paint(name) if dir == DIR else load(dir + name + "_paint_a.png")
+	m.set_shader_parameter("gain", COPPER_GAIN if PaintedTrial.knob("--mc-gain=", 0.0) <= 0.0 else PaintedTrial.knob("--mc-gain=", 1.0))
+	return load(p)
 
 
 static func _paint(k: String) -> Texture2D:
@@ -49,8 +61,8 @@ static func apply(art: Node, piece: String) -> void:
 	if not _mat.has(piece):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/repaint.gdshader")
-		m.set_shader_parameter("paint", _paint(piece))
 		m.set_shader_parameter("gain", PaintedTrial.knob("--rp-vat=", 1.0))
+		m.set_shader_parameter("paint", machine(DIR, piece, m))
 		if _hand != "":                                          # the stand-in's alpha says nothing
 			m.set_shader_parameter("rim", PaintedTrial.knob("--rp-rim=", 0.75))
 			m.set_shader_parameter("shine", PaintedTrial.knob("--rp-shine=", 0.45))
@@ -95,6 +107,7 @@ static func unit_material(faction: String) -> ShaderMaterial:
 # every machine on one map (Y-06), for pictures: node -> [structure, tier, owner]
 const STAGE := {6: ["vat", 1, "A"], 3: ["vat", 2, "A"], 8: ["vat", 3, "A"], 0: ["machinegoon", 1, "A"], 5: ["vat", 4, "A"], 1: ["machinegoon", 2, "B"],
 		4: ["machinegoon", 3, "A"], 7: ["vat", 1, "B"], 9: ["vat", 3, "B"], 2: ["laser", 1, "A"], 10: ["forge", 1, "A"]}
+const T4_STAGE := {8: [1, "A"], 3: [4, "A"], 6: [2, "A"], 9: [1, ""], 5: [4, ""], 1: [2, ""], 7: [1, "B"], 4: [4, "B"], 2: [2, "B"]}
 static var aim := deg_to_rad(PaintedTrial.knob("--rp-aim=", 0.0)) if PaintedTrial.knob("--rp-aim=", -999.0) > -999.0 else INF
 static var aim_step := deg_to_rad(PaintedTrial.knob("--rp-aimstep=", 0.0))
 
@@ -105,6 +118,15 @@ static var staged := false
 static func stage(sim: Sim) -> void:
 	## Debug picture (--rp-stage: owned, --rp-stage=n: nobody's): one of every machine. --rp-aim=<deg> holds the guns, --rp-aimstep=<deg> adds that much per node.
 	var a := OS.get_cmdline_user_args()
+	if "--rp-stage=t4" in a:                                         # COPPER T4: yours left, nobody's middle, the rival's right, T1 / T2 / T4 in each
+		staged = true
+		for id in T4_STAGE:
+			var x: Dictionary = sim.nodes[id]
+			x["structure"] = "vat"
+			x["tier"] = T4_STAGE[id][0]
+			x["owner"] = T4_STAGE[id][1]
+			x["units"] = PaintedTrial.knob("--rp-units=", 60.0)
+		return
 	if not ("--rp-stage" in a or "--rp-stage=n" in a):
 		return
 	staged = true
@@ -123,7 +145,10 @@ static func _smoke() -> ShaderMaterial:
 	if not _mat.has("glass"):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/repaint_glass.gdshader")
-		m.set_shader_parameter("body", PaintedTrial.knob("--rp-smoke=", 0.42))
+		m.set_shader_parameter("body", PaintedTrial.knob("--rp-smoke=", 0.12))
+		m.set_shader_parameter("edge", PaintedTrial.knob("--gl-edge=", 0.55))
+		m.set_shader_parameter("glint", PaintedTrial.knob("--gl-glint=", 0.42))
+		m.render_priority = 1                                    # over the goo (same mesh, same depth: the order was left to chance)
 		ArenaA.tone(m)
 		_mat["glass"] = m
 	return _mat["glass"]

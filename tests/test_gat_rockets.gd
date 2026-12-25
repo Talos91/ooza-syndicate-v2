@@ -86,6 +86,21 @@ func _lost(sim: Sim, seat: String) -> float:
 	return float(sim.combat_losses.get(seat, 0.0))
 
 
+func _outside(sim: Sim, at: Vector3, s: float, front: bool) -> float:
+	## Units of B standing outside the rocket's circle, past `s` of the path (front) or before it.
+	var sum := 0.0
+	for h in sim.hordes:
+		if h["owner"] != "B":
+			continue
+		var l := Sim.chain_length(h)
+		var k := 400
+		for i in range(k):
+			var x: float = h["s"] - l * (i + 0.5) / k
+			if (x > s) == front and (Sim.sample(h, x)[0] as Vector3).distance_to(at) > Rules.GAT_ROCKET_RADIUS:
+				sum += float(h["units"]) / k
+	return sum
+
+
 func _fresh(tier: int, seat := "A") -> Array:
 	var sim := _sim()
 	_quiet(sim)
@@ -220,6 +235,26 @@ func _run() -> void:
 	r["at"] = (Sim.sample(g, g["s"])[0] as Vector3) + ((Sim.sample(g, g["s"])[0] as Vector3) - (Sim.sample(g, g["s"] - 0.5)[0] as Vector3)).normalized() * 2.5
 	sim._rocket_land(r)
 	check(g["units"] > 70.0 and g["units"] < 79.9, "a line only half a metre inside loses those bodies only (%.1f of 80 left)" % g["units"])
+	# a hit in the middle of a long line: nothing outside the circle dies, not at the far end either (Daniele, 2026-12-26)
+	for tail_side in [false, true]:
+		var mid := _fresh(3)
+		var ms: Sim = mid[0]
+		var lg := _line(ms, "B", ways[0], gun, gun, 0.0, 170.0)
+		var ln := Sim.chain_length(lg)
+		var hs: float = lg["s"]
+		var hit_s: float = hs - ln * (0.7 if tail_side else 0.3)
+		var hit: Vector3 = Sim.sample(lg, hit_s)[0]
+		var front0 := _outside(ms, hit, hit_s, true)
+		var back0 := _outside(ms, hit, hit_s, false)
+		r["at"] = hit
+		r["load"] = 20.0
+		ms._bodies.clear()
+		var lost0 := _lost(ms, "B")
+		ms._rocket_land(r)
+		check(ln > 14.0 and front0 > 5.0 and back0 > 5.0 and absf(_lost(ms, "B") - lost0 - 20.0) < 0.01, "a hit in a %.1f m line's middle kills its 20 (%.1f)" % [ln, _lost(ms, "B") - lost0])
+		check(absf(_outside(ms, hit, hit_s, true) - front0) < 0.3 and absf(_outside(ms, hit, hit_s, false) - back0) < 0.3,
+				"...all of them in the circle: before it %.1f -> %.1f, past it %.1f -> %.1f" % [back0, _outside(ms, hit, hit_s, false), front0, _outside(ms, hit, hit_s, true)])
+	r["load"] = 16.0
 	# follows a walking line
 	f = _fresh(1)
 	sim = f[0]

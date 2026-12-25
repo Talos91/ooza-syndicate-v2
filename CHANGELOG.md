@@ -1,5 +1,27 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.32.1 "living portraits" - 2026-12-25 (for STAGING; live stays 0.31.21)
+
+- Release = branch next-0321 (topbar-units 1275a2cc + copper-t4 8321e895) on 0.32.0 854d4272. Presentation only: net.gd, sim.gd and the maps are identical (ooze20-net-9), but VERSION must match online, so the room pack must be re-keyed to 0.32.1.
+  - Daniele 12-25: both AI screens are out of the match top bar. The AIs stay on the vat screens.
+  - Daniele 12-25: the two unit portraits are much bigger (81x64 pt, were 38x38), in bronze frames over the bar's ends.
+  - The portraits react to the match: attacking, attacked, platform captured or lost, skill used or taken, winning, losing, Last Stand, victory, defeat. The rival's portrait shows nothing you cannot see yourself (fog, decoys).
+  - A unit's skin takes the player's real colour; eyes, goggles, armour and metal keep theirs.
+  - Daniele 12-25: painted copper on all nine machines (vats T1-T4, the three Googatlings, Laser, Juicer). `--grey-machines` = the grey ones.
+  - Vat glass: the goo sits inside the glass, no hidden lids showing through, a clear edge line and one soft reflection.
+  - New suite tests/test_unit_face.gd.
+
+## 0.32.0 "the new look" - 2026-12-25 (for STAGING; live stays 0.31.21)
+
+- Release = branch new-look-0320 (from hover ff238972) on ooze3 6000dde0. Protocol unchanged (net.gd and sim.gd identical, ooze20-net-9), but relay and laser times and the layout of Y-06 STRAIT 2 are new: the room pack must be re-keyed to 0.32.0 with the new scripts/rules.gd and maps4/Y-06-strait-2.json.
+  - The new look is the game on every map: painted arena and platforms, cartoon rock, calmer goo, repainted vats, guns and units (one body colour per player).
+  - Low VatT4, Laser and Juicer, so no machine hides a bridge; units leap into the Juicer's bowl.
+  - Platforms hover over the lake; goo runs into the producing ones in its own colour (Daniele 12-25: "Keep PLAIN").
+  - Y-06 STRAIT 2: the centre stands on a diagonal, so the camera sees every bridge (Daniele 12-24, option A).
+  - Daniele 12-25: relays wait +50 % between two firings (switch and retract 5 -> 7.5 s, rotation 14 -> 21 s). The 1 s warning and the switch itself stay.
+  - Daniele 12-25: laser tower reload +30 % (2.0 -> 2.6 s, "too strong right now"). Burst length and kills per burst stay.
+  - `--old-look` = the 0.31.21 look; its art files are kept.
+
 ## 0.31.21 "lobby fixes" - 2026-12-23 (STAGING; live promote waits for the room server)
 
 - Release = branch rel03121-release on ooze3 59bb2bcb (branch lobby-fixes), with main a5939967 merged in (changelog only). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.21 and is owed (server unreachable).
