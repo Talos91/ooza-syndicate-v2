@@ -1,5 +1,11 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.32.2 "one bridge" - 2026-12-26 (for STAGING; live stays 0.31.21)
+
+- Release = 0.32.1 a21479b1 + copper-calm fd815c1b + laser-one-bridge 2cdb4298. Protocol unchanged (net.gd identical, ooze20-net-9); sim.gd changed, so the room pack is re-keyed to 0.32.2.
+  - Calmer copper on the nine machines: fewer and quieter copper parts (version B).
+  - A laser burst stays on the one bridge (or platform) its beam lands on, and only units where the beam is die. Burst length, kills, range and reload unchanged.
+
 ## 0.32.1 "living portraits" - 2026-12-25 (for STAGING; live stays 0.31.21)
 
 - Release = branch next-0321 (topbar-units 1275a2cc + copper-t4 8321e895) on 0.32.0 854d4272. Presentation only: net.gd, sim.gd and the maps are identical (ooze20-net-9), but VERSION must match online, so the room pack must be re-keyed to 0.32.1.
