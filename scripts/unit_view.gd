@@ -723,6 +723,7 @@ func add_blob(seat: String, pos: Vector3, scale3: Vector3) -> void:
 func flush() -> void:
 	if Repaint.which != "":                          # REPAINT TEST (debug only): --rp-parade
 		Repaint.parade(self)
+		Family.row(self)
 	var _pt := Time.get_ticks_usec()                 # perf pass: PerfProfile.lap (off in play)
 	for id in _pour.keys():
 		if not _seen.has(id):

@@ -234,6 +234,8 @@ static func tank_info(vat_mesh: Mesh, key: String) -> Dictionary:
 		return _tanks[ck]
 	var info := {"tanks": [], "y0": 0.0, "y1": 1.0, "surface": -1}
 	var measured: Array = Cosmetics.points(key).get("tanks", [])
+	if measured.is_empty():
+		measured = Family.tanks(vat_mesh)
 	if not measured.is_empty():                        # 0.19.0 skin vats: tanks measured from the GLB (Cosmetics.TANKS)
 		for s in range(vat_mesh.get_surface_count()):
 			var m := vat_mesh.surface_get_material(s)
@@ -291,6 +293,7 @@ func _bind(id: int, entry: Dictionary) -> Dictionary:
 		var mat := ShaderMaterial.new()
 		mat.shader = LIQUID_SHADER
 		Repaint.goo(vn, mat)   # REPAINT TEST (debug only, --repaint)
+		Family.liquid(vn, mat)
 		mat.set_shader_parameter("y_min", info["y0"])
 		mat.set_shader_parameter("y_max", info["y1"])
 		mat.set_shader_parameter("lab_boost", 1.0 if Look.v2 else 0.0)   # LAB LOOK TEST v2
