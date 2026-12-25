@@ -55,10 +55,7 @@ static func apply(art: Node, name: String) -> void:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/repaint.gdshader")
 		var hand := Repaint._hand if ResourceLoader.exists(DIR + name + "_paint_a.png") else ""   # Astra's paint (--rp-standin = the old stand-in)
-		if hand != "" and name == "VatT4" and PaintedTrial.knob("--copper-t4=", 0.0) > 0.0:
-			hand = "_c"                                            # ASTRA'S COPPER (2026-12-25, trial, off by default): --copper-t4=1, --ct4-gain= the game's correction
-			m.set_shader_parameter("gain", PaintedTrial.knob("--ct4-gain=", 1.0))
-		m.set_shader_parameter("paint", load(DIR + name + "_paint%s.png" % hand))
+		m.set_shader_parameter("paint", Repaint.machine(DIR, name, m) if hand != "" else load(DIR + name + "_paint.png"))
 		if hand != "":
 			m.set_shader_parameter("rim", PaintedTrial.knob("--rp-rim=", 0.75))
 			m.set_shader_parameter("shine", PaintedTrial.knob("--rp-shine=", 0.45))

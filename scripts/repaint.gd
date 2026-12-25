@@ -15,6 +15,9 @@ static var _cam: Camera3D
 static var light := clampi(int(PaintedTrial.knob("--machines-light=", 0.0)), 0, 2)
 const LIGHT := [0.0, 0.16, 0.3]
 const LIGHT_RIM := [0.0, 0.08, 0.15]
+# COPPER MACHINES (Daniele 2026-12-25 "i want it in the next staging build aswell all of them"): Astra's copper paint is the new look's; --grey-machines = the grey one.
+static var copper := not ("--grey-machines" in OS.get_cmdline_user_args())
+const COPPER_GAIN := 1.0             # the one correction for the game's light, all machines alike (--mc-gain= to try others)
 static var _hand := "" if "--rp-standin" in OS.get_cmdline_user_args() else "_a"
 
 
@@ -27,6 +30,15 @@ static func _read() -> String:
 		if a.begins_with("--repaint="):
 			return a.substr(10)
 	return ""
+
+
+static func machine(dir: String, name: String, m: ShaderMaterial) -> Texture2D:
+	## A machine's paint: Astra's copper (*_paint_c.png) unless --grey-machines; the grey one where no copper sheet exists yet.
+	var p := dir + name + "_paint_c.png"
+	if _hand == "" or not copper or not ResourceLoader.exists(p):
+		return _paint(name) if dir == DIR else load(dir + name + "_paint_a.png")
+	m.set_shader_parameter("gain", COPPER_GAIN if PaintedTrial.knob("--mc-gain=", 0.0) <= 0.0 else PaintedTrial.knob("--mc-gain=", 1.0))
+	return load(p)
 
 
 static func _paint(k: String) -> Texture2D:
@@ -49,8 +61,8 @@ static func apply(art: Node, piece: String) -> void:
 	if not _mat.has(piece):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/repaint.gdshader")
-		m.set_shader_parameter("paint", _paint(piece))
 		m.set_shader_parameter("gain", PaintedTrial.knob("--rp-vat=", 1.0))
+		m.set_shader_parameter("paint", machine(DIR, piece, m))
 		if _hand != "":                                          # the stand-in's alpha says nothing
 			m.set_shader_parameter("rim", PaintedTrial.knob("--rp-rim=", 0.75))
 			m.set_shader_parameter("shine", PaintedTrial.knob("--rp-shine=", 0.45))
