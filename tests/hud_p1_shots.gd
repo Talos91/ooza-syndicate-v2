@@ -76,9 +76,10 @@ func _run() -> void:
 	var rects := {}
 	if hud.nav12:
 		rects["top bar"] = Rect2(hud.nav12.position * ppt, hud.nav12.size * ppt)
-	if hud.ai12 and hud.ai12.visible:
-		rects["ai left"] = Rect2(hud.ai12.rects[0].position * ppt, hud.ai12.rects[0].size * ppt)
-		rects["ai right"] = Rect2(hud.ai12.rects[1].position * ppt, hud.ai12.rects[1].size * ppt)
+		for i in range(2):
+			var fr: Rect2 = HudP1.face_rect(i, hud.nav12.over)
+			var fk: float = hud.nav12.size.x / HudP1.BAR.x
+			rects["portrait %d" % i] = Rect2((hud.nav12.position + fr.position * fk) * ppt, fr.size * fk * ppt)
 	var worst := INF
 	for b in [hud.pause_button, hud.music_button, hud.debug_button, hud.chat_button]:
 		if b != null and b.visible:

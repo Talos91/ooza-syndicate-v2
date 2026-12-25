@@ -467,16 +467,12 @@ func _lab_setup() -> void:
 		for pair in [[pause_button, "PAUSE"], [music_button, "MUTE"]]:
 			_h40_key(pair[0], pair[1])
 		_lab_banner(u)
-		if Hud12.on():                                # round 12 (no left HUD): the nav capsule + the optional AI frames
+		if Hud12.on():                                # round 12 (no left HUD): the nav capsule (style P1: with the living unit portraits)
 			lab_tube.visible = false
 			nav12 = Hud12.Nav.new()
 			root.add_child(nav12)
 			root.move_child(nav12, top_panel.get_index())
 			nav12.setup(self)
-			ai12 = Hud12.AiFrames.new()
-			root.add_child(ai12)
-			root.move_child(ai12, top_panel.get_index())
-			ai12.setup(self, nav12)
 			side_panel.visible = false
 			return
 		if Hud43.on():                                # hud-43: the 2p / 4p score with the AIs in its sockets; the AI screens
@@ -574,7 +570,6 @@ func _lab_layout(vp: Vector2) -> void:
 var score43: Hud43.Score
 var ai_screens: AiScreens
 var nav12: Hud12.Nav                                  # round 12 (no left HUD): the centred nav capsule
-var ai12: Hud12.AiFrames                              # round 12: the optional AI screens beside it
 var p1_force_status := ""                             # style P1 shots: "catchup" or a status line to show in the bar (dev only)
 
 
@@ -620,6 +615,7 @@ func _h12_layout(vp: Vector2) -> void:
 	if version_label.position.x < rail_x - 40.0 * k:   # a long version string: right-aligned under the rail, never over the pit's middle
 		version_label.position.x = rail_x - 40.0 * k
 	if nav12 and HudP1.on():                          # style P1: the bar draws the status line itself (CATCH-UP / LAST STAND)
+		nav12.over = HudP1.face_over(vp, maxi(keys.size(), 2), z)
 		nav12.lay(z["nav"])
 		var r0: Rect2 = z["nav"]
 		status_label.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
@@ -640,10 +636,6 @@ func _h12_layout(vp: Vector2) -> void:
 	if "--hud12-probe" in OS.get_cmdline_user_args() and not has_meta("probed12") and main.get("started"):
 		set_meta("probed12", true)
 		Hud12.probe(self, vp, keys)
-	if ai12:
-		var crowded := keys.size() > 2                 # a third key (DEBUG / CHAT) needs the right AI's place: both hide (symmetric)
-		ai12.visible = not crowded and Hud12.AI_SCREENS and Hud12.ai_fits(vp)   # VIEWPORT RULE: hidden where they would touch the keys
-		ai12.lay(z["ai_l"], z["ai_r"])
 
 
 func _h43_layout(vp: Vector2, u: float) -> void:
@@ -2938,6 +2930,8 @@ func skill_event(ev: Dictionary) -> void:
 	## main's fx loop: a skill was cast (SkillDock.on_event toasts a rival's cast that touches you).
 	if dock:
 		dock.on_event(ev)
+	if nav12:
+		nav12.skill(ev)
 
 
 const ON_BOARD_LIFE := 1.8

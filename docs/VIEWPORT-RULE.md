@@ -20,8 +20,9 @@ The screen's size in CSS px (= pt) as it is held decides everything. No brand de
    - **HUD (style P1)**: one factor `k` for every piece, so the look stays the same and only the size changes. `k` comes from the
      screen's short side (`UiKit.hud_k_for`): 1.0 on phones 375 to 500 pt tall, smaller below 375 pt, larger above 500 pt up to 1.6.
      It is capped by the room the HUD needs: the top bar plus the two keys across half the width, and the three-plate skill rail
-     down the height. It never goes under 0.8. Where the optional AI screens fit at phone size or bigger, the HUD stops growing
-     where they still fit (Fold7 inner 1.37, Fold6 inner 1.35). Narrower screens hide them instead (Hud12.ai_fits). Before this rule the P1
+     down the height. It never goes under 0.8. On big screens the HUD stops growing where
+     302 pt either side of the middle still clear the keys (Fold7 inner 1.37, Fold6 inner 1.35). The unit portraits on the bar's ends
+     (81 pt wide, 2026-12-25; the AI screens left the bar) get narrower, down to 57 pt, near a key (HudP1.face_over). Before this rule the P1
      HUD ignored the factor: the third skill plate ran off a 323 pt cover screen, and an AI screen sat on PAUSE at 728 pt wide.
    - **Map**: the 3.0 start camera (Board3) keeps lab4's locked distance (74.5) and moves back only when the start view (rims and
      tower tops) would overflow the pit. It is then centred in the pit by the existing lens shift. When it backs off, the painted
@@ -33,7 +34,7 @@ The screen's size in CSS px (= pt) as it is held decides everything. No brand de
 4. **Resizing** (fold, unfold, rotate) re-applies everything: `main._on_resized` rebuilds the HUD when its px per pt moves and re-fits
    the camera. The web page re-checks the cards on resize and orientationchange.
 
-The reference phones (812 x 375 and 844 x 390) are unchanged: HUD factor 1.0, AI screens shown, camera 74.5 on every POOL3 map.
+The reference phones (812 x 375 and 844 x 390) are unchanged: HUD factor 1.0, portraits at full width, camera 74.5 on every POOL3 map.
 `test_viewports` checks this.
 
 ## Screens checked (CSS px; emulation and arithmetic only, never a real device)

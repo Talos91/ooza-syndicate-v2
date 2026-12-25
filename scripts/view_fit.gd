@@ -8,7 +8,6 @@ const PLAY := "play"
 const ROTATE := "rotate"                          # an upright phone: TURN YOUR PHONE SIDEWAYS
 const SMALL := "small"                            # a cover screen too small to play: SCREEN TOO SMALL (unfold)
 const BAR_GAP_PT := 10.0                          # pt kept between the top bar and the keys
-const AI_GAP_PT := 4.0                            # pt kept between an AI screen and the keys (= the keys' own gap; 812 x 375 keeps 10)
 
 
 static func state(css: Vector2) -> String:
@@ -36,26 +35,24 @@ static func rail_need_pt() -> float:
 	return Hud12.TOP + 3.0 * Hud12.PLATE.y + 2.0 * Hud12.RAIL_GAP + 4.0
 
 
-static func ai_half_need_pt() -> float:
-	## Half the width (pt, at k = 1) the top row needs WITH the optional AI screens: the right AI screen's outer edge + the gap + the keys.
-	var key_edge: float = HudP1.KEY_EDGE if HudP1.on() else Hud12.EDGE
-	var key: float = HudP1.KEY if HudP1.on() else Hud12.KEY
-	var key_gap: float = HudP1.KEY_GAP if HudP1.on() else Hud12.KEY_GAP
-	return Hud12.AI_DX + AI_GAP_PT + key_edge + 2.0 * key + key_gap
+static func face_half_need_pt() -> float:
+	## Half the width (pt, at k = 1) where a growing HUD stops on big screens: 302 pt was the AI screens' outer edge (gone 2026-12-25);
+	## kept, so no foldable's HUD changes size. The unit portraits (240 pt) always have their full width there.
+	return 302.0 + HudP1.FACE_GAP + HudP1.KEY_EDGE + 2.0 * HudP1.KEY + HudP1.KEY_GAP
 
 
 static func hud_k(css: Vector2, ins_pt: Vector4 = Vector4.ZERO) -> float:
 	## The HUD's ONE factor: from the short side (UiKit.hud_k_for), never more than the room - the top row across the width (centred
 	## on the screen, so the wider side inset counts twice) and the skill rail down the height - and never under VIEW_HUD_K_MIN.
-	## Where the AI screens can stand at phone size or bigger (k >= 1), the HUD stops growing where they still fit; narrower
-	## screens hide them (Hud12.ai_fits) instead of shrinking the whole HUD for them.
+	## Where the unit portraits have their full width at phone size or bigger (k >= 1), the HUD stops growing where they still do;
+	## narrower screens make the portraits narrower (HudP1.face_over) instead of shrinking the whole HUD for them.
 	var k := UiKit.hud_k_for(minf(css.x, css.y))
 	var half_w := css.x / 2.0 - maxf(ins_pt.x, ins_pt.z)
 	var h := css.y - ins_pt.y - ins_pt.w
 	k = minf(k, minf(half_w / top_half_need_pt(), h / rail_need_pt()))
-	var k_ai := half_w / ai_half_need_pt()
-	if Hud12.AI_SCREENS and k > 1.0 and k_ai >= 1.0:
-		k = minf(k, k_ai)
+	var k_face := half_w / face_half_need_pt()
+	if HudP1.on() and k > 1.0 and k_face >= 1.0:
+		k = minf(k, k_face)
 	return maxf(k, Rules.VIEW_HUD_K_MIN)
 
 

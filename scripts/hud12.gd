@@ -18,10 +18,6 @@ const KEY := 44.0                                 # PAUSE / SOUND / DEBUG shells
 const KEY_GAP := 5.0
 const EDGE := 3.0                                 # right margin of the keys and the rail
 const RAIL_GAP := 6.0
-const AI := Vector2(84, 52)                       # 08-ai-left / right (frame + mount); face window 72 x 36 at (6, 5)
-const AI_FACE := Rect2(6, 5, 72, 36)
-const AI_DX := 302.0                              # left AI's x = screen centre - 302 (812: 104); right = centre + 218
-const AI_SCREENS := true                         # the AI screens are optional (Daniele 11-30): false = none
 const FLOOR_PT := 12.5                            # the text floor (PROJECT.md UI: text >= 12.5 pt)
 const INK := Color("eef7f4")                      # words on the dark glass windows
 const DIM := Color(0.62, 0.62, 0.64)
@@ -72,15 +68,6 @@ static func px(vp: Vector2) -> float:
 	return UiKit.hud_k(vp) / maxf(UiKit.pt_per_px(vp), 0.01)
 
 
-static func ai_fits(vp: Vector2) -> bool:
-	## The optional AI screens show only where they clear the keys (VIEWPORT RULE): a narrow / near-square screen hides them.
-	var z := zones(vp)
-	var k := px(vp)
-	var ins := UiKit.safe_insets(vp)
-	var keys_x: float = (z["key1"] as Rect2).position.x
-	return (z["ai_r"] as Rect2).end.x + ViewFit.AI_GAP_PT * k <= keys_x + 0.5 and (z["ai_l"] as Rect2).position.x >= ins.x - 0.5
-
-
 static func plate_size(vp: Vector2) -> Vector2:
 	## 70 x 86 pt at 375 pt tall, 72 x 88 at 393 (measurements.json), +2 pt per 18 pt of height; never smaller. P1: 82 x 86 fixed.
 	if HudP1.on():
@@ -104,8 +91,6 @@ static func zones(vp: Vector2) -> Dictionary:
 	var ps := plate_size(vp)
 	for i in range(3):
 		d["skill%d" % i] = Rect2(r - (EDGE + ps.x) * k, (TOP + i * (ps.y + RAIL_GAP)) * k, ps.x * k, ps.y * k)
-	d["ai_l"] = Rect2(cx - AI_DX * k, 7.0 * k, AI.x * k, AI.y * k)
-	d["ai_r"] = Rect2(cx + (AI_DX - AI.x) * k, 7.0 * k, AI.x * k, AI.y * k)
 	if HudP1.on():                                  # style P1 (12-04): the bar 420 x 56, keys 44 at y 10, rail 82 x 86 from y 66
 		HudP1.zones(vp, d)
 	d["pit"] = pit(vp)
@@ -363,6 +348,9 @@ class Nav extends Control:
 	var cpop := 0.0                                  # J4 slice 3: the clock's pulse (Juice.clock_pulse), the last 10 s before a stage
 	var cpop_force := -1.0                           # strip frames: the pulse held at this value
 	const SPOP_S := 0.2
+	var faces: Array[UnitFace] = []                  # the two living unit portraits: yours, the rival's
+	var over := HudP1.FACE_OVER                      # pt their frames stand out past the bar's ends (HudP1.face_over)
+	var _show: Array = []                            # dev: --face-show / --face-hold
 	var _eased := false
 	const QPOP_S := 0.25
 
@@ -377,9 +365,45 @@ class Nav extends Control:
 					foe = str(s)
 					break
 
+		if HudP1.on():                                # the living unit portraits (Daniele 2026-12-25), over the bar's ends
+			for i in range(2):
+				var seat := me if i == 0 else foe
+				var f := UnitFace.new()
+				add_child(f)
+				f.setup(str(hud.sim.factions.get(seat, "vex")), Rules.seat_color(seat), UnitFace.Mind.new(seat, me), i == 0)
+				faces.append(f)
+			for a in OS.get_cmdline_user_args():      # dev: every reaction in turn / one held
+				if a == "--face-show":
+					_show = UnitFace.REACT.keys()
+				elif a.begins_with("--face-hold="):
+					_show = Array(a.substr(12).split(","))
+
+	func skill(ev: Dictionary) -> void:
+		## main's fx loop (host and guest): a cast, for the portraits.
+		for f in faces:
+			f.mind.on_fx(ev, hud.sim)
+
+	func _feed() -> void:
+		for i in range(faces.size()):
+			var f: UnitFace = faces[i]
+			var col: Color = Rules.seat_color(f.mind.seat)
+			if col != f._seat_col:
+				f.colour(col)
+			f.out = hud.sim.factions.has(f.mind.seat) and hud._seat_out(f.mind.seat)
+			f.mind.feed(hud.sim, _share_to if i == 0 else 1.0 - _share_to)
+			if not _show.is_empty():
+				var id: String = _show[int(float(hud.sim.time) / 2.4) % _show.size()]
+				if id != f.mind.cur and i == 0:
+					print("FACE %s t=%.1f" % [id, float(hud.sim.time)])
+				f.mind.cur = id
+
 	func lay(r: Rect2) -> void:
 		position = r.position
 		size = r.size
+		var s := r.size.x / HudP1.BAR.x
+		for i in range(faces.size()):
+			var fr := HudP1.face_rect(i, over)
+			faces[i].lay(Rect2(fr.position * s, fr.size * s).grow(-HudP1.FACE_BEZEL * s), 4.0 * s)
 		queue_redraw()
 
 	func k() -> float:
@@ -433,6 +457,7 @@ class Nav extends Control:
 		if not _eased:                                # the first reading is drawn as is
 			_eased = true
 			share = _share_to
+		_feed()
 		queue_redraw()
 
 	func _draw() -> void:
@@ -496,54 +521,6 @@ class Nav extends Control:
 			var vf := HudLab.fit_px(q, 15.0 * s, val.size.x * s, font, Hud12.FLOOR_PT * s)
 			draw_string(font, Vector2(val.position.x * s, (val.position.y + val.size.y / 2.0) * s + font.get_ascent(vf) * 0.36),
 					q, HORIZONTAL_ALIGNMENT_LEFT, -1, vf, Rules.seat_color(seat).lightened(0.3))
-
-
-class AiFrames extends Control:
-	## The two optional AI screens (08-ai-left / right: frame + face window + mount), each AI's faction face in its window
-	## (UiKit.ai_screen_path, blinking now and then), the seat neon on the window's edge. Hidden when a third top key needs room.
-	var hud
-	var rects := [Rect2(), Rect2()]
-	var seats := ["A", "B"]
-	var _t := 0.0
-
-	func setup(h, nav: Nav) -> void:
-		hud = h
-		seats = [nav.me, nav.foe]
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		set_anchors_preset(Control.PRESET_FULL_RECT)
-		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-
-	func lay(l: Rect2, r: Rect2) -> void:
-		rects = [l, r]
-		queue_redraw()
-
-	func _process(dt: float) -> void:
-		_t += dt
-		if int(_t * 10.0) != int((_t - dt) * 10.0):
-			queue_redraw()
-
-	func _draw() -> void:
-		if HudP1.on():
-			HudP1.draw_ai(self)
-			return
-		for i in range(2):
-			var r: Rect2 = rects[i]
-			if r.size.x <= 0.0:
-				continue
-			var k := r.size.x / Hud12.AI.x
-			draw_texture_rect(Hud12.tex("08-ai-left" if i == 0 else "08-ai-right"), r, false)
-			var fr := Rect2(r.position + Hud12.AI_FACE.position * k, Hud12.AI_FACE.size * k).grow(-2.0 * k)
-			var f := str(hud.sim.factions.get(seats[i], "vex"))
-			var blink := fmod(_t + i * 1.7, 4.3) < 0.15
-			var tx := UiKit.tex(UiKit.ai_screen_path(f, blink))
-			if tx:
-				# the face crop (the square screen's middle band) into the wide window
-				var ts := tx.get_size()
-				var want := fr.size.x / fr.size.y
-				var src := Rect2(ts.x * 0.12, ts.y * 0.53 - ts.x * 0.76 / want / 2.0, ts.x * 0.76, ts.x * 0.76 / want)
-				draw_texture_rect_region(tx, fr, src)
-			var out: bool = hud.sim.factions.has(seats[i]) and hud._seat_out(seats[i])
-			draw_rect(fr, Color(Rules.seat_color(seats[i]), 0.35 if out else 0.9), false, maxf(1.0, 1.0 * k))
 
 
 # ------------------------------------------------------------------------------------------------ the build triangles (node tap)
