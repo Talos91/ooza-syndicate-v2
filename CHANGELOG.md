@@ -2,11 +2,13 @@
 
 ## 0.32.0 "the new look" - 2026-12-25 (for STAGING; live stays 0.31.21)
 
-- Release = branch new-look-0320 (from hover ff238972) on ooze3 6000dde0. Protocol unchanged (net.gd, sim.gd and the rules' numbers identical, ooze20-net-9), but the layout of Y-06 STRAIT 2 is new: the room pack must be re-keyed to 0.32.0 with the new maps4/Y-06-strait-2.json.
+- Release = branch new-look-0320 (from hover ff238972) on ooze3 6000dde0. Protocol unchanged (net.gd and sim.gd identical, ooze20-net-9), but relay and laser times and the layout of Y-06 STRAIT 2 are new: the room pack must be re-keyed to 0.32.0 with the new scripts/rules.gd and maps4/Y-06-strait-2.json.
   - The new look is the game on every map: painted arena and platforms, cartoon rock, calmer goo, repainted vats, guns and units (one body colour per player).
   - Low VatT4, Laser and Juicer, so no machine hides a bridge; units leap into the Juicer's bowl.
   - Platforms hover over the lake; goo runs into the producing ones in its own colour (Daniele 12-25: "Keep PLAIN").
   - Y-06 STRAIT 2: the centre stands on a diagonal, so the camera sees every bridge (Daniele 12-24, option A).
+  - Daniele 12-25: relays wait +50 % between two firings (switch and retract 5 -> 7.5 s, rotation 14 -> 21 s). The 1 s warning and the switch itself stay.
+  - Daniele 12-25: laser tower reload +30 % (2.0 -> 2.6 s, "too strong right now"). Burst length and kills per burst stay.
   - `--old-look` = the 0.31.21 look; its art files are kept.
 
 ## 0.31.21 "lobby fixes" - 2026-12-23 (STAGING; live promote waits for the room server)

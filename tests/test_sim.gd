@@ -1487,9 +1487,11 @@ func _rules_0_18_10() -> void:
 	for i in range(int(4.0 / 0.05)):
 		sn.step(0.05)
 	check(gn2["units"] < 0.001 and sn.gat_rate(gn2) == 0.0, "a neutral googat regrows no ammo (%.1f in 4 s, rate %.2f)" % [gn2["units"], sn.gat_rate(gn2)])
-	# ---------------------------------------------------------------- laser: 19 per 2 s burst, 2 s recharge, 12 m
-	check(Rules.LASER_KILL == 96.0 and Rules.LASER_BURST == 2.0 and Rules.LASER_RECHARGE == 2.0 and Rules.LASER_RANGE == 12.0 and Rules.LASER_COST == 200,
-			"laser numbers: 19 shown per 2 s burst (-40 %, Daniele 2026-09-28), 2 s recharge, 12 m, cost 40")
+	# ---------------------------------------------------------------- laser: 19 per 2 s burst, 2.6 s recharge, 12 m
+	check(Rules.LASER_KILL == 96.0 and Rules.LASER_BURST == 2.0 and Rules.LASER_RECHARGE == 2.6 and Rules.LASER_RANGE == 12.0 and Rules.LASER_COST == 200,
+			"laser numbers: 19 shown per 2 s burst (-40 %, Daniele 2026-09-28), 2.6 s recharge (+30 %, 2026-12-25), 12 m, cost 40")
+	check(Rules.relay_cooldown("retract") == 7.5 and Rules.relay_cooldown("switch") == 7.5 and Rules.relay_cooldown("rotation") == 21.0
+			and Rules.secs(7.5) == "7.5" and Rules.secs(21.0) == "21", "relay cooldowns: 7.5 s, rotation 21 s (+50 %, Daniele 2026-12-25); shown as 7.5")
 	s = _tp()
 	s.nodes[1]["owner"] = "A"
 	s.nodes[1]["structure"] = "laser"
@@ -1501,7 +1503,7 @@ func _rules_0_18_10() -> void:
 	var lb0: float = s.combat_losses.get("B", 0.0)
 	run_until(s, func(): return s.nodes[1]["cannon_burst"] <= 0.0, 5.0, 0.02)
 	check(absf(s.combat_losses.get("B", 0.0) - lb0 - Rules.LASER_KILL) < 3.0 and absf(s.nodes[1]["cannon_cd"] - Rules.LASER_RECHARGE) < 0.05,
-			"a burst kills up to 32 shown, then the laser recharges 2 s (%.1f)" % (s.combat_losses.get("B", 0.0) - lb0))
+			"a burst kills up to 32 shown, then the laser recharges 2.6 s (%.1f)" % (s.combat_losses.get("B", 0.0) - lb0))
 	# ---------------------------------------------------------------- monster hub: one per player
 	var st_map := MapBuilder.load_map("res://maps/008-strait.json")
 	var sh := Sim.new()

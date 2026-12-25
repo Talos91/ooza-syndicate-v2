@@ -1816,16 +1816,16 @@ func perform(seat: String, method: String, id: int, args := {}) -> Array:
 			if n["relay"] == "ferry":                   # RELAYS 3.0 round 3: the owner HOLDS the moving bridge in line
 				var why: String = sim.ferry_hold_refusal(id)
 				if why == "" and sim.fire_relay(id):
-					return [true, "Bridge held in line for %d s, then %d s cooldown" % [int(Rules.RELAYS_PROTO["ferry"]["hold"]),
-							int(Rules.relay_cooldown("ferry"))]]
+					return [true, "Bridge held in line for %d s, then %s s cooldown" % [int(Rules.RELAYS_PROTO["ferry"]["hold"]),
+							Rules.secs(Rules.relay_cooldown("ferry"))]]
 				return [false, why if why != "" else "Relay is already switching"]
 			if sim.relay_fixed(id):                     # round 3: a conveyor whose map says "switch": false
 				return [false, "This belt runs on its own"]
 			if n["relay"] == "launcher" and sim.fire_relay(id):   # LAUNCHER TURRET: the aim freezes, loading starts now
-				return [true, "Loading - up to %d units in %d s, then it fires at the target (%d s cooldown)" % [
-						Rules.shown(Sim.launcher_load(n)), int(Sim.launcher_load_s(n)), int(Rules.relay_cooldown("launcher"))]]
+				return [true, "Loading - up to %d units in %d s, then it fires at the target (%s s cooldown)" % [
+						Rules.shown(Sim.launcher_load(n)), int(Sim.launcher_load_s(n)), Rules.secs(Rules.relay_cooldown("launcher"))]]
 			if sim.fire_relay(id):
-				return [true, "Relay fired - switching in %d s, then %d s cooldown" % [int(Rules.RELAY_WARNING), int(Rules.relay_cooldown(str(n["relay"])))]]
+				return [true, "Relay fired - switching in %d s, then %s s cooldown" % [int(Rules.RELAY_WARNING), Rules.secs(Rules.relay_cooldown(str(n["relay"])))]]
 			return [false, "Relay on cooldown" if n["relay_cd"] > 0.0 else ("Relay is already switching" if n["relay_phase"] != ""
 					or not sim.relay_cut(id) else Sim.RELAY_CUT_WHY)]
 		"upgrade":
