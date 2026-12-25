@@ -1079,7 +1079,8 @@ func launch_round(fill := "") -> void:
 			"backdrop": _backdrop_index(),             # UI: the round's background, the same on every screen
 			"cosmetics": cosmetics,
 			"rules": {"last_stand": last_stand, "abilities_on": abilities, "forge_bonus": Rules.forge_bonus,
-					"hide_enemy_counts": Rules.hide_enemy_counts, "balance_preset": Rules.BALANCE_PRESET}}
+					"hide_enemy_counts": Rules.hide_enemy_counts, "balance_preset": Rules.BALANCE_PRESET,
+					"gat_rockets": Rules.GAT_ROCKETS}}
 	_broadcast("launch", info)
 	_launch(info)
 
@@ -1098,6 +1099,7 @@ func _launch(info: Dictionary) -> void:
 	Rules.last_stand = last_stand
 	Rules.apply_balance(str(r.get("balance_preset", "")))   # the host's balance preset (0.18.7; "" = default numbers)
 	Rules.forge_bonus = float(r["forge_bonus"])
+	Rules.GAT_ROCKETS = bool(r.get("gat_rockets", false))   # GOO ROCKETS (trial): the host's switch; an older host has none
 	Rules.hide_enemy_counts = bool(r.get("hide_enemy_counts", false))   # the host's option, the same for all
 	abilities = bool(r.get("abilities_on", true))
 	Rules.abilities_on = abilities
@@ -1443,6 +1445,8 @@ func snapshot(s: Sim, keyframe: bool) -> Dictionary:
 			"losses": [s.combat_losses, s.fall_losses],
 			"skills": [s.effects, s.demolished, s.skill_cd, s.ult_charge, s.ult_since],
 			"structs": [ms, s._next_monster, s.draw_line]}
+	if Rules.GAT_ROCKETS:                             # GOO ROCKETS (additive, only with the switch): the ones in the air
+		snap["rockets"] = s.rockets
 	if s.over:
 		snap["events"] = s.events                    # the end screen's captures count
 	return snap
@@ -1638,6 +1642,7 @@ static func apply_snapshot(s: Sim, snap: Dictionary) -> void:
 		s.very_last_stand_gap = ls[14]
 	if ls.size() > 15:                                # 2026-09-27: the adaptive ring drop gap (drop_in countdowns)
 		s.last_stand_gap = ls[15]
+	s.rockets = snap.get("rockets", [])               # GOO ROCKETS (trial)
 	s.combat_losses = snap["losses"][0]
 	s.fall_losses = snap["losses"][1]
 	if snap.has("skills"):                            # SKILLS 2.0: effects, demolished decks, cooldowns, charge

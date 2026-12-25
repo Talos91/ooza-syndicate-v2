@@ -1023,6 +1023,7 @@ static func restore_own_settings() -> void:
 	room_rules = false
 	Rules.apply_balance("")
 	Rules.forge_bonus = Rules.FORGE_BONUS_DEFAULT
+	Rules.GAT_ROCKETS = Rules.GAT_ROCKETS_FLAG
 	if not own_settings.is_empty():
 		Rules.last_stand = bool(own_settings["last_stand"])
 		Rules.abilities_on = bool(own_settings["abilities_on"])
