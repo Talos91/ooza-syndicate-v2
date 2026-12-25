@@ -1,5 +1,12 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.33.0 "units first" - 2026-12-26 (for STAGING; live stays 0.31.21)
+
+- Release = 0.32.2 8af48946 + laser-reach 2656d236 + menus-033 02615073. Protocol unchanged (net.gd identical, ooze20-net-9); sim.gd changed, so the room pack is re-keyed to 0.33.0.
+  - New menus: the units are big and alive on the menu screens; lobby with a choose panel; VERSUS in a painted room; new VICTORY / DEFEAT screens.
+  - VEX's lens and lid take the player's colour, EMBER's tongue stays red, one colour per side, the selected army has a bright frame.
+  - A laser burst starts only on a line its beam can hit, so a line cut at the range edge no longer keeps the laser off other bridges.
+
 ## 0.32.2 "one bridge" - 2026-12-26 (for STAGING; live stays 0.31.21)
 
 - Release = 0.32.1 a21479b1 + copper-calm fd815c1b + laser-one-bridge 2cdb4298. Protocol unchanged (net.gd identical, ooze20-net-9); sim.gd changed, so the room pack is re-keyed to 0.32.2.
