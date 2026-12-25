@@ -793,6 +793,10 @@ func _finish_build(n: Dictionary) -> void:
 	fx_events.append({"type": "build_done", "node": n["id"]})
 
 
+var rockets: Array = []              # GOO ROCKETS in the air (Rules.GAT_ROCKETS): {id, node, seat, tier, hid, slot, load, t0, land, from, at}
+var _next_rocket := 1
+
+
 func _step_structures(dt: float) -> void:
 	## Builds complete after Rules.BUILD_SECONDS. A laser bursts for LASER_BURST s, killing up to LASER_KILL
 	## units outright (Alpha 11: body kills bypass HP), then recharges AFTER the burst. ONE BRIDGE PER BURST (Daniele,
@@ -802,6 +806,8 @@ func _step_structures(dt: float) -> void:
 	## "In range" = any part of the line, not only its head (Daniele, 2026-09-28); each line's body is traced
 	## once per step (_body), for every tower.
 	_bodies.clear()
+	if not rockets.is_empty():
+		_step_rockets()
 	for n in nodes:
 		if n["swap_cd"] > 0.0:
 			n["swap_cd"] = maxf(0.0, n["swap_cd"] - dt)
@@ -812,7 +818,10 @@ func _step_structures(dt: float) -> void:
 			_finish_build(n)
 	for n in nodes:
 		if n["structure"] == "machinegoon":
-			_fire_machinegoon(n, dt)
+			if Rules.GAT_ROCKETS:
+				_fire_battery(n, dt)
+			else:
+				_fire_machinegoon(n, dt)
 			continue
 		if n["structure"] != "laser" or is_disrupted(n["id"]):   # (a NEUTRAL laser fires too; on a relay only at lines attacking it: _attackers_only)
 			n["cannon_burst"] = 0.0                       # (an Echo Split echo jams it: no burst, no recharge)
@@ -912,7 +921,154 @@ static func gat_reach() -> float:
 	## neighbour platform or a deck. Off (and in the real game): MACHINEGOON_RANGE. LAB option gat_range (lab4 job 5; Daniele: "its
 	## range is too little to really make a difference"), when > 0, is the reach in metres (over both).
 	## 3.0 (Daniele 11-27): Rules.GAT_REACH = its own platform, R 7.6 m (0.25: MACHINEGOON_RANGE 10 m).
-	return Rules.GAT_REACH
+	return Rules.GAT_ROCKET_REACH if Rules.GAT_ROCKETS else Rules.GAT_REACH
+
+
+# ------------------------------------------------------------------ goo rockets (Rules.GAT_ROCKETS, off by default)
+# Decided for the trial (Daniele 2026-12-25; the open details in the most conservative reading):
+# - TARGET GONE in flight: the rocket keeps flying to where the line last was and hits whoever is in the circle; it never picks a new line.
+# - EMPTY GARRISON: a rocket leaves only when the garrison holds its whole price; short of that the tubes wait (the regrowing garrison
+#   then pays one rocket at a time, the stream's trickle).
+# - SEVERAL ROCKETS ON ONE LINE: rockets go to the nearest line until those in the air cover its units, then to the next line; tubes with
+#   nothing left to hit stay loaded (no ammo wasted). On one line each rocket of a salvo takes the next stretch of the column.
+# - RELOAD: it runs after every salvo, however few rockets left, with or without targets, through a capture and an upgrade.
+# - ECHO JAM: no launch and no reloading; rockets in the air still land. CAPTURED / SWAPPED / FALLEN battery: the same, for the seat that fired.
+# - ANCHOR: half kills on the caster's lines, checked where they stand at the landing. DECOYS draw rockets like real lines (nothing real dies).
+# - NEUTRAL batteries fire at every seat, as the stream does. NO FRIENDLY DAMAGE: only lines the firing seat is not allied with are hit.
+static func rocket_count(n: Dictionary) -> int:
+	return int(Rules.GAT_ROCKET_COUNT[clampi(int(n["tier"]), 1, 3)])
+
+
+static func rocket_load(n: Dictionary) -> float:
+	## Units one rocket kills in each enemy line it lands on (sim units), before Anchor.
+	return gat_fire_rate(n) * Rules.GAT_LOAD_S / rocket_count(n)
+
+
+func _fire_battery(n: Dictionary, dt: float) -> void:
+	if is_disrupted(n["id"]):
+		return
+	n["cannon_cd"] = maxf(-dt, float(n["cannon_cd"]) - dt)      # (a step's remainder carries over: the salvo rate does not hang on dt)
+	if float(n["cannon_cd"]) > 0.0001:
+		return
+	var kills := rocket_load(n)
+	var price := kills * gat_ammo()
+	if float(n["units"]) + 0.0001 < price:
+		return
+	var targets := _hordes_in_range(n, gat_reach())
+	if targets.is_empty():
+		return
+	var c: Vector3 = n["pos"]
+	targets.sort_custom(func(a, b):
+		var da := _body_dist2(a, c)
+		var db := _body_dist2(b, c)
+		return int(a["id"]) < int(b["id"]) if da == db else da < db)
+	var tubes := rocket_count(n)
+	var k := 0
+	for h in targets:
+		var mult := _cannon_mult(h)
+		if mult <= 0.0:
+			continue
+		var need: float = h["units"]                      # what the rockets already in the air will not have taken
+		for r in rockets:
+			if int(r["hid"]) == int(h["id"]) and str(r["seat"]) == str(n["owner"]):
+				need -= float(r["load"]) * mult
+		var slot := 0
+		while k < tubes and need > 0.0001 and float(n["units"]) + 0.0001 >= price:
+			n["units"] = maxf(0.0, float(n["units"]) - price)
+			var t0 := time + k * Rules.GAT_ROCKET_STAGGER
+			rockets.append({"id": _next_rocket, "node": n["id"], "seat": n["owner"], "tier": clampi(int(n["tier"]), 1, 3), "hid": h["id"],
+					"slot": slot, "tube": k, "load": kills, "t0": t0, "land": t0 + Rules.GAT_ROCKET_FLIGHT, "at": _rocket_aim(n, h, kills, slot)})
+			_next_rocket += 1
+			need -= kills * mult
+			slot += 1
+			k += 1
+	if k == 0:
+		return
+	n["cannon_cd"] = Rules.GAT_SALVO_S + minf(0.0, float(n["cannon_cd"]))
+	n["shot"] = {"t": time, "target_horde": int(rockets[-k]["hid"]), "kills": 0.0, "pos": rockets[-k]["at"], "trickle": false}
+
+
+func _rocket_aim(n: Dictionary, h: Dictionary, kills: float, ahead: int) -> Vector3:
+	## Where a rocket following this line would land now: the middle of the stretch it will kill, from the line's end nearest the
+	## battery, behind the stretches of the `ahead` rockets landing before it;
+	## a line only passing by is hit at its nearest point.
+	var length := chain_length(h)
+	var head := _hit_head(n, h)
+	var c: Vector3 = n["pos"]
+	var end: Vector3 = sample(h, h["s"] if head else h["s"] - length)[0]
+	if end.distance_to(c) > gat_reach():
+		return sample(h, _body_nearest_s(h, c))[0]
+	var part: float = minf(kills * length / maxf(float(h["units"]), 0.001), length)
+	var off: float = minf(part * (ahead + 0.5), length - part * 0.5)
+	return sample(h, h["s"] - off if head else h["s"] - length + off)[0]
+
+
+func _step_rockets() -> void:
+	## Rockets in the air follow their line; at its landing time each one hits every enemy line in its circle.
+	for r in rockets.duplicate():
+		var h := _horde(int(r["hid"]))
+		if h.is_empty() or h["units"] <= 0.0:
+			r["hid"] = -1                                 # target gone: it falls where the line last was
+		else:
+			var ahead := 0                             # the salvo's earlier rockets still in the air on this line
+			for q in rockets:
+				if int(q["hid"]) == int(r["hid"]) and int(q["node"]) == int(r["node"]) and int(q["id"]) < int(r["id"]):
+					ahead += 1
+			r["at"] = _rocket_aim(nodes[int(r["node"])], h, float(r["load"]), ahead)
+		if time >= float(r["land"]) - 0.0001:
+			rockets.erase(r)
+			_rocket_land(r)
+
+
+func _rocket_land(r: Dictionary) -> void:
+	var at: Vector3 = r["at"]
+	var rad: float = Rules.GAT_ROCKET_RADIUS
+	var killed := 0.0
+	var lines := 0
+	for h in hordes.duplicate():
+		if allied(h["owner"], r["seat"]) or h["units"] <= 0.0 or not (h in hordes):
+			continue
+		var kill := _rocket_kill(r, h, float(r["load"]) * _cannon_mult(h))
+		if kill <= 0.0:
+			continue
+		killed += kill
+		lines += 1
+	events.append({"t": time, "type": "rocket_hit", "node": r["node"], "seat": r["seat"], "kills": killed, "lines": lines})
+	var n: Dictionary = nodes[int(r["node"])]
+	if n["structure"] == "machinegoon" and n["owner"] == r["seat"]:   # its shot counts the kills of this step (fx, studies)
+		var sh: Dictionary = n["shot"]
+		var more: float = float(sh.get("kills", 0.0)) if float(sh.get("t", -1.0)) == time else 0.0
+		n["shot"] = {"t": time, "target_horde": int(r["hid"]), "kills": killed + more, "pos": at, "trickle": false}
+
+
+func _rocket_kill(r: Dictionary, h: Dictionary, want: float) -> float:
+	## Up to `want` units of this line die, all of them bodies standing in the rocket's circle; nothing of the line outside it
+	## (Daniele, 2026-12-26, as the laser). Returns the units killed.
+	if want <= 0.0:
+		return 0.0
+	var at: Vector3 = r["at"]
+	var rad: float = Rules.GAT_ROCKET_RADIUS
+	var length := chain_length(h)
+	var kill: float
+	if length < 0.05:                                  # a line just leaving its door: all in one spot
+		if (sample(h, h["s"])[0] as Vector3).distance_to(at) > rad:
+			return 0.0
+		kill = minf(want, h["units"])
+		_cut_front(h, kill)
+		_bodies.erase(h["id"])
+	else:
+		var blast := _near_stretch(h, 0.0, INF, at, rad)
+		if blast.is_empty():
+			return 0.0
+		var head: Vector3 = sample(h, h["s"])[0]
+		var tail: Vector3 = sample(h, h["s"] - length)[0]
+		kill = _kill_stretch(h, blast, want, head.distance_squared_to(at) <= tail.distance_squared_to(at) + 0.01)[0]
+	if not h.get("decoy", false):
+		combat_losses[h["owner"]] = combat_losses.get(h["owner"], 0.0) + kill
+		_credit(r["seat"], h["owner"], kill)
+	if h["units"] <= 0.0001:
+		_kill_horde(h, "machinegoon")
+	return kill
 
 
 func _structure_kill(n: Dictionary, h: Dictionary, kill: float, why: String) -> void:
@@ -973,14 +1129,19 @@ func _in_beam(n: Dictionary, h: Dictionary, zone: int) -> Array:
 	var z := _zone_range(h, zone)
 	if z.is_empty() or h["units"] <= 0.0:
 		return []
+	return _near_stretch(h, z[0], z[1], n["pos"], Rules.LASER_RANGE)
+
+
+func _near_stretch(h: Dictionary, from: float, to: float, c: Vector3, reach: float) -> Array:
+	## The stretch of the line's body between `from` and `to` of its path that stands within `reach` m of `c`:
+	## [s0, s1, s of its point nearest c], [] = none. Two such stretches: the nearest one.
 	var cum: PackedFloat32Array = h["cum"]
 	var pts: PackedVector3Array = h["pts"]
-	var lo: float = maxf(maxf(h["s"] - chain_length(h), 0.0), z[0])
-	var hi: float = minf(minf(h["s"], cum[-1]), z[1])
+	var lo: float = maxf(maxf(h["s"] - chain_length(h), 0.0), from)
+	var hi: float = minf(minf(h["s"], cum[-1]), to)
 	if hi - lo < 0.001:
 		return []
-	var c: Vector3 = n["pos"]
-	var r2: float = Rules.LASER_RANGE * Rules.LASER_RANGE
+	var r2: float = reach * reach
 	var out := []
 	var best := INF
 	var run := []                                         # the stretch being walked, tail to head
@@ -1017,6 +1178,16 @@ func _laser_kill(n: Dictionary, h: Dictionary, zone: int, want: float) -> Array:
 	var beam := _in_beam(n, h, zone)
 	if beam.is_empty():
 		return [0.0, n["cannon_target"]]
+	var cut := _kill_stretch(h, beam, want, _hit_head(n, h))
+	var pos: Vector3 = sample(h, cut[1])[0]
+	_book_kill(n, h, cut[0], "cannon")
+	return [cut[0], pos]
+
+
+func _kill_stretch(h: Dictionary, beam: Array, want: float, head_first: bool) -> Array:
+	## Up to `want` units of the line die, all of them bodies standing in `beam` (_near_stretch): from the head or the tail when
+	## that end is in it, else a hole at its nearest point, and what is past the hole walks on as a line of its own.
+	## Returns [units killed, where along the path]. The caller books the kills.
 	var head: float = h["s"]
 	var tail: float = maxf(head - chain_length(h), 0.0)
 	var dense: float = float(h["units"]) / maxf(head - tail, 0.001)   # units per metre
@@ -1026,7 +1197,7 @@ func _laser_kill(n: Dictionary, h: Dictionary, zone: int, want: float) -> Array:
 	var at_head: bool = hi >= head - 0.01 or (head - hi) * dense < 0.5    # (less than a body past the beam: no line of its own)
 	var at_tail: bool = lo <= tail + 0.01 or (lo - tail) * dense < 0.5
 	if at_head and at_tail:
-		at_head = _hit_head(n, h)
+		at_head = head_first
 	var at: float
 	if at_head:
 		_cut_front(h, kill)
@@ -1044,10 +1215,8 @@ func _laser_kill(n: Dictionary, h: Dictionary, zone: int, want: float) -> Array:
 		h["state"] = "move"                                  # its fight, its door or its lip was at the head, gone with the front
 		h["pour"] = false
 		h["pour_lip"] = -1.0
-		_bodies.erase(h["id"])
-	var pos: Vector3 = sample(h, at)[0]
-	_book_kill(n, h, kill, "cannon")
-	return [kill, pos]
+	_bodies.erase(h["id"])                                   # its body changed: traced again for the next shot
+	return [kill, at]
 
 
 # CANNONS KILL WHERE THE LASER HITS (Daniele, 0.18.7: "towers kills enemies blobs from the bottom instead

@@ -32,6 +32,11 @@ static func piece(kit3: String) -> String:
 	return DIR + n + ".glb" if n != "" and ResourceLoader.exists(DIR + n + ".glb") else ""
 
 
+static func missile() -> String:
+	## The family's rocket for GatRockets ("" = its own).
+	return DIR + "Rocket_missile.glb" if on and ResourceLoader.exists(DIR + "Rocket_missile.glb") else ""
+
+
 static func _body(name: String) -> ShaderMaterial:
 	if not _mat.has(name):
 		var m := ShaderMaterial.new()

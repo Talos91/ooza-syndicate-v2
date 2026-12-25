@@ -54,6 +54,7 @@ var _alarms := {}           # node id -> {ring, mat, life, angle, frame, spark_t
 var _start_angle := 0.0     # the contest ring's sweep starts here: the platforms' far side (top of the screen)
 var viewer := "A"           # whose nodes raise the under-attack cue (main.HUMAN; set in setup)
 var _cannons := {}          # node id -> {beam, bmat, muzzle, mmat, hit, hmat, scorch, smat, on, t, fade, to, col}
+var rocket_view: GatRockets          # GOO ROCKETS (trial, Rules.GAT_ROCKETS): the batteries and what they fire
 var _guns := {}             # node id -> machinegoon view state (see _machinegoons_step)
 var _tier_owner := {}       # node id -> owner last frame (tier-down detection)
 var _tier_level := {}       # node id -> vat / cannon tier last frame
@@ -109,6 +110,10 @@ func setup(w: Node3D, s: Sim, v: Dictionary, f: Fx) -> void:
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.custom_aabb = _BIG                            # the quads are placed in the shader
 	add_child(mmi)
+	if Rules.GAT_ROCKETS:
+		rocket_view = GatRockets.new()
+		add_child(rocket_view)
+		rocket_view.setup(self)
 
 
 # ------------------------------------------------------------------ per frame
@@ -126,6 +131,8 @@ func sync(dt: float, cam: Camera3D) -> void:
 	_update_alarms(dt)
 	_cannons_step(dt, cam)
 	_machinegoons_step(dt)
+	if rocket_view:
+		rocket_view.sync(dt)
 	_tier_downs(dt, cam)
 	_update_sparks(dt)
 	for n in sim.nodes:                               # remembered for the next frame's tier-down check
@@ -529,7 +536,13 @@ func _machinegoons_step(dt: float) -> void:
 				(g["beam"] as Node3D).queue_free()
 				(g["gauge"] as Node3D).queue_free()
 			g = _new_gun(vn as Node3D, str(entry.get("model_key", "")), n["owner"])
+			if rocket_view:
+				g["rack"] = GatRockets.rack(vn as Node3D, int(n["tier"]))
 			_guns[id] = g
+		if g.has("rack"):
+			_gat_gauge(g, n, vn as Node3D)
+			rocket_view.battery(g, n, vn as Node3D, dt)
+			continue
 		var shot: Dictionary = n.get("shot", {})
 		var firing: bool = not shot.is_empty() and sim.time - float(shot.get("t", -99.0)) <= GUN_HOLD
 		var turret: Node3D = g["turret"]
