@@ -88,7 +88,7 @@ def kind(g):
     m = g['mat']; return 'pipe' if m.startswith('KIT_pipe') else 'barrel' if m.startswith('KIT_barrel') else 'body'
 
 def painted(g, unit=False):
-    m = g['mat']; return unit or m.startswith(('KIT_pipe', 'KIT_barrel')) or '_BODY_painted' in m or '_ATLAS' in m
+    m = g['mat']; return unit or m.startswith(('KIT_pipe', 'KIT_barrel')) or 'BODY_painted' in m or '_ATLAS' in m
 
 def turns(g):
     return any(k in c for c in g['chain'] for k in ('turret_yaw', 'head_pivot', 'spinner', 'rotor', 'sprinkler'))
