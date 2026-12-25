@@ -145,7 +145,10 @@ static func _smoke() -> ShaderMaterial:
 	if not _mat.has("glass"):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/repaint_glass.gdshader")
-		m.set_shader_parameter("body", PaintedTrial.knob("--rp-smoke=", 0.42))
+		m.set_shader_parameter("body", PaintedTrial.knob("--rp-smoke=", 0.12))
+		m.set_shader_parameter("edge", PaintedTrial.knob("--gl-edge=", 0.55))
+		m.set_shader_parameter("glint", PaintedTrial.knob("--gl-glint=", 0.42))
+		m.render_priority = 1                                    # over the goo (same mesh, same depth: the order was left to chance)
 		ArenaA.tone(m)
 		_mat["glass"] = m
 	return _mat["glass"]
