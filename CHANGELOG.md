@@ -1,5 +1,14 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.32.0 "the new look" - 2026-12-25 (for STAGING; live stays 0.31.21)
+
+- Release = branch new-look-0320 (from hover ff238972) on ooze3 6000dde0. Protocol unchanged (net.gd, sim.gd and the rules' numbers identical, ooze20-net-9), but the layout of Y-06 STRAIT 2 is new: the room pack must be re-keyed to 0.32.0 with the new maps4/Y-06-strait-2.json.
+  - The new look is the game on every map: painted arena and platforms, cartoon rock, calmer goo, repainted vats, guns and units (one body colour per player).
+  - Low VatT4, Laser and Juicer, so no machine hides a bridge; units leap into the Juicer's bowl.
+  - Platforms hover over the lake; goo runs into the producing ones in its own colour (Daniele 12-25: "Keep PLAIN").
+  - Y-06 STRAIT 2: the centre stands on a diagonal, so the camera sees every bridge (Daniele 12-24, option A).
+  - `--old-look` = the 0.31.21 look; its art files are kept.
+
 ## 0.31.21 "lobby fixes" - 2026-12-23 (STAGING; live promote waits for the room server)
 
 - Release = branch rel03121-release on ooze3 59bb2bcb (branch lobby-fixes), with main a5939967 merged in (changelog only). Protocol unchanged (net.gd identical, ooze20-net-9); the room pack is re-keyed to 0.31.21 and is owed (server unreachable).
