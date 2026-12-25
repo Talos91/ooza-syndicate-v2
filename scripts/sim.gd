@@ -844,14 +844,17 @@ func _step_structures(dt: float) -> void:
 		n["cannon_cd"] -= dt
 		if n["cannon_cd"] > 0.0:
 			continue
-		var in_range := _attackers_only(n, _hordes_in_range(n, Rules.LASER_RANGE))
-		if in_range.is_empty():
+		var aim := []
+		for h in _attackers_only(n, _hordes_in_range(n, Rules.LASER_RANGE)):
+			aim = _laser_aim(n, h)
+			if not aim.is_empty():
+				break                                     # (a line the beam cannot hit is passed over: no burst, no recharge for it)
+		if aim.is_empty():
 			continue
 		n["cannon_burst"] = Rules.LASER_BURST
 		n["cannon_kill_left"] = Rules.LASER_KILL
-		var land := _hit_s(n, in_range[0], Rules.LASER_RANGE)
-		n["cannon_zone"] = _zone_at(in_range[0], land)
-		n["cannon_target"] = sample(in_range[0], land)[0]
+		n["cannon_zone"] = aim[0]
+		n["cannon_target"] = aim[1]
 		events.append({"t": time, "type": "cannon_burst", "node": n["id"], "seat": n["owner"]})
 		fx_events.append({"type": "cannon", "node": n["id"]})
 
@@ -949,6 +952,18 @@ func _zone_range(h: Dictionary, zone: int) -> Array:
 	for sp in h["spans"]:
 		if int(sp["edge"]) == zone:
 			return [float(sp["s0"]), float(sp["s1"])]
+	return []
+
+
+func _laser_aim(n: Dictionary, h: Dictionary) -> Array:
+	## Where a burst starting on this line lands: [zone, point], or [] when the beam could kill nobody there (the kill's own test,
+	## _in_beam: a line cut back to exactly LASER_RANGE is "in range" but has no body in the beam). An end standing just where a
+	## bridge meets a platform is on the side its bodies are on.
+	var land := _hit_s(n, h, Rules.LASER_RANGE)
+	for s in [land, land - 0.01, land + 0.01]:
+		var zone := _zone_at(h, s)
+		if not _in_beam(n, h, zone).is_empty():
+			return [zone, sample(h, land)[0]]
 	return []
 
 
