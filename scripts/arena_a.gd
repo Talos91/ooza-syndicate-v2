@@ -64,6 +64,7 @@ static func switch_to(v: bool) -> void:
 	_parts = _read_parts()
 	Repaint.which = "vat,unit" if v else ""
 	LowStructures.on = v
+	Hover.on = v
 	Slots3._kit3_points.clear()                      # muzzles and emitters are measured on the machine
 	load("res://scripts/bridge_kit.gd").set("_strips", [])
 	Look._deck_done = false
@@ -423,6 +424,16 @@ static func relay(art: Node3D) -> void:
 	## The moving bridges' steel (posts, rams, honeycomb, rotor ring): new paint on the same UVs. Neon and buttons stay the game's.
 	for mi in art.find_children("*", "MeshInstance3D", true, false):
 		var mesh := (mi as MeshInstance3D).mesh
+		if String(mi.name).begins_with("SW_on_bed"):       # the light under the honeycomb shone through hair-thin gaps: white dots on a phone. Now it is the
+			if not _relay.has("bed"):                      # tile rims' own steel; the edge lines and arrows still show the bridge's state
+				_relay["bed"] = grey(1.0, "ARENA_A_bed")
+				(_relay["bed"] as StandardMaterial3D).albedo_color = _steel(ROAD_TOON) * Color8(150, 160, 170) * PaintedTrial.knob("--aa-hexbed=", 0.7)
+				(_relay["bed"] as StandardMaterial3D).roughness = 0.72
+				(_relay["bed"] as StandardMaterial3D).metallic = 0.6
+			mesh = mesh.duplicate()
+			mesh.surface_set_material(0, _relay["bed"])
+			(mi as MeshInstance3D).mesh = mesh
+			continue
 		for s in range(mesh.get_surface_count()):
 			var nm := mesh.surface_get_material(s).resource_name if mesh.surface_get_material(s) != null else ""
 			var k := nm.get_slice("_", 0).to_lower()
@@ -437,6 +448,9 @@ static func relay(art: Node3D) -> void:
 					m.albedo_color = Color(0.95, 0.96, 1.08) * PaintedTrial.knob("--aa-deck=", 0.95)
 				m.roughness = 0.72
 				m.metallic = PaintedTrial.knob("--aa-metal=", 0.6)
+				if k == "rbhex":                                   # the tiles lie 1-2 mm over their light: at 100 m the depth buffer mixed the two into
+					m.use_z_clip_scale = true                      # speckles. Drawn as if a few cm nearer to the camera (same place on screen).
+					m.z_clip_scale = PaintedTrial.knob("--aa-hexz=", 0.9995)
 				if "--aa-loud" in OS.get_cmdline_user_args():      # area check: the layout's flat colours, bright
 					m.emission_enabled = true
 					m.emission_texture = m.albedo_texture
@@ -625,7 +639,7 @@ static func _goo_live(pit: Node3D, decks: Array, sim: Sim = null) -> void:
 		return
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/arena_goo.gdshader")
-	if Hover.on:                                          # HOVER TRIAL (--hover): the goo flows into the producing platforms
+	if Hover.on and Hover.currents != "":                 # (--no-currents = off): the goo flows into the producing platforms
 		m.shader = Hover.shader(m.shader)
 		m.set_shader_parameter("tint_k", PaintedTrial.knob("--hv-tint=", 0.4) if Hover.tint else 0.0)
 		for k in [["flow_mps", "--hv-speed=", 2.2], ["flow_gain", "--hv-gain=", 0.7], ["stretch", "--hv-stretch=", 0.83], ["flow_tile", "--hv-tile=", 13.0], ["flow_line", "--hv-line=", 2.4], ["lift", "--hv-lift=", 0.6], ["shade_k", "--hv-shade=", 0.45]]:
@@ -644,7 +658,7 @@ static func _goo_live(pit: Node3D, decks: Array, sim: Sim = null) -> void:
 			(mi as MeshInstance3D).material_override = m
 	pit.set("goo", m)
 	if Hover.on and sim != null:
-		Hover.start(pit, sim, m)
+		Hover.start(pit, sim, m if Hover.currents != "" else null)
 	var lake: Node3D = pit.get("lake")
 	if lake == null:
 		return

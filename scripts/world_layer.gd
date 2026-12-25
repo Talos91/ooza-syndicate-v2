@@ -420,7 +420,7 @@ func _build_tube(n: Dictionary) -> void:
 	m.set_shader_parameter("fade_top", Scenery.FOG_HEIGHT)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if Hover.on:                                      # HOVER TRIAL (--hover): the column stays in the books, nobody sees it
+	if Hover.on:                                      # HOVERING PLATFORMS (new look): the column stays in the books, nobody sees it
 		mi.layers = 0
 	add_child(mi)
 	var owner: String = n["owner"]

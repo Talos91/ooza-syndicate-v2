@@ -1,19 +1,23 @@
 class_name Hover
 extends Node
-## HOVER TRIAL (Daniele 2026-12-25 "Yes, try it"; off by default, needs the arena look). --hover (PLAIN) or --hover=tint:
-## the drill columns are hidden, the platforms hover, and the pit goo itself flows into every platform that is producing.
-## VIEW ONLY: reads sim.nodes, sim.collapsed and Sim.production(). The pull is worked out per VERTEX of a grid that stands in for
-## the lake's flat mesh (arena_goo.gdshader, HOVER), so no pixel loops over the platforms.
+## HOVERING PLATFORMS: part of the new look (Daniele 2026-12-25: "the hover works, reduces polygon map looks good its fine"). The
+## drill columns are hidden and every platform throws a soft shadow on the goo; it closes when the platform leaves. --no-hover = the
+## new look with its drills (comparison only). VIEW ONLY: reads sim.nodes, sim.collapsed (and Sim.production() for the currents).
+## CURRENTS, on (Daniele 2026-12-25: "Keep PLAIN"): the pit goo flows into the producing platforms, in its own colour. --no-currents
+## = the shadows alone (saves two goo texture reads and the grid); --hover-currents=tint = the dropped tint. Worked out per VERTEX of a grid that stands in for the lake's flat mesh (arena_goo.gdshader, HOVER).
 
-static var on := _read() != "" and ArenaA.all()
-static var tint := _read() == "tint"
+static var on := ArenaA.all() and not "--no-hover" in OS.get_cmdline_user_args()
+static var currents := _read()   # "" / "plain" / "tint"
+static var tint := currents == "tint"
 const MAX := 24                 # platforms the shader takes (= MAX_DECKS there)
 const CELL := 2.0               # m: the grid near the platforms
 const EASE := 1.6               # s: a current starts / stops
+const SHADOW_R := 8.6           # m
 const GONE := 2.2               # s: the goo closes over after a departure
 
 var sim: Sim
-var mat: ShaderMaterial
+var mat: ShaderMaterial              # the currents' goo (null: shadows only)
+var mm: MultiMesh                    # the shadows (null: the currents' shader draws them)
 var _ids: Array = []
 var _s := PackedFloat32Array()   # pull now, 0..1
 var _life := PackedFloat32Array()   # 1 = the platform is there
@@ -24,11 +28,11 @@ var _next := 0.0
 
 static func _read() -> String:
 	for a in OS.get_cmdline_user_args():
-		if a == "--hover" or a == "--hover=plain":
-			return "plain"
-		if a == "--hover=tint":
+		if a == "--no-currents":
+			return ""
+		if a == "--hover-currents=tint":
 			return "tint"
-	return ""
+	return "plain"
 
 
 static func shader(base: Shader) -> Shader:
@@ -49,11 +53,12 @@ static func pull(sm: Sim, n: Dictionary) -> float:
 
 
 static func start(pit: Node3D, sm: Sim, m: ShaderMaterial) -> void:
+	## m = the goo's material when the currents are on, null = the shadows alone.
 	var lake := pit.get("lake") as MeshInstance3D
 	if lake == null:
 		return
 	var h := Hover.new()
-	h.name = "HoverCurrents"
+	h.name = "HoverView"
 	h.sim = sm
 	h.mat = m
 	var lo := Vector2(INF, INF)
@@ -70,6 +75,10 @@ static func start(pit: Node3D, sm: Sim, m: ShaderMaterial) -> void:
 		h._col.append(_seat(str(n["owner"])))
 		lo = lo.min(Vector2(p.x, p.z))
 		hi = hi.max(Vector2(p.x, p.z))
+	pit.add_child(h)
+	if m == null:
+		h._shadows(lake, float(pit.call("full_y")))
+		return
 	var box := lake.global_transform * lake.mesh.get_aabb()
 	var g := MeshInstance3D.new()
 	g.name = "HoverLake"
@@ -79,9 +88,34 @@ static func start(pit: Node3D, sm: Sim, m: ShaderMaterial) -> void:
 	lake.add_child(g)                                     # it sinks with the lake
 	g.global_transform = Transform3D(Basis.IDENTITY, Vector3(0, box.end.y, 0))
 	lake.layers = 0                                       # the flat mesh is not drawn; its children are
-	pit.add_child(h)
 	h._send()
 	print("PTHOVER %s: %d platforms, %d tris (lake was %d)" % ["tint" if tint else "plain", h._ids.size(), (g.mesh as ArrayMesh).surface_get_array_index_len(0) / 3, lake.mesh.get_faces().size() / 3])
+
+
+func _shadows(lake: Node3D, y: float) -> void:
+	## One soft dark disc on the goo per platform, one draw call; it sinks with the lake.
+	var quad := QuadMesh.new()
+	quad.orientation = PlaneMesh.FACE_Y
+	quad.size = Vector2.ONE * SHADOW_R * 2.0
+	mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = quad
+	mm.instance_count = _ids.size()
+	for i in range(_ids.size()):
+		var p: Vector3 = sim.nodes[_ids[i]]["pos"]
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(p.x, 0.0, p.z)))
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://shaders/hover_shadow.gdshader")
+	ArenaA.tone(sm)
+	var node := MultiMeshInstance3D.new()
+	node.name = "HoverShadow"
+	node.multimesh = mm
+	node.material_override = sm
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lake.add_child(node)
+	node.global_transform = Transform3D(Basis.IDENTITY, Vector3(0, y + 0.04, 0))
+	_send()
 
 
 static func _lines(a: float, b: float, near_a: float, near_b: float) -> PackedFloat32Array:
@@ -122,7 +156,7 @@ func _process(dt: float) -> void:
 	_next -= dt
 	if _next <= 0.0:                                      # the rules are read five times a second, the picture eases every frame
 		_next = 0.2
-		for i in range(_ids.size()):
+		for i in range(_ids.size() if mat != null else 0):
 			_want[i] = pull(sim, sim.nodes[_ids[i]])
 	var moved := false
 	for i in range(_ids.size()):
@@ -142,6 +176,10 @@ func _process(dt: float) -> void:
 
 
 func _send() -> void:
+	if mm != null:
+		for i in range(_ids.size()):
+			mm.set_instance_custom_data(i, Color(_life[i], 0, 0, 0))
+		return
 	var d := PackedVector4Array()
 	var c := PackedVector3Array()
 	d.resize(MAX)
