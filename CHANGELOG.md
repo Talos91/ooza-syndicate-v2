@@ -1,5 +1,14 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.32.1 "living portraits" - 2026-12-25 (for STAGING; live stays 0.31.21)
+
+- Release = branch next-0321 (topbar-units 1275a2cc) on 0.32.0 854d4272. Presentation only: net.gd, sim.gd and the maps are identical (ooze20-net-9), but VERSION must match online, so the room pack must be re-keyed to 0.32.1.
+  - Daniele 12-25: both AI screens are out of the match top bar. The AIs stay on the vat screens.
+  - Daniele 12-25: the two unit portraits are much bigger (81x64 pt, were 38x38), in bronze frames over the bar's ends.
+  - The portraits react to the match: attacking, attacked, platform captured or lost, skill used or taken, winning, losing, Last Stand, victory, defeat. The rival's portrait shows nothing you cannot see yourself (fog, decoys).
+  - A unit's skin takes the player's real colour; eyes, goggles, armour and metal keep theirs.
+  - New suite tests/test_unit_face.gd.
+
 ## 0.32.0 "the new look" - 2026-12-25 (for STAGING; live stays 0.31.21)
 
 - Release = branch new-look-0320 (from hover ff238972) on ooze3 6000dde0. Protocol unchanged (net.gd and sim.gd identical, ooze20-net-9), but relay and laser times and the layout of Y-06 STRAIT 2 are new: the room pack must be re-keyed to 0.32.0 with the new scripts/rules.gd and maps4/Y-06-strait-2.json.
