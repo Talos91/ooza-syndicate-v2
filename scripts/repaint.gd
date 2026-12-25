@@ -17,6 +17,10 @@ const LIGHT := [0.0, 0.16, 0.3]
 const LIGHT_RIM := [0.0, 0.08, 0.15]
 # COPPER MACHINES (Daniele 2026-12-25 "i want it in the next staging build aswell all of them"): Astra's copper paint is the new look's; --grey-machines = the grey one.
 static var copper := not ("--grey-machines" in OS.get_cmdline_user_args())
+# CALMER COPPER (Daniele 2026-12-26, on his phone: "too copper", "too much in your face"): B is the default; --copper=A calmer, same places / =B calmer and fewer parts / =0 as painted by Astra (0.32.1).
+static var tone := _tone()
+const TONES := {"0": "c", "A": "ca", "B": "cb"}
+const TONE := "B"
 const COPPER_GAIN := 1.0             # the one correction for the game's light, all machines alike (--mc-gain= to try others)
 static var _hand := "" if "--rp-standin" in OS.get_cmdline_user_args() else "_a"
 
@@ -32,9 +36,16 @@ static func _read() -> String:
 	return ""
 
 
+static func _tone() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--copper=") and TONES.has(a.substr(9)):
+			return TONES[a.substr(9)]
+	return TONES[TONE]
+
+
 static func machine(dir: String, name: String, m: ShaderMaterial) -> Texture2D:
-	## A machine's paint: Astra's copper (*_paint_c.png) unless --grey-machines; the grey one where no copper sheet exists yet.
-	var p := dir + name + "_paint_c.png"
+	## A machine's paint: Astra's copper (*_paint_c / _ca / _cb.png, see TONE) unless --grey-machines; the grey one where no copper sheet exists yet.
+	var p := dir + name + "_paint_%s.png" % tone
 	if _hand == "" or not copper or not ResourceLoader.exists(p):
 		return _paint(name) if dir == DIR else load(dir + name + "_paint_a.png")
 	m.set_shader_parameter("gain", COPPER_GAIN if PaintedTrial.knob("--mc-gain=", 0.0) <= 0.0 else PaintedTrial.knob("--mc-gain=", 1.0))

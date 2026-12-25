@@ -1071,6 +1071,7 @@ func _catchup_tests() -> void:
 # ------------------------------------------------------------------ 2026-09-28: the audit fix pass (audit-sim A1-A5, Daniele's rule fixes)
 func _audit_fixes() -> void:
 	_laser_one_bridge()
+	_laser_reach()
 	# a split line's front does not drain its source (_split_front: no ghost_left)
 	var sp := _tp()
 	sp.nodes[3]["units"] = 200.0
@@ -1185,6 +1186,65 @@ func _units_between(s: Sim, seat: String, s0: float, s1: float) -> float:
 			var len := minf(Sim.chain_length(h), h["s"])
 			out += h["units"] * maxf(0.0, minf(h["s"], s1) - maxf(h["s"] - len, s0)) / maxf(len, 0.001)
 	return out
+
+
+func _laser_reach() -> void:
+	## 0.32.2 staging: a line held still and cut back to exactly 12.00 m is in range, but no body of it is in the beam; the laser
+	## picked it first every time and never shot the line on the other bridge.
+	for own_cut in [false, true]:                     # the line put at 12 m / cut back to it by the laser itself
+		var s := _tp()                                  # 3 - 1 - 0: the laser on 1, a line from each side
+		var ln: Dictionary = s.nodes[1]
+		ln["owner"] = "A"
+		ln["structure"] = "laser"
+		ln["cannon_cd"] = 99.0
+		for id in [0, 3]:
+			s.nodes[id]["owner"] = "B"
+			s.nodes[id]["units"] = 150.0
+		var a := s.send(0, 1, 1.0)
+		var b := s.send(3, 1, 1.0)
+		for i in range(1500):
+			s.step(0.02)
+			for h in [a, b]:
+				if h["s"] > float(h["spans"][0]["s1"]) - 1.0:
+					h["speed"] = 0.0
+			if [a, b].all(func(h): return h["speed"] == 0.0 and not h["streaming"]):
+				break
+		if own_cut:
+			var u := [a["units"], b["units"]]
+			ln["cannon_cd"] = 0.0
+			for i in range(900):
+				s.step(0.02)
+			check(a["units"] < u[0] - 1.0 and b["units"] < u[1] - 1.0,
+					"laser: two lines held still, both get shot in 18 s (%.1f / %.1f lost)" % [u[0] - a["units"], u[1] - b["units"]])
+			continue
+		var lo := 0.0                                    # the head to 12.00 m, a hair outside
+		var hi: float = a["s"]
+		for i in range(60):
+			var mid := (lo + hi) * 0.5
+			if (Sim.sample(a, mid)[0] as Vector3).distance_to(ln["pos"]) >= Rules.LASER_RANGE:
+				lo = mid
+			else:
+				hi = mid
+		a["s"] = hi
+		a["units"] = minf(a["units"], hi / Rules.metres_per_unit())
+		s._bodies.clear()
+		var ok: bool = s._hordes_in_range(ln, Rules.LASER_RANGE).has(a) and s.hordes.find(a) < s.hordes.find(b) \
+				and s._in_beam(ln, a, s._zone_at(a, a["s"])).is_empty() and s._laser_aim(ln, a).is_empty()
+		var ua: float = a["units"]
+		var ub: float = b["units"]
+		ln["cannon_cd"] = 0.0
+		for i in range(100):
+			s.step(0.02)
+		check(ok and a["units"] == ua and ub - b["units"] > 10.0,
+				"laser: a line at exactly 12.00 m is passed over, the next one is shot (%.1f / %.1f lost)" % [ua - a["units"], ub - b["units"]])
+		s.hordes.erase(b)
+		ln["cannon_burst"] = 0.0
+		ln["cannon_cd"] = 0.0
+		var idle := true
+		for i in range(50):
+			s.step(0.02)
+			idle = idle and ln["cannon_burst"] == 0.0 and ln["cannon_cd"] <= 0.0
+		check(idle and a["units"] == ua, "laser: alone there, it costs no burst and no recharge")
 
 
 func _laser_one_bridge() -> void:
