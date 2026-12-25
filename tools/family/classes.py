@@ -55,8 +55,14 @@ def p_frame(c):
     """dark bezel between two thin copper lines"""
     f = c['n'] @ np.array([0, .7071, .7071]); e = c['ss'](.045, .025, c['dv']); return mix(p_dark(c), c['ramp']('copper', c['v'] * .85 + .08), e * c['ss'](.2, .5, f))
 def p_emblem(c):
-    """a copper pipe with a thin black outline (she never turns: what turns away from the camera is the outline)"""
-    f = c['fn'] @ VIEW; e = c['dv']; col = c['ramp']('copper', np.clip(.50 + .22 * c['ss'](.7, 1., f) + .10 * (c['u'][:, 1] - .5) + .5 * (c['v'] - .6), 0, .84)); return mix(col, np.array([5., 5, 7]), np.maximum(c['ss'](.62, .50, f), .0 * e))
+    """a copper pipe with a thin black outline, both drawn as the camera sees them (she never turns)"""
+    f = c['n'] @ VIEW; q = np.stack([c['p'][:, 0], c['p'] @ np.array([0, .7071, -.7071])], 1); seen = c['fn'] @ VIEW > .02
+    if np.ptp(q[:, 0]) > np.ptp(q[:, 1]): edge = np.zeros(len(q))                                   # the short bar under the five pipes
+    else:
+        a, b = q[:, 1].min(), q[:, 1].max(); t = (q[:, 1] - a) / (b - a); lo, hi = [], []
+        for k in (.12, .88): z = q[np.abs(t - k) < .06, 0]; lo.append(z.min()); hi.append(z.max())
+        L = lo[0] + (t - .12) / .76 * (lo[1] - lo[0]); R = hi[0] + (t - .12) / .76 * (hi[1] - hi[0]); edge = c['ss'](.62, .70, np.abs((q[:, 0] - (L + R) / 2) / np.maximum((R - L) / 2, .01)))
+    col = c['ramp']('copper', np.clip(.52 + .22 * c['ss'](.6, 1., f) + .10 * (c['u'][:, 1] - .5), 0, .84)); return mix(col, np.array([5., 5, 7]), np.maximum(edge, ~seen))
 def p_coupling(c):
     x = np.abs(c['u'][:, 0] - .5) * 2; ss = c['ss']; col = mix(p_steel(c), p_copper(c), ss(.70, .72, x) * ss(.90, .88, x)); f = c['n'] @ VIEW; return mix(col, np.array([5., 5, 7]), ss(.70, .66, x) * ss(.45, .6, f))
 def p_bowl(c): r = np.hypot(c['p'][:, 0] - (c['lo'] + c['hi'])[0] / 2, c['p'][:, 2] - (c['lo'] + c['hi'])[2] / 2); return mix(p_steel(c), p_copper(c), c['ss'](.90, .93, c['u'][:, 1]) * (r > .8 * r.max()))

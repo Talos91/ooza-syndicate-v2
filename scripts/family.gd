@@ -189,9 +189,30 @@ static func row(view: Node3D) -> void:
 	if seat == "-":
 		return
 	seat = "" if seat == "N" else seat
+	var px := DisplayServer.window_get_size()
+	var vp := SubViewport.new()                                       # a world of its own, with the match's light curve
+	vp.own_world_3d = true
+	vp.size = px
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var over := CanvasLayer.new()
+	over.layer = 120
+	var pic := TextureRect.new()
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+	over.add_child(pic)
+	view.get_tree().root.add_child(over)
+	over.add_child(vp)
+	pic.texture = vp.get_texture()
+	var we := WorldEnvironment.new()
+	var env := view.get_viewport().find_world_3d().environment
+	we.environment = env.duplicate() if env else Environment.new()
+	we.environment.background_mode = Environment.BG_COLOR
+	we.environment.background_color = Color(0.02, 0.03, 0.04)
+	we.environment.fog_enabled = false
+	vp.add_child(we)
 	_row = Node3D.new()
-	view.add_child(_row)
-	_row.global_position = Vector3(0, 900, 0)
+	vp.add_child(_row)
 	var names := ["VatT1", "VatT2", "VatT3", "VatT4", "GooGatling_T1", "GooGatling_T2", "GooGatling_T3", "Laser", "Juicer"]
 	var only := PaintedTrial.knob("--fam-only=", -1.0)               # one machine, large
 	if only >= 0.0:
@@ -201,16 +222,6 @@ static func row(view: Node3D) -> void:
 		_row.add_child(art)
 		art.position = Vector3((i - (names.size() - 1) * 0.5) * 9.6, 0, 0)
 		MapBuilder.apply_owner([art], seat)
-	var sheet := MeshInstance3D.new()
-	var q := PlaneMesh.new()
-	q.size = Vector2.ONE * 400.0
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color(0.02, 0.03, 0.04)
-	q.material = m
-	sheet.mesh = q
-	sheet.position.y = -0.03
-	_row.add_child(sheet)
 	var cam := Camera3D.new()                                         # flat, at the game's 45 degrees: nothing leans
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.keep_aspect = Camera3D.KEEP_WIDTH
@@ -220,6 +231,3 @@ static func row(view: Node3D) -> void:
 	cam.position = Vector3(0, 41.5, 40)
 	cam.far = 200.0
 	cam.make_current()
-	for l in view.get_tree().root.find_children("*", "CanvasLayer", true, false):
-		if (l as CanvasLayer).layer >= 0:
-			(l as CanvasLayer).visible = false
