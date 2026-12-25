@@ -155,12 +155,23 @@ func _play(path: String, mode: String, level: String, spec: Dictionary, seed_val
 	var next_snap := 30.0
 	var dt := 0.1
 	var gat := {}                                     # GOOGATLING per seat: [node-s standing, node-s firing, node-s empty, kills shown]
+	var laser := {}                                   # LASER per seat: units shown killed by each finished burst
+	var beam := {}                                    # node id -> [seat, units shown so far] of the burst it is firing
 	while not sim.over and sim.time < 600.0:
 		for ai in ais:
 			ai.think(sim, dt)
 		sim.step(dt)
 		sim.fx_events.clear()
 		for n in sim.nodes:
+			if n["structure"] == "laser" or beam.has(n["id"]):
+				var ls: Dictionary = n["shot"]
+				if beam.has(n["id"]) and not ls.is_empty() and absf(float(ls["t"]) - sim.time) < 0.001:
+					beam[n["id"]][1] += Rules.shown_f(float(ls["kills"]))
+				if beam.has(n["id"]) and n["cannon_burst"] <= 0.0:
+					laser[beam[n["id"]][0]] = laser.get(beam[n["id"]][0], []) + [snappedf(beam[n["id"]][1], 0.01)]
+					beam.erase(n["id"])
+				elif not beam.has(n["id"]) and n["cannon_burst"] > 0.0 and n["owner"] != "":
+					beam[n["id"]] = [n["owner"], 0.0]
 			if n["structure"] == "machinegoon" and n["owner"] != "":
 				var g: Array = gat.get(n["owner"], [0.0, 0.0, 0.0, 0.0])
 				g[0] += dt
@@ -219,4 +230,4 @@ func _play(path: String, mode: String, level: String, spec: Dictionary, seed_val
 			"loadouts": sim.loadouts, "winner": sim.winner, "t": snappedf(sim.time, 0.1), "over": sim.over, "forced": forced,
 			"draw": draw, "ls_t": ls_t, "vls_t": vls_t, "builds": builds, "casts": casts, "caps": caps, "snaps": snaps,
 			"losses": losses, "bursts": bursts, "monsters": monsters, "elim": elim, "seed": seed_value,
-			"gat": gat}
+			"gat": gat, "laser": laser}
