@@ -95,6 +95,7 @@ static func unit_material(faction: String) -> ShaderMaterial:
 # every machine on one map (Y-06), for pictures: node -> [structure, tier, owner]
 const STAGE := {6: ["vat", 1, "A"], 3: ["vat", 2, "A"], 8: ["vat", 3, "A"], 0: ["machinegoon", 1, "A"], 5: ["vat", 4, "A"], 1: ["machinegoon", 2, "B"],
 		4: ["machinegoon", 3, "A"], 7: ["vat", 1, "B"], 9: ["vat", 3, "B"], 2: ["laser", 1, "A"], 10: ["forge", 1, "A"]}
+const T4_STAGE := {8: [2, "A"], 3: [4, "A"], 6: [2, "A"], 9: [4, ""], 5: [4, ""], 1: [4, ""], 7: [2, "B"], 4: [4, "B"], 2: [2, "B"]}
 static var aim := deg_to_rad(PaintedTrial.knob("--rp-aim=", 0.0)) if PaintedTrial.knob("--rp-aim=", -999.0) > -999.0 else INF
 static var aim_step := deg_to_rad(PaintedTrial.knob("--rp-aimstep=", 0.0))
 
@@ -105,6 +106,15 @@ static var staged := false
 static func stage(sim: Sim) -> void:
 	## Debug picture (--rp-stage: owned, --rp-stage=n: nobody's): one of every machine. --rp-aim=<deg> holds the guns, --rp-aimstep=<deg> adds that much per node.
 	var a := OS.get_cmdline_user_args()
+	if "--rp-stage=t4" in a:                                         # COPPER T4: yours left, nobody's middle, the rival's right, a T4 in each
+		staged = true
+		for id in T4_STAGE:
+			var x: Dictionary = sim.nodes[id]
+			x["structure"] = "vat"
+			x["tier"] = T4_STAGE[id][0]
+			x["owner"] = T4_STAGE[id][1]
+			x["units"] = PaintedTrial.knob("--rp-units=", 60.0)
+		return
 	if not ("--rp-stage" in a or "--rp-stage=n" in a):
 		return
 	staged = true
