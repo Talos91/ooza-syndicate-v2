@@ -11,7 +11,11 @@ for x in L:
         h = layout.match(y['T'], x['T'])
         if h: break
     else: u = len(U); U.append(x); h = (np.arange(len(x['T'])), np.tile([0, 1, 2], (len(x['T']), 1)))
-    i, k = h; a = start[u]; x['uv'] = UV[a:start[u + 1]][i[:, None], k]; x['cn'] = CN[a:start[u + 1]][i[:, None], k]; s = np.einsum('ijk,ik->ij', x['cn'], fnormal(x['T'])); x['cn'] = np.where((s.min(1) < .2)[:, None, None], fnormal(x['T'])[:, None], x['cn'])
+    i, k = h; a = start[u]; x['of'] = (u, i, k); x['uv'] = UV[a:start[u + 1]][i[:, None], k]; x['cn'] = CN[a:start[u + 1]][i[:, None], k]; s = np.einsum('ijk,ik->ij', x['cn'], fnormal(x['T'])); x['cn'] = np.where((s.min(1) < .2)[:, None, None], fnormal(x['T'])[:, None], x['cn'])
+if os.environ.get('ASTRA'):                                                   # Astra's own UVs (models-painted), the emblem from our strip: see astra.py
+    import astra; P = os.environ['ASTRA']; z = np.load(f'{W}/astra_uv.npz'); A = {M: astra.uvs(f'{P}/{M}.glb') for M in MACHINES + ['Iris']}
+    for x in L:
+        u, i, k = x['of']; a = start[u]; x['uv'] = z['uv'][a:start[u + 1]][i[:, None], k] if u in z['own'] else A[x['M']][x['node']][x['w']]
 def slice_goo(T, uv, step=.9):
     """cuts the goo along level planes, so its surface can sink inside a tank of any shape"""
     out, u2 = [], []
