@@ -922,7 +922,8 @@ static func gat_reach() -> float:
 # - EMPTY GARRISON: a rocket leaves only when the garrison holds its whole price; short of that the tubes wait (the regrowing garrison
 #   then pays one rocket at a time, the stream's trickle).
 # - SEVERAL ROCKETS ON ONE LINE: rockets go to the nearest line until those in the air cover its units, then to the next line; tubes with
-#   nothing left to hit stay loaded (no ammo wasted). On one line a salvo lands GAT_ROCKET_SPREAD apart along the column.
+#   nothing left to hit stay loaded (no ammo wasted). On one line each rocket of a salvo takes the next stretch of the column.
+# - RELOAD: it runs after every salvo, however few rockets left, with or without targets, through a capture and an upgrade.
 # - ECHO JAM: no launch and no reloading; rockets in the air still land. CAPTURED / SWAPPED / FALLEN battery: the same, for the seat that fired.
 # - ANCHOR: half kills on the caster's lines, checked where they stand at the landing. DECOYS draw rockets like real lines (nothing real dies).
 # - NEUTRAL batteries fire at every seat, as the stream does. NO FRIENDLY DAMAGE: only lines the firing seat is not allied with are hit.
@@ -932,7 +933,7 @@ static func rocket_count(n: Dictionary) -> int:
 
 static func rocket_load(n: Dictionary) -> float:
 	## Units one rocket kills in each enemy line it lands on (sim units), before Anchor.
-	return gat_fire_rate(n) * Rules.GAT_SALVO_S / rocket_count(n)
+	return gat_fire_rate(n) * Rules.GAT_LOAD_S / rocket_count(n)
 
 
 func _fire_battery(n: Dictionary, dt: float) -> void:
@@ -968,7 +969,7 @@ func _fire_battery(n: Dictionary, dt: float) -> void:
 			n["units"] = maxf(0.0, float(n["units"]) - price)
 			var t0 := time + k * Rules.GAT_ROCKET_STAGGER
 			rockets.append({"id": _next_rocket, "node": n["id"], "seat": n["owner"], "tier": clampi(int(n["tier"]), 1, 3), "hid": h["id"],
-					"slot": slot, "tube": k, "load": kills, "t0": t0, "land": t0 + Rules.GAT_ROCKET_FLIGHT, "at": _rocket_aim(n, h, slot)})
+					"slot": slot, "tube": k, "load": kills, "t0": t0, "land": t0 + Rules.GAT_ROCKET_FLIGHT, "at": _rocket_aim(n, h, kills, slot)})
 			_next_rocket += 1
 			need -= kills * mult
 			slot += 1
@@ -979,8 +980,9 @@ func _fire_battery(n: Dictionary, dt: float) -> void:
 	n["shot"] = {"t": time, "target_horde": int(rockets[-k]["hid"]), "kills": 0.0, "pos": rockets[-k]["at"], "trickle": false}
 
 
-func _rocket_aim(n: Dictionary, h: Dictionary, slot: int) -> Vector3:
-	## Where a rocket following this line would land now: the line's end nearest the battery, `slot` steps along the column;
+func _rocket_aim(n: Dictionary, h: Dictionary, kills: float, ahead: int) -> Vector3:
+	## Where a rocket following this line would land now: the middle of the stretch it will kill, from the line's end nearest the
+	## battery, behind the stretches of the `ahead` rockets landing before it;
 	## a line only passing by is hit at its nearest point.
 	var length := chain_length(h)
 	var head := _hit_head(n, h)
@@ -988,7 +990,8 @@ func _rocket_aim(n: Dictionary, h: Dictionary, slot: int) -> Vector3:
 	var end: Vector3 = sample(h, h["s"] if head else h["s"] - length)[0]
 	if end.distance_to(c) > gat_reach():
 		return _body_nearest(h, c)
-	var off: float = minf(slot * Rules.GAT_ROCKET_SPREAD, length)
+	var part: float = minf(kills * length / maxf(float(h["units"]), 0.001), length)
+	var off: float = minf(part * (ahead + 0.5), length - part * 0.5)
 	return sample(h, h["s"] - off if head else h["s"] - length + off)[0]
 
 
@@ -999,7 +1002,11 @@ func _step_rockets() -> void:
 		if h.is_empty() or h["units"] <= 0.0:
 			r["hid"] = -1                                 # target gone: it falls where the line last was
 		else:
-			r["at"] = _rocket_aim(nodes[int(r["node"])], h, int(r["slot"]))
+			var ahead := 0                             # the salvo's earlier rockets still in the air on this line
+			for q in rockets:
+				if int(q["hid"]) == int(r["hid"]) and int(q["node"]) == int(r["node"]) and int(q["id"]) < int(r["id"]):
+					ahead += 1
+			r["at"] = _rocket_aim(nodes[int(r["node"])], h, float(r["load"]), ahead)
 		if time >= float(r["land"]) - 0.0001:
 			rockets.erase(r)
 			_rocket_land(r)

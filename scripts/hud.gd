@@ -2586,8 +2586,8 @@ func gat_line(n: Dictionary) -> String:
 			Rules.shown_f(sim.gat_rate(n)), Rules.shown_f(Sim.gat_fire_rate(n))]
 	if Rules.GAT_ROCKETS:                              # GOO ROCKETS (trial): the salvo in place of the stream's rate
 		var c := Sim.rocket_count(n)
-		line = "ammo %d/%d · +%.1f/s · %d rocket%s / %d s · %.1f kills each" % [Rules.shown(ammo), Rules.shown(Sim.gat_cap(n)),
-				Rules.shown_f(sim.gat_rate(n)), c, "" if c == 1 else "s", int(round(Rules.GAT_SALVO_S)), Rules.shown_f(Sim.rocket_load(n))]
+		line = "ammo %d/%d · +%.1f/s · %d rocket%s / %s s · %.1f kills each" % [Rules.shown(ammo), Rules.shown(Sim.gat_cap(n)),
+				Rules.shown_f(sim.gat_rate(n)), c, "" if c == 1 else "s", String.num(Rules.GAT_SALVO_S, 1), Rules.shown_f(Sim.rocket_load(n))]
 	if is_equal_approx(Sim.gat_reach(), Rules.R):      # 3.0 (Rules.GAT_REACH = R): it fires only over its own platform
 		line += " · own platform"
 	else:                                             # (legacy reach, the old tests' 0.25 rules)

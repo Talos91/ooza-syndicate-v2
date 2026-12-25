@@ -194,17 +194,25 @@ static var GAT_AMMO := 1.0 / 3.0     # own garrison units spent per unit killed:
 # GOO ROCKET BATTERY (trial, OFF by default: --gat-rockets; Daniele 2026-12-25: "increase area of effect of googatling to 1.5 platforms,
 # rockets actually destroy an area of enemies where they land t1 1 rocket t2 2 rockets t3 4 rockets, rockets shoot in the air and then go
 # hit the attacking columns", "damage wise the same", rockets that "follow targets"). The Googatling fires salvos instead of its stream.
-# One rocket's load = MACHINEGOON_RATE[tier] x GAT_SALVO_S / rockets, so against ONE line the kills per second stay the stream's; the gain
+# RELOAD is the balance lever (Daniele 2026-12-25: "we can balance spawn kill with the reload time"). One rocket's load =
+# MACHINEGOON_RATE[tier] x GAT_LOAD_S / rockets: with GAT_LOAD_S = the reload the kills per second on ONE line stay the stream's; the gain
 # is the circle: every enemy line in it loses up to the load. Paid at launch: load x GAT_AMMO own units (1 per 3 kills, as today).
 static var GAT_ROCKETS_FLAG := "--gat-rockets" in OS.get_cmdline_user_args()   # this device's switch; an online round takes the host's
 static var GAT_ROCKETS := GAT_ROCKETS_FLAG
 static var GAT_ROCKET_REACH := 1.5 * R                    # 11.4 m from the node centre (the stream: GAT_REACH 7.6; laser 12)
 static var GAT_ROCKET_COUNT := {1: 1, 2: 2, 3: 4}         # rockets a salvo, by tier
-static var GAT_SALVO_S := 2.0                             # s between salvos (load per rocket: T1 16, T2 14, T3 10 sim units = 3.2 / 2.8 / 2 shown)
+static var GAT_SALVO_S := _gat_arg("--gat-reload=", 3.0)  # s of reload after a salvo, targets or not (trial: --gat-reload=<s>)
+static var GAT_LOAD_S := _gat_arg("--gat-load=", GAT_SALVO_S)   # s of the stream's kills one salvo carries (--gat-load=<s>; default: the whole reload)
 static var GAT_ROCKET_FLIGHT := 1.2                       # s from launch to landing, whatever the distance
-static var GAT_ROCKET_RADIUS := 2.5                       # m: the circle a landing rocket hits (a column's head end in it holds ~21 units)
+static var GAT_ROCKET_RADIUS := 3.0                       # m: the circle a landing rocket hits (6 m of column in it = 50 sim units, over any load here)
 static var GAT_ROCKET_STAGGER := 0.12                     # s between the rockets of one salvo
-static var GAT_ROCKET_SPREAD := 1.2                       # m along the column between the rockets of one salvo on the same line
+static func _gat_arg(key: String, def: float) -> float:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with(key):
+			return clampf(float(a.substr(key.length())), 0.5, 30.0)
+	return def
+
+
 static var UNIT_SPEED := 0.75        # x BRAWL unit speed and door rate: DECIDED, Daniele 11-27 x0.75 (tried as "(try)", kept; status-031 §8) (0.25: 1.0)
 
 

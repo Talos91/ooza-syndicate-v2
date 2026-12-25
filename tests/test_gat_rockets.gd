@@ -129,12 +129,50 @@ func _run() -> void:
 		var f2 := _fresh(t)
 		var l2 := _line(f2[0], "B", ways[0], gun, gun, 7.0, 200.0)
 		f2[1]["units"] = 5000.0
-		_hold(f2[0], [l2], 21.8)                       # 20 s of salvos (10 + the one at 20 s still in the air) and their flight
-		var salvos := 11
+		var salvos := 7
+		_hold(f2[0], [l2], 6.0 * Rules.GAT_SALVO_S + 1.8)   # six reloads and the last salvo's flight
 		var kills := _lost(f2[0], "B")
 		var spent := 5000.0 - float(f2[1]["units"])
 		check(absf(kills / salvos / Rules.GAT_SALVO_S - stream[t][0] / 20.0) < 0.05, "T%d: %.2f kills/s on one line, the stream %.2f" % [t, kills / salvos / Rules.GAT_SALVO_S, stream[t][0] / 20.0])
 		check(absf(spent * 3.0 - kills) < 0.5, "T%d: 1 unit per 3 kills (%.1f spent, %.1f killed)" % [t, spent, kills])
+	# the reload as the lever: equal kills a second whatever the reload; a fixed load = fewer kills in total
+	for c in [[4.5, 4.5, 8.0], [6.0, 6.0, 8.0], [6.0, 3.0, 4.0]]:
+		Rules.GAT_SALVO_S = c[0]
+		Rules.GAT_LOAD_S = c[1]
+		var fr := _fresh(1)
+		var lr := _line(fr[0], "B", ways[0], gun, gun, 7.0, 200.0)
+		fr[1]["units"] = 5000.0
+		_hold(fr[0], [lr], 4.0 * c[0] + 1.8)
+		var rate: float = _lost(fr[0], "B") / 5.0 / c[0]
+		check(absf(rate - c[2]) < 0.05, "reload %.1f s, load of %.1f s: %.2f kills/s at T1" % [c[0], c[1], rate])
+	Rules.GAT_SALVO_S = 3.0
+	Rules.GAT_LOAD_S = 3.0
+	# it cannot be skipped: the target leaves and returns, the battery is upgraded, it changes hands
+	var fl := _fresh(1)
+	var ls: Sim = fl[0]
+	var lv := _line(ls, "B", ways[0], gun, gun, 7.0, 200.0)
+	ls.step(DT)
+	ls.hordes.clear()
+	_steps(ls, 1.0)
+	fl[1]["build_kind"] = "machinegoon"
+	fl[1]["build_target"] = {"kind": "machinegoon", "tier": 2}
+	ls._finish_build(fl[1])
+	check(int(fl[1]["tier"]) == 2 and absf(float(fl[1]["cannon_cd"]) - 2.0) < 0.06, "an upgrade does not reload it (%.2f s left)" % fl[1]["cannon_cd"])
+	fl[1]["owner"] = "B"
+	fl[1]["owner"] = "A"
+	ls.hordes.append(lv)
+	_steps(ls, 1.8)
+	check(ls.rockets.is_empty(), "the target back before the reload is over: no launch")
+	_steps(ls, 0.3)
+	check(ls.rockets.size() == 2, "...and the next salvo when it is over (%d)" % ls.rockets.size())
+	# a salvo is laid along the column
+	fl = _fresh(3)
+	ls = fl[0]
+	_line(ls, "B", ways[0], gun, gun, 7.0, 200.0)
+	ls.step(DT)
+	ls.step(DT)
+	var gap: float = (ls.rockets[0]["at"] as Vector3).distance_to(ls.rockets[1]["at"])
+	check(gap > 1.3 and gap < 1.9, "T3: the rockets of a salvo land %.1f m apart along the column" % gap)
 	# reach
 	for c in [[11.0, true], [11.9, false]]:
 		var f := _fresh(1)
@@ -162,7 +200,7 @@ func _run() -> void:
 			gp.distance_to(Sim.sample(pl, pl["s"] - Sim.chain_length(pl))[0]), sqrt(ps._body_dist2(pl, gp))])
 	ps.step(DT)
 	_steps(ps, 1.3)
-	check(far_ends and absf(_lost(ps, "B") - 16.0) < 0.01, "a line passing by with both ends out of reach is hit in its middle (%.1f killed)" % _lost(ps, "B"))
+	check(far_ends and absf(_lost(ps, "B") - 24.0) < 0.01, "a line passing by with both ends out of reach is hit in its middle (%.1f killed)" % _lost(ps, "B"))
 	# area: two enemy lines in one circle, an own line beside them
 	var f := _fresh(1)
 	var sim: Sim = f[0]
@@ -179,7 +217,7 @@ func _run() -> void:
 	sim.hordes.clear()
 	var g := _line(sim, "B", ways[0], gun, gun, 7.0, 80.0)
 	sim._bodies.clear()
-	r["at"] = (Sim.sample(g, g["s"])[0] as Vector3) + ((Sim.sample(g, g["s"])[0] as Vector3) - (Sim.sample(g, g["s"] - 0.5)[0] as Vector3)).normalized() * 2.0
+	r["at"] = (Sim.sample(g, g["s"])[0] as Vector3) + ((Sim.sample(g, g["s"])[0] as Vector3) - (Sim.sample(g, g["s"] - 0.5)[0] as Vector3)).normalized() * 2.5
 	sim._rocket_land(r)
 	check(g["units"] > 70.0 and g["units"] < 79.9, "a line only half a metre inside loses those bodies only (%.1f of 80 left)" % g["units"])
 	# follows a walking line
@@ -191,10 +229,10 @@ func _run() -> void:
 	var at0: Vector3 = sim.rockets[0]["at"]
 	_steps(sim, 1.1)
 	var at1: Vector3 = sim.rockets[0]["at"]
-	check(at1.distance_to(at0) > 3.0 and at1.distance_to(Sim.sample(w, w["s"])[0]) < 0.6, "the rocket follows: its aim walked %.1f m with the head" % at1.distance_to(at0))
+	check(at1.distance_to(at0) > 3.0 and at1.distance_to(Sim.sample(w, w["s"])[0]) < 1.6, "the rocket follows: its aim walked %.1f m with the head" % at1.distance_to(at0))
 	var before: float = w["units"]
 	_steps(sim, 0.15)
-	check(absf(before - w["units"] - 16.0) < 0.01, "...and it hits (%.1f killed)" % (before - w["units"]))
+	check(absf(before - w["units"] - 24.0) < 0.01, "...and it hits (%.1f killed)" % (before - w["units"]))
 	# target gone in flight: it falls where the line was, on whoever is there
 	f = _fresh(1)
 	sim = f[0]
@@ -204,13 +242,13 @@ func _run() -> void:
 	f[1]["units"] = 0.0
 	var near := _line(sim, "B", ways[0], gun, gun, 7.5, 40.0)
 	_steps(sim, 1.3)
-	check(absf(near["units"] - 24.0) < 0.01 and sim.rockets.is_empty(), "target gone: the rocket lands on the spot and hits the line standing there (%.1f left)" % near["units"])
+	check(absf(near["units"] - 16.0) < 0.01 and sim.rockets.is_empty(), "target gone: the rocket lands on the spot and hits the line standing there (%.1f left)" % near["units"])
 	# no waste
 	f = _fresh(3)
 	sim = f[0]
-	_line(sim, "B", ways[0], gun, gun, 7.0, 15.0)
+	_line(sim, "B", ways[0], gun, gun, 7.0, 25.0)
 	sim.step(DT)
-	check(sim.rockets.size() == 2, "T3 on a line of 15: two rockets of 10, two stay loaded (%d)" % sim.rockets.size())
+	check(sim.rockets.size() == 2, "T3 on a line of 25: two rockets of 15, two stay loaded (%d)" % sim.rockets.size())
 	_line(sim, "B", ways[1], gun, gun, 7.0, 200.0)
 	f[1]["cannon_cd"] = 0.0
 	sim.step(DT)
@@ -221,7 +259,7 @@ func _run() -> void:
 	_line(sim, "B", ways[0], gun, gun, 7.0, 200.0)
 	f[1]["units"] = 1.0
 	sim.step(DT)
-	check(sim.rockets.is_empty(), "a garrison below one rocket's price (5.3) fires nothing")
+	check(sim.rockets.is_empty(), "a garrison below one rocket's price (8) fires nothing")
 	_steps(sim, 3.0)
 	check(sim.rockets.size() + (1 if _lost(sim, "B") > 0.0 else 0) >= 1 and f[1]["units"] >= 0.0, "...and fires once it has regrown it")
 	# Echo jam

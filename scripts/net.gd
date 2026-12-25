@@ -1080,7 +1080,7 @@ func launch_round(fill := "") -> void:
 			"cosmetics": cosmetics,
 			"rules": {"last_stand": last_stand, "abilities_on": abilities, "forge_bonus": Rules.forge_bonus,
 					"hide_enemy_counts": Rules.hide_enemy_counts, "balance_preset": Rules.BALANCE_PRESET,
-					"gat_rockets": Rules.GAT_ROCKETS}}
+					"gat_rockets": [Rules.GAT_ROCKETS, Rules.GAT_SALVO_S, Rules.GAT_LOAD_S]}}
 	_broadcast("launch", info)
 	_launch(info)
 
@@ -1099,7 +1099,11 @@ func _launch(info: Dictionary) -> void:
 	Rules.last_stand = last_stand
 	Rules.apply_balance(str(r.get("balance_preset", "")))   # the host's balance preset (0.18.7; "" = default numbers)
 	Rules.forge_bonus = float(r["forge_bonus"])
-	Rules.GAT_ROCKETS = bool(r.get("gat_rockets", false))   # GOO ROCKETS (trial): the host's switch; an older host has none
+	var gr: Array = r.get("gat_rockets", [false])          # GOO ROCKETS (trial): the host's switch, reload and load; an older host has none
+	Rules.GAT_ROCKETS = bool(gr[0])
+	if gr.size() > 2:
+		Rules.GAT_SALVO_S = float(gr[1])
+		Rules.GAT_LOAD_S = float(gr[2])
 	Rules.hide_enemy_counts = bool(r.get("hide_enemy_counts", false))   # the host's option, the same for all
 	abilities = bool(r.get("abilities_on", true))
 	Rules.abilities_on = abilities
