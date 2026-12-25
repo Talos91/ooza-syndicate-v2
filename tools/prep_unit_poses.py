@@ -70,6 +70,40 @@ def keep_of(a, hue, props=None):
     return keep if props is None else np.maximum(keep, props)
 
 
+# VEX's lens in each pose: [the glass, a little generous; the iris] = centre x, y, radii. Glass, light ring and eyelid take the player's colour.
+LENS = {"main": [(495, 618, 104, 99), (510, 605, 56, 56)], "versus": [(576, 620, 92, 99), (638, 610, 56, 56)], "win1": [(457, 616, 99, 97), (495, 598, 56, 56)],
+        "win2": [(456, 602, 102, 98), (505, 593, 56, 56)], "lose": [(445, 770, 103, 90), (479, 780, 52, 52)]}
+
+
+def disc(e):
+    yy, xx = np.mgrid[0:1024, 0:1024]
+    return ((xx - e[0]) / e[2]) ** 2 + ((yy - e[1]) / e[3]) ** 2 <= 1
+
+
+def lens(keep, a, p, shut):
+    """In the lens only the dark blue iris, its pupil and glint keep their colours."""
+    glass, iris = [disc(e) for e in LENS[p]]
+    m = np.zeros_like(glass)
+    if not shut:
+        h, s, v = hsv(a)
+        m = nd.binary_opening(iris & (v < 0.78) & ((s > 0.5) | (v < 0.3)), iterations=2)
+        lab, n = nd.label(m)
+        m = nd.binary_fill_holes(nd.binary_closing(lab == np.bincount(lab.ravel())[1:].argmax() + 1, iterations=8))
+        if p == "versus":                               # its lid hangs over the iris in nearly the same blue
+            yy, xx = np.mgrid[0:1024, 0:1024]
+            m &= yy > 603 - ((xx - 580) / 80.0) ** 2 * 22
+    return np.where(glass, nd.gaussian_filter(m.astype(float), 0.8), keep)
+
+
+def tongue(keep, a):
+    """EMBER's open mouth: its red tongue is close to the goo's orange, so it is looked for by its own hue."""
+    h, s, v = hsv(a)
+    m = nd.binary_opening((np.abs((h + 0.485) % 1.0 - 0.5) < 0.022) & (s > 0.5) & (v > 0.12) & (a[..., 3] > 128), iterations=4)
+    lab, n = nd.label(m)
+    m = nd.binary_fill_holes(nd.binary_closing(lab == np.bincount(lab.ravel())[1:].argmax() + 1, iterations=4))
+    return np.maximum(keep, nd.gaussian_filter(nd.binary_dilation(m, iterations=1).astype(float), 0.8))
+
+
 def pm(a):
     return np.dstack([a[..., :3] * a[..., 3:] / 255, a[..., 3]])
 
@@ -105,6 +139,10 @@ for u, hue in UNITS.items():
             sys.exit("%s is %s, not 1024 x 1024" % (src, a.shape[1::-1]))
         pr = find(u, p, "-props")
         keep = keep_of(a, hue, np.asarray(Image.open(pr).convert("L"), float) / 255 if pr else None)
+        if u == "vex":
+            keep = lens(keep, a, p, False)
+        if u == "ember" and p.startswith("win"):
+            keep = tongue(keep, a)
         x0, y0, x1, y1 = Image.fromarray(((a[..., 3] > 3) * 255).astype("uint8")).getbbox()
         x0, y0 = max(0, x0 - 5) // 5 * 5, max(0, y0 - 5) // 5 * 5
         x1, y1 = min(1024, -(-(x1 + 3) // 5) * 5), min(1024, -(-(y1 + 3) // 5) * 5)
@@ -125,7 +163,8 @@ for u, hue in UNITS.items():
         row = {"art": [x0, y0, x1 - x0, y1 - y0], "src": [0, 0, w, h], "ts": [W, H], "glow": [W - 64, h + 4, 64, 64], "white": [W - 80, h + 14]}
         if bx:
             at[h + 4:h + 4 + bh, :bw] = small(b[bx[1]:bx[3], bx[0]:bx[2]], (bw, bh))
-            kp[h + 4:h + 4 + bh, :bw] = ks((np.maximum(keep_of(b, hue), keep) if u == "ember" else keep_of(b, hue))[bx[1]:bx[3], bx[0]:bx[2]], (bw, bh))
+            kb = np.maximum(keep_of(b, hue), keep) if u == "ember" else lens(keep_of(b, hue), b, p, True) if u == "vex" else keep_of(b, hue)
+            kp[h + 4:h + 4 + bh, :bw] = ks(kb[bx[1]:bx[3], bx[0]:bx[2]], (bw, bh))
             row["blink"] = [[bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]], [0, h + 4, bw, bh]]
         yy, xx = np.mgrid[0:64, 0:64]
         g = np.clip(1 - np.hypot(xx - 31.5, yy - 31.5) / 31, 0, 1) ** 1.8

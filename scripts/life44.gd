@@ -236,6 +236,26 @@ static func inset(st: Kit45.Stage, t: Texture2D, x: float, y: float, w: float, h
 	return tr
 
 
+static func chosen_frame(st: Kit45.Stage, x: float, y: float, w: float, h: float, f: String) -> void:
+	## THE SELECTED ARMY (Daniele's round, 2026-12-26: it must be obvious): a thick bright frame in the army's colour, with a glow.
+	var col: Color = Rules.FACTIONS[f][1]
+	var p := Panel.new()
+	p.name = "ChosenFrame"
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s := StyleBoxFlat.new()
+	s.draw_center = false                          # (else the glow would lie over the unit)
+	s.border_color = col.lightened(0.35)
+	s.set_border_width_all(roundi(3.0 * st.u))
+	s.set_corner_radius_all(roundi(7.0 * st.u))
+	s.shadow_color = Color(col, 0.55)
+	s.shadow_size = roundi(7.0 * st.u)
+	p.add_theme_stylebox_override("panel", s)
+	var r := st.R(x, y, w, h)
+	p.position = r.position
+	p.size = r.size
+	st.add_child(p)
+
+
 static func avatar(st: Kit45.Stage, f: String, x: float, y: float, d: float) -> void:
 	## A faction avatar (d pt square) with its ring in the faction colour (lifepass.py life_profile()).
 	var col: Color = UiKit.accent(f)

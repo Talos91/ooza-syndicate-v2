@@ -141,7 +141,7 @@ func _ready() -> void:
 			await _snap("lobby-choose-" + f)
 		m._lobby_sheet = ""
 		Net.leave()
-		for p in [["armies", func(): m.show_armies("vex", m.show_main)], ["army-pick", m.show_factions], ["profile", m.show_profile], ["guide", m.show_help], ["maps", m._open_maps], ["challenges", m.show_challenges]]:
+		for p in [["armies", func(): m.show_armies("vex", m.show_main)], ["armies-aegis", func(): m.show_armies("solar", m.show_main)], ["army-pick", m.show_factions], ["profile", m.show_profile], ["guide", m.show_help], ["maps", m._open_maps], ["challenges", m.show_challenges]]:
 			p[1].call()
 			await _snap(p[0])
 	print("menu_scenes_shots: ", "PASS" if bad == 0 else "%d FAILED" % bad)

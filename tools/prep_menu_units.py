@@ -57,7 +57,7 @@ def Q(*pts):
 BLACK = (30, 6, 18)
 F = {   # cut = painted away (colour, None = from the skin round it); eyes = [shape, atlas place in the right strip]; mark = the bronze emblem
     "vex": {"cut": [(E(351, 411, 54, 54), (125, 250, 246), E(333, 428, 67, 67)), (Q((348, 585), (400, 578), (434, 553), (452, 560), (440, 582), (400, 604), (350, 604)), None)],
-            "eyes": [(E(351, 411, 52, 53), (0, 0))], "mark": (456, 376, 72, 80), "lens": E(327, 417, 113, 113)},
+            "eyes": [(E(351, 411, 52, 53), (0, 0))], "mark": (456, 376, 72, 80)},
     "null": {"cut": [(Q((226, 506), (352, 544), (323, 562), (256, 558)), BLACK), (Q((396, 544), (524, 504), (493, 554), (424, 565)), BLACK),
                      (Q((308, 600), (442, 600), (442, 648), (308, 648)), None)],
              "eyes": [(Q((226, 506), (352, 544), (323, 562), (256, 558)), (0, 0)), (Q((396, 544), (524, 504), (493, 554), (424, 565)), (0, 64))], "mark": (514, 440, 72, 76)},
@@ -117,17 +117,15 @@ for i, (f, d) in enumerate(F.items()):
             hi, lo = src[..., :3].max(2), src[..., :3].min(2)
             sk = (hi > 175) & (hi - lo > 0.72 * hi)
             m = m * ndi.binary_opening(ndi.binary_fill_holes((m > 0.5) & ~sk), iterations=1)
+        if f == "vex":                                   # the dark blue iris only: the ball round it takes the player's colour
+            hi, lo = src[..., :3].max(2), src[..., :3].min(2)
+            m = m * ndi.binary_fill_holes(ndi.binary_closing((m > 0.5) & (hi < 200), iterations=6))
         m = ndi.gaussian_filter(m, 0.8)
         ys, xs = np.where(m > 0.01)
         x0, y0, x1, y1 = [int(q) for q in (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)]
         atlas[TOP + ay + 2:TOP + ay + 2 + y1 - y0, N + ax + 2:N + ax + 2 + x1 - x0] = np.dstack([src[..., :3], m * 255])[y0:y1, x0:x1]
         rig[f]["eyes"].append([[x0, y0, x1 - x0, y1 - y0], [N + ax + 2, TOP + ay + 2, x1 - x0, y1 - y0]])
     rig[f]["fix"] = []
-    if "lens" in d:                                      # the goggle's glass and the ball in it keep their colours
-        _, cx, cy, rx, ry = d["lens"]
-        x, y, w, h = cx - rx - 3, cy - ry - 3, 2 * rx + 6, 2 * ry + 6
-        atlas[TOP + 320:TOP + 320 + h, N + 2:N + 2 + w] = np.dstack([body[..., :3], ndi.gaussian_filter(shape(d["lens"]), 1.0) * 255])[y:y + h, x:x + w]
-        rig[f]["fix"].append([[x, y, w, h], [N + 2, TOP + 320, w, h]])
     x, y, w, h = d["mark"]
     e = np.pad(np.ones((h - 12, w - 12)), 6)
     atlas[TOP + 220:TOP + 220 + h, N + 2:N + 2 + w] = np.dstack([src[y:y + h, x:x + w, :3], ndi.gaussian_filter(e, 2.0) * 255])

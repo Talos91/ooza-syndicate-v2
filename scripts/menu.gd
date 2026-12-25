@@ -1089,6 +1089,8 @@ func show_factions() -> void:
 		Life44.unit_card(k, f, 0.165, Vector2(0.5, 0.68), f == faction and _picked != "" and _picked != f, f == faction)
 		_t44(st, kx + 12.0, 62.0 + 136.0, cw - 24.0, str(UiKit.SUBS[f]), 10.0, UiKit.accent(f))
 		_t44(st, kx + 12.0, 62.0 + 148.0, cw - 24.0, str(UiKit.NAMES[f]), 18.0, Kit45.INK44, true)
+	if faction in FACTIONS:
+		Life44.chosen_frame(st, 22.0 + FACTIONS.find(faction) * (cw + 8.0), 62, cw, 196, faction)
 	_picked = faction
 	var by := st.H - 110.0
 	st.key("KEY44", 22, by, 110, 44, "BACK", _cancel_pick)
@@ -2594,6 +2596,7 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 		fb.size_pt = 13.0
 		fb.label_box44 = Rect2(44, 0, 58, 44)          # life pass Part 2: the 32 pt avatar at the left, the name beside it
 		Life44.avatar(st, tf, 22.0 + 112.0 * i + 6.0, 68, 32)
+	Life44.chosen_frame(st, 22.0 + 112.0 * FACTIONS.find(_army), 62, 104, 44, _army)
 	st.key("KEY44", R - 192.0, 62, 92, 44, "SKILLS", func():
 		_army_tab = "skills"
 		show_armies(), _army_tab != "customize").size_pt = 13.0

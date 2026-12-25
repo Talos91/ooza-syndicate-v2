@@ -61,7 +61,7 @@ const AMBER := Color(1.0, 0.72, 0.15)
 ## lids: [centre, radii, colour] drawn over it; mouth = centre, half width, angle, thickness, its smile at rest.
 const RIG := {
 	"vex": {"hue": 0.540, "view": [345.0, 135.0, 520.0], "mouth": [Vector2(368, 598), 46.0, -0.30, 13.0, 0.35], "life": 1.3,
-		"eyes": [["ball", Vector2(295, 455), Rect2(224, 384, 144, 144), Rect2(258, 2, 72, 72)]],
+		"eyes": [["iris", Vector2(314, 440), Rect2(262, 388, 104, 104), Rect2(258, 2, 52, 52)]],
 		"lids": [[Vector2(293, 457), Vector2(104, 104), Color(0.05, 0.66, 0.93)]]},
 	"null": {"hue": 0.927, "view": [320.0, 150.0, 535.0], "mouth": [Vector2(257, 628), 62.0, 0.0, 14.0, 0.0], "zig": 2.0, "life": 0.8,
 		"eyes": [["glow", Vector2(170, 517), Rect2(110, 460, 110, 92), Rect2(258, 2, 55, 46)],
@@ -232,6 +232,7 @@ var flip := false                                 # your unit looks right, at th
 var window := Rect2()                             # the frame's window, local px
 var out := false
 var _seat_col := Color.WHITE
+var exact := false                                # true: the goo takes the seat's colour even when it is the faction's own (the painting's hue is a little off it)
 var p := REST.duplicate()                         # the pose now, eased
 var _t := 0.0
 var _acc := 0.0
@@ -282,7 +283,7 @@ func colour(c: Color) -> void:
 	_seat_col = c
 	var mat := material as ShaderMaterial
 	var own: Color = Rules.FACTIONS[faction][1]
-	mat.set_shader_parameter("tint", 0.0 if c.is_equal_approx(own) else 1.0)
+	mat.set_shader_parameter("tint", 0.0 if c.is_equal_approx(own) and not exact else 1.0)
 	mat.set_shader_parameter("hue_from", _rig["hue"])
 	mat.set_shader_parameter("hue_to", c.h)
 	mat.set_shader_parameter("lift", _rig.get("lift", 1.0))
@@ -458,7 +459,8 @@ func _mouth(smile: float, gape: float) -> void:
 		for i in range(11):
 			var g := PI * i / 10.0
 			tongue.append(rot * Vector2(cos(g) * w * 0.5, (0.5 * smile * deep * 0.62) + gape * deep * (0.78 - 0.42 * (1.0 - sin(g)) - 0.1)))
-		_poly(tongue, Color.from_hsv(_rig["hue"], 0.8, 0.75, clampf((gape - 0.25) * 4.0, 0.0, 1.0)), true)
+		var red := faction == "ember"             # (its painted tongue is red in every player colour)
+		_poly(tongue, Color.from_hsv(0.015 if red else float(_rig["hue"]), 0.8, 0.85 if red else 0.75, clampf((gape - 0.25) * 4.0, 0.0, 1.0)), not red)
 
 
 func _draw() -> void:
@@ -501,8 +503,6 @@ func _draw() -> void:
 		var c: Vector2 = e[1]
 		var side := 1.0 if i == 0 else -1.0       # which way "inwards" is: anger drops the inner ends
 		match e[0]:
-			"ball":
-				_quad(c, e[2], e[3], Transform2D(0.0, Vector2(wide, wide), 0.0, look * Vector2(24, 20)), dim)
 			"bead":
 				_quad(c, e[2], e[3], Transform2D(0.0, Vector2(wide, wide), 0.0, look * Vector2(5, 5)), dim)
 			"iris":                               # the pupil wanders on a painted ball

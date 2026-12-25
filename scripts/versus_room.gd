@@ -104,6 +104,7 @@ func _piece(n: String, r: Rect2) -> TextureRect:
 func _unit(f: String, i: int, col: Color) -> HomeUnit:
 	var u := HomeUnit.new()
 	u.name = "Unit%d" % i
+	u.exact = true                                # unit, platform light and plate: one colour
 	u.setup(f, col, null, i == 1)
 	u.act("versus")
 	u.position = at(STAND[i])

@@ -241,6 +241,7 @@ func seats(list: Array, solo := Rect2()) -> void:
 
 func _unit(f: String, col: Color) -> HomeUnit:
 	var u := HomeUnit.new()
+	u.exact = true                                # unit, platform light and plate: one colour
 	u.setup(f, col, null, false)
 	add_child(u)
 	return u

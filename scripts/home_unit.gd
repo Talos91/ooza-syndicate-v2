@@ -5,7 +5,7 @@ extends UnitFace
 ## and today's hero picture with a drawn face when not; the motion is code in both:
 ##   main    breathes, sways, blinks, reacts now and then; chosen() = a small jump
 ##   versus  leans forward at the rival
-##   win     rocks left and right, squashing in the middle, goo splashing; the foot never leaves the ground (poses win1 / win2)
+##   win     rocks left and right, squashing in the middle; the foot never leaves the ground (poses win1 / win2)
 ##   lose    melts slowly into its puddle
 ## One scale for all: `k` px per art px. NULL is small and AEGIS is tall on purpose: never fit them to one height.
 ## The hero: tools/prep_menu_units.py, 1024 x 784, body 768 at (0, 16), its own eyes and gear in the right strip. Boxes below: Rect2 on the
@@ -17,7 +17,7 @@ const HRIG := {
 	"vex": {"hue": 0.536, "mouth": [Vector2(398, 578), 44.0, -0.34, 9.0, 0.35], "life": 1.1,
 		"eyes": [["iris", Vector2(351, 411), Rect2(297, 356, 108, 110), Rect2(770, 18, 108, 110)]],
 		"lids": [[Vector2(333, 428), Vector2(68, 68), Color(0.05, 0.66, 0.93)]],
-		"fix": [[Rect2(211, 301, 232, 232), Rect2(770, 336, 232, 232)], [Rect2(456, 376, 72, 80), Rect2(770, 236, 72, 80)]]},
+		"fix": [[Rect2(456, 376, 72, 80), Rect2(770, 236, 72, 80)]]},
 	"null": {"hue": 0.920, "mouth": [Vector2(375, 620), 58.0, 0.0, 9.0, 0.0], "zig": 2.0, "life": 0.7,
 		"eyes": [["glow", Vector2(290, 534), Rect2(225, 505, 129, 59), Rect2(770, 18, 129, 59)],
 				["glow", Vector2(461, 535), Rect2(395, 503, 131, 64), Rect2(770, 82, 131, 64)]], "lids": [],
@@ -343,12 +343,9 @@ func _behind() -> void:
 		_raw_quad(Rect2(_feet - Vector2(r.x, r.y * 1.25), r * 2.0), _glow, Color(0, 0, 0, 0.62 * far))
 	if Juice.reduced():
 		return
-	if mood == "win" and _m > BEAT * 0.5:
-		var since := fposmod(_m, BEAT)                # it squashes in the middle of every swing
-		_splash(since, 1.0 if fposmod(_m, BEAT * 2.0) < BEAT else -1.0, int(_m / BEAT))
-	if _hit >= 0.0 and _hit < 0.6:
-		_splash(_hit, 1.0, 3)
-		_splash(_hit, -1.0, 4)
+	if _jump > 0.14:                              # only while it is in the air; none ever lies at the foot (Daniele 2026-12-26)
+		_splash(_jump - 0.14, 1.0, 3)
+		_splash(_jump - 0.14, -1.0, 4)
 
 
 func _splash(age: float, side: float, seed_: int) -> void:
@@ -356,13 +353,14 @@ func _splash(age: float, side: float, seed_: int) -> void:
 		var h := fposmod(sin(float(seed_ * 7 + i * 13)) * 437.58, 1.0)
 		var h2 := fposmod(sin(float(seed_ * 11 + i * 5) + 1.7) * 951.13, 1.0)
 		var foot: float = _rig.get("foot", 250.0)
-		var at := Vector2(side * (foot * (0.55 + 0.45 * h2) + (60.0 + 330.0 * h2) * age), (260.0 + 330.0 * h) * age - 1050.0 * age * age)
-		if at.y < -30.0:
+		var at := Vector2(side * (foot * (0.55 + 0.45 * h2) + (60.0 + 330.0 * h2) * age), (620.0 + 330.0 * h) * age - 1850.0 * age * age)
+		var a := smoothstep(20.0, 45.0, at.y) * smoothstep(JUMP, JUMP - 0.12, age)
+		if a <= 0.0:
 			continue
 		var r := (9.0 + 14.0 * fposmod(h * 7.3, 1.0)) * _k
 		var c := _feet + Vector2(at.x, -at.y - 10.0) * _k
-		_dot(c, r, _seat_col.darkened(0.12))
-		_dot(c - Vector2(r, r) * 0.3, r * 0.32, Color(1, 1, 1, 0.75))
+		_dot(c, r, Color(_seat_col.darkened(0.12), a))
+		_dot(c - Vector2(r, r) * 0.3, r * 0.32, Color(1, 1, 1, 0.75 * a))
 
 
 func _dot(c: Vector2, r: float, col: Color) -> void:
