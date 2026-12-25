@@ -136,7 +136,10 @@ static func warm_art(factions: Array) -> void:
 	## 0.23.3 (Daniele: "still freezes on deploy for like 3 sec, then the versus shows nicely"): the card's stage and creature
 	## images decode the first time they're drawn - seconds on a phone, with the lobby frozen meanwhile. The lobby calls this
 	## once it's on screen, so DEPLOY finds them in UiKit's texture cache.
-	UiKit.tex(Armies43.DIR + "ARMIES-PLATE.jpg")      # 45B: the room plate behind both sides
+	if VersusRoom.on():
+		VersusRoom.warm(factions)
+		return
+	UiKit.tex(UiKit.PAGES_ROOM)      # 45B: the room plate behind both sides
 	for f in factions:
 		UiKit.tex(UiKit.hero_path(str(f)))
 		UiKit.tex("res://assets/art/ui/hero_neon_%s.png" % str(f))
@@ -310,7 +313,7 @@ func _build() -> void:
 	add_child(content)
 	var full := Rect2(-Vector2(ins.x, ins.y), vp)       # the art still fills the whole screen (bands too)
 	var room := TextureRect.new()
-	room.texture = UiKit.tex(Armies43.DIR + "ARMIES-PLATE.jpg")
+	room.texture = UiKit.tex(UiKit.PAGES_ROOM)
 	room.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	room.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -322,6 +325,10 @@ func _build() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP     # a tap in a band goes on too (never to the board)
 	shade.gui_input.connect(_on_input)
 	content.add_child(shade)
+	if VersusRoom.on():                                # Astra's versus room (2026-12-26), off by default (--versus-room)
+		room.queue_free()
+		_build_room(full)
+		return
 	var st := Life44.overlay(content, content.size, self, 0.0)
 	var W := st.W
 	var you := str(main.HUMAN)
@@ -355,12 +362,20 @@ func _build() -> void:
 	mk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Life44.card(mk, shot, true)                       # the map card: its shot, shaded under the name, the ring
 	Life44.t44(st, mx + 10.0, 148.0 + 78.0, 200, _info_line(), 12.0, Kit45.INK44, true)
-	var b := st.key("GOLD44", W / 2.0 - 100.0, 262, 200, 44, "ENTER BATTLE", _go)
+	_foot(st, 262.0, 318.0, 330.0)
+	if _t == 0.0:                                     # the entrance, once: VS lands, the sides slide in
+		_land(vs)
+
+
+func _foot(st: Kit45.Stage, by: float, ty: float, cy: float) -> void:
+	## ENTER BATTLE at `by`, the loading bar at `ty`, the countdown / waiting line at `cy` (pt).
+	var W := st.W
+	var b := st.key("GOLD44", W / 2.0 - 100.0, by, 200, 44, "ENTER BATTLE", _go)
 	Life44.gold(b)
-	var track := st.piece("PROGRESS44", W / 2.0 - 200.0, 318, 400, 8)
+	var track := st.piece("PROGRESS44", W / 2.0 - 200.0, ty, 400, 8)
 	track.name = "LoadTrack"
-	var fr := st.R(W / 2.0 - 198.0, 320, 396, 4)
-	_bar_fill = UiKit.rect(fr.position, Vector2(0.0, fr.size.y), UiKit.accent(_bar_faction()))
+	var fr := st.R(W / 2.0 - 198.0, ty + 2.0, 396, 4)
+	_bar_fill = UiKit.rect(fr.position, Vector2(0.0, fr.size.y), Rules.seat_color(str(main.HUMAN)))   # (your colour, as on your unit)
 	_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	st.add_child(_bar_fill)
 	_bar_w = fr.size.x
@@ -371,18 +386,102 @@ func _build() -> void:
 	_count.add_theme_font_size_override("font_size", int(maxf(13.0 * st.u, float(UiKit.px(self, 0.0)))))
 	_count.add_theme_color_override("font_color", Kit45.MUTED44)
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var cr := st.R(0, 330, W, 20)
+	var cr := st.R(0, cy, W, 20)
 	_count.position = cr.position
 	_count.size = cr.size
 	_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	st.add_child(_count)
 	_tick_text()
-	if _t == 0.0:                                     # the entrance, once: VS lands, the sides slide in
-		vs.scale = Vector2(1.6, 1.6)
-		vs.modulate.a = 0.0
-		var tw := create_tween().set_parallel(true)
-		tw.tween_property(vs, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_property(vs, "modulate:a", 1.0, 0.25)
+
+
+func _land(vs: Control, wait := 0.0) -> void:
+	## VS lands: from 1.6 x and clear to its size.
+	vs.scale = Vector2(1.6, 1.6)
+	vs.modulate.a = 0.0
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(vs, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(wait)
+	tw.tween_property(vs, "modulate:a", 1.0, 0.25).set_delay(wait)
+
+
+func _seat_col(seat: String) -> Color:
+	## A seat's colour. A room's lobby card comes before the match sets the colours: it asks the room.
+	if lobby and net != null:
+		var hue := str(net.room_colours().get(seat, ""))
+		if Rules.HUES.has(hue):
+			return Rules.HUES[hue]
+	return Rules.seat_color(seat)
+
+
+func _build_room(full: Rect2) -> void:
+	## THE VERSUS ROOM: the picture fills the screen; over it a name plate on each platform's edge, VS in the gap under the
+	## overlord's screen, the map under VS, ENTER BATTLE and the loading line at the foot. The same facts as the card above.
+	var sides := _sides()
+	var seats := ["" if (sides[0] as Array).is_empty() else str(sides[0][0]), "" if (sides[1] as Array).is_empty() else str(sides[1][0])]
+	var fs := ["", ""]
+	for i in range(2):
+		if seats[i] != "":
+			fs[i] = str(main.sim.factions.get(seats[i], main.SEAT_FACTIONS.get(seats[i], main.SEAT_FACTIONS[str(main.HUMAN)])))
+	var room := VersusRoom.new()
+	room.name = "VersusRoom"
+	room.position = full.position
+	content.add_child(room)
+	room.fit(full.size)
+	room.build(fs[0], fs[1], _seat_col(seats[0]), _seat_col(seats[1]), _t == 0.0)
+	var st := Life44.overlay(content, content.size, self, 0.0)
+	var pt := func(p: Vector2) -> Vector2: return (room.at(p) + full.position - st.o) / st.u   # a canvas point in the stage's pt
+	var by := st.H - 75.0
+	var W := st.W
+	for i in range(2):
+		if seats[i] == "":
+			continue
+		var t := _title_of(seats[i], fs[i])
+		var top: Vector2 = pt.call(VersusRoom.PLATE[i])
+		var more := []                                # (a side of several seats: the others named under)
+		for s2 in (sides[i] as Array).slice(1):
+			more.append(_compact_of(str(s2), str(main.sim.factions.get(s2, ""))))
+		var ph := 42.0 if more.is_empty() else 58.0
+		var px := clampf(top.x - 98.0, 8.0, W - 8.0 - 196.0)
+		var py := minf(top.y, st.H - 8.0 - ph)
+		var p := Panel.new()
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.07, 0.055, 0.05, 0.88)
+		sb.border_color = _seat_col(seats[i])
+		sb.set_border_width_all(maxi(1, roundi(1.2 * st.u)))
+		sb.set_corner_radius_all(roundi(6.0 * st.u))
+		p.add_theme_stylebox_override("panel", sb)
+		var r := st.R(px, py, 196, ph)
+		p.position = r.position
+		p.size = r.size
+		st.add_child(p)
+		var nm := ("YOU" if i == 0 and str(t[0]) == "PLAYER" else str(t[0])).to_upper()
+		Life44.t44(st, px + 98.0, py + 13.0, 184, nm, 16.0, Kit45.INK44, true, 1, true)
+		Life44.t44(st, px + 98.0, py + 30.0, 184, str(t[1]).to_upper(), 12.5, Kit45.MUTED44, false, 1, true)
+		if not more.is_empty():
+			Life44.t44(st, px + 98.0, py + 47.0, 184, " · ".join(more), 12.5, Kit45.MUTED44, false, 1, true)
+	var gap: Vector2 = pt.call(Vector2(1440, 660))
+	var vs := Life44.t44(st, W / 2.0, gap.y, 200, "VS", 60.0, Color("f0c846"), true, 1, true)
+	vs.pivot_offset = vs.size / 2.0
+	var line := _info_line().split("  ·  ", true, 1)   # the map's name, then the rest
+	var ly := minf((pt.call(Vector2(1440, 800)) as Vector2).y, by - 48.0)
+	Life44.t44(st, W / 2.0, ly, 150, line[0], 16.0, Kit45.INK44, true, 1, true)
+	if line.size() > 1:
+		var rest := str(line[1]).split("  ·  ")       # one fact a line: the gap between the platforms is narrow
+		for j in range(rest.size()):
+			Life44.t44(st, W / 2.0, ly + 19.0 + 16.0 * j, 150, rest[j], 12.5, Kit45.TEAL44 if j == 0 else Kit45.MUTED44, false, 1, true)
+	var under := Panel.new()                         # the loading bar and line stay readable over the bright goo
+	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ub := StyleBoxFlat.new()
+	ub.bg_color = Color(0.02, 0.025, 0.03, 0.82)
+	ub.set_corner_radius_all(roundi(6.0 * st.u))
+	under.add_theme_stylebox_override("panel", ub)
+	var ur := st.R(W / 2.0 - 208.0, by + 45.0, 416, 29)
+	under.position = ur.position
+	under.size = ur.size
+	st.add_child(under)
+	_foot(st, by, by + 47.0, by + 55.0)
+	if _t == 0.0:
+		_land(vs, VersusRoom.LEAD)
 
 
 func _wash(r: Rect2, across: bool) -> void:
@@ -546,11 +645,6 @@ func _info_line() -> String:
 	if online and net != null:
 		return "%s  ·  %s  ·  ROOM %s  ·  ROUND %d" % [mp, _mode_names().get(str(main.mode), str(main.mode)), str(net.room_code), int(net.match_round) + (1 if lobby else 0)]   # (a lobby card: the round about to start)
 	return "%s  ·  %s  ·  %s" % [mp, _mode_names().get(str(main.mode), str(main.mode)), str(main.ai_level).to_upper()]
-
-
-func _bar_faction() -> String:
-	var f = main.get("SEAT_FACTIONS")
-	return str((f as Dictionary).get(str(main.HUMAN), "vex")) if f is Dictionary else "vex"
 
 
 func load_fraction() -> float:

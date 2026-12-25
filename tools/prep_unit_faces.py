@@ -31,10 +31,14 @@ def A(cx, top, rx, h):
     return P((cx - rx, top), (cx + rx, top), *[(cx + rx * np.cos(t), top + 5 + (h - 5) * np.sin(t)) for t in np.linspace(0, np.pi, 24)])
 
 
+# the ball behind VEX's iris, from light at the top to deeper at the foot, as painted
+BALL = np.stack([np.interp(np.arange(N), [400, 495], c) for c in ((150, 97), (238, 227), (251, 247))], 1)[:, None, :]
+
+
 # face = what is painted away (fill: a colour, None = from the skin round it); eyes = [cut shape, centre, atlas place]
 F = {
-    "vex": {"file": "VEX", "thr": 60, "cut": [(E(295, 455, 74, 74), (120, 150, 165)), (P((310, 596), (400, 566), (422, 580), (408, 604), (340, 628), (310, 622)), None)],
-            "eyes": [(E(295, 455, 69, 69), (256, 0))]},
+    "vex": {"file": "VEX", "thr": 60, "cut": [(E(314, 440, 51, 51), BALL, E(296, 455, 65, 65)), (P((310, 596), (400, 566), (422, 580), (408, 604), (340, 628), (310, 622)), None)],
+            "eyes": [(E(314, 440, 48.5, 48.5), (256, 0))]},      # (the ball stays on the body: it takes the player's colour)
     "null": {"file": "NULL", "thr": 66, "cut": [(P((113, 462), (217, 508), (200, 547), (140, 549)), (30, 6, 18)), (P((251, 521), (468, 452), (418, 536), (299, 553)), (30, 6, 18)),
             (P((180, 596), (330, 596), (330, 662), (180, 662)), None)],
             "eyes": [(P((113, 462), (217, 508), (200, 547), (140, 549)), (256, 0)), (P((251, 521), (468, 452), (418, 536), (299, 553)), (256, 60))]},
@@ -89,8 +93,8 @@ for i, (f, d) in enumerate(F.items()):
     alpha = np.clip(ndi.gaussian_filter(ndi.binary_erosion(fg, iterations=2).astype(float), 1.6) * 1.25 - 0.1, 0, 1)
     body = src.copy()
     atlas = np.zeros((B, 2 * B, 4))
-    for s, fill in d["cut"]:
-        m = shape(s)
+    for s, fill, *within in d["cut"]:
+        m = shape(s) * (shape(within[0]) if within else 1.0)
         if fill is None:
             away(body, m)
         else:

@@ -725,15 +725,13 @@ static func warm_step() -> bool:
 
 
 static func warm_menu(f: String) -> void:
-	## What the menu pages draw most: your faction's backdrops, every creature and emblem, the PLAY cards.
-	var paths := ["res://assets/art/ui/page_%s.jpg" % f, "res://assets/art/ui/bg_%s.jpg" % f, "res://assets/art/ui/stage_%s.jpg" % f]
+	## What the menu pages draw most: the pages' room, every creature and emblem (yours first).
+	var paths := [PAGES_ROOM, hero_path(f)]
 	for g in ORDER:
 		paths.append(hero_path(g))
 		paths.append("res://assets/art/ui/hero_neon_%s.png" % g)
 		paths.append(emblem_path(g, true))
 		paths.append(emblem_path(g))
-	for c in ["vs_ai", "online", "training"]:
-		paths.append("res://assets/art/ui/play_%s.jpg" % c)
 	warm(paths)
 
 
@@ -888,21 +886,13 @@ static func map_thumb(path: String) -> Texture2D:
 static var _thumbs := {}                           # thumbnail path -> its cropped AtlasTexture
 
 
-static func background(f: String) -> Texture2D:
-	## The pages' backdrop: the faction's wallpaper without its creature (Daniele's creature-free set, 2026-09-28), so a
-	## page that shows the character (FACTION, ARMIES, the results...) never shows it twice. HOME has the wallpaper.
-	var t := tex("res://assets/art/ui/page_%s.jpg" % (f if ACCENTS.has(f) else "vex"))
-	return t if t != null else stage(f)
+const PAGES_ROOM := "res://assets/ui/rooms/pages.webp"   # menu_room.gd's room behind the pages (2026-12-26)
 
 
-static func wallpaper(f: String) -> Texture2D:
-	## The faction's FINAL HOME wallpaper (Daniele 2026-09-28): its place with the creature in it, on the right.
-	return tex("res://assets/art/ui/bg_%s.jpg" % (f if ACCENTS.has(f) else "vex"))
-
-
-static func stage(f: String) -> Texture2D:
-	## The faction's empty VERSUS stage (Daniele's FINAL set; a creature cutout stands on its platform).
-	return tex("res://assets/art/ui/stage_%s.jpg" % (f if ACCENTS.has(f) else "vex"))
+static func background(_f: String) -> Texture2D:
+	## The backdrop of a card drawn without the Menu (the campaign's briefings): the pages' room. The factions' own wallpapers (page_ / bg_ /
+	## stage_ / play_*.jpg, September) left the build on 2026-12-26; they stay in git's history.
+	return tex(PAGES_ROOM)
 
 
 # ------------------------------------------------------------------ the last played faction (HOME's hero)

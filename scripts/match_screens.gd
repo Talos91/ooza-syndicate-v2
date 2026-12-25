@@ -78,7 +78,7 @@ func backdrop(dim: float, art := false) -> void:
 	var v := full()                                    # the dim / art covers the whole screen, bands included
 	var at := -layer.position
 	if art:
-		var tex := UiKit.tex(Armies43.DIR + "ARMIES-PLATE.jpg")   # 45B (GAP-LIST §0): the room plate, not the sky city
+		var tex := UiKit.tex(UiKit.PAGES_ROOM)   # 45B (GAP-LIST §0): the room plate, not the sky city
 		if tex != null:
 			var r := TextureRect.new()
 			r.texture = tex
@@ -601,6 +601,8 @@ func result(d: Dictionary) -> Dictionary:
 	## rewards (main.rewards), free (Rect2, screen px: the room the match HUD leaves, Hud12.pit). Returns {"primary": Button}.
 	## anim-polish (12-14): with `free` the whole group (hero, panel, keys) sits inside it, centred, so nothing lands on the HUD's
 	## top bar or skill rail, which stay drawn under the dim; the keys follow the panel instead of the screen's bottom.
+	if d.has("scene"):                               # 2026-12-26: the match's own end is a scene (ResultPage); a mission keeps this card
+		return ResultPage.draw(self, d)
 	var st := _stage44(0.6)
 	var won := bool(d.get("won", false))
 	var draw := bool(d.get("draw", false))

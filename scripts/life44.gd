@@ -213,6 +213,18 @@ static func card(b: Kit45.Btn, t: Texture2D, shade := true, focus := Vector2(0.5
 	return tr
 
 
+static func unit_card(b: Kit45.Btn, f: String, k: float, at := Vector2(0.5, 0.70), jump := false, lift := false) -> HomeUnit:
+	## A picture card with the living unit in it (2026-12-26): the pages' cavern, the unit in its own colour at `k` pt per art px (the same k for
+	## every army: some are small, some tall), standing at `at` (shares of the picture). jump: it was picked just now.
+	var tr := card(b, UiKit.tex(UiKit.PAGES_ROOM), true, Vector2(0.5, 0.8), lift)
+	tr.self_modulate = Color(0.75, 0.75, 0.75)
+	var u := HomeUnit.boxed(b, Rect2(tr.position, tr.size), f, at, k * b.u)
+	b.move_child(u.get_parent(), tr.get_index() + 1)     # under the ring and the lamp
+	if jump:
+		u.chosen()
+	return u
+
+
 static func inset(st: Kit45.Stage, t: Texture2D, x: float, y: float, w: float, h: float, radius_pt := 4.5, focus := Vector2(0.5, 0.5)) -> TextureRect:
 	## A small value picture (map shot, setting crop, avatar) on a key: rounded, cover-cropped, no shade.
 	var r := st.R(x, y, w, h)
@@ -224,27 +236,31 @@ static func inset(st: Kit45.Stage, t: Texture2D, x: float, y: float, w: float, h
 	return tr
 
 
+static func chosen_frame(st: Kit45.Stage, x: float, y: float, w: float, h: float, f: String) -> void:
+	## THE SELECTED ARMY (Daniele's round, 2026-12-26: it must be obvious): a thick bright frame in the army's colour, with a glow.
+	var col: Color = Rules.FACTIONS[f][1]
+	var p := Panel.new()
+	p.name = "ChosenFrame"
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s := StyleBoxFlat.new()
+	s.draw_center = false                          # (else the glow would lie over the unit)
+	s.border_color = col.lightened(0.35)
+	s.set_border_width_all(roundi(3.0 * st.u))
+	s.set_corner_radius_all(roundi(7.0 * st.u))
+	s.shadow_color = Color(col, 0.55)
+	s.shadow_size = roundi(7.0 * st.u)
+	p.add_theme_stylebox_override("panel", s)
+	var r := st.R(x, y, w, h)
+	p.position = r.position
+	p.size = r.size
+	st.add_child(p)
+
+
 static func avatar(st: Kit45.Stage, f: String, x: float, y: float, d: float) -> void:
 	## A faction avatar (d pt square) with its ring in the faction colour (lifepass.py life_profile()).
 	var col: Color = UiKit.accent(f)
 	inset(st, avatar_tex(f), x, y, d, d, 6.0)
 	ring(st, st.R(x, y, d, d), st.u, Color(col, 0.92), Color(col.darkened(0.5), 0.92))
-
-
-static func home_tv(W: float) -> Rect2:
-	## HOME's TV (the pick's map shot, LIVE DEMO) in canvas pt: top right, under the header.
-	return Rect2(W - 22.0 - 298.0, 62.0, 298.0, 124.0)
-
-
-static func version_chip_size(t: String, fs_cu: float, u: float) -> Vector2:
-	## The version chip's size in canvas pt for text drawn at fs_cu canvas units (Kit45.draw_text's size).
-	var w := UiKit.BODY.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(round(fs_cu))).x / maxf(u, 0.001)
-	return Vector2(w + 18.0, maxf(20.0, fs_cu / maxf(u, 0.001) * 1.5))
-
-
-static func version_chip(tv: Rect2, sz: Vector2) -> Rect2:
-	## HOME's version (Daniele 2026-12-15): a dark chip in the TV's bottom-right corner, 6 pt in from its edges.
-	return Rect2(tv.end.x - 6.0 - sz.x, tv.end.y - 6.0 - sz.y, sz.x, sz.y)
 
 
 static func glow_dot(st: Kit45.Stage, cx: float, cy: float, r: float, col: Color) -> void:

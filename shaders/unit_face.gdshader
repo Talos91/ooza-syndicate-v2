@@ -4,6 +4,7 @@ shader_type canvas_item;
 uniform vec4 win = vec4(0.0, 0.0, 1.0, 1.0);      // the window: centre, half size (local px)
 uniform float rad = 4.0;
 uniform float tint = 0.0;
+uniform float split = 0.5;                        // where the untinted strip starts
 uniform float hue_from = 0.0;                     // the painted goo's hue
 uniform float hue_to = 0.0;
 uniform float sat = 1.0;
@@ -29,7 +30,7 @@ vec3 hsv2rgb(vec3 c) {
 
 void fragment() {
 	vec4 c = COLOR;
-	if (tint > 0.5 && UV.x < 0.5) {
+	if (tint > 0.5 && UV.x < split) {
 		vec3 h = rgb2hsv(c.rgb);
 		float d = fract(h.x - hue_from + 0.5) - 0.5;
 		h.x = fract(hue_to + clamp(d, -0.09, 0.09) * 0.55 + 1.0);

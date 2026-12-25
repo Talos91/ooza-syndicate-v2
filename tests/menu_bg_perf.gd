@@ -1,6 +1,6 @@
 extends Node
-## menu-bg (0.24.4): HOME's cost with the 35C2 painting - the first show_main() (ms: loads the painting, glass and loop atlas),
-## and the frame time of the idle menu with the TV loop vs the still frame. Windowed only (off-screen, silent):
+## The moving rooms (menu_room.gd): the first and second show_main() in ms (the first loads the room's pictures), the texture memory of each page,
+## and the idle frame time with the room moving vs hidden. Windowed only (off-screen, silent):
 ##   Godot --path . --resolution 1624x750 --audio-driver Dummy --position -6000,-6000 res://tests/menu_bg_perf.tscn -- --mobile --pt-height=375 --no-notice --no-account --no-telemetry
 var m
 
@@ -30,12 +30,11 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 	await _frames(40)
 	m = main.menu_layer
-	var den: MenuDen = m._den
 	print("menu up after ~40 frames, wall %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
 	m.show_armies()
 	await _frames(5)
 	var t1 := Time.get_ticks_usec()
-	m.show_main()                       # the painting's first load happens here (webp -> texture, 3 images)
+	m.show_main()                       # the painting's first load happens here (webp -> texture)
 	var first := (Time.get_ticks_usec() - t1) / 1000.0
 	await _frames(30)
 	var t2 := Time.get_ticks_usec()
@@ -43,14 +42,14 @@ func _ready() -> void:
 	var again := (Time.get_ticks_usec() - t2) / 1000.0
 	print("show_main first %.1f ms, again %.1f ms" % [first, again])
 	await _frames(60)
-	den.enabled_loop = true
-	den.set_process(true)
-	var a := await _measure(600)
-	print("LOOP  : ", a)
-	den.enabled_loop = false
-	den._apply_frame()
-	den.set_process(false)
+	print("HOME moving: ", await _measure(600), "  textures %.1f MB" % (RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0))
+	m.scene.visible = false
 	await _frames(30)
-	var b := await _measure(600)
-	print("STILL : ", b)
+	print("HOME, no room: ", await _measure(600))
+	for p in [["pages", m.show_armies], ["army pick", m.show_factions], ["home again", m.show_main]]:
+		p[1].call()
+		await _frames(30)
+		if p[0] == "army pick":
+			print("five units: ", await _measure(300))
+		print("%s: textures %.1f MB" % [p[0], RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0])
 	get_tree().quit()

@@ -1,7 +1,7 @@
 """Main menu TV loop (menu-bg, 0.24.4): packs the frames of a real demo match into one atlas, assets/art/menu/tv_loop.webp.
    1. Godot --path . --resolution 960x540 -- --map=res://maps4/R-01-strait.json --demo --mobile --ff=40 --seed=7 --clean-shots
         --shots=40,40.5,...,51.5 --out=<dir>        (24 frames, HUD and board tags hidden)
-   2. python tools/make_tv_loop.py <dir>            (6 x 4 grid of 480 x 270; menu_den.gd plays it at 8 fps)"""
+   2. python tools/make_tv_loop.py <dir>            (6 x 4 grid of 480 x 270; HOME played it until 0.32)"""
 import sys, glob
 from PIL import Image
 src = sorted(glob.glob(sys.argv[1] + "/shot_*.png"))[:24]

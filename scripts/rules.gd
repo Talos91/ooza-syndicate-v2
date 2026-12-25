@@ -1252,9 +1252,9 @@ static func _hue_gap(a: Color, b: Color) -> float:
 
 
 static func assign_colors(seats: Array, factions: Dictionary, human: String, choice: String) -> void:
-	## choice: a palette key ("A".."F") for your colour, or "faction".
+	## choice: a palette key ("A".."F") for your colour, "faction", or (screenshots) a HUES key.
 	seat_colors = {}
-	var mine: Color = FACTIONS[factions.get(human, "null")][1] if choice == "faction" else SEATS.get(choice, SEATS["A"])
+	var mine: Color = FACTIONS[factions.get(human, "null")][1] if choice == "faction" else SEATS.get(choice, HUES.get(choice, SEATS["A"]))
 	var used := [mine]
 	seat_colors[human] = mine
 	for s in seats:

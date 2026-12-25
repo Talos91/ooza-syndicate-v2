@@ -3045,21 +3045,26 @@ func _on_rematch_changed() -> void:
 
 func _rematch_texts() -> void:
 	var st: Dictionary = Net.rematch_status()
-	var lines := []
-	for who in st["ready"]:
-		lines.append("%s  -  READY" % who)
-	for who in st["waiting"]:
-		lines.append("%s  -  not yet" % who)
-	var hint := ""
-	if st["mine"] and not (st["waiting"] as Array).is_empty():
-		hint = "YOU'RE READY - waiting for %s" % ", ".join(st["waiting"])
-	elif not st["mine"] and not (st["ready"] as Array).is_empty():
-		hint = "%s %s a rematch - tap REMATCH" % [", ".join(st["ready"]), "wants" if (st["ready"] as Array).size() == 1 else "want"]
-	elif not st["mine"]:
-		hint = "Tap REMATCH to play again - it starts when everyone here is ready"
-	_end_rematch.text = "REMATCH\n" + "\n".join(lines) + ("\n" + hint if hint != "" else "")
 	var picks := Net.is_host() or Net.can_control()   # the room owner picks the random map; the others just vote
-	_end_rematch_btn.text = "READY - WAITING" if st["mine"] else ("REMATCH ON A RANDOM MAP" if picks else "REMATCH")
+	var short := func(who) -> String:                  # "PLAYER A · EMBER (you)" -> "YOU"
+		return "YOU" if str(who).contains("(you)") else str(who).get_slice(" · ", 0).strip_edges()
+	var here := []                                    # "MAX: ready · YOU: not yet"
+	for who in st["ready"]:
+		here.append("%s: ready" % short.call(who))
+	for who in st["waiting"]:
+		here.append("%s: not yet" % short.call(who))
+	var hint := ""
+	if st["mine"]:
+		hint = "" if (st["waiting"] as Array).is_empty() else "Waiting for %s." % ", ".join((st["waiting"] as Array).map(short))
+	elif not (st["ready"] as Array).is_empty():
+		hint = "%s %s a rematch. Tap REMATCH." % [", ".join((st["ready"] as Array).map(short)), "wants" if (st["ready"] as Array).size() == 1 else "want"]
+	else:
+		hint = "On a random map, once everyone here is ready." if picks else "It starts when everyone here is ready."
+	_end_rematch.text = " · ".join(here) + ("\n" + hint if hint != "" else "")
+	_end_rematch_btn.text = "READY" if st["mine"] else "REMATCH"
+	if _end_rematch_btn is Kit45.Btn:                  # (the key draws its label, not the Button's text)
+		(_end_rematch_btn as Kit45.Btn).label = _end_rematch_btn.text
+		_end_rematch_btn.queue_redraw()
 	_end_rematch_btn.disabled = st["mine"]
 
 
@@ -3134,20 +3139,41 @@ func _build_end() -> void:
 			"metrics": [[MatchScreens.clock(sim.time), "Match time"],
 					["%d / %d" % [MatchScreens.nodes_held(sim, human), sim.nodes.size()], "Nodes held"], third],
 			"primary": primary, "details": show_end_details, "quiet": quiet, "extras": extras,
-			"hero": _end_hero(won, draw), "rewards": main.get("rewards"),
-			"free": Hud12.pit(root.get_viewport_rect().size) if Hud12.on() else null})   # anim-polish: clear of the bar + rail
+			"rewards": main.get("rewards"), "scene": _end_scene(winner, won, draw, why)})
 	if main.online:
 		_end_rematch_btn = out.get("primary") as Button
 		_rematch_texts()
 	_show_screen(end_panel)
 
 
-func _end_hero(won: bool, draw: bool) -> Array:
-	## Round 04 (OLD-08 / OLD-09): the result's hero card - yours when you won (or drew), the winner's when you lost.
+func _end_scene(winner: String, won: bool, draw: bool, why: String) -> Dictionary:
+	## ResultPage's scene: your unit in your colour, the winner, who played and how it was decided (one short line each).
 	var mine := _my_faction()
-	if won or draw or _end_winner == "":
-		return [mine, "DRAW" if draw else "WINNER", "YOU · " + str(UiKit.NAMES.get(mine, mine.to_upper()))]
-	return [str(sim.factions.get(_end_winner, mine)), "BEATEN BY", _who_line(_end_winner)]
+	var first := winner if winner != "" else human    # whose name leads: yours when you won (or drew), else the winner's
+	if won or draw:
+		first = human
+	var w: Dictionary = main.seat_who(first)
+	var who := "YOU · %s" % str(w["faction"]) if first == human else (("%s · %s" % [w["name"], w["faction"]]) if bool(w["human"]) and str(w["name"]) != "" else str(w["faction"]))
+	var foes := []
+	for s in sim.factions.keys():
+		if str(s) != human and not sim.allied(str(s), human):
+			var o: Dictionary = main.seat_who(str(s))
+			foes.append(("%s · %s" % [o["name"] if str(o["name"]) != "" else "PLAYER", o["faction"]]) if bool(o["human"]) else "%s · %s" % [o["faction"], o["tag"]])
+	var notes := []
+	if not foes.is_empty():
+		notes.append(("vs " + foes[0] + ("" if foes.size() == 1 else " +%d more" % (foes.size() - 1))) if won or draw else
+				("%s vs YOU · %s" % [str(w["tag"]) if not bool(w["human"]) else "PLAYER", str(UiKit.NAMES.get(mine, mine.to_upper()))]))
+	if draw and sim.draw_line != "":
+		notes.append(str(sim.draw_line))
+	var how := why.get_slice("  ·  ", 0)
+	if Rules.quota and sim.last_stand_active:
+		how = "QUOTA A %d · B %d" % [sim.quota_of("A"), sim.quota_of("B")]
+	notes.append((how + " · " if how != "" else "") + "%s · %s" % [str(main.mode).to_upper(), MatchScreens.clock(sim.time)])
+	if main.online:
+		notes.append("ROOM %s" % Net.room_code)
+	notes.append("decided on Collection Day" if sim.last_stand_active else "decided before Collection Day")
+	return {"f": mine, "col": Rules.seat_color(human), "winner": str(sim.factions.get(first, mine)), "who": ["NO WINNER" if draw else ("WINNER" if won else "BEATEN BY"), Rules.seat_color(first), who],
+			"notes": notes, "map": UiKit.map_thumb(MapPool.thumb(str(main.map.get("code", ""))))}
 
 
 func _reward_strip(scale := 1.0) -> Control:

@@ -390,6 +390,8 @@ func _ready() -> void:
 				return
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with("--versus-shot="):         # UI: screenshot helper - DEPLOY, the VERSUS card shoots itself
+				if Array(OS.get_cmdline_user_args()).any(func(q): return q.begins_with("--rival=")):
+					(menu_layer as Menu).rival_picks["B"] = SEAT_FACTIONS["B"]
 				(menu_layer as Menu).deploy()
 				return
 		for arg in OS.get_cmdline_user_args():
