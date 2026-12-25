@@ -2,11 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://chdgqrp31ab0k"
+path="res://.godot/imported/unit_bloom.webp-77c1f87cc29ff9f67da4cb663c796377.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/ui/versus/unit_bloom.webp"
-
+dest_files=["res://.godot/imported/unit_bloom.webp-77c1f87cc29ff9f67da4cb663c796377.ctex"]
 
 [params]
 

@@ -18,6 +18,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 		Net.hosting = true
 		Net.mode = "1v1"
+		Net.room_code = "K7QX"
 		Net.map_path = "res://maps4/Y-06-strait-2.json"
 		Net.roster = {1: {"faction": c[3], "slot": 0, "colour": c[5], "name": "DANIELE"}, 2: {"faction": c[4], "slot": 1, "colour": c[6], "name": "MAX"}}
 		VersusScreen.hold_lobby(get_tree().root)

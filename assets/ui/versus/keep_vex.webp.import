@@ -2,11 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://vufgp12jmmyd"
+path="res://.godot/imported/keep_vex.webp-68cfd97865b3a5c106c684ebfec4d69f.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/ui/versus/keep_vex.webp"
-
+dest_files=["res://.godot/imported/keep_vex.webp-68cfd97865b3a5c106c684ebfec4d69f.ctex"]
 
 [params]
 

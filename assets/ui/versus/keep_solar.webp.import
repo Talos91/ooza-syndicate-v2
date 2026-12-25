@@ -2,11 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dgrsxsdw4jbpt"
+path="res://.godot/imported/keep_solar.webp-71165c3b73546b6277b6be85925867d5.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/ui/versus/keep_solar.webp"
-
+dest_files=["res://.godot/imported/keep_solar.webp-71165c3b73546b6277b6be85925867d5.ctex"]
 
 [params]
 

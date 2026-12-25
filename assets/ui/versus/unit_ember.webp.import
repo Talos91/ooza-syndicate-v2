@@ -2,11 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b1jkc57gi0qfj"
+path="res://.godot/imported/unit_ember.webp-2d384d9803c1383bffc9595500942262.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/ui/versus/unit_ember.webp"
-
+dest_files=["res://.godot/imported/unit_ember.webp-2d384d9803c1383bffc9595500942262.ctex"]
 
 [params]
 

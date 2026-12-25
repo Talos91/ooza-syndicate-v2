@@ -2,11 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://6o0ny3hyokhf"
+path="res://.godot/imported/right.webp-4fddfbecdfe4a4a195c40cb7a4e7d8e7.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/ui/versus/right.webp"
-
+dest_files=["res://.godot/imported/right.webp-4fddfbecdfe4a4a195c40cb7a4e7d8e7.ctex"]
 
 [params]
 

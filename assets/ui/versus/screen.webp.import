@@ -2,11 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://smryfofsuucl"
+path="res://.godot/imported/screen.webp-ae365e40507d34237f1f248c27011900.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/ui/versus/screen.webp"
-
+dest_files=["res://.godot/imported/screen.webp-ae365e40507d34237f1f248c27011900.ctex"]
 
 [params]
 

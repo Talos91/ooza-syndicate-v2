@@ -2,11 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cktluhsl8ns6j"
+path="res://.godot/imported/unit_solar.webp-fff172bac3c435bd5926b564375cad5f.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/ui/versus/unit_solar.webp"
-
+dest_files=["res://.godot/imported/unit_solar.webp-fff172bac3c435bd5926b564375cad5f.ctex"]
 
 [params]
 

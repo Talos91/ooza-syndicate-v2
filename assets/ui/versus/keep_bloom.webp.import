@@ -2,11 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://kignvnc4x202"
+path="res://.godot/imported/keep_bloom.webp-dd64595de4f0b886c117a505d1223b18.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/ui/versus/keep_bloom.webp"
-
+dest_files=["res://.godot/imported/keep_bloom.webp-dd64595de4f0b886c117a505d1223b18.ctex"]
 
 [params]
 

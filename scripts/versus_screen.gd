@@ -469,6 +469,16 @@ func _build_room(full: Rect2) -> void:
 		var rest := str(line[1]).split("  ·  ")       # one fact a line: the gap between the platforms is narrow
 		for j in range(rest.size()):
 			Life44.t44(st, W / 2.0, ly + 19.0 + 16.0 * j, 150, rest[j], 12.5, Kit45.TEAL44 if j == 0 else Kit45.MUTED44, false, 1, true)
+	var under := Panel.new()                         # the loading bar and line stay readable over the bright goo
+	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ub := StyleBoxFlat.new()
+	ub.bg_color = Color(0.02, 0.025, 0.03, 0.82)
+	ub.set_corner_radius_all(roundi(6.0 * st.u))
+	under.add_theme_stylebox_override("panel", ub)
+	var ur := st.R(W / 2.0 - 208.0, by + 45.0, 416, 29)
+	under.position = ur.position
+	under.size = ur.size
+	st.add_child(under)
 	_foot(st, by, by + 47.0, by + 55.0)
 	if _t == 0.0:
 		_land(vs, VersusRoom.LEAD)
