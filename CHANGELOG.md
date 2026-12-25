@@ -2,11 +2,13 @@
 
 ## 0.32.1 "living portraits" - 2026-12-25 (for STAGING; live stays 0.31.21)
 
-- Release = branch next-0321 (topbar-units 1275a2cc) on 0.32.0 854d4272. Presentation only: net.gd, sim.gd and the maps are identical (ooze20-net-9), but VERSION must match online, so the room pack must be re-keyed to 0.32.1.
+- Release = branch next-0321 (topbar-units 1275a2cc + copper-t4 8321e895) on 0.32.0 854d4272. Presentation only: net.gd, sim.gd and the maps are identical (ooze20-net-9), but VERSION must match online, so the room pack must be re-keyed to 0.32.1.
   - Daniele 12-25: both AI screens are out of the match top bar. The AIs stay on the vat screens.
   - Daniele 12-25: the two unit portraits are much bigger (81x64 pt, were 38x38), in bronze frames over the bar's ends.
   - The portraits react to the match: attacking, attacked, platform captured or lost, skill used or taken, winning, losing, Last Stand, victory, defeat. The rival's portrait shows nothing you cannot see yourself (fog, decoys).
   - A unit's skin takes the player's real colour; eyes, goggles, armour and metal keep theirs.
+  - Daniele 12-25: painted copper on all nine machines (vats T1-T4, the three Googatlings, Laser, Juicer). `--grey-machines` = the grey ones.
+  - Vat glass: the goo sits inside the glass, no hidden lids showing through, a clear edge line and one soft reflection.
   - New suite tests/test_unit_face.gd.
 
 ## 0.32.0 "the new look" - 2026-12-25 (for STAGING; live stays 0.31.21)

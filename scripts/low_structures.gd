@@ -55,7 +55,7 @@ static func apply(art: Node, name: String) -> void:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/repaint.gdshader")
 		var hand := Repaint._hand if ResourceLoader.exists(DIR + name + "_paint_a.png") else ""   # Astra's paint (--rp-standin = the old stand-in)
-		m.set_shader_parameter("paint", load(DIR + name + "_paint%s.png" % hand))
+		m.set_shader_parameter("paint", Repaint.machine(DIR, name, m) if hand != "" else load(DIR + name + "_paint.png"))
 		if hand != "":
 			m.set_shader_parameter("rim", PaintedTrial.knob("--rp-rim=", 0.75))
 			m.set_shader_parameter("shine", PaintedTrial.knob("--rp-shine=", 0.45))
