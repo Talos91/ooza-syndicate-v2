@@ -1,7 +1,7 @@
 class_name Menu
 extends CanvasLayer
 ## Alpha 11's front menu, ported page for page (Daniele: "I want the damn menu as for Alpha 11"):
-## the same backdrop art (the 43B room plate, ARMIES-PLATE), neon-cut frames (neon_panel.gd), ui-kit buttons
+## a moving room behind them (menu_room.gd), neon-cut frames (neon_panel.gd), ui-kit buttons
 ## per faction (ui_skin.gd), stepper strip, wordmark, Russo One headings, and the same coordinates
 ## - Alpha 11 laid out on a 1672x941 canvas, ours is 1280x720, so everything is scaled by K.
 ## MAIN -> 01 FACTION (portrait / stats + trait / abilities / faction tabs) -> 02 BATTLEFIELD
@@ -43,11 +43,7 @@ var _last_show := Callable():                    # the page on screen (rebuilt w
 		_last_show = v
 var _prev_show := Callable()
 var _built_pt := 0.0                             # _pt_factor() the page was built with (0 while building)
-var _backdrop: TextureRect
-var _backdrop_art: Texture2D                     # the backdrop's own art (HOME swaps in the hero faction's scene)
-var _den: MenuDen                                 # HOME's 35C2 overlord painting + TV loop (menu_den.gd)
-var _backdrop_ax := 0.5                           # the backdrop's horizontal anchor when it crops
-var _backdrop_ay := 0.5                           # UI: the backdrop's vertical anchor when it crops (0.5 centred; HOME
+var scene: MenuRoom                                # the moving room behind the page (menu_room.gd, 2026-12-26)
                                                   # lower, so the wallpaper's creature stands above the tab bar)
 # UI: the Alpha 21 app shell (Daniele's navigation mockups, 2026-09-28): a shell page lays out full screen width in
 # canvas units (UiKit) between a TopBar and a NavBar - HOME / PLAY / ARMIES / CAMPAIGN.
@@ -156,17 +152,13 @@ func setup(m: Node3D) -> void:
 	main = m
 	mobile = m.mobile
 	ArmyPresets.load_all()                            # the saved army presets (none, or no storage: the defaults)
-	_den = MenuDen.new()                              # (behind the backdrop: it draws the TV's picture into the painting's hole)
-	add_child(_den)
-	_backdrop = TextureRect.new()                     # full-screen art behind the scaled page
-	_backdrop.texture = UiKit.tex(Armies43.DIR + "ARMIES-PLATE.jpg")   # 45B: the room plate (the old sky-city art is gone)
-	_backdrop_art = _backdrop.texture
-	_backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_backdrop.modulate = Color(0.55, 0.6, 0.65)
-	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_backdrop)
+	var dark := ColorRect.new()                       # (behind the room: a screen wider than its picture ends in the same dark)
+	dark.color = Color("03050a")
+	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(dark)
+	scene = MenuRoom.new()
+	add_child(scene)
 	get_viewport().size_changed.connect(_fit)
 	faction = m.SEAT_FACTIONS[m.HUMAN]
 	for arg in OS.get_cmdline_user_args():
@@ -229,13 +221,6 @@ func clear_page(art: String) -> void:
 	_is_main = art == "ui-main"
 	_page = ""
 	_tele_page = ""                                   # PROGRESSION: the page name for the menu perf sample
-	# one background only: the full-screen backdrop (Alpha 14 playtest: "background on top of a
-	# background" - the page used to draw its own copy of the art, misaligned on taller screens)
-	if _backdrop:
-		_backdrop.texture = _backdrop_art
-		_backdrop.modulate = Color(0.95, 0.95, 0.95) if _is_main else Color(0.62, 0.68, 0.74)
-		_backdrop_ay = 0.5
-		_place_backdrop()
 	Juice.page_cleared()                              # J4 slice 4: a new page fades in and rises (a redraw of the same page does not)
 	_juice_page.call_deferred()
 
@@ -516,15 +501,7 @@ func shell_open(crumb: String, tab: String, back := Callable(), f := "") -> Rect
 	shell_f = f if f != "" else faction
 	shell_back = back
 	shell_slim = mobile and back.is_valid()
-	if _backdrop:
-		_den.hide_den()
-		_backdrop_ax = 0.5
-		var bg := UiKit.tex(Armies43.DIR + "ARMIES-PLATE.jpg")   # GAP-LIST §0: one room plate behind every menu (the remake)
-		if bg != null:
-			_backdrop.texture = bg
-		_backdrop.modulate = Color(0.9, 0.9, 0.9)
-		_backdrop_ay = 0.5
-		_place_backdrop()
+	scene.show_room("pages")
 	top_bar = TopBar.make(self, crumb, shell_f, shell_slim)
 	hdr44_title = ""                                   # (menu44: a page sets its header title right before shell_open)
 	hdr44_sub = ""
@@ -538,6 +515,18 @@ func shell_open(crumb: String, tab: String, back := Callable(), f := "") -> Rect
 		content.add_child(nav_bar)
 		y1 = nav_bar.position.y
 	return Rect2(0, y0, content.size.x, y1 - y0)
+
+
+func bare_open(crumb: String, tab: String, back := Callable()) -> void:
+	## A page without the header and the tab bar (HOME, the lobby): it draws its own over its room.
+	clear_page("shell")
+	_page = tab
+	_tele_page = crumb.get_slice("/", crumb.get_slice_count("/") - 1).strip_edges().to_lower()
+	shell_f = faction
+	shell_back = back
+	shell_slim = false
+	hdr44_title = ""
+	hdr44_sub = ""
 
 
 func bar_back() -> void:
@@ -613,50 +602,6 @@ func _on_tab(id: String) -> void:
 
 func _shell_add(c: Control, pos: Vector2) -> Control:
 	return UiKit.add(self, c, pos)
-
-
-func _place_backdrop() -> void:
-	## UI: the backdrop covers the screen (like STRETCH_KEEP_ASPECT_COVERED), cropped at `_backdrop_ay` (0 = keep the
-	## top, 1 = keep the bottom) - HOME keeps its wallpaper's floor, where the creature stands, on wide phones.
-	if not _backdrop or _backdrop.texture == null:
-		return
-	var vp := get_viewport().get_visible_rect().size
-	var ts := Vector2(_backdrop.texture.get_size())
-	if ts.x <= 0.0 or ts.y <= 0.0 or vp.x <= 0.0:
-		return
-	var sz := ts * maxf(vp.x / ts.x, vp.y / ts.y)
-	_backdrop.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_backdrop.stretch_mode = TextureRect.STRETCH_SCALE
-	_backdrop.size = sz
-	_backdrop.position = Vector2((vp.x - sz.x) * _backdrop_ax, (vp.y - sz.y) * _backdrop_ay)
-	if _den != null:
-		_den.place(_backdrop)
-
-
-func _backdrop_point(frac: Vector2) -> Vector2:
-	## UI: a point of the backdrop art (fractions of the image) in page units - where HOME's wallpaper creature stands.
-	var gp := _backdrop.position + _backdrop.size * frac
-	return (gp - content.position) / content.scale.x
-
-
-func _fade_left(area: Rect2, reach: float) -> void:
-	## A dark wash from the left edge, so HOME's white headline reads over the bright wallpaper (VEX / NULL / SOLAR have
-	## white sky and fog there): nearly opaque behind the text, gone before the creature.
-	var g := Gradient.new()
-	g.set_color(0, Color(UiKit.BASE, 0.9))
-	g.add_point(0.55, Color(UiKit.BASE, 0.72))
-	g.set_color(g.get_point_count() - 1, Color(UiKit.BASE, 0.0))
-	var gt := GradientTexture2D.new()
-	gt.gradient = g
-	gt.fill_from = Vector2(0.25, 0)
-	gt.fill_to = Vector2(1, 0)
-	var r := TextureRect.new()
-	r.texture = gt
-	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	content.add_child(r)
-	r.position = area.position
-	r.size = Vector2(reach, area.size.y)
 
 
 func _redraw() -> void:
@@ -760,10 +705,6 @@ func _back_to_setup() -> void:
 		show_setup()
 
 
-const HOME_CREATURE := {                         # where each FINAL wallpaper's creature stands: [centre x, feet y]
-	"vex": Vector2(0.73, 0.86), "null": Vector2(0.76, 0.83), "bloom": Vector2(0.71, 0.84),
-	"ember": Vector2(0.77, 0.88), "solar": Vector2(0.71, 0.86),
-}
 
 
 func show_main() -> void:
@@ -781,21 +722,11 @@ func show_main() -> void:
 		_code_box = null
 		_join_sheet()
 		return
-	var hero := faction
-	var area := shell_open("OOZE / HOME", "home", Callable(), hero)
+	bare_open("OOZE / HOME", "home")
 	_is_main = true
-	if _join_open:
-		_page = "online"                               # the code field's page (Net changes rebuild HOME with the sheet)
 	_code_box = null
-	if _backdrop:                                      # 35C2 (Daniele 2026-11-15): one painting for every setting and faction
-		_den.show_den(_backdrop)
-		_backdrop_ax = _den.backdrop_anchor_x()
-		_backdrop_ay = 0.0                             # (crop from the floor and tail, never the ceiling: the TV stays under the top bar)
-		_place_backdrop()
-	_home_column(area, hero)
-	shell_raise()
-	if _install_available():
-		_install_button(Vector2(_home_install_x, _home_install_y))
+	scene.show_room("main")
+	HomePage.draw(self)
 	if _install_guide_open:
 		_install_guide_panel()
 
@@ -807,6 +738,7 @@ const HOME_WORDS := [
 	["PRODUCTIVITY IS MANDATORY.", "OUTPRODUCE.", "OUTOOZE."],
 	["GROWTH AT ANY COST. MOSTLY THEIRS.", "SEIZE SUPPLY.", "PLEASE THE BOSS."]]
 var _home_words := -1
+var _online_open := false                          # HOME: the ONLINE key's plate (HOST / JOIN) is open
 
 
 func _next_words(prev: int) -> int:
@@ -814,139 +746,6 @@ func _next_words(prev: int) -> int:
 	if n == prev:
 		n = (n + 1) % HOME_WORDS.size()
 	return n
-
-
-func _home_column(_area: Rect2, _hero: String) -> void:
-	## HOME = menu44 S2 (Daniele 2026-12-02 "Yes, lock S2"; HOME/delivery/S2 manifest rects at 812 / 852): over the Overlord
-	## lounge the teal tagline, the two-line headline and the version (QUIT dropped, FULLSCREEN left to the page's native gate
-	## and PAUSE > SETTINGS); ONE CONSOLE at the foot (768 / 808 pt, its painted dividers) holding PLAY VS AI (CHANGE, PLAY),
-	## ONLINE (HOST, JOIN), CAMPAIGN + TRAINING merged into one COMING SOON section, and CHALLENGES at the right. Every key 44 pt.
-	var st := Kit45.Stage.new()
-	st.setup(self, content.size, true)
-	content.add_child(st)
-	_stage = st
-	var W := st.W
-	var words: Array = HOME_WORDS[maxi(_home_words, 0)]
-	st.txt(str(words[0]), 28, 65, 420, 18, 13.0, Kit45.TEAL44, false)
-	st.txt(str(words[1]), 26, 83, 440, 38, 31.5, Kit45.INK44, true)
-	st.txt(str(words[2]), 26, 117, 440, 38, 31.5, Kit45.INK44, true)
-	## LIFE PASS Part 2 (Daniele LOCKED 2026-12-03, round-03-life/OTHER-SCREENS/LIFE-00-HOME): Dr. Vesk's line under the headline
-	## (the version moved to SETTINGS), the TV = the current pick's map shot with a red LIVE DEMO lamp (a still now, the live demo
-	## later), PLAY VS AI = map shot + army avatar, CAMPAIGN = the dimmed campaign art, CHALLENGES = the top challenge + its bar.
-	Life44.vesk(self, st, 28, 153, 300, "home")
-	var ip := st.P(300, 150)
-	_home_install_x = ip.x
-	_home_install_y = ip.y                             # (INSTALL THE GAME: beside Dr. Vesk's line, never on the TV)
-	var R := W - 22.0
-	var code := str(_selected_map().get("code", ""))
-	var mshot := UiKit.map_thumb(MapPool.thumb(code))
-	var tv := Life44.home_tv(W)
-	Life44.inset(st, mshot, tv.position.x, tv.position.y, tv.size.x, tv.size.y, 6.0).name = "HomeTV"
-	Life44.ring(st, st.R(tv.position.x, tv.position.y, tv.size.x, tv.size.y), st.u)
-	Life44.glow_dot(st, tv.position.x + 16.0, tv.position.y + 15.0, 4.0, Color8(240, 80, 70))
-	_t44(st, tv.position.x + 27.0, tv.position.y + 15.0, 120, "LIVE DEMO", 11.0, Kit45.INK44, true, 0, true)
-	# THE VERSION back on HOME (Daniele 2026-12-15: "also add back the version in the mainmenu currently isn't there"; the life
-	# pass had moved it to SETTINGS only): Rules.version_label() on a dark chip in the TV's bottom-right corner, 12.5 pt, no key there
-	var vtxt := Rules.version_label()
-	var vfs := maxf(12.5 * st.u, Kit45.floor_px(self))  # the size Kit45.draw_text will use (grown to 12.5 pt on a phone)
-	var vsz := Life44.version_chip_size(vtxt, vfs, st.u)
-	var vr0 := Life44.version_chip(tv, vsz)
-	var vchip := Panel.new()
-	vchip.name = "HomeVersion"
-	vchip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var vsb := StyleBoxFlat.new()
-	vsb.bg_color = Color(0.02, 0.03, 0.05, 0.72)
-	vsb.set_corner_radius_all(int(round(5.0 * st.u)))
-	vchip.add_theme_stylebox_override("panel", vsb)
-	var vr := st.R(vr0.position.x, vr0.position.y, vr0.size.x, vr0.size.y)
-	vchip.position = vr.position
-	vchip.size = vr.size
-	st.add_child(vchip)
-	st.txt(vtxt, vr0.position.x + 4.0, vr0.position.y, vr0.size.x - 8.0, vr0.size.y, 12.5, Kit45.INK44, false, 1).name = "HomeVersionText"
-	var cy := st.H - 58.0 - 8.0 - 118.0                # the console: 8 pt over the nav bar (y 191 at 375)
-	var ky := cy + 66.0                                # its keys (y 257)
-	st.piece("CONSOLE44", 22, cy, W - 44.0, 118, "STATIC", "808x118pt" if W - 44.0 > 788.0 else "768x118pt")
-	var web := OS.has_feature("web")
-	# PLAY VS AI: the map shot + the army avatar beside the pick's two lines
-	var modes := _modes_of(_selected_map())
-	var md := mode if mode in modes else str(modes[0])
-	var n_foes := _enemy_seats().size()
-	_t44(st, 34, cy + 7.0, 238, "PLAY VS AI", 13.0, Kit45.TEAL44, true)
-	Life44.inset(st, mshot, 34, cy + 27.0, 64, 30, 4.0)
-	Life44.ring(st, st.R(34, cy + 27.0, 64, 30), st.u, Life44.RING_TOP, Life44.RING_BOT, 4.5)
-	_t44(st, 106, cy + 28.0, 128, "%s · %s" % [str(_selected_map().get("name", "")).replace("*", "").to_upper(), MODE_NAMES.get(md, md)], 13.0, Kit45.INK44, true)
-	_t44(st, 106, cy + 45.0, 128, ("VS %s AI" % ai_level.to_upper()) if n_foes <= 1 else ("%d AI · %s" % [n_foes, ai_level.to_upper()]), 12.5, Kit45.MUTED44)
-	Life44.avatar(st, faction, 240, cy + 26.0, 32)
-	st.key("KEY44", 30, ky, 90, 44, "CHANGE", show_setup)
-	Life44.gold(st.key("GOLD44", 128, ky, 148, 44, "PLAY", deploy))   # rule 5: clean S3 gold + shimmer
-	# ONLINE (the avatars of open rooms come when the relay lists them: none known now, so the caption stays)
-	_home_card44(st, 292, cy, 228, "ONLINE", "PLAY FRIENDS", "Room code, up to 4.")
-	if not Net.rejoin.is_empty():                      # dropped out of a room: back into the same seat
-		var rb := st.key("KEY44", 300, ky, 212, 44, "RECONNECT %s" % str(Net.rejoin["code"]), func():
-			ArmyPresets.send_to(Net, str(Net.rejoin.get("faction", faction)))
-			Net.reconnect()
-			show_lobby(), true, not web)
-		rb.size_pt = 14.0
-	else:
-		var hb := st.key("KEY44", 300, ky, 102, 44, "HOST", func():
-			ArmyPresets.send_to(Net, faction)
-			Net.host_room(faction)
-			show_lobby(), false, not web)
-		var jb := st.key("KEY44", 410, ky, 102, 44, "JOIN", func():
-			_join_open = true
-			Net.status = ""
-			_code_error = ""
-			show_main(), false, not web)
-		if not web:
-			hb.tooltip_text = "Online rooms run in the browser build"
-			jb.tooltip_text = hb.tooltip_text
-	# CAMPAIGN + TRAINING: one COMING SOON section (Daniele, layout 44 UX #2); life pass: the dimmed campaign art over the key
-	var camp := Life44.inset(st, Life44.campaign_tex(), 536, cy + 8.0, 102, 52, 4.5)
-	Life44._cover(camp, Life44.campaign_tex(), camp.size, 4.5 * st.u, true)
-	camp.modulate = Color(0.42, 0.42, 0.42)            # dimmed: COMING SOON
-	Life44.ring(st, st.R(536, cy + 8.0, 102, 52), st.u)
-	_t44(st, 544, cy + 38.0, 90, "CAMPAIGN", 12.5, Kit45.INK44, true, 0, true)
-	var cf := _hub_faction()
-	if Campaign.ENABLED and cf != "":
-		st.key("KEY44", 536, ky, 102, 44, "CAMPAIGN", func():
-			_hub_f = cf
-			show_campaign())
-	elif TutorialDirector.ENABLED:
-		st.key("KEY44", 536, ky, 102, 44, "TRAINING", show_tutorial)
-	else:
-		st.key("KEY44", 536, ky, 102, 44, "SOON", Callable(), false, true)
-	# CHALLENGES: the top open challenge and its bar (lit while one waits to be claimed)
-	var cw := W - 684.0
-	_t44(st, 666, cy + 7.0, cw - 8.0, "CHALLENGES", 13.0, Kit45.TEAL44, true)
-	var top := {}
-	for kind in ["daily", "weekly"]:
-		for c in Progression.current_challenges(kind):
-			if top.is_empty() and not bool(c.get("claimed", false)):
-				top = c
-	# (orchestrator 2026-12-04, menu_key_probe OVER at 812-852 pt: "Win on a map with relays" was cut in the ~120 pt column)
-	# the challenge's short form (Rules.CHALLENGES "short", <= 2 lines at 120 pt); a line that fits stays as locked (13 pt,
-	# the bar under it); a longer one wraps onto two lines and the bar drops to 2 pt over the keys
-	var ch_t := "All done. Come back tomorrow." if top.is_empty() else str(top.get("short", top.get("text", "")))
-	var ch_c := Kit45.MUTED44 if top.is_empty() else Kit45.INK44
-	var two := UiKit.BODY.get_string_size(ch_t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x > cw - 8.0
-	if two:
-		st.txt(ch_t, 666, cy + 23.0, cw - 8.0, 32, 13.0, ch_c, false, 0, 2)
-	else:
-		_t44(st, 666, cy + 27.0, cw - 8.0, ch_t, 13.0, ch_c)
-	if not top.is_empty():
-		_bar44(st, 666, cy + (56.0 if two else 47.0), cw - 24.0, float(top.get("progress", 0)) / maxf(1.0, float(top.get("target", 1))), Kit45.seat())
-	var ready_n := Progression.claimable()
-	var cb := st.key("KEY44", 654, ky, cw, 44, "CHALLENGES", show_challenges, ready_n > 0)
-	if ready_n > 0:
-		cb.tooltip_text = "%d TO CLAIM" % ready_n
-
-
-func _home_card44(st: Kit45.Stage, x: float, cy: float, w: float, kicker: String, title: String, sub: String) -> void:
-	## One HOME console section: its kicker (teal), title (cream) and caption, Russo One 13 / Rajdhani 13 (S2 proof).
-	st.txt(kicker, x + 12, cy + 7, w - 24, 18, 13.0, Kit45.TEAL44, true)
-	st.txt(title, x + 12, cy + 25, w - 24, 18, 13.0, Kit45.INK44, true)
-	if sub != "":
-		st.txt(sub, x + 12, cy + 45, w - 24, 18, 13.0, Kit45.MUTED44, false)
 
 
 var hdr44_title := ""                              # menu44: the header's page title (BUILD-HANDOFF rule 5; HOME: "" = the logo)
@@ -962,20 +761,6 @@ const ROW_W := 372.0                               # SETTINGS: a row's width ins
 const ROW_STEP := 49.0                             # SETTINGS: 45 pt keys + 4
 
 
-func _col_back(r: Rect2) -> void:
-	## HOME's column rows sit on an (almost) opaque dark plate: the painting never shows through a button (designer 8).
-	## Note 3 (Daniele 11-16: CHALLENGES / TRAINING "not overlaid properly, background wrong"): the plate is the chamfered
-	## M-E cabinet, a margin wider than the keys, never a square dark box.
-	var p := Panel.new()
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_theme_stylebox_override("panel", MenuSkin.plate(0.92))
-	p.position = r.position - Vector2(10, 10)
-	p.size = r.size + Vector2(20, 20)
-	content.add_child(p)
-
-
-var _home_install_x := 0.0
-var _home_install_y := 0.0                         # HOME: INSTALL THE GAME goes under the top-right buttons
 
 
 func _join_sheet() -> void:
@@ -2204,13 +1989,11 @@ func _install_available() -> bool:
 	return str(ui.platform()) in ["ios", "android"]
 
 
-func _install_button(pos: Vector2) -> void:
-	var b := nav_button("INSTALL THE GAME", pos, P(380, 56), func():
-		var ui = _install_ui()
-		_install_platform = str(ui.platform()) if ui != null else "android"
-		_install_guide_open = true
-		show_main())
-	b.add_theme_font_size_override("font_size", int(round(fsz(20) * K)))
+func _open_install() -> void:
+	var ui = _install_ui()
+	_install_platform = str(ui.platform()) if ui != null else "android"
+	_install_guide_open = true
+	show_main()
 
 
 func _share_glyph(pos: Vector2, size_value: float) -> Control:
@@ -4776,98 +4559,31 @@ func show_lobby() -> void:
 		for id in Net.roster:
 			fs.append(str(Net.roster[id]["faction"]))
 		(func(): VersusScreen.warm_art(fs)).call_deferred()
-	## ONLINE ROOM = the remake (45B, sizes.json ONLINE-ROOM-4P): LEAVE ROOM at the top right; the MAP-CARD (name, nodes,
-	## the map; host: tap = MAP PICKER); up to four SEAT-CARDs (letter + edge in the seat's room colour, the army in the
-	## avatar well, name, HOST / READY / AWAY / OPEN, the three chosen skills; tap = the seat's sheet); the ROOM-CODE-PANEL (code, SHARE, the latest chat lines, the message field);
-	## four SELECTOR-CARDs (MAP, ARMY, COLOUR, RULES: each opens its sheet over the room); the STATUS-STRIP
-	## (seats, Net's status, the host's notice) and DEPLOY (host, once every seat is ready) / READY (guest).
 	if not Net.in_room():
 		show_online()
 		return
 	if Net.roster.has(Net.local_id()):
 		faction = str(Net.roster[Net.local_id()]["faction"])
-	## menu44 13 (MODE dropped, Daniele "Yes, lock and build"): the map panel (host: tap = MAP PICKER), the seat panels (two
-	## 160 x 146; four = 2 x 2 compact), the room code panel (code, SHARE, the newest chat lines, the message field), four
-	## selectors (MAP, ARMY, COLOUR, RULES: each opens its sheet), LEAVE ROOM + the status line + DEPLOY / READY.
-	var st := _page44("OOZE / ROOM", "home", "ONLINE ROOM", "CODE %s · %d / %d SEATS" % [Net.room_code if Net.room_code != "" else "····",
-			Net.roster.size(), Net.slots()], _lobby_back, faction)
-	_page = "lobby"
-	map_path = Net.map_path                           # the seats' loadout icons read the room's map (relays)
+	## 2026-12-26: the room's own page (LobbyPage): units on their platforms, the hanging screen, the choose panel. No header, no tab bar: nothing
+	## on it leads out of the room except LEAVE ROOM.
+	bare_open("OOZE / ROOM", "lobby", _lobby_back)
+	map_path = Net.map_path                           # the seats' skills read the room's map (relays)
 	var host := Net.can_control()                     # the browser host, or a server room's owner (Alpha 20)
 	var locked := Net.ready_locked() or Net.active
-	var R := st.W - 22.0
-	var by := st.H - 110.0
-	var sel := _selected_map()
-	## LIFE PASS 13 (Daniele LOCKED 2026-12-03): one panel - the map as a picture card (host: tap = MAP PICKER), each seat as a hero
-	## card with its faction goo and the HOST / READY lamp (tap = the seat's sheet; four seats = the compact 2 x 2), the room
-	## code and chat; five 44 pt keys with their value pictures (map shot, setting crop, army avatar, colour dot); LEAVE ROOM,
-	## Dr. Vesk's line (the host's notice and Net's status still take its place), DEPLOY / READY gold.
-	var mname := str(sel.get("name", "")).replace("*", "").to_upper()
-	var mshot := UiKit.map_thumb(MapPool.thumb(str(sel.get("code", ""))))
-	_panel44(st, 22, 62, R - 22.0, 146)
-	var mc := st.key("KEY44", 30, 70, 150, 130, "", _open_maps if host and not locked else Callable())
-	mc.text = "MAP " + mname
-	Life44.card(mc, mshot)
-	_t44(st, 40, 168, 130, "%d NODES" % (sel.get("nodes", []) as Array).size(), 10.0, Kit45.TEAL44)
-	_t44(st, 40, 180, 130, mname, 14.0, Kit45.INK44, true)
-	var by_slot := {}
-	for id in Net.roster:
-		by_slot[int(Net.roster[id]["slot"])] = int(id)
-	var colours := Net.room_colours()
-	var n: int = mini(Net.slots(), 4)
-	for k in range(n):
-		if n <= 2:
-			_seat_life(st, k, by_slot.get(k, -1), 188.0 + 158.0 * k, 70, 150, 130)
-		else:
-			_seat44(st, k, by_slot.get(k, -1), colours, 188.0 + 158.0 * (k % 2), 62.0 + 77.0 * (k / 2), 150, 69)
-	_room_chat44(st, 512.0, R, false)
-	# LOBBY FIXES (0.31.21, Daniele 12-23: "the selector for the arena type is still there (with the 5 old looks) but actually
-	# they are no longer in the game as we fixed the background per arena"): no SETTING key. Every arena has its own fixed
-	# background (PitBackdrop / Pit3D per map); the five LookTheme settings only ever showed on the --look=lab2 dev path. Four
-	# keys share the row. The room's backdrop field stays in net-9 (an older client's pick is harmless): nothing sends it.
-	var w := (R - 22.0 - 24.0) / 4.0
-	var xs := []
-	for i in range(4):
-		xs.append(22.0 + i * (w + 8.0))
-	var ys := 214.0
-	_life_key(st, xs[0], ys, w, 44, "MAP", mname if mname != "" else ("CHANGE" if host else "HOST PICKS"), _open_maps, not host or locked)
-	if mshot != null:
-		Life44.inset(st, mshot, xs[0] + w - 52.0, ys + 6.0, 44, 32)
-	_life_key(st, xs[1], ys, w, 44, "ARMY", str(UiKit.NAMES[faction]), func():
-		_lobby_sheet = ""
-		_pick(show_factions), locked, 44.0)
-	Life44.inset(st, Life44.avatar_tex(faction), xs[1] + w - 40.0, ys + 6.0, 32, 32, 6.0)
-	var mine_c := Net.colour_of(Net.local_id())
-	_life_key(st, xs[2], ys, w, 44, "COLOUR", mine_c.to_upper() if mine_c != "" else "AUTO", func(): _open_lobby_sheet("colour"), locked, 40.0)
-	Life44.glow_dot(st, xs[2] + w - 22.0, ys + 22.0, 7.0, Rules.HUES.get(mine_c, Color.WHITE) if mine_c != "" else UiKit.accent(faction))
-	var rdef := Net.last_stand and Net.abilities
-	_life_key(st, xs[3], ys, w, 44, "RULES", "DEFAULT" if rdef else "CUSTOM", func(): _open_lobby_sheet("rules"), false, 0.0)
-	st.key("KEY44", 22, by, 130, 44, "LEAVE ROOM", _leave_room).size_pt = 14.0
-	var hint := ""
+	var hint := "Press START when you are." if host else "The host starts the match."
 	var waiting := Net.present_ids().filter(func(id): return not Net.is_ready(int(id))).size()
 	if _lobby_note != "":                              # READY: the host's last notice (e.g. "Settings changed - press READY again")
 		hint = _lobby_note
-	elif Net.status != "":
+	elif Net.status != "" and not (Net.connected and Net.status.begins_with("ROOM ")):   # ("ROOM K7QX - ...": the screen above says it)
 		hint = Net.status
+	elif host and Net.roster.size() < Net.slots() and Net.ai_fill == "":
+		hint = "Share the code, or tap a seat for an AI."
 	elif host and waiting > 0:
 		hint = "Waiting for %d player%s to press READY." % [waiting, "" if waiting == 1 else "s"]
 	elif not host and not Net.is_ready(Net.local_id()):
 		hint = "Press READY when your picks are set."
-	if hint != "":
-		_t44(st, 168, by + 22.0, R - 148.0 - 16.0 - 168.0, hint, 13.0, UiKit.STAR if _lobby_note != "" else Kit45.MUTED44, false, 0, true)
-	else:
-		Life44.vesk(self, st, 168, by, R - 148.0 - 16.0 - 168.0, "room" if Net.roster.size() >= 2 else "room_wait")
-	var gb: Kit45.Btn
-	if host:
-		gb = st.key("GOLD44", R - 148.0, by, 148, 44, "DEPLOY", func(): Net.start_match(), false, not Net.can_start())
-	else:
-		var me_ready := Net.is_ready(Net.local_id())
-		gb = st.key("GOLD44", R - 148.0, by, 148, 44, "UN-READY" if me_ready else "READY", func():
-			_lobby_note = ""
-			Net.set_ready(not Net.is_ready(Net.local_id())), not me_ready, Net.active or not Net.connected)
-	Life44.gold(gb)
-	shell_raise()
-	if _lobby_sheet != "":
+	LobbyPage.draw(self, host, locked, hint)
+	if _lobby_sheet != "" and _lobby_sheet != "choose":
 		_lobby_sheet_draw(host)
 
 
@@ -4958,6 +4674,35 @@ func _open_lobby_sheet(which: String) -> void:
 		show_setup()
 
 
+var _choose_info := ""                             # the lobby's choose panel: the skill tapped last (its line is shown)
+
+
+func _choose_army(f: String) -> void:
+	## The lobby's ARMY keys: the pick and its skills go to the room; you stay where you are.
+	if f == faction or Net.ready_locked() or Net.active:
+		return
+	faction = f
+	main.SEAT_FACTIONS[main.HUMAN] = f
+	_choose_info = ""
+	ArmyPresets.room_faction(Net, f)
+	show_lobby()
+
+
+func _choose_skill(slot: String, id: String) -> void:
+	_choose_info = id
+	if not (Net.ready_locked() or Net.active):
+		ArmyPresets.set_pick(faction, slot, id)
+		ArmyPresets.send_to(Net, faction)
+	show_lobby()
+
+
+func _choose_reset() -> void:
+	_choose_info = ""
+	ArmyPresets.reset(faction)
+	ArmyPresets.send_to(Net, faction)
+	show_lobby()
+
+
 func _close_lobby_sheet() -> void:
 	_lobby_sheet = ""
 	if Net.in_room():
@@ -4967,11 +4712,9 @@ func _close_lobby_sheet() -> void:
 
 
 func _lobby_back() -> void:
-	## The room's BACK: closes an open sheet first, else leaves the room.
+	## The room's BACK (Esc, a phone's back): closes an open sheet. It never leaves the room: only LEAVE ROOM does (2026-12-26).
 	if _lobby_sheet != "":
 		_close_lobby_sheet()
-	else:
-		_leave_room()
 
 
 func _sheet_frame(kicker: String, headline: String, dims: Vector2) -> Rect2:
@@ -5023,7 +4766,11 @@ func _lobby_sheet_draw(host: bool) -> void:
 			["EMPTY SEATS: AI", "Off: the seats wait for players.", Net.ai_fill != "", func(on):
 				Net.set_ai_fill(("Standard" if Net.ai_fill == "" else Net.ai_fill) if on else "")
 				show_lobby(), en]]
-		_s44_rules("THIS ROOM · EVERYONE SEES IT · READY RESETS" if host else "THE HOST SETS THE RULES", rows, back, back)
+		_s44_rules("THIS ROOM · EVERYONE SEES IT · READY RESETS" if host else "THE HOST SETS THE MAP AND THE RULES", rows, back, back)
+		if host and not Net.active:                    # (the hanging screen's map half opens this: the map is one tap further)
+			_stage.key("KEY44", 120, _stage.H - 110.0, 170, 44, "CHANGE MAP", func():
+				_lobby_sheet = ""
+				_open_maps()).size_pt = 14.0
 	elif which == "setting":
 		_s44_setting("THE ROOM BEHIND THE MAP · LOOKS ONLY" if host else "THE HOST PICKS THE SETTING",
 				LookTheme.of_room_value(Net.room_backdrop), func(id):
@@ -5400,7 +5147,8 @@ func _fit() -> void:
 	if not is_instance_valid(content):
 		return
 	var vp := get_viewport().get_visible_rect().size
-	_place_backdrop()
+	if scene.visible:
+		scene.fit()
 	var s := minf(vp.x / 1280.0, vp.y / 720.0)
 	content.size = Vector2(1280, 720)
 	content.scale = Vector2(s, s)
@@ -5424,90 +5172,6 @@ func _fit() -> void:
 			_last_show.call_deferred()
 
 
-func _seat44(st: Kit45.Stage, i: int, id: int, colours: Dictionary, x: float, y: float, w: float, h: float) -> void:
-	## One seat panel (menu44 13): the seat dot in its room colour, name, state (HOST / READY / AWAY / NOT READY / OPEN);
-	## full size (146 pt) adds the army and the three chosen skills. Tap = the seat's sheet.
-	var seat: String = Net.SEATS[i]
-	var col: Color = Rules.HUES.get(str(colours.get(seat, "")), Rules.SEATS.get(seat, Color.WHITE))
-	var me := id >= 0 and id == Net.local_id()
-	var state := ("AI " + Net.ai_fill.to_upper()) if Net.ai_fill != "" else "OPEN"
-	var state_col := Kit45.INK44_OFF
-	var name_t := "OPEN"
-	if id >= 0:
-		name_t = "YOU" if me else Net.name_of(id).to_upper()
-		if id == Net.room_owner or (id == 1 and not Net.server_hosted()):
-			state = "HOST"
-			state_col = Color(1.0, 0.51, 0.35)
-		elif Net.is_away(id):
-			state = "AWAY"
-			state_col = UiKit.STAR
-		elif Net.is_ready(id):
-			state = "READY"
-			state_col = Color(0.43, 0.86, 0.35)
-		else:
-			state = "NOT READY"
-			state_col = Kit45.MUTED44
-	_panel44(st, x, y, w, h)
-	var big := h >= 100.0
-	var cy := y + (26.0 if big else 22.0)
-	_dot44(st, x + 24.0, cy, 12.0 if big else 9.0, col if id >= 0 else Color(col, 0.35))
-	_t44(st, x + 44.0, cy - 10.0, w - 52.0, name_t, 15.0 if big else 14.0, Kit45.INK44 if id >= 0 else Kit45.INK44_OFF, true)
-	_t44(st, x + 44.0, cy + 10.0, w - 52.0, state, 13.0 if big else 12.0, state_col, true)
-	if id >= 0:
-		var f: String = str(Net.roster[id]["faction"])
-		var lo = Net.roster[id].get("loadout", {})
-		var eff := ArmyPresets.effective(f, lo if lo is Dictionary else {}, ArmyPresets.map_has_relays(_selected_map()))
-		var ids := [eff["active"], eff["map"], eff["ultimate"]]
-		var iy := y + 84.0 if big else y + 46.0
-		var ix := x + 12.0 if big else x + w - 12.0 - 3.0 * 20.0 - 8.0
-		var d := 24.0 if big else 18.0
-		if big:
-			_t44(st, x + 12.0, y + 62.0, w - 24.0, str(UiKit.NAMES[f]).to_upper() + " · SKILLS", 12.0, Kit45.MUTED44)
-		for k in range(3):
-			var cx := ix + k * (d + 6.0) + d / 2.0
-			_ring44(st, cx, iy + d / 2.0, d / 2.0, Kit45.INK44)
-			var ic := st.pic(ArmyPresets.icon(str(ids[k])), cx - d * 0.34, iy + d * 0.16, d * 0.68, d * 0.68, false,
-					Color(UiKit.accent(f), 1.0 if Net.abilities else 0.35))
-			ic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	var tb := st.tap(x, y, w, h, func(): _open_lobby_sheet("seat:%d" % i))
-	tb.text = seat + " " + name_t                     # (tests find the seats by their text)
-	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		tb.add_theme_color_override(k, Color(0, 0, 0, 0))
-
-
-func _seat_life(st: Kit45.Stage, i: int, id: int, x: float, y: float, w: float, h: float) -> void:
-	## LIFE PASS 13: a seat as a hero card (the army's hero, its goo in the faction colour), the army over the name, the
-	## state lamp (HOST orange, READY green, AWAY gold, NOT READY dim) at the top right. Open seat: the plain key, OPEN / AI.
-	## Tap = the seat's sheet.
-	var seat: String = Net.SEATS[i]
-	var me := id >= 0 and id == Net.local_id()
-	var b := st.key("KEY44", x, y, w, h, "", func(): _open_lobby_sheet("seat:%d" % i))
-	if id < 0:
-		var st0 := ("AI " + Net.ai_fill.to_upper()) if Net.ai_fill != "" else "OPEN"
-		b.text = seat + " OPEN"
-		_t44(st, x + w / 2.0, y + h / 2.0, w - 16.0, st0, 15.0, Kit45.INK44_OFF, true, 1, true)
-		return
-	var f: String = str(Net.roster[id]["faction"])
-	var name_t := "YOU" if me else Net.name_of(id).to_upper()
-	var state := "NOT READY"
-	var state_col := Kit45.MUTED44
-	if id == Net.room_owner or (id == 1 and not Net.server_hosted()):
-		state = "HOST"
-		state_col = Color(1.0, 0.51, 0.35)
-	elif Net.is_away(id):
-		state = "AWAY"
-		state_col = UiKit.STAR
-	elif Net.is_ready(id):
-		state = "READY"
-		state_col = Color(0.43, 0.86, 0.35)
-	b.text = seat + " " + name_t                       # (tests find the seats by their text)
-	Life44.card(b, Life44.army_tex(f, w), true, Vector2(0.5, 0.45))
-	_t44(st, x + 10.0, y + 84.0, w - 20.0, str(UiKit.NAMES[f]), 10.0, UiKit.accent(f))
-	_t44(st, x + 10.0, y + 96.0, w - 20.0, name_t, 15.0, Kit45.INK44, true)
-	Life44.glow_dot(st, x + w - 16.0, y + 16.0, 5.0, state_col)
-	_t44(st, x + w - 26.0, y + 16.0, w - 40.0, state, 10.0, Kit45.INK44, true, 2, true)
-
-
 func _ring44(st: Kit45.Stage, cx: float, cy: float, r: float, col: Color) -> void:
 	var d := Control.new()
 	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -5516,35 +5180,6 @@ func _ring44(st: Kit45.Stage, cx: float, cy: float, r: float, col: Color) -> voi
 	d.size = rr.size
 	d.draw.connect(func(): d.draw_arc(d.size / 2.0, d.size.x / 2.0 - 1.0, 0.0, TAU, 32, col, maxf(1.0, 1.0 * st.u), true))
 	st.add_child(d)
-
-
-func _room_chat44(st: Kit45.Stage, x0: float, R: float, own_panel := true) -> void:
-	## The room code panel (menu44 13): ROOM CODE + the code, SHARE, the two newest chat lines, the message field (web: tap =
-	## the native chat field, phone keyboards). Rebuilt when a line arrives.
-	if own_panel:                                      # (the life pass room: one panel holds the map, the seats and the code)
-		_panel44(st, x0, 62, R - x0, 146)
-	_t44(st, x0 + 12.0, 70, 120, "ROOM CODE", 11.0, Kit45.TEAL44)
-	_t44(st, x0 + 12.0, 84, R - x0 - 120.0, Net.room_code if Net.room_code != "" else "····", 22.0, Kit45.INK44, true)
-	st.key("KEY44", R - 8.0 - 96.0, 70, 96, 44, "SHARE", _share_code, false, Net.room_code == "").size_pt = 14.0
-	var lines: Array = Net.chat_history
-	_chat_seen = int(lines[-1].get("id", lines.size())) if not lines.is_empty() else -1
-	_chat_btn = null
-	if lines.is_empty():
-		_t44(st, x0 + 12.0, 126, R - x0 - 24.0, "No messages yet. Say hi.", 12.0, Kit45.MUTED44)
-	else:
-		var shown := lines.slice(maxi(0, lines.size() - 2))
-		var ly := 124.0 + (14.0 if shown.size() == 1 else 0.0)
-		for m in shown:
-			var who := "YOU" if int(m.get("pid", -1)) == Net.local_id() else str(m.get("who", "?")).to_upper()
-			_t44(st, x0 + 12.0, ly, R - x0 - 24.0, "%s: %s" % [who, str(m.get("text", ""))], 12.0, Kit45.MUTED44)
-			ly += 14.0
-	var off := not Net.connected or not OS.has_feature("web")
-	st.piece("FIELD44", x0 + 8.0, 156, R - x0 - 16.0, 44, "DISABLED" if off else "NORMAL")
-	_t44(st, x0 + 22.0, 178, R - x0 - 40.0, "Type a message ...", 13.0, Color(Kit45.MUTED44, 0.5 if off else 0.85), false, 0, true)
-	if not off:
-		var tb := st.tap(x0 + 8.0, 156, R - x0 - 16.0, 44, Net.open_chat)
-		tb.text = "TYPE A MESSAGE…"
-		tb.add_theme_color_override("font_color", Color(0, 0, 0, 0))
 
 
 func show_room_demo() -> void:

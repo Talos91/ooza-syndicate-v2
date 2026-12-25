@@ -244,6 +244,14 @@ var _u := PackedVector2Array()
 var _i := PackedInt32Array()
 var _rig: Dictionary
 var _k := 1.0
+## The atlas' layout (HomeUnit has a bigger one): art square, texture size, the body's top left in it, the tinted / untinted white, the glow.
+var _n := ART
+var _ts := Vector2(512, 256)
+var _body := Rect2(0, 0, 256, 256)
+var _white := [Vector2(5, 5), Vector2(507, 5)]
+var _glow := Rect2(393, 137, 110, 110)
+var _rows := 10
+var _tex: Texture2D
 
 
 static func atlas(f: String) -> Texture2D:
@@ -342,7 +350,7 @@ func _put(q: Vector2) -> Vector2:
 func _poly(pts: PackedVector2Array, col: Color, tinted: bool) -> void:
 	## A convex fan in art px, plain colour.
 	var n := _v.size()
-	var uv := Vector2(5.0 / 512.0 if tinted else 507.0 / 512.0, 5.0 / 256.0)
+	var uv: Vector2 = _white[0 if tinted else 1] / _ts
 	for q in pts:
 		_v.append(_put(q))
 		_c.append(col)
@@ -356,7 +364,7 @@ func _strip(a: PackedVector2Array, b: PackedVector2Array, col: Color) -> void:
 	var f := 0.5 / _k
 	var none := Color(col, 0.0)
 	var n := _v.size()
-	var uv := Vector2(507.0 / 512.0, 5.0 / 256.0)
+	var uv: Vector2 = _white[1] / _ts
 	for i in range(a.size()):
 		var d := (b[i] - a[i]).normalized() * f
 		if d == Vector2.ZERO:
@@ -375,7 +383,7 @@ func _quad(centre: Vector2, art: Rect2, src: Rect2, xf: Transform2D, col := Colo
 	var n := _v.size()
 	for c in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
 		_v.append(_put(centre + xf * (art.position + art.size * c - centre)))
-		_u.append((src.position + src.size * c) / Vector2(512, 256))
+		_u.append((src.position + src.size * c) / _ts)
 		_c.append(col)
 	_i.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
 
@@ -384,7 +392,7 @@ func _raw_quad(r: Rect2, src: Rect2, col: Color) -> void:
 	var n := _v.size()
 	for c in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
 		_v.append(r.position + r.size * c)
-		_u.append((src.position + src.size * c) / Vector2(512, 256))
+		_u.append((src.position + src.size * c) / _ts)
 		_c.append(col)
 	_i.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
 
@@ -454,7 +462,7 @@ func _mouth(smile: float, gape: float) -> void:
 
 
 func _draw() -> void:
-	var tex := atlas(faction)
+	var tex := _tex if _tex != null else atlas(faction)
 	if tex == null or window.size.x < 4.0:
 		return
 	_v.clear(); _c.clear(); _u.clear(); _i.clear()
@@ -462,25 +470,21 @@ func _draw() -> void:
 	_k = window.size.y / float(view[2])
 	var life: float = _rig["life"]
 	var dim := Color(1, 1, 1, 0.45) if out else Color.WHITE
-	# the light behind: the player's colour, brighter on a win or a cast
-	var g: float = float(p["glow"]) * (1.0 + 0.12 * sin(_t * 6.0) * float(p["glow"]))
-	var glow_r := Rect2(window.get_center() - Vector2.ONE * window.size.x * 0.72, Vector2.ONE * window.size.x * 1.44)
-	_raw_quad(glow_r, Rect2(393, 137, 110, 110), Color(_seat_col, clampf(g * 0.6, 0.0, 0.95)))
-	var fl := float(p["flash"]) * maxf(0.0, 1.0 - _age / 0.9)
-	if fl > 0.01:
-		_raw_quad(window, Rect2(504, 4, 2, 2), Color(_flash_col(), fl * 0.8))
-	# the body: ten rows, so it bends
+	_behind()
+	# the body: rows, so it bends
 	var n := _v.size()
-	for i in range(11):
-		var y := ART * i / 10.0
-		for x in [0.0, ART]:
-			_v.append(_put(Vector2(x, y)))
-			_u.append(Vector2(x / ART * 0.5, y / ART).clamp(Vector2(0.0, 0.002), Vector2(0.4985, 0.998)))
+	for i in range(_rows + 1):
+		var y := float(i) / _rows
+		for x in [0.0, 1.0]:
+			_v.append(_put(Vector2(x, y) * _n))
+			_u.append((_body.position + _body.size * Vector2(x, y)).clamp(_body.position + Vector2(0.0, 0.5), _body.end - Vector2(0.75, 0.5)) / _ts)
 			_c.append(dim)
 	_blank_corner(n)
-	for i in range(10):
+	for i in range(_rows):
 		var o := n + i * 2
 		_i.append_array([o, o + 1, o + 3, o, o + 3, o + 2])
+	for fx in _rig.get("fix", []):                # gear that keeps its own colours (its place, its cut)
+		_quad((fx[0] as Rect2).get_center(), fx[0], fx[1], Transform2D.IDENTITY, dim)
 	# blinking (never while the eyes are wide with fright)
 	_blink -= 1.0 / FPS
 	if _blink < 0.0:
@@ -501,23 +505,25 @@ func _draw() -> void:
 				_quad(c, e[2], e[3], Transform2D(0.0, Vector2(wide, wide), 0.0, look * Vector2(24, 20)), dim)
 			"bead":
 				_quad(c, e[2], e[3], Transform2D(0.0, Vector2(wide, wide), 0.0, look * Vector2(5, 5)), dim)
+			"iris":                               # the pupil wanders on a painted ball
+				_quad(c, e[2], e[3], Transform2D(0.0, Vector2.ONE * (2.0 - wide if wide > 1.0 else 1.0), 0.0, Vector2(minf(0.0, look.x * 22.0 - 10.0), look.y * 9.0)), dim)
 			"glow":
 				var sy := (1.0 - lid) * (1.0 - 0.45 * low) * minf(wide, 1.06)
 				_quad(c, e[2], e[3], Transform2D(-side * tilt * 0.07, Vector2(1.0, maxf(sy, 0.05)), 0.0, look * Vector2(7, 3)), dim)
 				var hot := maxf(0.0, tilt) * 0.55 + (wide - 1.0) * 1.6
 				if hot > 0.05:                    # anger and fright burn brighter
 					var r := (e[2] as Rect2).size.x * 0.75
-					_quad(c, Rect2(c - Vector2(r, r * 0.7), Vector2(r, r * 0.7) * 2.0), Rect2(393, 137, 110, 110), Transform2D.IDENTITY, Color(1.0, 0.45, 0.85, hot * 0.6 * sy))
+					_quad(c, Rect2(c - Vector2(r, r * 0.7), Vector2(r, r * 0.7) * 2.0), _glow, Transform2D.IDENTITY, Color(1.0, 0.45, 0.85, hot * 0.6 * sy))
 			"slit":
 				var sy := (1.0 - lid) * (1.0 - 0.4 * low) * (1.0 + (wide - 1.0) * 1.5)
 				_quad(c, e[2], e[3], Transform2D(tilt * 0.05, Vector2(1.0 - 0.06 * absf(tilt), maxf(sy, 0.06)), 0.0, look * Vector2(6, 0)), dim)
 				var hot := maxf(0.0, tilt) * 0.5 + (wide - 1.0) * 1.6
 				if hot > 0.05:
-					_quad(c, Rect2(c + Vector2(-150, -58), Vector2(300, 150)), Rect2(393, 137, 110, 110), Transform2D.IDENTITY, Color(1.0, 0.75, 0.2, hot * 0.5 * sy))
+					_quad(c, Rect2(c + Vector2(-150, -58), Vector2(300, 150)), _glow, Transform2D.IDENTITY, Color(1.0, 0.75, 0.2, hot * 0.5 * sy))
 			"lid":
 				var sy := (1.0 - lid) * (1.0 - 0.45 * low) * (1.0 + (wide - 1.0) * 2.2)
 				var turn := 0.0 if i == 0 else (1.0 if i == 1 else -1.0) * tilt * 0.22
-				_quad(c, _solar_art(i), _solar_src(i), Transform2D(turn, Vector2(1.0 + (wide - 1.0) * 0.6, maxf(sy, 0.12)), 0.0, look * Vector2(5, 3)), dim)
+				_quad(c, e[2] if (e[2] as Rect2).has_area() else _solar_art(i), e[3] if (e[3] as Rect2).has_area() else _solar_src(i), Transform2D(turn, Vector2(1.0 + (wide - 1.0) * 0.6, maxf(sy, 0.12)), 0.0, look * Vector2(5, 3)), dim)
 	for i in range((_rig["lids"] as Array).size()):
 		var side := 1.0 if i == 0 else -1.0
 		if (_rig["lids"] as Array).size() == 1:
@@ -535,6 +541,16 @@ func _draw() -> void:
 			drop.append(at + Vector2(cos(q), sin(q)) * 17.0)
 		_poly(drop, Color(0.80, 0.95, 1.0, float(p["sweat"]) * minf(1.0, 4.0 * (1.0 - run))), false)
 	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _i, _v, _c, _u, PackedInt32Array(), PackedFloat32Array(), tex.get_rid())
+
+
+func _behind() -> void:
+	## The light behind: the player's colour, brighter on a win or a cast; a red or amber flash at the start of a bad moment.
+	var g: float = float(p["glow"]) * (1.0 + 0.12 * sin(_t * 6.0) * float(p["glow"]))
+	var glow_r := Rect2(window.get_center() - Vector2.ONE * window.size.x * 0.72, Vector2.ONE * window.size.x * 1.44)
+	_raw_quad(glow_r, _glow, Color(_seat_col, clampf(g * 0.6, 0.0, 0.95)))
+	var fl := float(p["flash"]) * maxf(0.0, 1.0 - _age / 0.9)
+	if fl > 0.01:
+		_raw_quad(window, Rect2(504, 4, 2, 2), Color(_flash_col(), fl * 0.8))
 
 
 func _blank_corner(n: int) -> void:

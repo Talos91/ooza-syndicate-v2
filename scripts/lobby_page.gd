@@ -1,0 +1,354 @@
+class_name LobbyPage
+extends RefCounted
+## THE ROOM (Daniele 2026-12-26; Astra's lobby-layers): every player's whole unit on its platform before the copper door, in the player's own colour.
+## The hanging screen holds the map (tap: map and rules) and the room code (tap: SHARE). Tap your unit: army, colour and skills in one panel beside
+## it - opening, choosing and closing never leave the room; only LEAVE ROOM does. Tap a seat: who it is, or invite / AI.
+## The menu keeps the logic (menu.show_lobby, _lobby_sheet); this only draws.
+
+const GREEN := Color("5ae66e")
+const GOLD := Color("ffc446")
+const NAMES := {"solar": "AEGIS"}
+
+
+static func seat_list() -> Array:
+	## Per seat: id (-1: nobody), f, col, name, state, lit (the lamp), ids (the three skills), me, ai.
+	var out := []
+	var by_slot := {}
+	for id in Net.roster:
+		by_slot[int(Net.roster[id]["slot"])] = int(id)
+	var colours := Net.room_colours()
+	for i in range(mini(Net.slots(), 4)):
+		var seat: String = Net.SEATS[i]
+		var col: Color = Rules.HUES.get(str(colours.get(seat, "")), Rules.SEATS.get(seat, Color.WHITE))
+		var id := int(by_slot.get(i, -1))
+		var s := {"id": id, "seat": seat, "f": "", "col": col, "name": "OPEN SEAT", "state": "INVITE OR AI" if Net.can_control() else "WAITING", "lit": Kit45.MUTED44, "ids": [],
+				"me": id >= 0 and id == Net.local_id(), "ai": false}
+		if id < 0:
+			if Net.ai_fill != "":
+				var pick := str(Net.ai_picks.get(seat, "random"))
+				s["ai"] = true
+				s["f"] = pick if UiKit.NAMES.has(pick) else ""
+				s["name"] = "AI " + str(UiKit.NAMES.get(pick, "RANDOM"))
+				s["state"] = Net.ai_fill.to_upper()
+				s["lit"] = GREEN
+			out.append(s)
+			continue
+		s["f"] = str(Net.roster[id]["faction"])
+		s["name"] = "YOU" if s["me"] else Net.name_of(id).to_upper()
+		if id == Net.room_owner or (id == 1 and not Net.server_hosted()):
+			s["state"] = "HOST"
+			s["lit"] = GREEN
+		elif Net.is_away(id):
+			s["state"] = "AWAY"
+			s["lit"] = UiKit.STAR
+		else:
+			s["state"] = "READY" if Net.is_ready(id) else "NOT READY"
+			s["lit"] = GREEN if Net.is_ready(id) else GOLD
+		out.append(s)
+	return out
+
+
+static func draw(m, host: bool, locked: bool, hint: String) -> void:
+	var st := MenuBits.stage(m, m.content, m.content.size)
+	st.name = "LobbyStage"
+	m._stage = st
+	var list := seat_list()
+	var mine := {}
+	for s in list:
+		if s["me"]:
+			mine = s
+	for i in range(list.size()):                       # the three chosen skills of everyone who sits
+		var id := int(list[i]["id"])
+		if id >= 0:
+			var lo = Net.roster[id].get("loadout", {})
+			var eff := ArmyPresets.effective(str(list[i]["f"]), lo if lo is Dictionary else {}, ArmyPresets.map_has_relays(m._selected_map()))
+			list[i]["ids"] = [eff["active"], eff["map"], eff["ultimate"]]
+	var scene: MenuRoom = m.scene
+	if m._lobby_sheet == "choose" and not mine.is_empty():
+		var lw := 206.0 if st.W > 700.0 else 176.0
+		var o: Vector2 = m.content.position + st.P(10.0, 0.0) * m.content.scale
+		var px: float = lw * st.u * m.content.scale.x
+		var foot: float = m.content.position.y + st.P(0.0, st.H - 53.0 - 36.0 - 10.0).y * m.content.scale.y
+		scene.show_room("lobby")
+		scene.seats([{"f": mine["f"], "col": mine["col"]}], Rect2(o.x, foot - px * MenuRoom.STAND_H * 0.66, px, 0))
+		_choose(m, st, mine, locked, lw)
+		return
+	scene.show_room("lobby")
+	scene.seats(list.map(func(s): return {"f": s["f"], "col": s["col"]}))
+	var L := 10.0
+	var R := st.W - 10.0
+	_screen(m, st, host)
+	for i in range(list.size()):
+		_seat(m, st, list[i], i, MenuBits.pt_box(st, m.content, scene.stand_box(i)), list.size() > 2)
+	st.key("KEY44", L, 8, 112, 44, "LEAVE ROOM", m._leave_room).size_pt = 13.0
+	st.txt("%d / %d SEATS" % [Net.roster.size(), Net.slots()], L + 2, 56, 120, 18, 12.5, Kit45.MUTED44, false)
+	MenuBits.sound_and_gear(m, st)
+	# the foot: the chat's last line, what to do next, the gold key
+	var bw := 168.0 if st.W > 700.0 else 140.0
+	var ch := minf(190.0, st.W * 0.25)
+	_chat(m, st, L, st.H - 53.0, ch)
+	var mx := (L + ch + R - bw) / 2.0
+	var mw := R - bw - L - ch - 16.0
+	var lines := MenuBits.wrap(hint, 14.0, mw)
+	st.txt(str(lines[0]) if not lines.is_empty() else "", mx - mw / 2.0, st.H - 50.0, mw, 22, 14.0, Color("ffd15c"), false, 1).name = "LobbyHint"
+	st.txt(str(lines[1]) if lines.size() > 1 else ("You are READY. Un-ready to change your picks." if locked and not Net.active else "Tap your unit: army, colour, skills."),
+			mx - mw / 2.0, st.H - 31.0, mw, 20, 14.0 if lines.size() > 1 else 12.5, Color("ffd15c") if lines.size() > 1 else Kit45.MUTED44, false, 1)
+	var gb: Kit45.Btn
+	if host:
+		gb = st.key("GOLD44", R - bw, st.H - 59.0, bw, 51, "START", func(): Net.start_match(), false, not Net.can_start())
+	else:
+		var me_ready := Net.is_ready(Net.local_id())
+		gb = st.key("GOLD44", R - bw, st.H - 59.0, bw, 51, "UN-READY" if me_ready else "READY", func():
+			m._lobby_note = ""
+			Net.set_ready(not Net.is_ready(Net.local_id())), false, Net.active or not Net.connected)
+	gb.size_pt = 22.0
+	Life44.gold(gb)
+
+
+static func _screen(m, st: Kit45.Stage, host: bool) -> void:
+	## The hanging screen: the map at the left, the room's code at the right.
+	var b := MenuBits.pt_box(st, m.content, m.scene.box(MenuRoom.SCREEN))
+	b.position.y = maxf(b.position.y, 2.0)
+	var x := b.position.x
+	var y := b.position.y
+	var w := b.size.x
+	var h := b.size.y
+	var mw := (w - 14.0) * 0.55
+	var sel: Dictionary = m._selected_map()
+	var name_t := str(sel.get("name", "")).replace("*", "").to_upper()
+	Life44.inset(st, UiKit.map_thumb(MapPool.thumb(str(sel.get("code", "")))), x + 5, y + 5, mw, h - 10, 4.0)
+	MenuBits.plate(st, x + 5, y + h - 39, mw, 34, Color(0, 0, 0, 0), 0.80)
+	var def := Net.last_stand and Net.abilities
+	var np := minf(14.0, 14.0 * (mw - 12.0) / MenuBits.width(name_t, 14.0))
+	st.txt(name_t, x + 11, y + h - 39, mw - 12, 20, np, Kit45.INK44, true)
+	st.txt(("RULES: " if mw > 105.0 else "") + ("DEFAULT" if def else "CUSTOM"), x + 11, y + h - 23, mw - 12, 18, 12.5, Kit45.TEAL44, false)
+	var t := st.tap(x, y, mw + 7, h, func(): m._open_lobby_sheet("rules"))
+	t.name = "MapAndRules"
+	t.tooltip_text = "MAP AND RULES"
+	var cx := x + mw + 9.0
+	var cw := w - mw - 14.0
+	if h >= 75.0:
+		st.txt("ROOM", cx, y + 2, cw, 18, 12.5, Kit45.MUTED44, false, 1)
+	st.txt(Net.room_code if Net.room_code != "" else "····", cx, y + (17.0 if h >= 75.0 else 5.0), cw, 26, 18.0, Kit45.INK44, true, 1)
+	var sh := st.key("KEY44", cx + 2, y + h - 34, cw - 4, 29, "SHARE", Callable(), false, Net.room_code == "")
+	sh.size_pt = 13.0
+	sh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if Net.room_code != "":                            # the whole right half shares: a small key, a big target
+		var s := st.tap(x + mw + 7, y, w - mw - 7, h, m._share_code)
+		s.name = "ShareTap"
+		s.tooltip_text = "SHARE"
+		s.button_down.connect(func(): sh.modulate = Color(0.8, 0.8, 0.8))
+		s.button_up.connect(func(): sh.modulate = Color.WHITE)
+
+
+static func _seat(m, st: Kit45.Stage, s: Dictionary, i: int, b: Rect2, four: bool) -> void:
+	var cx := b.get_center().x
+	var h := 36.0 if four else 40.0
+	var y := minf(b.position.y + b.size.y * 0.60, st.H - 59.0 - h - 5.0)
+	var w := minf(b.size.x - 8.0, 150.0) if four else minf(206.0, b.size.x + 20.0)
+	var taken := int(s["id"]) >= 0
+	var go := func(): m._open_lobby_sheet("choose" if s["me"] else "seat:%d" % i)
+	var top := MenuBits.pt_box(st, m.content, m.scene.box(MenuRoom.SCREEN)).end.y + 2.0   # (clear of the hanging screen's own taps)
+	var t := st.tap(b.position.x, top, b.size.x, y + h - top, go)   # the unit, its platform and its plate
+	t.text = "SEAT %s %s" % [s["seat"], s["name"]]
+	t.add_theme_color_override("font_color", Color(0, 0, 0, 0))
+	t.name = "Seat%d" % i
+	t.clip_text = true
+	if str(s["f"]) == "":                              # nobody yet: a round key where the unit will stand
+		var rr := 24.0
+		var c := Control.new()
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var r := st.R(cx - rr, b.position.y - 32.0 - rr, rr * 2.0, rr * 2.0)
+		c.position = r.position
+		c.size = r.size
+		c.draw.connect(func():
+			var q := c.size.x / 2.0
+			var o := Vector2(q, q)
+			c.draw_circle(o, q, Color(0.063, 0.10, 0.125, 0.88))
+			c.draw_arc(o, q - st.u, 0.0, TAU, 48, Kit45.TEAL44, 1.6 * st.u, true)
+			c.draw_line(o - Vector2(q * 0.46, 0), o + Vector2(q * 0.46, 0), Kit45.INK44, 4.0 * st.u)
+			c.draw_line(o - Vector2(0, q * 0.46), o + Vector2(0, q * 0.46), Kit45.INK44, 4.0 * st.u))
+		st.add_child(c)
+	var rim: Color = s["col"] if taken or s["ai"] else Color("6e523a")
+	MenuBits.plate(st, cx - w / 2.0, y, w, h, rim, 0.88)
+	var state := str(s["state"])
+	if four or not taken:
+		st.txt(str(s["name"]), cx - w / 2.0 + 5, y + 1, w - 10, 20, 14.0, Kit45.INK44, true, 1)
+		var sw := MenuBits.width(state, 12.5, false)
+		Life44.glow_dot(st, cx - sw / 2.0 - 7.0, y + h - 11.0, 3.2, s["lit"])
+		st.txt(state, cx - w / 2.0 + 10, y + h - 20, w - 14, 18, 12.5, s["lit"], false, 1)
+		return
+	var bs := 27.0
+	var ix := cx + w / 2.0 - 7.0 - 3.0 * bs - 6.0
+	st.txt(str(s["name"]), cx - w / 2.0 + 10, y + 2, ix - (cx - w / 2.0) - 13, 21, 14.0, Kit45.INK44, true)
+	Life44.glow_dot(st, cx - w / 2.0 + 13.5, y + 29, 3.4, s["lit"])
+	st.txt(state, cx - w / 2.0 + 21, y + 20, ix - (cx - w / 2.0) - 23, 18, 12.5, s["lit"], false)
+	for k in range(3):
+		_skill_box(st, str(s["ids"][k]), ix + k * (bs + 3.0), y + 6.5, bs, k == 2, Net.abilities)
+
+
+static func _skill_box(st: Kit45.Stage, id: String, x: float, y: float, d: float, ult: bool, on := true) -> void:
+	var gold := Color("ffd15c")
+	MenuBits.plate(st, x, y, d, d, gold if ult else Color("60787c"), 1.0).modulate.a = 1.0 if on else 0.4
+	MenuBits.icon(st, skill_art(id), x + d / 2.0, y + d / 2.0, d * 0.68, Color(gold if ult else Kit45.INK44, 1.0 if on else 0.35))
+
+
+static func skill_art(id: String) -> Texture2D:
+	var t := Life44.skill_tex(id)
+	return t if t != null else ArmyPresets.icon(id)
+
+
+static func _chat(m, st: Kit45.Stage, x: float, y: float, w: float) -> void:
+	## The newest line; tap = write (web: the native chat field).
+	var lines: Array = Net.chat_history
+	m._chat_seen = int(lines[-1].get("id", lines.size())) if not lines.is_empty() else -1
+	m._chat_btn = null
+	var off := not Net.connected or not OS.has_feature("web")
+	var b := st.key("KEY44", x, y, w, 44, "", Net.open_chat, false, off)
+	b.text = "CHAT"
+	b.tooltip_text = "CHAT"
+	var ink := Kit45.INK44_OFF if off else Kit45.INK44
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var r := st.R(x + 9, y + 13, 18, 19)
+	c.position = r.position
+	c.size = r.size
+	c.draw.connect(func():
+		var sb := StyleBoxFlat.new()
+		sb.draw_center = false
+		sb.border_color = ink
+		sb.set_border_width_all(maxi(1, int(round(1.6 * st.u))))
+		sb.set_corner_radius_all(int(round(4.0 * st.u)))
+		c.draw_style_box(sb, Rect2(0, 0, c.size.x, 13.0 * st.u))
+		c.draw_colored_polygon(PackedVector2Array([Vector2(4, 12) * st.u, Vector2(4, 19) * st.u, Vector2(11, 12) * st.u]), ink))
+	st.add_child(c)
+	var last: Dictionary = lines[-1] if not lines.is_empty() else {}
+	var who := "CHAT" if last.is_empty() else ("YOU" if int(last.get("pid", -1)) == Net.local_id() else str(last.get("who", "?")).to_upper())
+	st.txt(who, x + 34, y + 5, w - 40, 18, 12.5, Kit45.INK44_OFF if off else Kit45.TEAL44, false)
+	st.txt("Say hi." if last.is_empty() else str(last.get("text", "")), x + 34, y + 21, w - 40, 18, 12.5, ink, false)
+
+
+# ------------------------------------------------------------------ your unit: army, colour, skills
+static func _lit(st: Kit45.Stage, x: float, y: float, w: float, h: float) -> void:
+	var p := MenuBits.plate(st, x, y, w, h, Kit45.TEAL44, 0.0)
+	(p.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color(Kit45.TEAL44, 0.17)
+
+
+static func _choose(m, st: Kit45.Stage, mine: Dictionary, locked: bool, lw: float) -> void:
+	var L := 10.0
+	var f: String = mine["f"]
+	var col: Color = mine["col"]
+	var close: Callable = m._close_lobby_sheet
+	var px := L + lw + 8.0
+	var pw := st.W - 10.0 - px
+	MenuBits.shade(st, Rect2(st.P(px - 60, 0).x, -m.content.position.y / m.content.scale.y, st.size.x + 400.0, m.get_viewport().get_visible_rect().size.y / m.content.scale.y),
+			Vector2(0.12, 0), Vector2(0, 0), 0.86)
+	MenuBits.tap_out(st, m.content, close)
+	MenuBits.plate(st, L, 8, maxf(MenuBits.width(str(NAMES.get(f, UiKit.NAMES[f])), 22.0), MenuBits.width(str(UiKit.SUBS[f]), 12.5, false)) + 16.0, 44, Color("96623a"), 0.80)
+	st.txt(str(NAMES.get(f, UiKit.NAMES[f])), L + 8, 8, lw, 30, 22.0, col, true)
+	st.txt(str(UiKit.SUBS[f]), L + 8, 32, lw, 18, 12.5, Kit45.MUTED44, false)
+	var eff := ArmyPresets.effective(f, ArmyPresets.loadout_for(f), ArmyPresets.map_has_relays(m._selected_map()))
+	var uy := st.H - 53.0 - 36.0 - 4.0
+	MenuBits.plate(st, L + 2, uy, lw - 4, 36, col, 0.88)
+	_skill_box(st, str(eff["ultimate"]), L + 8, uy + 4.5, 27, true, Net.abilities)
+	st.txt(ArmyPresets.skill_name(str(eff["ultimate"])).to_upper(), L + 42, uy + 1, lw - 50, 20, 13.0, Kit45.INK44, true)
+	st.txt("Ultimate, fixed per army" if lw > 190.0 else "Ultimate, fixed", L + 42, uy + 17, lw - 50, 18, 12.5, Kit45.MUTED44, false)
+	st.key("KEY44", L, st.H - 52.0, lw, 44, "DONE", close).size_pt = 16.0
+	# the panel
+	var stop := st.tap(px, 8, pw, st.H - 16.0, Callable())
+	stop.name = "ChoosePanel"
+	MenuBits.plate(st, px, 8, pw, st.H - 16.0, Color("96623a"), 0.93)
+	var ix := px + 10.0
+	var iw := pw - 20.0
+	var y0 := 8.0 + maxf(0.0, (st.H - 375.0) * 0.42)   # (a taller page: the rows in its middle)
+	var cap := func(y: float, a: String, b: String) -> void:
+		st.txt(a, ix + 1, y, 160, 18, 12.5, Kit45.TEAL44, false)
+		st.txt(b, ix + 120, y, iw - 121, 18, 12.5, Kit45.MUTED44, false, 2)
+	var row := func(i: int, n: int) -> Vector2:
+		var w := (iw - 5.0 * (n - 1)) / n
+		return Vector2(ix + i * (w + 5.0), w)
+	cap.call(y0 + 1, "ARMY", "Un-ready to change" if locked else "Skills follow the army")
+	for i in range(UiKit.ORDER.size()):
+		var g: String = UiKit.ORDER[i]
+		var r: Vector2 = row.call(i, 5)
+		var b := st.key("KEY44", r.x, y0 + 19, r.y, 44, "", func(): m._choose_army(g), false, locked and g != f)
+		b.text = "ARMY " + str(UiKit.NAMES[g])
+		if g == f:
+			_lit(st, r.x, y0 + 19, r.y, 44)
+		var d := 30.0 if r.y > 85.0 else 25.0
+		Life44.avatar(st, g, r.x + 5, y0 + 41 - d / 2.0, d)
+		st.txt(str(NAMES.get(g, UiKit.NAMES[g])), r.x + d + 7, y0 + 19, r.y - d - 10, 44, 13.0 if r.y > 85.0 else 12.5, Kit45.INK44_OFF if b.disabled else Kit45.INK44, true, 1)
+	cap.call(y0 + 65, "COLOUR", "Safe colours are on" if Rules.colour_blind() else ("Unit, lights and numbers. Lock = taken" if iw > 440.0 else "Unit and lights. Lock = taken"))
+	var hue := Net.colour_of(Net.local_id())
+	for i in range(m.HUE_NAMES.size()):
+		var h: String = m.HUE_NAMES[i]
+		var r: Vector2 = row.call(i, 8)
+		var mine_h := h == hue
+		var free: bool = mine_h or Net.colour_allowed(Net.local_id(), h)
+		var b := st.key("KEY44", r.x, y0 + 83, r.y, 44, "", func():
+			Net.set_colour(h)
+			m.show_lobby(), false, not free or (locked and not mine_h))
+		b.text = "COLOUR " + h.to_upper()
+		if mine_h:
+			_lit(st, r.x, y0 + 83, r.y, 44)
+		_dot(st, r.x + r.y / 2.0, y0 + 105, 13.0 if mine_h else 11.0, Rules.HUES[h] if free else (Rules.HUES[h] as Color).darkened(0.55), mine_h, not free)
+	var relays := ArmyPresets.map_has_relays(m._selected_map())
+	var info: String = m._choose_info
+	if not info in [eff["active"], eff["map"]]:
+		info = str(eff["map"])
+	for q in [["ACTIVE SKILL", "active", Rules.ACTIVE_SKILLS, 129.0], ["MAP SKILL", "map", Rules.MAP_SKILLS, 202.0]]:
+		var y: float = y0 + float(q[3])
+		var slot: String = q[1]
+		cap.call(y, str(q[0]), "Skills are off in this room" if not Net.abilities else "Pick one")
+		var ids: Array = q[2]
+		for i in range(ids.size()):
+			var id := str(ids[i])
+			var r: Vector2 = row.call(i, ids.size())
+			var no: bool = (not relays and bool(Rules.SKILLS[id].get("needs_relays", false))) or not Progression.is_unlocked("skill:" + id)
+			var sel := id == str(eff[slot])
+			var b := st.key("KEY44", r.x, y + 18, r.y, 52, "", func(): m._choose_skill(slot, id), false, no or (locked and not sel))
+			var nm := ArmyPresets.skill_name(id).to_upper()
+			b.text = nm
+			b.tooltip_text = nm
+			if sel:
+				_lit(st, r.x, y + 18, r.y, 52)
+			var dimmed := b.disabled or not Net.abilities
+			MenuBits.icon(st, skill_art(id), r.x + r.y / 2.0, y + 37, 24, Kit45.INK44_OFF if dimmed else Kit45.INK44)
+			st.txt(nm, r.x + 1, y + 50, r.y - 2, 18, minf(13.0, 13.0 * (r.y - 4.0) / MenuBits.width(nm, 13.0, false)), Kit45.INK44_OFF if dimmed else Kit45.INK44, false, 1)
+	# what the last picked skill does
+	var iy := y0 + 282.0
+	var ln := ColorRect.new()
+	ln.color = Color("96623a")
+	ln.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var lr := st.R(ix, iy - 5, iw, 1)
+	ln.position = lr.position
+	ln.size = Vector2(lr.size.x, maxf(1.0, lr.size.y))
+	st.add_child(ln)
+	var nm := ArmyPresets.skill_name(info).to_upper()
+	st.txt(nm, ix + 2, iy, 200, 22, 14.0, Kit45.INK44, true)
+	st.txt(ArmyPresets.cd_text(info), ix + 10 + MenuBits.width(nm, 14.0), iy + 1, 90, 20, 12.5, Kit45.TEAL44, false)
+	var say := ArmyPresets.line(info)
+	if str(eff["swapped"]) != "" and info == str(eff["map"]):
+		say = "%s needs relays; on this map you play %s. " % [ArmyPresets.skill_name(str(eff["swapped"])).to_upper(), nm] + say
+	var lines := MenuBits.wrap(say, 13.0, iw - 104.0)
+	for i in range(mini(3, lines.size())):
+		st.txt(str(lines[i]), ix + 2, iy + 19 + 16 * i, iw - 102, 19, 13.0, Kit45.MUTED44, false)
+	st.key("KEY44", ix + iw - 94.0, iy + 14.0, 94, 44, "RESET", m._choose_reset, false, locked or ArmyPresets.is_default(f)).size_pt = 14.0
+
+
+static func _dot(st: Kit45.Stage, cx: float, cy: float, rad: float, col: Color, ring: bool, lock: bool) -> void:
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var r := st.R(cx - 16, cy - 16, 32, 32)
+	c.position = r.position
+	c.size = r.size
+	c.draw.connect(func():
+		var o := c.size / 2.0
+		var u := st.u
+		c.draw_circle(o, rad * u, col, true, -1.0, true)
+		if ring:
+			c.draw_arc(o, rad * u, 0.0, TAU, 48, Color.WHITE, 2.0 * u, true)
+		if lock:
+			c.draw_arc(o + Vector2(0, -2) * u, 4.0 * u, PI, TAU, 16, Kit45.INK44, 1.8 * u, true)
+			c.draw_rect(Rect2(o + Vector2(-6, -2) * u, Vector2(12, 9) * u), Kit45.INK44))
+	st.add_child(c)

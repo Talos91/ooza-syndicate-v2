@@ -3,11 +3,11 @@ extends Control
 ## THE VERSUS ROOM (2026-12-26, Astra's versus-layers, room approved by Daniele 2026-12-25): the picture behind the VERSUS card - the
 ## cavern, the overlord on his screen, two platforms, your army left and the rival's right (mirrored, so they face each other).
 ## The goo and the platform's light take the PLAYER's colour (Daniele 2026-12-25), as the match bar's portraits do; eyes, glass, gear and crest
-## keep theirs (keep_<faction>). OFF by default: on with --versus-room (VersusScreen._build asks on()).
+## keep theirs (keep_<faction>). ON since 2026-12-26 (VersusScreen._build asks on()).
 ## Everything is placed in Astra's 2880 x 1620 canvas; at() turns a canvas point into this control's px. Pieces: tools/prep_versus_room.py.
 ## Names no autoload: net.gd reaches VersusScreen, and this with it.
 
-const DEFAULT := false
+const DEFAULT := true
 const DIR := "res://assets/ui/versus/"
 const CANVAS := Vector2(2880, 1620)
 const CROP := Rect2(174, 225, 2532, 1170)          # what a 2532 x 1170 phone shows

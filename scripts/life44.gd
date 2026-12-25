@@ -231,22 +231,6 @@ static func avatar(st: Kit45.Stage, f: String, x: float, y: float, d: float) -> 
 	ring(st, st.R(x, y, d, d), st.u, Color(col, 0.92), Color(col.darkened(0.5), 0.92))
 
 
-static func home_tv(W: float) -> Rect2:
-	## HOME's TV (the pick's map shot, LIVE DEMO) in canvas pt: top right, under the header.
-	return Rect2(W - 22.0 - 298.0, 62.0, 298.0, 124.0)
-
-
-static func version_chip_size(t: String, fs_cu: float, u: float) -> Vector2:
-	## The version chip's size in canvas pt for text drawn at fs_cu canvas units (Kit45.draw_text's size).
-	var w := UiKit.BODY.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(round(fs_cu))).x / maxf(u, 0.001)
-	return Vector2(w + 18.0, maxf(20.0, fs_cu / maxf(u, 0.001) * 1.5))
-
-
-static func version_chip(tv: Rect2, sz: Vector2) -> Rect2:
-	## HOME's version (Daniele 2026-12-15): a dark chip in the TV's bottom-right corner, 6 pt in from its edges.
-	return Rect2(tv.end.x - 6.0 - sz.x, tv.end.y - 6.0 - sz.y, sz.x, sz.y)
-
-
 static func glow_dot(st: Kit45.Stage, cx: float, cy: float, r: float, col: Color) -> void:
 	## The COLOUR value: the seat dot with a soft glow and a cream rim.
 	var d := GlowDot.new()

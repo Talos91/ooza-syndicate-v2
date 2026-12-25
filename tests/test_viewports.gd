@@ -213,69 +213,61 @@ func _check_screen(name: String, css: Vector2, ins_pt: Vector4, want: String) ->
 
 
 func _check_home_version(name: String, css: Vector2, vp: Vector2, ins: Vector4, ppt: float) -> void:
-	## HOME's version chip (Daniele 2026-12-15 "add back the version in the mainmenu"): Menu._fit's shell page and Kit45.Stage's
-	## wide canvas, Life44's TV and chip geometry: the chip inside the TV, under LIVE DEMO, over the console (no key under it),
-	## its text >= 12.5 pt.
+	## HOME's version line (Daniele 2026-12-15 "add back the version in the mainmenu"; HomePage since 2026-12-26): MenuBits.stage's canvas inside
+	## the safe area: over the match key, right of the picture, its text >= 12.5 pt and the column's three keys on screen, >= the tap floor.
 	var s := minf(vp.x / 1280.0, vp.y / 720.0)
 	var area := (vp - Vector2(ins.x + ins.z, ins.y + ins.w)) / s
-	var u := minf(area.x / Kit45.DW, area.y / Kit45.DH)
+	var u := minf(area.y / Kit45.DH, area.x / 640.0)
 	var W := area.x / u
 	var H := area.y / u
+	var cw := 168.0 if W > 700.0 else 150.0
 	var fs := maxf(12.5 * u, UiKit.MIN_FONT_PT / (s * ppt))   # Kit45.draw_text's size: the phone floor in page units
-	var tv := Life44.home_tv(W)
-	var chip := Life44.version_chip(tv, Life44.version_chip_size(Rules.version_label(), fs, u))
-	var console_y := H - 58.0 - 8.0 - 118.0
 	var text_pt := fs * s * ppt
-	check(tv.encloses(chip) and chip.position.y >= tv.position.y + 30.0 and chip.end.y <= console_y - 2.0 and text_pt >= UiKit.MIN_FONT_PT - 0.01,
-			"%s %dx%d: HOME version chip %s in TV %s over the console (y %.0f), text %.1f pt" % [name, css.x, css.y, str(chip), str(tv), console_y, text_pt])
+	var tw := UiKit.BODY.get_string_size(Rules.version_label(), HORIZONTAL_ALIGNMENT_LEFT, -1, int(ceil(fs))).x / u
+	var key_pt := 44.0 * u * s * ppt
+	check(tw <= cw - 2.0 and H - 146.0 >= 168.0 and text_pt >= UiKit.MIN_FONT_PT - 0.01 and key_pt >= _floor() - 0.01,
+			"%s %dx%d: HOME version line %.0f pt wide in its %.0f column, text %.1f pt, keys %.1f pt" % [name, css.x, css.y, tw, cw, text_pt, key_pt])
 
 
-func _check_result(name: String, css: Vector2, vp: Vector2, z: Dictionary, hud_parts: Array, ppt: float, screen: Rect2) -> void:
-	## anim-polish (12-14): the VICTORY screen (MatchScreens.result with the HUD's free room, as hud._build_end calls it) leaves the
-	## HUD's bar, keys, AI screens and skill rail alone (they stay drawn under its dim): no key or panel piece on any of them, the
-	## VICTORY word off them at its entrance size (Juice.enter_result, 1.3x), every key on screen and >= the tap floor.
+func _check_result(name: String, css: Vector2, vp: Vector2, _z: Dictionary, _hud_parts: Array, ppt: float, screen: Rect2) -> void:
+	## VICTORY (ResultPage since 2026-12-26: a scene of its own that covers the match and its HUD): every key on screen, off the others and >= the
+	## tap floor, the VICTORY word on screen at its entrance size (Juice.enter_result, 1.3x).
 	var host := Control.new()
 	host.size = vp
 	sv.add_child(host)
 	var ms = load("res://scripts/match_screens.gd").open(host, true, "vex")
-	ms.result({"won": true, "draw": false, "kicker": "THE BOARD IS DELIGHTED", "headline": "MARKET CORNERED.", "name": "STRAIT",
-			"sub": "VEX AI 3 v YOU\n1v1 · 04:12 · decided on Collection Day",
+	ms.result({"won": true, "draw": false, "kicker": "THE BOARD IS DELIGHTED", "headline": "MARKET CORNERED.",
 			"metrics": [["04:12", "Match time"], ["7 / 12", "Nodes held"], ["5", "Captures"]], "primary": ["PLAY AGAIN  →", func(): pass],
 			"details": func(): pass, "quiet": [["HOME", func(): pass], ["RANDOM MAP", func(): pass], ["CHANGE SETUP", func(): pass]],
-			"hero": ["vex", "WINNER", "YOU · VEX"], "free": Hud12.pit(vp)})
-	var hud_rects: Array = []
-	for p in hud_parts:
-		hud_rects.append([p, (z[p] as Rect2).grow(-0.5)])
-	var on := []
-	var keys := 0
+			"scene": {"f": "vex", "col": Color("5ae66e"), "winner": "vex", "map": null, "who": ["WINNER", Color("5ae66e"), "YOU · VEX"],
+				"notes": ["vs EMBER · STANDARD AI", "KNOCKOUT · 1V1 · 04:12", "decided on Collection Day"]}})
+	var off := []
 	var small := []
+	var rects := []
 	var title: Control = null
 	for c in host.find_children("*", "Control", true, false):
 		var ctl := c as Control
-		if ctl is ColorRect or ctl.size.x < 1.0 or ctl.size.y < 1.0 or ctl.get_class() == "Control" and ctl.get_child_count() > 3:
-			continue                                     # the dim, empty boxes, the stage itself
 		if ctl.get("text") == "VICTORY":
 			title = ctl
+		if not ctl is Button:
+			continue
 		var r := ctl.get_global_rect()
-		var what := str(ctl.get("label")) if ctl is Button else ctl.get_class()
-		if ctl is Button:
-			keys += 1
-			if not screen.encloses(r):
-				on.append(what + " off screen")
-			if r.size.y * ppt < _floor() - 0.01 or r.size.x * ppt < _floor() - 0.01:
-				small.append("%s %.0fx%.0f pt" % [what, r.size.x * ppt, r.size.y * ppt])
-		for h in hud_rects:
-			if r.intersects(h[1]):
-				on.append("%s on %s" % [what, h[0]])
+		var what := str(ctl.get("label"))
+		if not screen.encloses(r):
+			off.append(what + " off screen")
+		if r.size.y * ppt < _floor() - 0.01 or r.size.x * ppt < _floor() - 0.01:
+			small.append("%s %.0fx%.0f pt" % [what, r.size.x * ppt, r.size.y * ppt])
+		for o in rects:
+			if r.grow(-0.5).intersects(o[1]):
+				off.append("%s on %s" % [what, o[0]])
+		rects.append([what, r])
 	if title:
 		title.scale = Vector2.ONE * 1.3                  # its entrance size
 		var xf := title.get_global_transform()
-		var tr := Rect2(xf * Vector2.ZERO, Vector2.ZERO).expand(xf * title.size)
-		for h in hud_rects:
-			if tr.intersects(h[1]):
-				on.append("VICTORY x1.3 on %s" % h[0])
-	check(title != null and keys >= 5, "%s %dx%d: the result screen built (title %s, %d keys)" % [name, css.x, css.y, title != null, keys])
-	check(on.is_empty(), "%s %dx%d: the result screen keeps off the HUD (%s)" % [name, css.x, css.y, ", ".join(on.slice(0, 4))])
+		if not screen.grow(1.0).encloses(Rect2(xf * Vector2.ZERO, Vector2.ZERO).expand(xf * Vector2(1.0, title.size.y))):
+			off.append("VICTORY x1.3 off screen")
+	check(title != null and rects.size() == 5, "%s %dx%d: the result screen built (title %s, %d keys)" % [name, css.x, css.y, title != null, rects.size()])
+	check(off.is_empty(), "%s %dx%d: result keys on screen and apart (%s)" % [name, css.x, css.y, ", ".join(off.slice(0, 4))])
 	check(small.is_empty(), "%s %dx%d: result keys >= %.0f pt (%s)" % [name, css.x, css.y, _floor(), ", ".join(small)])
 	host.queue_free()
 

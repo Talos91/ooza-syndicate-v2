@@ -139,7 +139,7 @@ static func warm_art(factions: Array) -> void:
 	if VersusRoom.on():
 		VersusRoom.warm(factions)
 		return
-	UiKit.tex(Armies43.DIR + "ARMIES-PLATE.jpg")      # 45B: the room plate behind both sides
+	UiKit.tex(UiKit.PAGES_ROOM)      # 45B: the room plate behind both sides
 	for f in factions:
 		UiKit.tex(UiKit.hero_path(str(f)))
 		UiKit.tex("res://assets/art/ui/hero_neon_%s.png" % str(f))
@@ -313,7 +313,7 @@ func _build() -> void:
 	add_child(content)
 	var full := Rect2(-Vector2(ins.x, ins.y), vp)       # the art still fills the whole screen (bands too)
 	var room := TextureRect.new()
-	room.texture = UiKit.tex(Armies43.DIR + "ARMIES-PLATE.jpg")
+	room.texture = UiKit.tex(UiKit.PAGES_ROOM)
 	room.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	room.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -375,7 +375,7 @@ func _foot(st: Kit45.Stage, by: float, ty: float, cy: float) -> void:
 	var track := st.piece("PROGRESS44", W / 2.0 - 200.0, ty, 400, 8)
 	track.name = "LoadTrack"
 	var fr := st.R(W / 2.0 - 198.0, ty + 2.0, 396, 4)
-	_bar_fill = UiKit.rect(fr.position, Vector2(0.0, fr.size.y), UiKit.accent(_bar_faction()))
+	_bar_fill = UiKit.rect(fr.position, Vector2(0.0, fr.size.y), Rules.seat_color(str(main.HUMAN)))   # (your colour, as on your unit)
 	_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	st.add_child(_bar_fill)
 	_bar_w = fr.size.x
@@ -645,11 +645,6 @@ func _info_line() -> String:
 	if online and net != null:
 		return "%s  ·  %s  ·  ROOM %s  ·  ROUND %d" % [mp, _mode_names().get(str(main.mode), str(main.mode)), str(net.room_code), int(net.match_round) + (1 if lobby else 0)]   # (a lobby card: the round about to start)
 	return "%s  ·  %s  ·  %s" % [mp, _mode_names().get(str(main.mode), str(main.mode)), str(main.ai_level).to_upper()]
-
-
-func _bar_faction() -> String:
-	var f = main.get("SEAT_FACTIONS")
-	return str((f as Dictionary).get(str(main.HUMAN), "vex")) if f is Dictionary else "vex"
 
 
 func load_fraction() -> float:

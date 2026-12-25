@@ -734,12 +734,16 @@ static func white(t: Texture2D) -> Texture2D:
 		return t
 	if img.is_compressed():
 		img.decompress()
+	if img.has_mipmaps():                              # (create_from_data below wants the first level only)
+		img.clear_mipmaps()
 	img.convert(Image.FORMAT_RGBA8)
 	var d := img.get_data()
 	for i in range(0, d.size(), 4):
 		d[i] = 255
 		d[i + 1] = 255
 		d[i + 2] = 255
-	var w := ImageTexture.create_from_image(Image.create_from_data(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8, d))
+	var wi := Image.create_from_data(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8, d)
+	wi.generate_mipmaps()                              # (drawn far smaller than painted: no jagged edges)
+	var w := ImageTexture.create_from_image(wi)
 	_white[t] = w
 	return w

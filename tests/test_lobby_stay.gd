@@ -1,14 +1,13 @@
 extends Node
 ## LOBBY FIXES (0.31.21; Daniele on staging 0.31.20, 2026-12-23: "in lobbies when you click army if then you click skill you
-## automatically leave the room and then you have to reconnect, which shouldn't happen"). The nav bar shows on the room's
-## pages: its ARMIES opened ARMIES with no way back to the lobby, and its HOME showed HOME with RECONNECT <code> (the rejoin
-## details are kept from the join on) - the room looked gone, and RECONNECT really dropped the connection and joined again.
+## automatically leave the room and then you have to reconnect, which shouldn't happen"), rewritten for the lobby of 2026-12-26 (LobbyPage):
+## army, colour and skills are one panel beside your unit; the lobby has no header and no tab bar.
 ## Only LEAVE ROOM may leave the room. For the room's creator (a server room's owner) and a guest, through the real Menu and
 ## the Net autoload on a fake transport (no relay, no room server):
-##   - lobby > ARMY > the nav's ARMIES > SKILLS > a skill: the skill reaches the room (a "loadout" op to the host);
-##   - every way back (the nav's HOME, ARMIES' SAVE · LOBBY and header BACK, the ARMY page's BACK) lands on the lobby,
-##     with the same connection, no RECONNECT / HOST / JOIN on screen;
-##   - READY (guest): a skill tap changes nothing (the room keeps the loadout until UN-READY), and the lobby says READY;
+##   - lobby > your unit > an army, a skill, a colour, RESET: each reaches the room, the panel stays open, the connection is the same;
+##   - every way out of the panel (DONE, a tap beside it, Esc / back) lands on the lobby; no RECONNECT / HOST / JOIN, no LEAVE ROOM inside it;
+##   - the rules sheet, a seat's sheet and the map list come back to the lobby;
+##   - READY (guest): the panel is read-only until UN-READY and says so;
 ##   - no SETTING key in the lobby or in PLAY VS AI (every arena has its own fixed background);
 ##   - LEAVE ROOM leaves.
 ##   Godot --headless --path . res://tests/test_lobby_stay.tscn -- --no-notice --no-account      Exit 0 = all passed.
@@ -44,7 +43,7 @@ func _frames(n: int) -> void:
 
 func _keys() -> Array:
 	var out := []
-	for root in [m.content, m.top_bar]:
+	for root in [m.content, m.top_bar if "top_bar" in m else null]:
 		if is_instance_valid(root):
 			for c in root.find_children("*", "BaseButton", true, false):
 				if (c as Control).is_visible_in_tree():
@@ -66,13 +65,6 @@ func _press(b: BaseButton) -> void:
 		return
 	b.pressed.emit()                                   # headless: no input routing; the key's own handler (UiKit.acknowledge)
 	await _frames(8)
-
-
-func _tab(id: String) -> bool:
-	if not is_instance_valid(m.nav_bar) or not m.nav_bar.buttons.has(id):
-		return false
-	await _press(m.nav_bar.buttons[id])
-	return true
 
 
 func _sent_ops(fb: FakeBridge) -> Array:
@@ -118,92 +110,117 @@ func _back_to_lobby(who: String, fb: FakeBridge, how: String) -> void:
 	_no_way_out(who, how)
 
 
+func _hint(text: String) -> bool:
+	return m.content.find_children("*", "", true, false).any(func(c): return str(c.get("text") if "text" in c else "").contains(text))
+
+
+func _open_panel(who: String) -> void:
+	await _press(_key("SEAT A YOU"))
+	check(m._lobby_sheet == "choose" and _key("DONE") != null and _key("ARMY ") != null, "%s: a tap on your unit opens the choose panel" % who)
+	check(_key("LEAVE ROOM", true) == null, "%s: the open panel has no LEAVE ROOM" % who)
+
+
+func _in_panel(who: String, fb: FakeBridge, what: String, op: String) -> void:
+	check(m._page == "lobby" and m._lobby_sheet == "choose", "%s: after %s the panel is still open" % [who, what])
+	check(Net.in_room() and Net.bridge == fb and not fb.closed, "%s: after %s still in the room, same connection" % [who, what])
+	check(op in _sent_ops(fb), "%s: %s reaches the room (ops %s)" % [who, what, _sent_ops(fb)])
+	fb.sent.clear()
+
+
 func _flow(owner: bool) -> void:
 	var who := "creator" if owner else "guest"
 	var fb := await _room(owner)
 	check(m._page == "lobby", "%s: the room opens on the lobby" % who)
 	check(_key("SETTING") == null, "%s: the lobby has no SETTING key (fixed background per arena)" % who)
-	check(_key("ARMY") != null and _key("MAP") != null and _key("COLOUR") != null and _key("RULES") != null,
-			"%s: the lobby keeps MAP / ARMY / COLOUR / RULES" % who)
-	# Daniele's path: ARMY, then SKILL(S), then a skill
-	await _press(_key("ARMY"))
-	check(m._last_show == m.show_factions, "%s: lobby ARMY opens the army pick" % who)
-	check(await _tab("armies"), "%s: the army pick shows the nav's ARMIES" % who)
-	check(m._page == "armies", "%s: the nav's ARMIES opens ARMIES (page %s)" % [who, m._page])
-	check(_key("SAVE · LOBBY") != null, "%s: ARMIES opened in a room has SAVE · LOBBY" % who)
-	var sk := _key("SKILLS")
-	check(sk != null, "%s: ARMIES has the SKILLS key" % who)
-	if sk != null:
-		await _press(sk)
-	var lo: Dictionary = ArmyPresets.loadout_for("vex")
-	var other := ""
-	for id in Rules.ACTIVE_SKILLS:
-		if id != lo.get("active", "") and Progression.is_unlocked("skill:" + str(id)):
-			other = str(id)
-			break
+	check(not is_instance_valid(m.nav_bar) and _key("SEAT A YOU") != null and _key("SEAT B THEM") != null and _key("LEAVE ROOM") != null,
+			"%s: the lobby: both seats, LEAVE ROOM, no tab bar" % who)
+	_no_way_out(who, "the lobby")
 	fb.sent.clear()
-	var tapped := false
-	for c in _keys():
-		if c.tooltip_text == ArmyPresets.skill_name(other).to_upper() and other != "":
-			await _press(c)
-			tapped = true
-			break
-	check(tapped, "%s: a skill key to tap (%s)" % [who, other])
-	check(Net.in_room() and Net.bridge == fb and not fb.closed, "%s: after ARMY > SKILLS > a skill, still in the room" % who)
-	check("loadout" in _sent_ops(fb), "%s: the skill reaches the room (ops %s)" % [who, _sent_ops(fb)])
-	check(str(Net.loadout.get("active", "")) == other, "%s: the room loadout is the new skill (%s)" % [who, Net.loadout])
-	var tip := _key("DONE")                            # the skill's tip sheet: DONE closes it
-	if tip != null:
-		await _press(tip)
-	# the nav's HOME: back to the lobby, never HOME with RECONNECT
-	await _tab("home")
-	_back_to_lobby(who, fb, "ARMIES then the nav's HOME")
-	var rc := _key("RECONNECT", true)                   # (before the fix: the user's next tap - it dropped and re-joined)
-	if rc != null:
-		await _press(rc)
-		check(Net.bridge == fb and not fb.closed, "%s: RECONNECT on HOME dropped the room connection" % who)
-	# ARMIES' SAVE · LOBBY and its header BACK
-	await _tab("armies")
-	var save := _key("SAVE · LOBBY")
-	if save != null:
-		await _press(save)
-	_back_to_lobby(who, fb, "ARMIES' SAVE · LOBBY")
-	await _tab("armies")
-	if m.shell_back.is_valid():
-		m.bar_back()                                   # the page's own way back (header BACK / Esc)
+	await _open_panel(who)
+	# an army: its own skills go with it
+	await _press(_key("ARMY EMBER"))
+	_in_panel(who, fb, "an army", "faction")
+	Net.roster[2]["faction"] = "ember"                 # (the room's answer)
+	m.show_lobby()
+	await _frames(8)
+	check(m.faction == "ember" and _hint("OPERATIONS") or _hint(str(UiKit.SUBS["ember"])), "%s: the army is EMBER" % who)
+	await _press(_key("ARMY VEX"))
+	Net.roster[2]["faction"] = "vex"
+	m.show_lobby()
+	await _frames(8)
+	fb.sent.clear()
+	# a skill of each kind (Daniele's path: it threw you out of the room)
+	for slot in ["active", "map"]:
+		var other := ""
+		var tapped := false
+		for id in (Rules.ACTIVE_SKILLS if slot == "active" else Rules.MAP_SKILLS):
+			if id == ArmyPresets.loadout_for("vex").get(slot, "") or tapped:
+				continue
+			var b := _key(ArmyPresets.skill_name(str(id)).to_upper())
+			if b != null:
+				other = str(id)
+				tapped = true
+				await _press(b)
+		check(tapped and str(Net.loadout.get(slot, "")) == other, "%s: the room's %s skill is the new one (%s)" % [who, slot, other])
+		_in_panel(who, fb, "a %s skill" % slot, "loadout")
+	await _press(_key("COLOUR PURPLE"))
+	_in_panel(who, fb, "a colour", "colour")
+	await _press(_key("RESET"))
+	check(ArmyPresets.is_default("vex"), "%s: RESET gives the army's own skills back" % who)
+	_in_panel(who, fb, "RESET", "loadout")
+	# every way out of the panel
+	await _press(_key("DONE"))
+	_back_to_lobby(who, fb, "DONE")
+	check(m._lobby_sheet == "", "%s: DONE closes the panel" % who)
+	await _open_panel(who)
+	var out: Control = m.content.find_child("TapOut", true, false)
+	check(out != null, "%s: a tap beside the panel can close it" % who)
+	if out:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = true
+		out.gui_input.emit(e)
 		await _frames(8)
-	_back_to_lobby(who, fb, "ARMIES' BACK")
-	# the ARMY pick's BACK, and the other tabs' HOME
-	await _press(_key("ARMY"))
-	var back := _key("BACK")
-	if back != null:
-		await _press(back)
-	_back_to_lobby(who, fb, "the army pick's BACK")
-	for t in ["profile", "guide"]:
-		if await _tab(t):
-			await _tab("home")
-			_back_to_lobby(who, fb, "the nav's %s then HOME" % t.to_upper())
-	if not owner:
-		# READY: picks are locked until UN-READY (the host refuses them anyway); a skill tap must not pretend otherwise
+	check(m._lobby_sheet == "", "%s: a tap beside the panel closes it" % who)
+	_back_to_lobby(who, fb, "a tap beside the panel")
+	await _open_panel(who)
+	m.bar_back()
+	await _frames(8)
+	check(m._lobby_sheet == "", "%s: Esc / back closes the panel" % who)
+	_back_to_lobby(who, fb, "Esc in the panel")
+	# the other sheets and the map list
+	for sheet in ["rules", "seat:1"]:
+		m._open_lobby_sheet(sheet)
+		await _frames(8)
+		m.bar_back()
+		await _frames(8)
+		_back_to_lobby(who, fb, "the %s sheet" % sheet)
+	if owner:
+		m._open_lobby_sheet("rules")
+		await _frames(8)
+		await _press(_key("CHANGE MAP"))
+		check(m._page != "lobby" and Net.bridge == fb and not fb.closed, "creator: CHANGE MAP opens the map list, still in the room")
+		_no_way_out(who, "the map list")
+		m.bar_back()
+		await _frames(8)
+		_back_to_lobby(who, fb, "the map list's BACK")
+	else:
+		# READY: picks are locked until UN-READY (the host refuses them anyway); a tap must not pretend otherwise
 		Net.roster[2]["ready"] = true
 		m.show_lobby()
 		await _frames(8)
 		check(_key("UN-READY") != null, "guest READY: the lobby shows UN-READY")
-		await _tab("armies")
+		await _open_panel(who)
+		check(_hint("Un-ready to change"), "guest READY: the panel says why (Un-ready to change)")
 		var before: Dictionary = ArmyPresets.loadout_for("vex").duplicate()
 		fb.sent.clear()
-		for c in _keys():
-			if str(c.tooltip_text) != "" and Rules.ACTIVE_SKILLS.any(func(id): return ArmyPresets.skill_name(str(id)).to_upper() == str(c.tooltip_text)) \
-					and str(c.tooltip_text) != ArmyPresets.skill_name(str(before.get("active", ""))).to_upper():
-				await _press(c)
-				break
-		check(ArmyPresets.loadout_for("vex") == before, "guest READY: a skill tap leaves the preset as the room has it")
-		check(not "loadout" in _sent_ops(fb), "guest READY: nothing is sent to the room")
-		var says: bool = is_instance_valid(m.top_bar) and m.top_bar.find_children("*", "", true, false).any(
-				func(c): return str(c.get("text") if "text" in c else "").contains("UN-READY IN THE ROOM"))
-		check(says, "guest READY: ARMIES' header says why (UN-READY IN THE ROOM TO CHANGE)")
-		await _tab("home")
-		_back_to_lobby(who, fb, "READY, ARMIES then HOME")
+		check(_key("ARMY EMBER") == null and _key("COLOUR RED") == null, "guest READY: other armies and colours are off")
+		m._choose_skill("active", str(Rules.ACTIVE_SKILLS[-1]))
+		m._choose_army("ember")
+		await _frames(8)
+		check(ArmyPresets.loadout_for("vex") == before and m.faction == "vex" and not "loadout" in _sent_ops(fb), "guest READY: a pick changes nothing and sends nothing")
+		await _press(_key("DONE"))
+		_back_to_lobby(who, fb, "READY, the panel then DONE")
 		check(_key("UN-READY") != null, "guest READY: still READY back in the lobby")
 		Net.roster[2]["ready"] = false
 	# the one way out
