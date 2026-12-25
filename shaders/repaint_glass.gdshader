@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;
-// REPAINT TEST (debug only, --repaint): smoky glass, light painted by the view direction (vats never turn). No texture, no lights.
+// REPAINT TEST (debug only, --repaint): smoky glass, two soft lights and a rim painted by the view direction (vats never turn). No texture, no lights.
 uniform vec4 tone = vec4(0.1, 0.45, 0.0, 0.29);
 uniform float body = 0.42;               // how much the smoke covers
 vec3 to_scene(vec3 c) { c = clamp(c, 0.0, 1.0); vec3 q = c * c; return tone.x + tone.y * c + tone.z * q + tone.w * q * q * q; }
@@ -8,12 +8,18 @@ void vertex() {
 }   // VatColumn writes its cut-off height in here (a machine growing or sinking)
 void fragment() {
 	vec3 n = normalize(NORMAL);
+	vec3 w = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	vec3 r = normalize(INV_VIEW_MATRIX[0].xyz);
 	float rim = 1.0 - clamp(dot(n, VIEW), 0.0, 1.0);
-	float side = 1.0 - smoothstep(0.55, 0.9, abs(n.y));                 // the wall, not the cap
-	float key = smoothstep(0.17, 0.05, abs(n.x + 0.52)) * side;         // broad light on the left
-	float back = smoothstep(0.07, 0.02, abs(n.x - 0.70)) * side;        // thin one on the right
-	float line = smoothstep(0.50, 0.92, rim);
-	float light = clamp(0.75 * key + 0.65 * back + 0.55 * line, 0.0, 1.0);
-	ALBEDO = to_scene(mix(vec3(0.13, 0.175, 0.215), vec3(0.72, 0.84, 0.92), light));
-	ALPHA = clamp(body + 0.25 * rim + 0.85 * light, 0.0, 0.92);
+	float x = dot(w.xz, r.xz) / max(length(w.xz), 0.05);                 // -1 left edge .. 1 right edge, the same all the way up a standing wall
+	float wall = smoothstep(0.02, 0.10, abs(w.y)) * (1.0 - smoothstep(0.16, 0.30, abs(w.y)));   // glass_fix.py tilts the wall towards the shoulder: the light fades out before it
+	float px = fwidth(x);                                                // a phone's tank is ~20 px wide: a streak under a pixel fades instead of flickering
+	float a = (x + 0.58) / (0.09 + px);
+	float b = (x - 0.74) / (0.05 + px);
+	float key = 0.34 * exp(-a * a) * 0.09 / (0.09 + px);                 // soft light on the left
+	float back = 0.20 * exp(-b * b) * 0.05 / (0.05 + px);                // thin one on the right
+	float line = 0.34 * smoothstep(0.55, 0.98, rim);
+	float light = clamp((key + back) * wall + line, 0.0, 1.0);
+	ALBEDO = to_scene(mix(vec3(0.13, 0.175, 0.215), vec3(0.72, 0.84, 0.92), clamp(light * 1.6, 0.0, 1.0)));
+	ALPHA = clamp(body * 0.8 + 0.2 * rim + 0.7 * light, 0.0, 0.85);
 }
