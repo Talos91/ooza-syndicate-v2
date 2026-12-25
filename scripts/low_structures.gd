@@ -60,13 +60,20 @@ static func apply(art: Node, name: String) -> void:
 			m.set_shader_parameter("rim", PaintedTrial.knob("--rp-rim=", 0.75))
 			m.set_shader_parameter("shine", PaintedTrial.knob("--rp-shine=", 0.45))
 		ArenaA.tone(m)
+		if hand != "":
+			if name == "Juicer":                               # the blades stay dark on the goo
+				_mat["Juicer_rotor"] = m.duplicate()
+				Repaint.lighten(_mat["Juicer_rotor"], 0.3)
+			Repaint.lighten(m)
 		_mat[name] = m
+	var rotor := Slots3._find(art, "rotor") if name == "Juicer" else null
 	for mi in art.find_children("*", "MeshInstance3D", true, false):
 		var mesh := (mi as MeshInstance3D).mesh
 		for s in range(mesh.get_surface_count()):
 			var m := mesh.surface_get_material(s)
 			if m and m.resource_name.begins_with("RP_BODY"):
-				(mi as MeshInstance3D).set_surface_override_material(s, _mat[name])
+				var blade: bool = name == "Juicer" and _mat.has("Juicer_rotor") and rotor != null and (mi == rotor or rotor.is_ancestor_of(mi))
+				(mi as MeshInstance3D).set_surface_override_material(s, _mat["Juicer_rotor" if blade else name])
 			elif m and m.resource_name.begins_with("VAT_Glass") and "vat" in Repaint.which:
 				(mi as MeshInstance3D).set_surface_override_material(s, Repaint._smoke())
 

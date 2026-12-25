@@ -11,6 +11,10 @@ const LIKE_VEX := {"null": 0.67, "bloom": 0.65, "ember": 1.0, "solar": 1.0}
 static var which := _read()
 static var _mat := {}
 static var _cam: Camera3D
+# LIGHTER MACHINES (Daniele 2026-12-25 "a bit too dark ... Yes, try both"): --machines-light=1 (a bit) / =2 (clearly), off by default. Material only.
+static var light := clampi(int(PaintedTrial.knob("--machines-light=", 0.0)), 0, 2)
+const LIGHT := [0.0, 0.16, 0.3]
+const LIGHT_RIM := [0.0, 0.08, 0.15]
 static var _hand := "" if "--rp-standin" in OS.get_cmdline_user_args() else "_a"
 
 
@@ -35,6 +39,12 @@ static func vat(piece: String) -> String:
 	return DIR + piece + ".glb" if "vat" in which and ResourceLoader.exists(DIR + piece + ".glb") else ""
 
 
+static func lighten(m: ShaderMaterial, k := 1.0) -> void:
+	if light > 0:
+		m.set_shader_parameter("light", PaintedTrial.knob("--ml-lift=", LIGHT[light]) * k)
+		m.set_shader_parameter("rim", float(m.get_shader_parameter("rim")) + LIGHT_RIM[light])
+
+
 static func apply(art: Node, piece: String) -> void:
 	if not _mat.has(piece):
 		var m := ShaderMaterial.new()
@@ -45,6 +55,8 @@ static func apply(art: Node, piece: String) -> void:
 			m.set_shader_parameter("rim", PaintedTrial.knob("--rp-rim=", 0.75))
 			m.set_shader_parameter("shine", PaintedTrial.knob("--rp-shine=", 0.45))
 		ArenaA.tone(m)
+		if _hand != "":
+			lighten(m)
 		_mat[piece] = m
 	for mi in art.find_children("*", "MeshInstance3D", true, false):
 		var mesh := (mi as MeshInstance3D).mesh
