@@ -1,18 +1,12 @@
 shader_type canvas_item;
-// VERSUS ROOM units (scripts/versus_room.gd): the painted goo moves to the player's colour exactly as in unit_face.gdshader, except where
-// `keep` is white (eyes, glass, gear, crest). The head rises and sinks with the breath, the feet stay.
+// A PAINTED POSE of a menu unit (scripts/home_unit.gd): the goo moves to the player's colour exactly as in unit_face.gdshader, except where
+// `keep` is white (metal, crest, eyes, props).
 uniform sampler2D keep : filter_linear_mipmap, repeat_disable;
 uniform float tint = 0.0;
 uniform float hue_from = 0.0;
 uniform float hue_to = 0.0;
 uniform float sat = 1.0;
 uniform float lift = 1.0;
-uniform float phase = 0.0;
-uniform float rise = 0.0;
-
-void vertex() {
-	VERTEX.y -= (1.0 - UV.y) * rise * sin(TIME * 2.1 + phase);
-}
 
 vec3 rgb2hsv(vec3 c) {
 	vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);

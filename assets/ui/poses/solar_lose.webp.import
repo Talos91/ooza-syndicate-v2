@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cwe5tvqbaspyl"
-path="res://.godot/imported/unit_null.webp-a61406323b70657ef42021577269c406.ctex"
+uid="uid://dljbh58gy6865"
+path="res://.godot/imported/solar_lose.webp-f7fe29522643986d029dd5c9abfdc73f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/versus/unit_null.webp"
-dest_files=["res://.godot/imported/unit_null.webp-a61406323b70657ef42021577269c406.ctex"]
+source_file="res://assets/ui/poses/solar_lose.webp"
+dest_files=["res://.godot/imported/solar_lose.webp-f7fe29522643986d029dd5c9abfdc73f.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

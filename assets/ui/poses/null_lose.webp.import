@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://vufgp12jmmyd"
-path="res://.godot/imported/keep_vex.webp-68cfd97865b3a5c106c684ebfec4d69f.ctex"
+uid="uid://cm13yxe3gmvcc"
+path="res://.godot/imported/null_lose.webp-80223e47dace64b56174eeca91818b2f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/versus/keep_vex.webp"
-dest_files=["res://.godot/imported/keep_vex.webp-68cfd97865b3a5c106c684ebfec4d69f.ctex"]
+source_file="res://assets/ui/poses/null_lose.webp"
+dest_files=["res://.godot/imported/null_lose.webp-80223e47dace64b56174eeca91818b2f.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

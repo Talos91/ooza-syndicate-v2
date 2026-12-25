@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://byc6olfmletis"
-path="res://.godot/imported/keep_ember.webp-29464c9eb97bd06ad030b6987615e1a1.ctex"
+uid="uid://bfyowrf0bpvl5"
+path="res://.godot/imported/solar_lose_k.webp-ac966e3bf5afc155b87c20970c74cf0f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/versus/keep_ember.webp"
-dest_files=["res://.godot/imported/keep_ember.webp-29464c9eb97bd06ad030b6987615e1a1.ctex"]
+source_file="res://assets/ui/poses/solar_lose_k.webp"
+dest_files=["res://.godot/imported/solar_lose_k.webp-ac966e3bf5afc155b87c20970c74cf0f.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

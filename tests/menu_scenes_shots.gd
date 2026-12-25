@@ -82,6 +82,8 @@ func _ready() -> void:
 			out = a.substr(6)
 		elif a.begins_with("--sizes="):
 			sizes = a.substr(8)
+		elif a.begins_with("--dir="):
+			HomeUnit.pose_dir = a.substr(6)             # painted stand-ins
 		elif a.begins_with("--only="):
 			only = Array(a.substr(7).split(","))
 	ArmyPresets.path = "user://menu_scenes_armies.cfg"
@@ -139,7 +141,7 @@ func _ready() -> void:
 			await _snap("lobby-choose-" + f)
 		m._lobby_sheet = ""
 		Net.leave()
-		for p in [["armies", func(): m.show_armies("vex", m.show_main)], ["profile", m.show_profile], ["guide", m.show_help], ["maps", m._open_maps], ["challenges", m.show_challenges]]:
+		for p in [["armies", func(): m.show_armies("vex", m.show_main)], ["army-pick", m.show_factions], ["profile", m.show_profile], ["guide", m.show_help], ["maps", m._open_maps], ["challenges", m.show_challenges]]:
 			p[1].call()
 			await _snap(p[0])
 	print("menu_scenes_shots: ", "PASS" if bad == 0 else "%d FAILED" % bad)

@@ -2,8 +2,8 @@ class_name VersusRoom
 extends Control
 ## THE VERSUS ROOM (2026-12-26, Astra's versus-layers, room approved by Daniele 2026-12-25): the picture behind the VERSUS card - the
 ## cavern, the overlord on his screen, two platforms, your army left and the rival's right (mirrored, so they face each other).
-## The goo and the platform's light take the PLAYER's colour (Daniele 2026-12-25), as the match bar's portraits do; eyes, glass, gear and crest
-## keep theirs (keep_<faction>). ON since 2026-12-26 (VersusScreen._build asks on()).
+## The goo and the platform's light take the PLAYER's colour (Daniele 2026-12-25), as the match bar's portraits do. The units are HomeUnits in the
+## mood "versus": they drop onto their platforms and lean at each other. ON since 2026-12-26 (VersusScreen._build asks on()).
 ## Everything is placed in Astra's 2880 x 1620 canvas; at() turns a canvas point into this control's px. Pieces: tools/prep_versus_room.py.
 ## Names no autoload: net.gd reaches VersusScreen, and this with it.
 
@@ -14,16 +14,14 @@ const CROP := Rect2(174, 225, 2532, 1170)          # what a 2532 x 1170 phone sh
 const RECTS := {
 	"screen": Rect2(585, 0, 1715, 754), "left": Rect2(0, 804, 1249, 816), "right": Rect2(1632, 806, 1248, 814),
 	"light_left": Rect2(311, 832, 892, 196), "light_right": Rect2(1679, 834, 898, 194), "goo": Rect2(1322, 1137, 232, 483)}
-const FEET := {"vex": Vector2(0.413, 0.974), "null": Vector2(0.500, 0.964), "bloom": Vector2(0.490, 0.970), "ember": Vector2(0.499, 0.970),
-		"solar": Vector2(0.495, 0.972)}                # the feet's middle and lower edge, shares of the cut (its shadow is under them)
-const GOO := {"vex": [0.540, 1.0, 1.0], "null": [0.927, 1.0, 1.0], "bloom": [0.225, 0.8, 1.1], "ember": [0.061, 1.0, 1.0],
-		"solar": [0.104, 1.0, 1.0]}                    # the painted goo's hue, power on its brightness, x its saturation (as UnitFace.RIG)
+const UNIT := 0.74                                 # canvas px per art px, both units (VEX: 545 px high, NULL: 382)
 const STAND := [Vector2(746, 975), Vector2(2134, 975)]   # where the feet's lower edge rests
 const TILT := 4.9                                  # degrees: the platforms lean towards the gorge
 const PLATE := [Vector2(746, 1078), Vector2(2134, 1078)]   # the name plates' top middle, over the platforms' front edge
 const LEAD := 0.35                                 # s, the entrance
 
 static var forced := false                         # tests and shots
+static var _held := []                             # the units' pictures from warm() until the card is gone
 
 var k := 1.0                                       # px per canvas px
 var off := Vector2.ZERO                            # the canvas origin in this control
@@ -38,13 +36,11 @@ static func warm(factions: Array) -> void:
 	## Decode the pieces before the card needs them (VersusScreen.warm_art).
 	for n in ["room"] + RECTS.keys():
 		UiKit.tex(DIR + n + ".webp")
-	for f in factions:
-		UiKit.tex(unit_path(str(f)))
-		UiKit.tex(unit_path(str(f), "keep"))
+	_held = HomeUnit.warm(factions, "versus")
 
 
-static func unit_path(f: String, kind := "unit") -> String:
-	return DIR + kind + "_%s.webp" % (f if FEET.has(f) else "vex")
+func _exit_tree() -> void:
+	_held = []
 
 
 func fit(area: Vector2) -> void:
@@ -88,6 +84,7 @@ func build(yours: String, rival: String, col_you: Color, col_rival: Color, enter
 			var tw := create_tween().set_parallel(true)
 			tw.tween_property(u, "position", end, LEAD).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT).set_delay(0.08 * i)
 			tw.tween_property(u, "modulate:a", 1.0, 0.18).set_delay(0.08 * i)
+			u.landed(LEAD * 0.4 + 0.08 * i)
 
 
 func _piece(n: String, r: Rect2) -> TextureRect:
@@ -104,45 +101,19 @@ func _piece(n: String, r: Rect2) -> TextureRect:
 	return t
 
 
-func _unit(f: String, i: int, col: Color) -> TextureRect:
-	var tx := UiKit.tex(unit_path(f))
-	var u := TextureRect.new()
+func _unit(f: String, i: int, col: Color) -> HomeUnit:
+	var u := HomeUnit.new()
 	u.name = "Unit%d" % i
-	u.texture = tx
-	u.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	u.stretch_mode = TextureRect.STRETCH_SCALE
-	u.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	u.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	u.flip_h = i == 1
-	u.size = tx.get_size() * k                        # cut at the canvas' scale: 556 px from head to feet
-	var ft: Vector2 = FEET.get(f, FEET["vex"])
-	var fx := ft.x
-	if i == 1:
-		fx = 1.0 - fx
-	u.pivot_offset = Vector2(u.size.x * fx, u.size.y * ft.y)
-	u.position = at(STAND[i]) - u.pivot_offset
+	u.setup(f, col, null, i == 1)
+	u.act("versus")
+	u.position = at(STAND[i])
 	u.rotation = deg_to_rad(TILT if i == 0 else -TILT)
+	u.stand(Vector2.ZERO, UNIT * k)
 	add_child(u)
-	var m := ShaderMaterial.new()                    # it breathes: the head rises, the feet stay on the platform
-	m.shader = _unit_shader()
-	var goo: Array = GOO.get(f, GOO["vex"])
-	m.set_shader_parameter("keep", UiKit.tex(unit_path(f, "keep")))
-	m.set_shader_parameter("tint", 0.0 if col.is_equal_approx(Rules.FACTIONS[f][1]) else 1.0)
-	m.set_shader_parameter("hue_from", goo[0])
-	m.set_shader_parameter("hue_to", col.h)
-	m.set_shader_parameter("lift", goo[1])
-	m.set_shader_parameter("sat", clampf(col.s / 0.9, 0.62, 1.05) * float(goo[2]))
-	m.set_shader_parameter("phase", 1.7 * i)
-	m.set_shader_parameter("rise", u.size.y * 0.012)
-	u.material = m
 	return u
 
 
 static var _goo_sh: Shader
-
-
-static func _unit_shader() -> Shader:
-	return load("res://shaders/versus_unit.gdshader")
 
 
 static func _goo_shader() -> Shader:

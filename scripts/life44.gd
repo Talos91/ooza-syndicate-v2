@@ -213,6 +213,18 @@ static func card(b: Kit45.Btn, t: Texture2D, shade := true, focus := Vector2(0.5
 	return tr
 
 
+static func unit_card(b: Kit45.Btn, f: String, k: float, at := Vector2(0.5, 0.70), jump := false, lift := false) -> HomeUnit:
+	## A picture card with the living unit in it (2026-12-26): the pages' cavern, the unit in its own colour at `k` pt per art px (the same k for
+	## every army: some are small, some tall), standing at `at` (shares of the picture). jump: it was picked just now.
+	var tr := card(b, UiKit.tex(UiKit.PAGES_ROOM), true, Vector2(0.5, 0.8), lift)
+	tr.self_modulate = Color(0.75, 0.75, 0.75)
+	var u := HomeUnit.boxed(b, Rect2(tr.position, tr.size), f, at, k * b.u)
+	b.move_child(u.get_parent(), tr.get_index() + 1)     # under the ring and the lamp
+	if jump:
+		u.chosen()
+	return u
+
+
 static func inset(st: Kit45.Stage, t: Texture2D, x: float, y: float, w: float, h: float, radius_pt := 4.5, focus := Vector2(0.5, 0.5)) -> TextureRect:
 	## A small value picture (map shot, setting crop, avatar) on a key: rounded, cover-cropped, no shade.
 	var r := st.R(x, y, w, h)

@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bdkxbxfkgl0ip"
-path="res://.godot/imported/keep_null.webp-ba53707dfb9aa3dcd3f3e8d6561a4955.ctex"
+uid="uid://dhagpxmf0wyiw"
+path="res://.godot/imported/ember_lose.webp-516a113754a5bd832b02780e54bc0e85.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/versus/keep_null.webp"
-dest_files=["res://.godot/imported/keep_null.webp-ba53707dfb9aa3dcd3f3e8d6561a4955.ctex"]
+source_file="res://assets/ui/poses/ember_lose.webp"
+dest_files=["res://.godot/imported/ember_lose.webp-516a113754a5bd832b02780e54bc0e85.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

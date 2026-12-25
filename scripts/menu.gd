@@ -1065,6 +1065,9 @@ func _audio_refresh() -> void:
 		_audio_readout.text = AudioDiag.readout()
 
 
+var _picked := ""                                # the army ARMIES / ARMY PICK showed last (a new one jumps)
+
+
 func show_factions() -> void:
 	## OLD-SCREENS (round 04, OLD-06 ARMY PICK, Daniele LOCKED 2026-12-03): five hero cards at full height (the picture card,
 	## the department line in the faction colour, the name), NO goo pool (Daniele 2026-12-03); selected = the lamp (the
@@ -1083,9 +1086,10 @@ func show_factions() -> void:
 			main.SEAT_FACTIONS[main.HUMAN] = f
 			show_factions(), f == faction)
 		k.text = str(UiKit.NAMES[f])                   # (tests find the keys by their text)
-		Life44.card(k, Life44.hero_tex(f), true, Vector2(0.5, 0.42), f == faction)
+		Life44.unit_card(k, f, 0.165, Vector2(0.5, 0.68), f == faction and _picked != "" and _picked != f, f == faction)
 		_t44(st, kx + 12.0, 62.0 + 136.0, cw - 24.0, str(UiKit.SUBS[f]), 10.0, UiKit.accent(f))
 		_t44(st, kx + 12.0, 62.0 + 148.0, cw - 24.0, str(UiKit.NAMES[f]), 18.0, Kit45.INK44, true)
+	_picked = faction
 	var by := st.H - 110.0
 	st.key("KEY44", 22, by, 110, 44, "BACK", _cancel_pick)
 	Life44.vesk(self, st, 148, by, R - 148.0 - 148.0 - 16.0, "factions")
@@ -1406,7 +1410,7 @@ func show_profile() -> void:
 	var fav := _fav_army()
 	var fc := st.key("KEY44", 30, 122, 120, 179, "", func(): show_armies(fav))
 	fc.text = "FAVOURITE " + str(UiKit.NAMES[fav])
-	Life44.card(fc, Life44.army_tex(fav, 120.0), true)
+	Life44.unit_card(fc, fav, 0.155)
 	_t44(st, 40, 256, 100, "FAVOURITE", 10.0, Kit45.TEAL44)
 	_t44(st, 40, 268, 100, str(UiKit.NAMES[fav]), 15.0, Kit45.INK44, true)
 	var lx := 162.0
@@ -2610,7 +2614,8 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 	var hc := st.key("KEY44", 30, 122, 154, 108, "", Callable())
 	hc.text = "HERO " + str(UiKit.NAMES[_army])
 	hc.focus_mode = Control.FOCUS_NONE
-	Life44.card(hc, Life44.hero_tex(_army), true, Vector2(0.5, 0.42))
+	Life44.unit_card(hc, _army, 0.125, Vector2(0.66, 0.93), _picked != "" and _picked != _army)
+	_picked = _army
 	_t44(st, 40, 190, 136, subn if subn != "" else "OOZE", 11.0, Kit45.TEAL44)
 	_t44(st, 40, 202, 136, str(UiKit.NAMES[_army]), 16.0, Kit45.INK44, true)
 	var ftrait: Array = Rules.faction_trait(_army)

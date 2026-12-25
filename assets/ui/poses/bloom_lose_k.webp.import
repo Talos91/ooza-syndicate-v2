@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://kignvnc4x202"
-path="res://.godot/imported/keep_bloom.webp-dd64595de4f0b886c117a505d1223b18.ctex"
+uid="uid://bqhmgeqvtn2nv"
+path="res://.godot/imported/bloom_lose_k.webp-e0f6c45b94bf8413664f140c84bf9f77.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/versus/keep_bloom.webp"
-dest_files=["res://.godot/imported/keep_bloom.webp-dd64595de4f0b886c117a505d1223b18.ctex"]
+source_file="res://assets/ui/poses/bloom_lose_k.webp"
+dest_files=["res://.godot/imported/bloom_lose_k.webp-e0f6c45b94bf8413664f140c84bf9f77.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

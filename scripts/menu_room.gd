@@ -31,7 +31,7 @@ const AI_SRC := Rect2(62, 80, 260, 246)
 const SHARES := [Vector2(1911, 601), Vector2(2116, 556), Vector2(2116, 693), Vector2(1908, 720)]
 const MAP := Rect2(1733, 738, 346, 182)
 const FEET := Vector2(1440, 1131)
-const TALL := {"solar": 0.86}                      # he is so tall that he would reach the screens
+const UNIT := 0.72                                 # canvas px per art px, every unit: AEGIS (the tallest with VEX) just reaches the screens
 
 var kind := ""
 var k := 1.0                                       # screen px per canvas px
@@ -44,6 +44,7 @@ var _lamp: TextureRect
 var _glows := []                                   # [node, colour, low, high]
 var _jar: TextureRect
 var _jar_t := 3.0
+var _burst: TextureRect                            # the overlord laughing / raging over his calmer picture
 var _t := 0.0
 var _stands := []                                  # per platform: {stand, light, unit, f, box}
 var _four := false
@@ -92,6 +93,8 @@ func _clear() -> void:
 	_four = false
 	_lamp = null
 	_jar = null
+	_burst = null
+	_t = 0.0
 	_lord_mat = null
 	_room_mat = null
 
@@ -115,7 +118,7 @@ func fit() -> void:
 	_place_stands()
 	if kind == "result" and not units.is_empty():
 		units[0].size = size
-		units[0].stand(at(FEET), 626.0 / 768.0 * float(TALL.get(units[0].faction, 1.0)) * k)
+		units[0].stand(at(FEET), UNIT * k)
 
 
 func at(p: Vector2) -> Vector2:
@@ -205,6 +208,7 @@ func seats(list: Array, solo := Rect2()) -> void:
 	## list: per seat {f: faction or "", col: Color}. solo (screen px; its height is ignored): one platform there, for list[0] alone.
 	_solo = solo
 	_four = list.size() > 2
+	var same := _stands.size() == list.size()          # (the panel opened or closed: nobody was picked)
 	while _stands.size() > list.size():
 		var s: Dictionary = _stands.pop_back()
 		for n in ["stand", "light", "unit"]:
@@ -222,10 +226,13 @@ func seats(list: Array, solo := Rect2()) -> void:
 		var col: Color = list[i]["col"]
 		(s["light"] as TextureRect).modulate = col.lerp(Color.WHITE, 0.12) if f != "" else Color(0.45, 0.55, 0.6)
 		if s["f"] != f:
+			var other: bool = same and s["f"] != "" and f != ""
 			if s["unit"] != null:
 				s["unit"].queue_free()
 			s["unit"] = _unit(f, col) if f != "" else null
 			s["f"] = f
+			if other:
+				s["unit"].chosen()
 		elif s["unit"] != null:
 			s["unit"].colour(col)
 		units.append(s["unit"])
@@ -261,7 +268,7 @@ func _place_stands() -> void:
 			u.position = Vector2.ZERO
 			u.size = size
 			var share := 1.02 if _solo.size.x > 0.0 else (0.90 if _four else 0.80)
-			u.stand(Vector2(b.get_center().x, b.position.y + b.size.y * FOOT), b.size.x * share / 768.0 * float(TALL.get(u.faction, 1.0)))
+			u.stand(Vector2(b.get_center().x, b.position.y + b.size.y * FOOT), b.size.x * share / 768.0)
 
 
 # ------------------------------------------------------------------ VICTORY / DEFEAT
@@ -279,6 +286,10 @@ func result(d: Dictionary) -> void:
 	_glows.append([_piece("result_back"), col, 0.72 * glow, 0.92 * glow])
 	var lord := _pic(load(DIR + "lord_%s.webp" % ("angry" if lost else ("pleased" if won else "calm"))), OVERLORD.grow(3.0))
 	_lord(lord, 1.0)
+	if not bool(d["draw"]):                            # now and then it overcomes him
+		_burst = _pic(load(DIR + "lord_%s.webp" % ("rage" if lost else "laugh")), OVERLORD.grow(3.0))
+		_lord(_burst, 1.0)
+		_burst.modulate.a = 0.0
 	var ai := AtlasTexture.new()
 	ai.atlas = load(UiKit.ai_screen_path(str(d["winner"]), false))
 	ai.region = AI_SRC
@@ -301,7 +312,7 @@ func result(d: Dictionary) -> void:
 	if lost:
 		u.modulate = Color(0.8, 0.8, 0.8)
 	if not bool(d["draw"]):
-		u.play("VICTORY" if won else "DEFEAT", 1.0e6)
+		u.act("win" if won else "lose")
 	_glows.append([_piece("result_front"), col, 0.70 * glow, 1.0 * glow])
 	fit()
 	_tick(0.0)
@@ -320,6 +331,9 @@ func _tick(dt: float) -> void:
 		_lamp.modulate = Color(LAMP, 0.80 + 0.12 * sin(_t * 1.3) + 0.05 * sin(_t * 7.3) * sin(_t * 2.9))
 	for g in _glows:
 		g[0].modulate = Color(g[1], lerpf(g[2], g[3], 0.5 + 0.5 * sin(_t * 1.15)))
+	if _burst != null:
+		var q := fposmod(_t - 0.9, 8.5)
+		_burst.modulate.a = 0.0 if _t < 0.9 else clampf(q / 0.18, 0.0, 1.0) * clampf((3.4 - q) / 0.35, 0.0, 1.0)
 	if _jar != null:
 		_jar_t -= dt
 		if _jar_t <= 0.0:

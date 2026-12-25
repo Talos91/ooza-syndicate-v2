@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b1jkc57gi0qfj"
-path="res://.godot/imported/unit_ember.webp-2d384d9803c1383bffc9595500942262.ctex"
+uid="uid://274qdji4x145"
+path="res://.godot/imported/lord_rage.webp-d3ec3a49682711f1fbb15bf9cc8d1a00.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/versus/unit_ember.webp"
-dest_files=["res://.godot/imported/unit_ember.webp-2d384d9803c1383bffc9595500942262.ctex"]
+source_file="res://assets/ui/rooms/lord_rage.webp"
+dest_files=["res://.godot/imported/lord_rage.webp-d3ec3a49682711f1fbb15bf9cc8d1a00.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

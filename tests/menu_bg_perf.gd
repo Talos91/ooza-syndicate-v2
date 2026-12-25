@@ -46,8 +46,10 @@ func _ready() -> void:
 	m.scene.visible = false
 	await _frames(30)
 	print("HOME, no room: ", await _measure(600))
-	for p in [["pages", m.show_armies], ["home again", m.show_main]]:
+	for p in [["pages", m.show_armies], ["army pick", m.show_factions], ["home again", m.show_main]]:
 		p[1].call()
 		await _frames(30)
+		if p[0] == "army pick":
+			print("five units: ", await _measure(300))
 		print("%s: textures %.1f MB" % [p[0], RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0])
 	get_tree().quit()

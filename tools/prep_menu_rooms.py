@@ -95,7 +95,7 @@ r = np.clip((hi - 135) / 70, 0, 1) * np.clip(1.6 - (hi - lo) / 22, 0, 1) * (p[..
 r *= np.clip(nd.gaussian_filter(nd.binary_dilation(np.isin(lab, np.where(sz > 200)[0]), iterations=3).astype(float), 1.0) * 1.3, 0, 1); p[..., :3] *= 1 - .8 * r[..., None]
 cut(Image.fromarray(p.round().astype("uint8"), "RGBA"), "result_stand"); w = np.full(r.shape, 255.); cut(Image.fromarray(np.dstack([w, w, w, r * 255]).round().astype("uint8"), "RGBA"), "result_ring")
 for f, n in (("06-glow-back", "result_back"), ("07-glow-front", "result_front")): t = np.asarray(op(D, f)).copy(); t[..., :3] = 255; cut(Image.fromarray(t, "RGBA"), n, .25, 92)
-for f in ("calm", "pleased", "angry"): im = op(D, {"calm": "08", "pleased": "09", "angry": "10"}[f] + "-overlord-" + f, "RGB"); save(im.crop((0, 37, 1024, 475)).resize((672, 288), Image.LANCZOS), "lord_" + f)
+for f in ("calm", "pleased", "angry", "laugh", "rage"): im = op(D, {"calm": "08-", "pleased": "09-", "angry": "10-"}[f] + "overlord-" + f, "RGB") if f in ("calm", "pleased", "angry") else op("unit-poses", "overlord-" + f, "RGB"); save(im.crop((0, 37, 1024, 475)).resize((672, 288), Image.LANCZOS), "lord_" + f)
 
 # --- every picture: lossy, mip-maps (the phone shows them smaller), as the other menu pictures
 import re
