@@ -69,16 +69,20 @@ func sync(sim: Sim, viewer: String) -> void:
 			units.juicer_in = LowStructures.juicer(sim.nodes[int(h["route"][-1])])
 			units.juicer_out = LowStructures.juicer(sim.nodes[int(h["route"][0])])
 			units.juicers = LowStructures.on_way(sim, h["route"])
-		units.mouths_in = []                             # UNITS IN / OUT (--units-in, --units-out)
+		units.plan_in = {}                               # UNITS IN / OUT (--units-in, --units-out)
+		units.plan_out = {}
+		units.rings = UnitDoors.rings(sim, h, vis)
 		units.way_out = {}
 		units.out_early = false
 		if UnitDoors.way_in != "A":
 			var goal: Dictionary = sim.nodes[int(h["route"][-1])]
-			var pts: PackedVector3Array = h["pts"]
 			units.in_centre = goal["pos"]
-			units.mouths_in = UnitDoors.row(goal, vis.get(int(goal["id"]), {}), ((pts[-1] - (goal["pos"] as Vector3)) * Vector3(1, 0, 1)).normalized())
+			units.plan_in = UnitDoors.plan_of(goal, vis.get(int(goal["id"]), {}), h, true)
+			var home: Dictionary = sim.nodes[int(h["route"][0])]
+			if home.get("structure", "") == "forge" and float(h["s"]) - Sim.chain_length(h) < 20.0:   # the juicer's jump out over its rim
+				units.plan_out = UnitDoors.plan_of(home, vis.get(int(home["id"]), {}), h, false)
 		if UnitDoors.way_out and float(h["s"]) - Sim.chain_length(h) < 20.0:
-			units.way_out = UnitDoors.way_of(sim.nodes[int(h["route"][0])], h)
+			units.way_out = UnitDoors.way_of(sim.nodes[int(h["route"][0])], vis.get(int(h["route"][0]), {}), h)
 			units.out_early = UnitDoors.early(sim.nodes[int(h["route"][0])], h)
 		_draw(h, viewer, sim.time, dt, _drop_for(sim, h))
 		_draw_speed(h, sim.time)
