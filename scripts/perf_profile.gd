@@ -480,8 +480,9 @@ func _hi_check() -> void:
 func _apply_3d(p: Dictionary) -> void:
 	var vp := main.get_viewport()
 	var sc := scale_3d()
-	if sc < 1.0:                                     # perf-ios: the linear-filtered scaled path (render_scale.gd)
-		var rs := RenderScale.attach(main, sc)
+	var desk := ArenaA.on and not bool(main.get("mobile"))   # ARENA BRIGHT: a desktop draws the same picture as a phone, at full size
+	if sc < 1.0 or desk:                             # perf-ios: the linear-filtered scaled path (render_scale.gd)
+		var rs := RenderScale.attach(main, sc, desk)
 		if rs != null:
 			vp = rs.sub
 	if Scenery.ios_safe():                           # no off-screen 3D buffer on iOS (Scenery.ios_safe); never the viewport's own scaling
@@ -494,7 +495,7 @@ func _apply_3d(p: Dictionary) -> void:
 	for c in main.get_children():
 		if c is DirectionalLight3D:
 			if c == sun:
-				if not p["shadows"]:
+				if not p["shadows"] or desk:         # (a light with a shadow is added in a pass of its own here: the decks came out a third too bright)
 					(c as DirectionalLight3D).shadow_enabled = false
 			elif not p["fill_lights"]:
 				(c as DirectionalLight3D).visible = false
