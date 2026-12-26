@@ -28,7 +28,7 @@ func _run() -> void:
 				if not UnitDoors.has_ports(n): continue
 				var o = _tm(_tris(m.vis[n["id"]]["vat_node"]))
 				var key := "%s %d" % kind
-				var s: Dictionary = sum.get_or_add(key, {"n": 0, "over": 0.0, "hid": 0.0, "worst": 0.0, "at": "", "reach": 0.0})
+				var s: Dictionary = sum.get_or_add(key, {"n": 0, "over": 0.0, "hid": 0.0, "worst": 0.0, "at": "", "reach": 0.0, "back": 0.0, "nb": 0})
 				for f in _tris(m.vis[n["id"]]["vat_node"]):
 					s["reach"] = maxf(s["reach"], Vector2(f.x - n["pos"].x, f.z - n["pos"].z).length())
 				for p in UnitDoors.ports():
@@ -48,11 +48,14 @@ func _run() -> void:
 					s["n"] += 1
 					s["over"] = maxf(s["over"], 100.0 * over / all)
 					s["hid"] += 100.0 * hid / all
+					if p.z < 0:
+						s["back"] += 100.0 * hid / all
+						s["nb"] += 1
 					if 100.0 * hid / all > s["worst"]:
 						s["worst"] = 100.0 * hid / all
 						s["at"] = "%s node %d %s" % [code, n["id"], "back" if p.z < 0 else "front"]
 	for k in sum:
 		var s: Dictionary = sum[k]
-		print("PORTALS %-14s stands over %3.0f %%   hidden from the camera: mean %4.1f %%, worst %3.0f %% (%s)   reaches %.2f m of %.1f" % [k, s["over"], s["hid"] / s["n"], s["worst"], s["at"], s["reach"], Rules.R])
+		print("PORTALS %-14s stands over %3.0f %%   hidden from the camera: mean %4.1f %% (back pair %4.1f %%), worst %3.0f %% (%s)   reaches %.2f m of %.1f" % [k, s["over"], s["hid"] / s["n"], s["back"] / s["nb"], s["worst"], s["at"], s["reach"], Rules.R])
 	print("DONE")
 	quit()

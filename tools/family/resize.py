@@ -1,13 +1,16 @@
-"""resize.py: Daniele's sizes (2026-12-26), applied to our copy while it is built; Astra's files are only read. A tank is always a whole tank of one of Astra's machines, moved.
+"""resize.py: Daniele's sizes and places (2026-12-26), applied to our copy while it is built; Astra's files are only read. A tank is always a whole tank of one of Astra's machines, moved.
 Vat T3: back tanks = T1's tanks, front as they were. Vat T4: back = T1's, front = T3's front tanks, the middle vat 15 % thicker and taller. Rocket T3: all four = rocket T2's.
 Laser: the tower 10 % taller, a cut diamond on top (gem())."""
 import numpy as np; from famlib import *; import classes
 SRC = dict(T1=('Vat_T1', 2.18, -.865), T3=('Vat_T3', 2.383, -.59), R2=('Rocket_T2', 2.522, -1.19))          # machine, middle of its right tank
-PLAN = dict(Vat_T3=[('T3', 2.383, -.59), ('T1', 1.40, -2.75)], Vat_T4=[('T3', 3.50, .95), ('T1', 3.26, -1.45)], Rocket_T3=[('R2', 3.60, .65), ('R2', 2.70, -1.62)])   # pairs, in the order of the mouths
-MID = (0, -1.49, 5.92, 1.15, 0, -1.18, 6.55)                                   # T4's middle vat: old x, z, ring bottom; growth; new x, z, ring bottom
+PLAN = dict(Vat_T3=[('T3', 2.383, -.59), ('T1', 1.40, -2.75)], Vat_T4=[('T3', 2.75, .12), ('T1', 1.42, -3.60)], Rocket_T3=[('R2', 2.54, -.14), ('R2', 1.75, -2.42)])   # pairs, in the order of the mouths
+MID = (0, -1.49, 5.92, 1.15, 0, -1.08, 6.55)                                   # T4's middle vat: old x, z, ring bottom; growth; new x, z, ring bottom
 LOW = dict(Rocket_T3=.05)                                                      # a thinner base plate: the feet reach down to it
+SILO = -.845                                                                   # vat T1 and T2 get T3's centre silo, collar, coupling and side pipes, standing where T3's stand (Daniele 2026-12-26)
+BACK = -.46                                                                    # vat T2's back tank makes room for it
 STAND, GEM_Y, GEM_H = 1.10, 6.60, 2.60                                         # laser: the tower's stretch, the gem's lowest point and height
-# The platform's floor portals: middle (3.44, 3.44) m, radius .74. No foot stands on one (tests/portal_sight.gd): that is why the back tanks stand beside the middle, not behind it.
+# Daniele 2026-12-26, two drawings: the corner tanks go inward, the room behind is used. The limits: the floor portals' middle is (3.44, 3.44) m, radius .74, no foot stands on one
+# (tests/portal_sight.gd); a front tank stays behind the screen's back; no tank cuts another (tests: ooze-wt/family-work/fix/opt.py searched the places, cut.py checks the built models).
 NODES = ('vat_glass', 'vat_goo', 'vat_neon')
 def kind(M, node, T): q = T.reshape(-1, 3); return classes.rule(dict(lo=q.min(0), hi=q.max(0), M=M, node=node, T=T))
 def mid(T): q = T.reshape(-1, 3); return (q.min(0) + q.max(0)) / 2
@@ -31,18 +34,36 @@ def other(M, T):
         return o
     if kind(M, 'body', T) != 'rubber' or (n == 28 and abs(mid(T)[0]) < 1): return T
     if M == 'Vat_T3' and n == 220: k = ramp(-z, .95, 1.94); x = x - .37 * k; o[..., 2] = z - .16 * k; o[..., 1] = y + .30 * k
-    if M == 'Vat_T4' and n == 136: k = ramp(x, .8, 1.76); x = .61 + (x - .61) * 1.52; o[..., 2] = z - .62 * k
-    if M == 'Vat_T4' and n == 28: x = x + .87; o[..., 2] = z + 1.24
-    if M == 'Rocket_T3' and n == 94: k = ramp(x, .8, 1.93); x = .61 + (x - .61) * 1.12; o[..., 2] = z - .45 * k
-    if M == 'Rocket_T3' and n == 28: x = x + .43; o[..., 2] = z + 1.40
+    if M == 'Vat_T4' and n == 136: k = ramp(x, .61, 1.76); x = x + .10 * k; o[..., 2] = z + .50 * k
+    if M == 'Rocket_T3' and n == 94: k = ramp(x, .61, 1.94); x = x - .22 * k; o[..., 2] = z + .40 * k
     o[..., 0] = s * x; return o
+def rear(T): c = mid(T); return np.hypot(c[0], c[2] + 2.256) < 1.25 or len(T) == 230   # vat T2: the back tank, its plate and its hose
+def silo(M, L):
+    """vat T1 / T2: own silo parts out, T3's in"""
+    out = []
+    for x in (x for x in L if x['M'] == M):
+        T, n = x['T'], len(x['T']); c = mid(T); k = kind(M, 'body', T) if x['node'] == 'body' else ''
+        if x['node'] != 'body': out.append(x); continue
+        if k in ('silo', 'coupling') or (k == 'rubber' and n == 136) or (M == 'Vat_T1' and n == 28 and k == 'steel' and abs(c[0]) < .1): continue
+        T = T.copy(); z0 = -1.69 if M == 'Vat_T1' else -.395
+        if M == 'Vat_T1' and k == 'copper' and n == 116: T[..., [0, 2]] = T[..., [0, 2]] * .80 - np.array([0, z0]) * .80 + np.array([0, SILO]); T[..., 1] = 4.70 + (T[..., 1] - T[..., 1].min()) * .45     # the flat cap on the closed collar
+        elif M == 'Vat_T2' and rear(T): T[..., 2] += BACK
+        elif k == 'plate' and n == 76 and abs(c[0]) < .1 or k == 'plate' and n == 28: T[..., 2] += SILO - z0
+        out.append(dict(x, T=T))
+    for x in L:
+        if x['M'] != 'Vat_T3' or x['node'] != 'body': continue
+        T, n = x['T'], len(x['T']); k = kind('Vat_T3', 'body', T)
+        if k in ('silo', 'coupling'): out.append(dict(x, M=M))
+        elif k == 'rubber' and n == 136: q = np.abs(T[..., 0]); u = ramp(q, .61, 1.48); o = T.copy(); o[..., 0] = np.sign(mid(T)[0]) * (q - .24 * u); o[..., 2] -= .12 * u; out.append(dict(x, M=M, T=o))
+    return out
 def body(L):
     """layout.gather's list -> the same list with Daniele's sizes"""
-    out = []
+    out = silo('Vat_T1', L) + silo('Vat_T2', L)
     for x in L:
         M, n, T = x['M'], x['node'], x['T']
+        if M in ('Vat_T1', 'Vat_T2'): continue
         if n != 'body' or M not in (*PLAN, 'Laser'): out.append(x); continue
-        if M == 'Vat_T4' and len(T) == 172: continue                              # its two short hoses from the middle vat to the corner rings: no gap left for them
+        if (M == 'Vat_T4' and len(T) == 172) or (M in ('Vat_T4', 'Rocket_T3') and len(T) == 28 and kind(M, n, T) == 'rubber' and abs(mid(T)[0]) > 1): continue   # short hoses and links between tanks that no longer stand side by side
         if M in PLAN and tanky(M, n, T):
             if M == 'Vat_T4' and middle(T): out.append(dict(x, T=grow(T)))
             continue
@@ -56,6 +77,9 @@ def body(L):
 def model(M, m, read):
     """a famlib.Model: its glass, goo, light rings, mouths, emitter"""
     if M == 'Laser': m.nodes['emitter']['world'][:3, 3] = [0, GEM_Y + .42 * GEM_H, -1.02]
+    if M == 'Vat_T2':
+        for n in NODES: T = m.nodes[n]['tri'].copy(); S = shells(T); k = np.array([rear(T[S == i]) for i in range(S.max() + 1)]); assert k.sum() == 1, (n, k); T[k[S], :, 2] += BACK; m.nodes[n]['tri'] = T
+        w = m.nodes['mouth_3']['world'] = m.nodes['mouth_3']['world'].copy(); w[2, 3] += BACK
     if M not in PLAN: return
     src = {k: read(v[0]) for k, v in SRC.items()}; sh = lambda T: [T[shells(T) == i] for i in range(shells(T).max() + 1)]
     for n in NODES:

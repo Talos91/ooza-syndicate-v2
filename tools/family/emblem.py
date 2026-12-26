@@ -10,6 +10,7 @@ PIPES = [((144, 329), 74, (226, 556), 40), ((215, 254), 84, (265, 556), 44), ((3
 FOOT = [(203, 595), (417, 595), (409, 562), (366, 554), (313, 551), (260, 554), (211, 562)]
 SW = dict(pipe=(664, 1924, 160, 120), foot=(832, 1924, 220, 76), black=(832, 2004, 80, 40), plate=(920, 2004, 80, 40))    # x, y, w, h in her sheet's empty strip
 PAD = dict(pipe=(32, 16), foot=(32, 20), black=(20, 10), plate=(20, 10))         # painted margin all round: small mip levels must not mix in what lies beside a swatch
+SIZE = float(os.environ.get('EMBLEM_SIZE', '.6'))         # Daniele 2026-12-26: 40 % smaller
 def shell_rule(T, M, node='body'): q = T.reshape(-1, 3); return classes.rule(dict(lo=q.min(0), hi=q.max(0), M=M, node=node, T=T))
 def old(T, M):
     """is this shell a piece of the fan?"""
@@ -43,7 +44,7 @@ def mesh(foot, back, size=1):
         a, e, n, w = pipe(p, 0); N = 4
         for i in range(N): x = np.array([i, i + 1]) / N * 2 - 1; poly([a + n * w[0] * x[0], a + n * w[0] * x[1], e + n * w[1] * x[1], e + n * w[1] * x[0]], [sw('pipe', (x[0] + 1) / 2, 1), sw('pipe', (x[1] + 1) / 2, 1), sw('pipe', (x[1] + 1) / 2, 0), sw('pipe', (x[0] + 1) / 2, 0)], .034)
     lo, hi = foot2.min(0), foot2.max(0); poly(foot2, [sw('foot', *((p - lo) / (hi - lo) * [1, -1] + [0, 1])) for p in foot2], .042)
-    T, V = np.array(T), np.array(V); return o + (T - o) * size + F * d0, V
+    T, V = np.array(T), np.array(V); return o + (T - o) * size - U * .085 * (1 - size) + F * d0, V       # its foot stays on the screen's top edge
 def hull(P):
     P = sorted(map(tuple, P)); r = []
     for S in (P, P[::-1]):
