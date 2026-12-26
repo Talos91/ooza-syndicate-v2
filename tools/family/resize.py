@@ -8,7 +8,8 @@ TURN = {}                                                                      #
 MID = (0, -1.49, 5.92, 1.15, 0, .42, 6.55)                                   # T4's middle vat: old x, z, ring bottom; growth; new x, z, ring bottom
 # Daniele 2026-12-26: every base stands inside the platform's inner circle (4.37 m) and off the floor portals. Vat T4 after his drawing daniele-T4-FINAL-drawing.png: the whole machine forward,
 # the back tanks out. AHEAD = how far the screen goes forward; LEG = its two feet: x inward, front edge z, top (they stay in the circle, under the leaning screen)
-AHEAD = dict(Vat_T4=1.50); LEG = dict(Vat_T4=(.30, 3.90)); PLATE = dict(Vat_T4=(3.2, -2.30, 2.45))   # PLATE = base plate: half width, back, front
+AHEAD = dict(Vat_T4=1.50, Juicer=1.50); LEG = dict(Vat_T4=(.30, 3.90), Juicer=(.30, 3.90)); PLATE = dict(Vat_T4=(3.2, -2.30, 2.45))   # PLATE = base plate: half width, back, front
+JUICE = (3.423, -2.55, -1.017, 2.80, -1.61, 1.64)                              # juicer: its right tank's old x, z, the bowl's old z, the tank's new x, z (no longer on the back portals), how far the bowl goes forward
 LOW = dict(Rocket_T3=.05)                                                      # a thinner base plate: the feet reach down to it
 SILO = -.845                                                                   # vat T1 and T2 get T3's centre silo, collar, coupling and side pipes, standing where T3's stand (Daniele 2026-12-26)
 BACK = -.46                                                                    # vat T2's back tank makes room for it
@@ -55,6 +56,15 @@ def ahead(M, T, k):
         return o
     if k in ('frame', 'coupling', 'emblem') or c[2] > .6 and k != 'rubber': o[..., 2] += a
     return o
+def juice(T):
+    """juicer: bowl and screen forward, the tanks swung in round the bowl, their pipes and floor links with them"""
+    c = mid(T); n = len(T); s = np.sign(c[0]) or 1; x0, z0, b0, x1, z1, a = JUICE; b1 = b0 + a; o = T.copy()
+    if c[2] > 1.9 and T[..., 1].min() < 1: return ahead('Juicer', T, 'steel')
+    if np.hypot(abs(c[0]) - x0, c[2] - z0) < 1.15 and n not in (172, 28): return T + np.array([s * (x1 - x0), 0, z1 - z0])
+    if n == 172 or (n == 28 and T[..., 1].max() < .2):                          # turned round the bowl, a little shorter
+        x, z = np.abs(T[..., 0]) if s * c[0] > 0 else T[..., 0], T[..., 2] - b0; r = np.hypot(x, z); d0, d1 = np.hypot(x0, z0 - b0), np.hypot(x1, z1 - b1); t = np.arctan2(z, x) + np.arctan2(z1 - b1, x1) - np.arctan2(z0 - b0, x0)
+        r = r + (d1 - d0) * ramp(r, 2.0, 3.6); o[..., 0] = s * r * np.cos(t); o[..., 2] = b1 + r * np.sin(t); return o
+    return T + np.array([0, 0, a])
 def rear(T): c = mid(T); return np.hypot(c[0], c[2] + 2.256) < 1.25 or len(T) == 230   # vat T2: the back tank, its plate and its hose
 def silo(M, L):
     """vat T1 / T2: own silo parts out, T3's in"""
@@ -80,6 +90,7 @@ def body(L):
     for x in L:
         M, n, T = x['M'], x['node'], x['T']
         if M in ('Vat_T1', 'Vat_T2'): continue
+        if M == 'Juicer': out.append(dict(x, T=juice(T))); continue
         if n != 'body' or M not in (*PLAN, 'Laser'): out.append(x); continue
         if (M == 'Vat_T4' and len(T) == 172) or (M in ('Vat_T4', 'Rocket_T3') and len(T) == 28 and kind(M, n, T) == 'rubber' and abs(mid(T)[0]) > 1): continue   # short hoses and links between tanks that no longer stand side by side
         if M in PLAN and tanky(M, n, T):
@@ -99,6 +110,9 @@ def model(M, m, read):
         for n in NODES: T = m.nodes[n]['tri'].copy(); S = shells(T); k = np.array([rear(T[S == i]) for i in range(S.max() + 1)]); assert k.sum() == 1, (n, k); T[k[S], :, 2] += BACK; m.nodes[n]['tri'] = T
         w = m.nodes['mouth_3']['world'] = m.nodes['mouth_3']['world'].copy(); w[2, 3] += BACK
     if M in AHEAD: m.nodes['screen_face']['tri'] = m.nodes['screen_face']['tri'] + np.array([0, 0, AHEAD[M]])
+    if M == 'Juicer':
+        for n in (*NODES, 'body'): T = m.nodes[n]['tri'].copy(); S = shells(T); m.nodes[n]['tri'] = np.concatenate([juice(T[S == i]) for i in range(S.max() + 1)])
+        for n in ('rotor', 'bowl'): w = m.nodes[n]['world'] = m.nodes[n]['world'].copy(); w[2, 3] += JUICE[5]
     if M not in PLAN: return
     src = {k: read(v[0]) for k, v in SRC.items()}; sh = lambda T: [T[shells(T) == i] for i in range(shells(T).max() + 1)]
     for n in NODES:
