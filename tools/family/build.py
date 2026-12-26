@@ -1,5 +1,5 @@
 """python build.py <models dir> <work dir> <game root>: game copies -> assets/family/*.glb (shared sheet, irises in the body, goo that knows its tank, screen face with its picture layout) and scripts/family_data.gd."""
-import sys, os, json, numpy as np; from famlib import *; import layout
+import sys, os, json, numpy as np; from famlib import *; import layout, emblem
 D, W, G = sys.argv[1:4]; ANGLE = float(os.environ.get('IRIS_ANGLE', '80')); SHRINK = .16; O = f'{G}/assets/family'
 MATS = [dict(name=n, pbrMetallicRoughness=dict(baseColorFactor=c, metallicFactor=0, roughnessFactor=.5), **x) for n, c, x in (('RP_BODY_family', [.3, .32, .35, 1], {}), ('VAT_Glass_family', [.6, .75, .8, .08], dict(alphaMode='BLEND')), ('VAT_Goo_family', [1, .01, .407, 1], dict(emissiveFactor=[.8, .008, .326])), ('VAT_Neon_family', [1, .01, .407, 1], dict(emissiveFactor=[.8, .008, .326])), ('Face_num_family', [0, 0, 0, 1], {}))]
 SLOT = dict(vat_glass=1, vat_goo=2, vat_neon=3, screen_face=4)
@@ -11,11 +11,11 @@ for x in L:
         h = layout.match(y['T'], x['T'])
         if h: break
     else: u = len(U); U.append(x); h = (np.arange(len(x['T'])), np.tile([0, 1, 2], (len(x['T']), 1)))
-    i, k = h; a = start[u]; x['of'] = (u, i, k); x['uv'] = UV[a:start[u + 1]][i[:, None], k]; x['cn'] = CN[a:start[u + 1]][i[:, None], k]; s = np.einsum('ijk,ik->ij', x['cn'], fnormal(x['T'])); x['cn'] = np.where((s.min(1) < .2)[:, None, None], fnormal(x['T'])[:, None], x['cn'])
-if os.environ.get('ASTRA'):                                                   # Astra's own UVs (models-painted), the emblem from our strip: see astra.py
-    import astra; P = os.environ['ASTRA']; z = np.load(f'{W}/astra_uv.npz'); A = {M: astra.uvs(f'{P}/{M}.glb') for M in MACHINES + ['Iris']}
+    i, k = h; a = start[u]; x['uv'] = UV[a:start[u + 1]][i[:, None], k]; x['cn'] = CN[a:start[u + 1]][i[:, None], k]; s = np.einsum('ijk,ik->ij', x['cn'], fnormal(x['T'])); x['cn'] = np.where((s.min(1) < .2)[:, None, None], fnormal(x['T'])[:, None], x['cn'])
+if os.environ.get('ASTRA'):                                                   # Astra's own UVs (models-painted)
+    import astra; P = os.environ['ASTRA']; A = {M: astra.uvs(f'{P}/{M}.glb') for M in MACHINES + ['Iris']}
     for x in L:
-        u, i, k = x['of']; a = start[u]; x['uv'] = z['uv'][a:start[u + 1]][i[:, None], k] if u in z['own'] else A[x['M']][x['node']][x['w']]
+        x['uv'] = A[x['M']][x['node']][x['w']]
 def slice_goo(T, uv, step=.9):
     """cuts the goo along level planes, so its surface can sink inside a tank of any shape"""
     out, u2 = [], []
@@ -46,7 +46,10 @@ for M in MACHINES:
     for nm in order:
         nd = m.nodes[nm]; T = nd['tri']; mv = nm in layout.TURN; X = nd['world']; inv = np.linalg.inv(X) if mv else np.eye(4); loc = lambda P: P @ inv[:3, :3].T + inv[:3, 3]; dr = lambda N: N @ X[:3, :3] if mv else N
         if nm in layout.PAINT:
-            P = [x for x in L if x['M'] == M and x['node'] == nm and not (M == 'Laser' and len(x['T']) == 52)]; T = np.concatenate([x['T'] for x in P]); N = np.concatenate([x['cn'] for x in P]); uv = np.concatenate([x['uv'] for x in P]); u2 = np.zeros((len(T), 3, 2))
+            P = [x for x in L if x['M'] == M and x['node'] == nm and not (M == 'Laser' and len(x['T']) == 52)]
+            if nm == 'body': fan = [x for x in P if emblem.old(x['T'], M)]; assert len(fan) == 6, (M, len(fan)); P = [x for x in P if not any(x is y for y in fan)]; emblem.trim(P, M); ft = next(x['T'] for x in fan if len(x['T']) == 28).reshape(-1, 3); near = np.concatenate([x['T'] for x in P if emblem.shell_rule(x['T'], M) == 'coupling']).reshape(-1, 3); EM = emblem.mesh((ft.min(0) + ft.max(0)) / 2, (near @ emblem.F).max())
+            T = np.concatenate([x['T'] for x in P]); N = np.concatenate([x['cn'] for x in P]); uv = np.concatenate([x['uv'] for x in P]); u2 = np.zeros((len(T), 3, 2))
+            if nm == 'body': T = np.concatenate([T, EM[0]]); N = np.concatenate([N, np.repeat(fnormal(EM[0])[:, None], 3, 1)]); uv = np.concatenate([uv, EM[1]]); u2 = np.zeros((len(T), 3, 2))
             if nm == 'body' and mouths:
                 for t, (c, dia) in enumerate(mouths):
                     for b in range(6):
