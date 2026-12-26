@@ -77,7 +77,7 @@ func sync(sim: Sim, viewer: String) -> void:
 			units.in_centre = goal["pos"]
 			units.mouths_in = UnitDoors.row(goal, vis.get(int(goal["id"]), {}), ((pts[-1] - (goal["pos"] as Vector3)) * Vector3(1, 0, 1)).normalized())
 		if UnitDoors.way_out and float(h["s"]) - Sim.chain_length(h) < 20.0:
-			units.way_out = UnitDoors.way(sim.nodes[int(h["route"][0])], h)
+			units.way_out = UnitDoors.way_of(sim.nodes[int(h["route"][0])], h)
 		_draw(h, viewer, sim.time, dt, _drop_for(sim, h))
 		_draw_speed(h, sim.time)
 	units.fog = _no_fog
