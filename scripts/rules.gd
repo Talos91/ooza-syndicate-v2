@@ -191,13 +191,13 @@ static var RELAY_SET := true         # RELAY_ARCHIVED kinds (lift, tilt, remote,
 static var GAT_REACH: float = R      # Googatling reach from its node centre = its own platform, 7.6 m (0.25: MACHINEGOON_RANGE 10 m)
 static var GAT_POWER := 1.0          # x Googatling fire rate (MACHINEGOON_RATE[tier] x this)
 static var GAT_AMMO := 1.0 / 3.0     # own garrison units spent per unit killed: 1 unit per 3 kills (0.25: 1.0, one per kill)
-# GOO ROCKET BATTERY (trial, OFF by default: --gat-rockets; Daniele 2026-12-25: "increase area of effect of googatling to 1.5 platforms,
+# GOO ROCKET BATTERY (ON since 0.35, Daniele 2026-12-26 "Yes, rockets next"; --gat-rockets=0 = the stream again; Daniele 2026-12-25: "increase area of effect of googatling to 1.5 platforms,
 # rockets actually destroy an area of enemies where they land t1 1 rocket t2 2 rockets t3 4 rockets, rockets shoot in the air and then go
 # hit the attacking columns", "damage wise the same", rockets that "follow targets"). The Googatling fires salvos instead of its stream.
 # RELOAD is the balance lever (Daniele 2026-12-25: "we can balance spawn kill with the reload time"). One rocket's load =
 # MACHINEGOON_RATE[tier] x GAT_LOAD_S / rockets: with GAT_LOAD_S = the reload the kills per second on ONE line stay the stream's; the gain
 # is the circle: every enemy line in it loses up to the load. Paid at launch: load x GAT_AMMO own units (1 per 3 kills, as today).
-static var GAT_ROCKETS_FLAG := "--gat-rockets" in OS.get_cmdline_user_args()   # this device's switch; an online round takes the host's
+static var GAT_ROCKETS_FLAG := not "--gat-rockets=0" in OS.get_cmdline_user_args()   # this device's switch; an online round takes the host's
 static var GAT_ROCKETS := GAT_ROCKETS_FLAG
 static var GAT_ROCKET_REACH := 1.5 * R                    # 11.4 m from the node centre (the stream: GAT_REACH 7.6; laser 12)
 static var GAT_ROCKET_COUNT := {1: 1, 2: 2, 3: 4}         # rockets a salvo, by tier
@@ -606,6 +606,12 @@ static var SWAP_COOLDOWN := 10.0          # after a structure swap completes, be
 # relay: a category slot only, no launcher in 0.30.0). 0.25 relays also took a monster hub (players built none since 11-13).
 static var NODE_BUILDS := {"common": ["vat", "machinegoon"], "relay": ["laser", "forge"], "special": ["vat"]}   # (0.25 relay: + "monster_hub")
 const NODE_CATEGORIES := ["normal", "special", "relay", "relay_special"]
+# THE SHOOTING STRUCTURE'S SHOWN NAME, the one place (Daniele picks it; the internal id stays "machinegoon"): lessons, build button,
+# node card, cosmetics, campaign goal, refusals, skill texts. A new name = these four lines ("a" stands before it in some texts).
+const GAT_NAME := "Googatling"
+const GAT_CAPS := "GOOGATLING"
+const GAT_TILE := "GATLING"           # the cosmetics' small tile
+const GAT_SHORT := "GAT"              # the build triangle
 const JUICER := "Juicer"              # the forge's shown name in 3.0 (Sim.STRUCTURE_NAMES, refusals, build lines)
 # MACHINEGOON: a continuous goo stream at the nearest enemy line whose head is within MACHINEGOON_RANGE of the node
 # centre, 2 / 3.5 / 5 kills/s shown; body kills bypass combat math like the laser; the node produces nothing
@@ -993,7 +999,7 @@ const SKILLS := {
 			"rate": 0.25, "cap_shown": 10.0},
 	# the decoy's length is the send fraction of the source vat (the fraction the player has set); no units spent
 	"ghost_line": {"name": "Decoy", "slot": "active", "cd": 24.0, "target": "vat_to_node",
-			"desc": "A decoy line that looks real and draws Laser tower and Googatling fire, but never fights.", "fraction": 0.5},
+			"desc": "A decoy line that looks real and draws Laser tower and " + GAT_NAME + " fire, but never fights.", "fraction": 0.5},
 	# ---- map pool (network skills)
 	# 0.23.21 (set R1): cd 60 -> 80 (lift +25 -> +16)
 	"demolish": {"name": "Wreck", "slot": "map", "cd": 80.0, "target": "fixed_deck",
@@ -1002,7 +1008,7 @@ const SKILLS := {
 	"mire": {"name": "Mire", "slot": "map", "cd": 32.0, "target": "deck",
 			"desc": "Enemy lines on one deck are 40 % slower for 8 s.", "slow": 0.6, "dur": 8.0},
 	"anchor": {"name": "Anchor", "slot": "map", "cd": 45.0, "target": "deck",
-			"desc": "A deck is locked for 10 s: no relay moves it, Wreck fails, half the Laser tower and Googatling kills on your lines.",
+			"desc": "A deck is locked for 10 s: no relay moves it, Wreck fails, half the Laser tower and " + GAT_NAME + " kills on your lines.",
 			"dur": 10.0, "cannon_mult": 0.5},
 	"bypass": {"name": "Bypass", "slot": "map", "cd": 45.0, "target": "relay", "needs_relays": true,
 			"desc": "A relay holds both of its states for 8 s.", "dur": 8.0},
@@ -1057,7 +1063,7 @@ const SKILLS := {
 			"desc": "15 s: all your lines move twice as fast and pour through doors 3x as fast; fire up to 3 relays anywhere, enemy ones too.",
 			"dur": 15.0, "mult": 2.0, "door": 3.0, "fires": 3, "charge": 90.0, "charge_min": 75.0},
 	"echo_split": {"name": "Echoes", "slot": "ultimate", "faction": "null", "cd": 120.0, "target": "none",
-			"desc": "Up to 3 moving lines spawn decoy echoes; an echo landing on an enemy node stops its vat, Laser tower and Googatling for 12 s.",
+			"desc": "Up to 3 moving lines spawn decoy echoes; an echo landing on an enemy node stops its vat, Laser tower and " + GAT_NAME + " for 12 s.",
 			"echoes": 3, "disrupt": 12.0},   # disrupt 8 -> 12 (0.31.17 balance pass)
 	# Daniele (0.18.7): "i don't like that super bloom can be casted only under attack but i like the cap"
 	# ULTIMATES REWORK (proposal, 2026-10-27; was mult 1.5, cap_shown 40, no stacking): double, uncapped (cap_shown 0 = no
@@ -1447,7 +1453,8 @@ const QUICK_START := {
 	"relay_tries": 3,                               # scripted pushes before "timing takes practice" passes the step
 	"relay_retry": 12.0,                            # s between a missed push and the next one
 	"push_shown": 22,                               # the scripted push's size (shown units)
-	"probe_shown": 8, "probe_delay": 3.0, "probe_gap": 15.0, "probe_tries": 4,   # the rival line that walks onto the Machinegoon
+	"probe_shown": 16, "probe_delay": 3.0, "probe_gap": 15.0, "probe_tries": 4,   # the rival line that walks onto the Machinegoon
+	"mg_salvos": 2,                                 # ... and the salvos it must fire: the second one shows the reload
 	"mg_kill_shown": 1,                             # rival units the Machinegoon must kill to count
 	"assist_margin": 6.0,                           # shown units a topped-up send wins by
 	"slow": 0.25, "slow_lead": 2.0, "slow_max": 18.0,   # the relay moment's slow motion (x speed, s before the deck, real-s cap)

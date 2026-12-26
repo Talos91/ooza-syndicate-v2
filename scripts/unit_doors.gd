@@ -2,8 +2,8 @@ class_name UnitDoors
 ## HOW UNITS ARE SEEN GOING IN AND COMING OUT (Daniele, 2026-12-26). VIEW ONLY: the sim, its timing and the network know nothing of it. A line
 ## still walks its path to the machine's door; only its last metres (in) and first metres (out) are drawn elsewhere, and every
 ## body is gone, or in its true place, at the very moment the sim has it there.
+##   --units-in=B   the same big jump into every machine (the default, Daniele 2026-12-26)
 ##   --units-in=A   as 0.32.2: the jump into the juicer only (LowStructures)
-##   --units-in=B   the same jump into every machine
 ##   --units-in=C   a short quick hop into the others, the big jump stays the juicer's
 ##   --units-out=1  out of the platform's floor portals, two at once (the default; 0 = as 0.32.2)
 ## WHERE THE OPENINGS ARE comes from the model: nodes mouth_1..n (scale = inner diameter; the juicer's is `bowl`). A model without them
@@ -11,7 +11,7 @@ class_name UnitDoors
 ## uses MEASURED (tools/units_in/measure.py): data per machine, nothing in the code below is fitted to a model.
 
 const MODES := ["A", "B", "C"]
-static var way_in := _arg("--units-in=", "A")
+static var way_in := _arg("--units-in=", "B")
 static var way_out := _arg("--units-out=", "1") == "1"
 
 # the old machines' lids (not the pipe on top of them), for builds without the family: x, height, z, inner diameter
@@ -25,6 +25,7 @@ const MEASURED := {
 	"GooGatling_T3": [Vector4(-2.3, 3.1, 1.08, 1.6), Vector4(2.3, 3.1, 1.08, 1.6), Vector4(-2.41, 5.5, -1.23, 1.7), Vector4(2.41, 5.5, -1.23, 1.7)],
 	"Laser": [Vector4(-2.69, 2.95, 0.0, 1.6), Vector4(2.69, 2.95, 0.0, 1.6)],
 }
+const BREATH := 0.1                  # how far from its full size a machine may be and still count as standing
 const ROW := 1.5                     # m: the openings a door uses are the nearest one and those this little deeper
 # per setting: [metres of path the jump takes, how far it rises over the opening]
 const JUMP := {"B": [3.2, 1.2], "C": [1.7, 0.45]}
@@ -76,9 +77,16 @@ static func mouths(n: Dictionary, entry: Dictionary) -> Array:
 	var c: Dictionary = _cache.get(int(n["id"]), {})
 	if c.is_empty() or c["vn"] != vn:
 		var node := vn as Node3D
-		if not node.is_inside_tree() or not node.visible or not node.scale.is_equal_approx(Vector3.ONE):
+		if not node.is_inside_tree() or not node.visible or (node.scale - Vector3.ONE).length() > BREATH:
 			return []                                 # (rising / sinking: not yet)
-		c = {"vn": vn, "all": _read(node, str(entry.get("model_key", "")))}
+		# a vat with units in it breathes (its size swings a few percent, always): the openings are kept as at rest
+		var rest := (node.get_parent() as Node3D).global_transform if node.get_parent() is Node3D else Transform3D()
+		rest *= Transform3D(Basis(node.quaternion), node.position)
+		var now := node.global_transform.affine_inverse()
+		var all := _read(node, str(entry.get("model_key", ""))).map(func(m):
+			var p: Vector3 = rest * (now * Vector3(m.x, m.y, m.z))
+			return Vector4(p.x, p.y, p.z, m.w))
+		c = {"vn": vn, "all": all}
 		_cache[int(n["id"])] = c
 	return c["all"]
 

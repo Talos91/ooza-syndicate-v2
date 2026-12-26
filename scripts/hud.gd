@@ -1345,8 +1345,8 @@ func inspect(id: int, cam: Camera3D) -> void:
 	_refresh_inspector(cam)
 
 
-const STRUCT_LABEL := {"vat": "VAT", "machinegoon": "GOOGATLING", "laser": "LASER TOWER", "forge": "JUICER", "monster_hub": "MONSTER HUB"}
-const BUILD_LABEL := {"machinegoon": "GOOGATLING", "vat": "VAT", "laser": "LASER", "forge": "JUICER", "monster_hub": "MONSTER HUB"}   # 3.0: the forge is the JUICER (Rules.JUICER)
+const STRUCT_LABEL := {"vat": "VAT", "machinegoon": Rules.GAT_CAPS, "laser": "LASER TOWER", "forge": "JUICER", "monster_hub": "MONSTER HUB"}
+const BUILD_LABEL := {"machinegoon": Rules.GAT_CAPS, "vat": "VAT", "laser": "LASER", "forge": "JUICER", "monster_hub": "MONSTER HUB"}   # 3.0: the forge is the JUICER (Rules.JUICER)
 const RELAY_ACCENT := Color("ffb238")   # 0.19.0: SWITCH's own accent (Daniele: "add some visibility to the
                                          # buttons / models of the relays") - distinct from the seat colour
 
@@ -2435,7 +2435,7 @@ func _structure_word(n: Dictionary) -> String:
 	if n["relay"] != "":
 		return "%s RELAY" % str(n["relay"]).to_upper() + (" + %s" % STRUCT_LABEL.get(n["structure"], str(n["structure"]).to_upper()) if n["structure"] != "" else "")
 	if n["structure"] == "machinegoon":
-		return "GOOGATLING"
+		return Rules.GAT_CAPS
 	return STRUCT_LABEL.get(n["structure"], "VAT")
 
 
@@ -2608,7 +2608,7 @@ func _structure_line(n: Dictionary) -> String:
 	if n["relay"] != "":
 		return "%s RELAY" % n["relay"].to_upper() + (" + %s" % STRUCT_LABEL.get(n["structure"], str(n["structure"]).to_upper()) if n["structure"] != "" else " (empty socket)")
 	if n["structure"] == "machinegoon":
-		return "GOOGATLING T%d" % n["tier"]
+		return "%s T%d" % [Rules.GAT_CAPS, n["tier"]]
 	return "VAT T%d" % n["tier"]
 
 

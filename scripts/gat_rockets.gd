@@ -1,6 +1,6 @@
 class_name GatRockets
 extends Node3D
-## GOO ROCKETS, the view (trial, only with --gat-rockets; the rules are Sim._fire_battery / _step_rockets): a block of 1 / 2 / 4 tubes,
+## GOO ROCKETS, the view (Rules.GAT_ROCKETS, on since 0.35; the rules are Sim._fire_battery / _step_rockets): a block of 1 / 2 / 4 tubes,
 ## goo rockets in the seat colour with a short trail, a circle on the ground where each one will land, a splash. Reads the Sim's
 ## state only (sim.rockets travels in the snapshots), so an online guest sees the same.
 ## - MODELS: Astra's Rocket_T1..T3 / Rocket_missile, made into game copies by tools/rocket_battery/make.py (DIR). Used by their node
@@ -8,6 +8,10 @@ extends Node3D
 ##   placeholder rack on the Googatling's model.
 ## - THE RELOAD: a rocket rises out of its tube's floor over the whole reload, dim; what is still below the floor is cut away in the
 ##   shader (custom data x = the floor's height in the rocket's own space). Up and bright = ready. A tube nobody can pay for is empty.
+## - IN THE AIR (Daniele's check of 2026-12-26: it read as a goo ball): a metal nose cone and a finned tail grow on the goo head as it
+##   leaves (_shells), and a burning trail follows its arc (_trails). Drawing only: the models and the tubes stay as they are.
+## - WHERE IT LANDS: one outline round all the circles of a salvo (a ring is cut where a neighbour's circle covers it) and a dot per
+##   rocket; after the hit a goo splat stays on the ground for MARK_T, and goo of the killed line's colour is thrown out.
 ## - Every rocket, in a tube or in the air, is one instance of one MultiMesh with a fixed cap; the landing circles are a second one.
 
 const DIR := "res://assets/rocket_battery/"
@@ -25,6 +29,14 @@ const RISE := 1.6                    # 1/s: the quickest a tube fills on screen 
 const TUBE := {1: 0.80, 2: 0.66, 3: 0.52}      # tube radius by tier
 const SEATS := {1: [Vector2.ZERO], 2: [Vector2(-0.74, 0), Vector2(0.74, 0)],
 		3: [Vector2(-0.58, -0.58), Vector2(0.58, -0.58), Vector2(-0.58, 0.58), Vector2(0.58, 0.58)]}
+const SHELL := Color(0.80, 0.82, 0.84)
+const FIN := Color(0.25, 0.27, 0.30)        # (not copper: beside a red line it read as the rival's)
+const COPPER := Color(0.62, 0.33, 0.20)
+const AIR_SIZE := 0.95               # x its size in the tube once it flies
+const TRAIL := 12                    # pieces of the burning trail ...
+const TRAIL_U := 0.018               # ... each this share of the flight long
+const MARKS := 32
+const MARK_T := 1.5                  # s the splat of a hit stays
 const DARK := Color(0.09, 0.10, 0.12)
 const GOLD := Color(0.85, 0.62, 0.25)
 
@@ -35,6 +47,11 @@ var _mid := 0.0                      # the rocket's middle along its own axis: i
 var _top := 1.0                      # its nose
 var _mm: MultiMesh
 var _rings: MultiMesh
+var _shells: MultiMesh
+var _trails: MultiMesh
+var _splats: MultiMesh
+var _marks := []                     # [time, pos, seat]
+var _shell_k := 1.0                  # the shell is drawn for a head of 0.6 m radius
 var _count := 0                       # instances of _mm used this frame (tubes first, then the air)
 var _air := {}                       # rocket id -> {from, at, seat, tier, t0, land, seen, done}
 var _ring: MeshInstance3D            # the reach of the inspected battery
@@ -54,7 +71,18 @@ func setup(c: CombatFx) -> void:
 	flat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	flat.vertex_color_use_as_albedo = true
 	flat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_rings = _multi(_circle(0.88, 32), flat)
+	_rings = _multi(_ring_mesh(), _ring_shader())
+	_shell_k = mesh.get_aabb().size.x * 0.5 / 0.61
+	var metal := StandardMaterial3D.new()
+	metal.vertex_color_use_as_albedo = true
+	metal.roughness = 0.5
+	metal.emission_enabled = true                        # (reads on the dark side too)
+	metal.emission = Color(0.16, 0.16, 0.17)
+	_shells = _multi(_shell_mesh(), metal)
+	var burn := flat.duplicate() as StandardMaterial3D
+	burn.cull_mode = BaseMaterial3D.CULL_BACK
+	_trails = _multi(_trail_mesh(), burn, CAP * 4)
+	_splats = _multi(_quad(), _splat_shader(), MARKS)
 	_ring = MeshInstance3D.new()
 	_ring.mesh = _circle(0.982, 96)
 	_ring_mat = flat.duplicate()
@@ -101,13 +129,13 @@ static func missile() -> ArrayMesh:
 	return out
 
 
-func _multi(mesh: Mesh, mat: Material) -> MultiMesh:
+func _multi(mesh: Mesh, mat: Material, cap := CAP) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.use_custom_data = true
 	mm.mesh = mesh
-	mm.instance_count = CAP
+	mm.instance_count = cap
 	mm.visible_instance_count = 0
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
@@ -131,6 +159,99 @@ static func _missile_mat(part: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = sh
 	return m
+
+
+static func _turned(st: SurfaceTool, prof: Array, n := 12) -> void:
+	## A turned body: prof = [Vector2(radius, y), colour of the piece above it].
+	for i in range(prof.size() - 1):
+		var p: Vector2 = prof[i][0]
+		var q: Vector2 = prof[i + 1][0]
+		var slope := (p.x - q.x) / maxf(absf(q.y - p.y), 0.01)
+		for j in range(n):
+			var a := TAU * j / n
+			var b := TAU * (j + 1) / n
+			var v := [Vector3(cos(a) * p.x, p.y, sin(a) * p.x), Vector3(cos(b) * p.x, p.y, sin(b) * p.x),
+					Vector3(cos(b) * q.x, q.y, sin(b) * q.x), Vector3(cos(a) * q.x, q.y, sin(a) * q.x)]
+			for k in [0, 1, 2, 0, 2, 3]:
+				var g := (a if k in [0, 3] else b)
+				st.set_color(prof[i][1])
+				st.set_normal(Vector3(cos(g), slope, sin(g)).normalized())
+				st.add_vertex(v[k])
+
+
+static func _shell_mesh() -> ArrayMesh:
+	## The flying rocket's metal round the goo head (radius 0.6, middle y -0.1): nose cone, tail, nozzle, four fins. Nose along +Y.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_turned(st, [[Vector2(0.62, 0.16), COPPER], [Vector2(0.60, 0.32), SHELL], [Vector2(0.46, 0.82), SHELL], [Vector2(0.24, 1.26), SHELL], [Vector2(0.0, 1.55), SHELL]])
+	_turned(st, [[Vector2(0.0, -2.25), DARK], [Vector2(0.50, -2.25), DARK], [Vector2(0.34, -1.95), SHELL], [Vector2(0.44, -1.5), SHELL], [Vector2(0.60, -0.55), COPPER], [Vector2(0.62, -0.36), COPPER]])
+	for j in range(4):
+		var u := Vector3(cos(TAU * j / 4.0 + 0.785), 0, sin(TAU * j / 4.0 + 0.785))
+		var w := Vector3(-u.z, 0, u.x) * 0.07
+		var f := [u * 0.42 + Vector3(0, -0.95, 0), u * 1.15 + Vector3(0, -1.75, 0), u * 1.15 + Vector3(0, -2.35, 0), u * 0.36 + Vector3(0, -1.95, 0)]
+		for s in [1.0, -1.0]:
+			for k in ([0, 1, 2, 0, 2, 3] if s > 0.0 else [0, 2, 1, 0, 3, 2]):
+				st.set_color(FIN)
+				st.set_normal(w.normalized() * s)
+				st.add_vertex(f[k] + w * s)
+	return st.commit()
+
+
+static func _trail_mesh() -> ArrayMesh:
+	## One piece of trail: 1 m along +Y, radius 1 to 0.9.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_turned(st, [[Vector2(1.0, 0.0), Color.WHITE], [Vector2(0.9, 1.0), Color.WHITE]], 7)
+	return st.commit()
+
+
+static func _quad() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for p in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1)]:
+		st.set_normal(Vector3.UP)
+		st.set_color(Color.WHITE)
+		st.add_vertex(p)
+	return st.commit()
+
+
+static func _ring_mesh() -> ArrayMesh:
+	var m := _circle(0.88, 40)
+	var dot := SurfaceTool.new()
+	dot.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(10):
+		for p in [Vector3.ZERO, Vector3(cos(TAU * i / 10), 0, sin(TAU * i / 10)), Vector3(cos(TAU * (i + 1) / 10), 0, sin(TAU * (i + 1) / 10))]:
+			dot.set_normal(Vector3.UP)
+			dot.set_color(Color.WHITE)
+			dot.add_vertex(p * 0.13)
+	var st := SurfaceTool.new()
+	st.append_from(m, 0, Transform3D())
+	st.append_from(dot.commit(), 0, Transform3D())
+	return st.commit()
+
+
+static func _shader_mat(code: String) -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;\n" + code
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	return m
+
+
+static func _ring_shader() -> ShaderMaterial:
+	## Custom data = the middles of two neighbour circles, in radii from this one's (99 = none): inside them the ring is not drawn.
+	return _shader_mat("varying vec2 p;\nvarying vec4 near;\nvoid vertex() { p = VERTEX.xz; near = INSTANCE_CUSTOM; }\n" \
+			+ "void fragment() { if (length(p) > 0.5 && (length(p - near.xy) < 0.95 || length(p - near.zw) < 0.95)) { discard; } ALBEDO = COLOR.rgb; ALPHA = COLOR.a; }")
+
+
+static func _splat_shader() -> ShaderMaterial:
+	## Custom data = (age 0..1, seed): a ragged splat that shrinks from its rim and fades, a quick bright ring at the start.
+	return _shader_mat("varying vec2 p;\nvarying vec4 c;\nvoid vertex() { p = VERTEX.xz; c = INSTANCE_CUSTOM; }\n" \
+			+ "void fragment() { float r = length(p); float a = atan(p.y, p.x) + c.y;\n" \
+			+ "float edge = (0.80 + 0.09 * sin(a * 5.0) + 0.07 * sin(a * 9.0 + 1.7) + 0.04 * sin(a * 17.0)) * (1.0 - 0.35 * c.x * c.x);\n" \
+			+ "float goo = (1.0 - smoothstep(edge - 0.05, edge, r)) * (0.58 - 0.22 * (1.0 - smoothstep(edge - 0.3, edge - 0.1, r))) * (1.0 - smoothstep(0.55, 1.0, c.x));\n" \
+			+ "float w = c.x * 6.0; float ring = (1.0 - smoothstep(0.0, 0.12, abs(r - w))) * step(w, 1.0);\n" \
+			+ "ALBEDO = mix(COLOR.rgb, vec3(1.0), ring * 0.7); ALPHA = max(goo, ring * 0.9); }")
 
 
 static func _circle(inner: float, n: int) -> ArrayMesh:
@@ -369,7 +490,13 @@ func sync(dt: float) -> void:
 			a = {"from": Vector3.INF, "axis": Vector3.UP, "at": r["at"], "seat": r["seat"], "tier": int(r["tier"]), "t0": float(r["t0"]), "land": float(r["land"]), "pos": Vector3.ZERO}
 			_air[id] = a
 		a["want"] = r["at"]
+		a["node"] = int(r["node"])
+		var h := sim._horde(int(r["hid"]))
+		if not h.is_empty():
+			a["foe"] = str(h["owner"])
 	var k := 0
+	var tr := 0
+	var circles := []                                    # [k, id, node, where] of the circles shown, cut against each other below
 	var detail := 0.5 if Rules.low_detail else 1.0
 	for id in _air.keys():
 		var a: Dictionary = _air[id]
@@ -396,20 +523,91 @@ func sync(dt: float) -> void:
 		if k < CAP:
 			var y := (q - p).normalized()
 			var x := y.cross(Vector3(0, 0, 1) if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
-			var s: float = a["size"]
+			var out_k := smoothstep(0.0, 0.12, u)            # out of the tube: it grows to its flying size, its shell with it
+			var s: float = float(a["size"]) * lerpf(1.0, AIR_SIZE, out_k)
 			_put(Transform3D(Basis(x, y, x.cross(y)).scaled(Vector3.ONE * s), p - y * _mid * s), col, -99.0, 0.6)
-			var rad: float = Rules.GAT_ROCKET_RADIUS * lerpf(1.35, 1.0, minf(u, 1.0))
+			var ks := s * _shell_k
+			_shells.set_instance_transform(k, Transform3D(Basis(x * ks, y * ks * maxf(out_k, 0.02), x.cross(y) * ks), p - y * _mid * s))
+			_shells.set_instance_color(k, Color.WHITE)
+			var last := p - y * 2.0 * ks * out_k
+			var step_u := TRAIL_U * (1.6 if Rules.low_detail else 1.0)
+			for i in range(TRAIL if not Rules.low_detail else TRAIL / 2):
+				var back := minf(u, 1.0) - step_u * (i + 1) - 0.05
+				if back < 0.0 or tr >= _trails.instance_count:
+					break
+				var e := arc(a["from"], a["axis"], a["at"], back)
+				var d := e - last
+				var share := float(i) / TRAIL * (2.0 if Rules.low_detail else 1.0)
+				if d.length() > 0.02 and d.dot(y) < 0.0:
+					var tx := d.normalized().cross(x).normalized()
+					var w := 0.36 * ks * pow(0.9, i)
+					_trails.set_instance_transform(tr, Transform3D(Basis(tx * w, d, tx.cross(d.normalized()) * w), last))
+					var hot := col.lerp(Color.WHITE, 0.85 * pow(1.0 - share, 3.0))
+					_trails.set_instance_color(tr, Color(hot.r, hot.g, hot.b, 0.9 * (1.0 - share)))
+					tr += 1
+				last = e
+			var rad: float = Rules.GAT_ROCKET_RADIUS
 			_rings.set_instance_transform(k, Transform3D(Basis().scaled(Vector3(rad, 1, rad)), (a["at"] as Vector3) + Vector3(0, 0.28, 0)))
-			_rings.set_instance_color(k, Color(col.r, col.g, col.b, 0.85 * smoothstep(0.1, 0.6, u)))
+			_rings.set_instance_color(k, Color(col.r, col.g, col.b, 0.95 * smoothstep(0.03, 0.2, u)))
+			circles.append([k, id, int(a.get("node", -1)), a["at"]])
 			k += 1
 		if not Juice.reduced():
-			for i in range(cfx._count(46.0 * detail * dt)):   # the short trail
+			for i in range(cfx._count(20.0 * detail * dt)):   # the short trail
 				cfx._spark(p - (q - p).normalized() * 1.1, Vector3(randf_range(-0.6, 0.6), randf_range(-0.6, 0.6), randf_range(-0.6, 0.6)), col * 1.2, randf_range(0.35, 0.6), randf_range(0.18, 0.32), 0.0)
 	_mm.visible_instance_count = _count
 	_count = 0
+	_cut_rings(circles)
 	_rings.visible_instance_count = k
+	_shells.visible_instance_count = k
+	_trails.visible_instance_count = tr
+	_draw_marks(sim)
 	shown_max = maxi(shown_max, k)
 	_reach(sim)
+
+
+func _cut_rings(circles: Array) -> void:
+	## Each ring gets the two neighbours (same battery) that cover most of it: the nearest, and the nearest on its other side.
+	for c in circles:
+		var one := Vector2(99, 99)
+		var two := Vector2(99, 99)
+		var hide := false
+		var list := []
+		for q in circles:
+			if q[1] == c[1] or q[2] != c[2]:
+				continue
+			var d := Vector2(q[3].x - c[3].x, q[3].z - c[3].z) / Rules.GAT_ROCKET_RADIUS
+			if d.length() < 0.12:                         # the same spot: one ring for both
+				hide = hide or int(q[1]) < int(c[1])
+			elif d.length() < 2.0:
+				list.append(d)
+		if hide:
+			list.clear()
+		if not list.is_empty():
+			list.sort_custom(func(m, n): return m.length_squared() < n.length_squared())
+			one = list[0]
+			var other := list.filter(func(m): return (m as Vector2).dot(one) < 0.0)
+			if not other.is_empty():
+				two = other[0]
+			elif list.size() > 1:
+				two = list[1]
+		_rings.set_instance_custom_data(c[0], Color(one.x, one.y, two.x, two.y))
+		if hide:
+			_rings.set_instance_color(c[0], Color(0, 0, 0, 0))
+
+
+func _draw_marks(sim: Sim) -> void:
+	var i := 0
+	for m in _marks.duplicate():
+		var age: float = (sim.time - float(m[0])) / MARK_T
+		if age < 0.0 or age >= 1.0:
+			_marks.erase(m)
+			continue
+		var rad: float = Rules.GAT_ROCKET_RADIUS
+		_splats.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(rad, 1, rad)), (m[1] as Vector3) + Vector3(0, 0.2 + 0.004 * i, 0)))
+		_splats.set_instance_color(i, _seat_col(str(m[2])).darkened(0.15))
+		_splats.set_instance_custom_data(i, Color(age, fposmod(float(m[0]) * 7.3, TAU), 0, 0))
+		i += 1
+	_splats.visible_instance_count = i
 
 
 static func arc(from: Vector3, axis: Vector3, to: Vector3, u: float) -> Vector3:
@@ -437,7 +635,15 @@ static func _seat_col(seat: String) -> Color:
 func _land(a: Dictionary, detail: float) -> void:
 	var at: Vector3 = (a["at"] as Vector3) + Vector3(0, 0.5, 0)
 	var col := _seat_col(str(a["seat"]))
+	if _marks.size() >= MARKS:
+		_marks.pop_front()
+	_marks.append([cfx.sim.time, a["at"], a["seat"]])
 	cfx._spark(at, Vector3.ZERO, col.lerp(Color.WHITE, 0.45) * 1.6, 4.2, 0.16, 0.0)
+	if str(a.get("foe", "")) != "" and not Juice.reduced():   # the killed line's own goo, thrown high and wide
+		var red := _seat_col(str(a["foe"]))
+		for i in range(int(14 * detail) + 4):
+			var g := randf() * TAU
+			cfx._spark(at, Vector3(cos(g) * randf_range(2.0, 6.0), randf_range(6.0, 11.0), sin(g) * randf_range(2.0, 6.0)), red * 1.1, randf_range(0.6, 1.0), randf_range(0.6, 0.95), 18.0)
 	for i in range(int(26 * detail) + 6):               # a crown of goo thrown out to the circle's edge
 		var ang := randf() * TAU
 		var v := Vector3(cos(ang) * randf_range(3.0, 7.0), randf_range(3.5, 8.0), sin(ang) * randf_range(3.0, 7.0))

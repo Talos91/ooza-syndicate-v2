@@ -59,7 +59,7 @@ const LINES := {
 	"skipped": "SKIPPED - replay to complete", "skipped_note": "Skipped a goal: replay it to complete it and earn its SCRAP.",
 	"soon": "SOON",
 	# titles and one-line goals of the five tutorials (the TRAINING page)
-	"T1.title": "QUICK START", "T1.goal": "Take, reinforce, upgrade, Googatling, a relay kill, Collection Day",
+	"T1.title": "QUICK START", "T1.goal": "Take, reinforce, upgrade, {gat}, a relay kill, Collection Day",
 	"T2.title": "RELAYS", "T2.goal": "Retract, switch, ferry, conveyor, launcher and laser relays",   # 0.24.0: the relay set in play
 	"T3.title": "STRUCTURES", "T3.goal": "Laser tower, Forge, Monster hub",
 	"T4.title": "SKILLS", "T4.goal": "Rush, Wreck and your ultimate",
@@ -74,11 +74,12 @@ const LINES := {
 	"T1.upgrade": "Double-tap your home to upgrade its vat to T2. Costs {cost} units.",
 	"T1.upgrade_pie": "Tap UPGRADE in the menu - or double-tap the node next time. Costs {cost} units.",
 	"T1.upgrade_wait": "Building: {secs} s. Watch the bar on the badge. A T2 vat breeds faster.",
-	"T1.machinegoon_prep": "Take the grey node the hand shows. A Googatling goes there next.",
-	"T1.machinegoon": "Tap that node, then GOOGATLING. It stores goo and fires it at rival lines in range.",
-	"T1.machinegoon_pie": "Now tap GOOGATLING in the menu. It stores goo and fires it at rival lines in range.",
-	"T1.machinegoon_wait": "Building your Googatling: {secs} s. Security budget approved.",
-	"T1.machinegoon_watch": "Here comes a rival line. Watch it walk into your Googatling.",
+	"T1.machinegoon_prep": "Take the grey node the hand shows. A {gat} goes there next.",
+	"T1.machinegoon": "Tap that node, then {GAT}. Its goo rockets hit rival lines before they arrive.",
+	"T1.machinegoon_pie": "Now tap {GAT} in the menu. Its goo rockets hit rival lines before they arrive.",
+	"T1.machinegoon_wait": "Building your {gat}: {secs} s. Security budget approved.",
+	"T1.machinegoon_watch": "Rival line! It reaches past its own node. The ring shows where a rocket lands.",
+	"T1.machinegoon_reload": "Empty tube = reloading, {reload} s. Hold on, the next rocket is on its way.",
 	# chapter 2, free play
 	"T1.free": "Your turn: grow a bit. Take grey nodes, upgrade vats. The rival is napping.",
 	"T1.free_nudge": "Still there? Take a grey node or double-tap a vat. The clock is running.",
@@ -99,12 +100,12 @@ const LINES := {
 	"T1.done.take": "Node taken. Acquisitions are going well.",
 	"T1.done.reinforce": "Units moved. Restructuring complete.",
 	"T1.done.upgrade": "T2. Faster breeding, bigger cap. Growth!",
-	"T1.done.machinegoon": "Shredded. That's your Googatling on guard.",
+	"T1.done.machinegoon": "Direct hit. That's your {gat} on guard.",
 	"T1.done.free": "Time's up. Now the fun part: relays.",
 	"T1.done.relay_take": "The relay is yours.",
 	"T1.done.relay": "Straight into the void. Record quarter. I'm framing this one.",
 	"T1.done.ls_hold": "The ring is gone and you are not. Promotion pending.",
-	"T1.done1": "Take, reinforce, upgrade - with a Googatling on guard.",
+	"T1.done1": "Take, reinforce, upgrade - with a {gat} on guard.",
 	"T1.done2": "Fire a relay under a line. Leave a ring before it falls.",
 	# completion screens
 	"lesson_complete": "LESSON COMPLETE", "continue_playing": "CONTINUE PLAYING", "main_menu": "MAIN MENU",
@@ -354,7 +355,8 @@ static func map_path_for(n: int) -> String:
 
 
 static func line(key: String) -> String:
-	return str(LINES.get(key, key))
+	## (the shooting structure's name comes from Rules.GAT_NAME, its one place)
+	return str(LINES.get(key, key)).replace("{gat}", Rules.GAT_NAME).replace("{GAT}", Rules.GAT_CAPS)
 
 
 static func title_of(n: int) -> String:
@@ -429,6 +431,9 @@ var _reinforced := false
 var _mg_kills := 0.0
 var _mg_seen := {}                                   # machinegoon node -> the last shot time counted
 var _mg_site := -1
+var _mg_salvos := 0                                  # GOO ROCKETS: salvos seen from your batteries (the step wants two: the reload is seen)
+var _mg_rocket := -1                                 # the last rocket id counted
+var _mg_air := false                                 # one of yours is in the air
 var _mg_probe := {"tries": 0, "next": -1.0, "line": -1}
 var _relay_drops := 0                                # shown rival units your relay dropped (fling + fall events)
 var _push := {"phase": "idle", "tries": 0, "line": -1, "t": 0.0, "slow_t": 0.0, "prompt": false, "units": 0}
@@ -574,7 +579,7 @@ func _eval(op: Array):
 		"upgraded":                                  # a vat of yours went up to tier op[1] (an upgrade, never a captured T2)
 			return _upgraded_tier >= int(op[1])
 		"mg_kills":                                  # you built a Machinegoon and it killed rival units
-			return _mg_kills >= float(Rules.QUICK_START["mg_kill_shown"]) * Rules.SCALE
+			return _mg_done()
 		"free_done":
 			return sim.time - float(_enter_t.get("free", sim.time)) >= float(Rules.QUICK_START["free_play"])
 		"relay_owned":
@@ -889,8 +894,26 @@ func _scan_reinforce() -> void:
 			return
 
 
+func _mg_done() -> bool:
+	## It killed rival units and (rockets) its second salvo has landed; after the last scripted line one salvo is enough.
+	if _mg_kills < float(Rules.QUICK_START["mg_kill_shown"]) * Rules.SCALE:
+		return false
+	if not Rules.GAT_ROCKETS:
+		return true
+	var last: bool = int(_mg_probe["tries"]) >= int(Rules.QUICK_START["probe_tries"]) and not _any_alive(int(_mg_probe["line"]))
+	return not _mg_air and (_mg_salvos >= int(Rules.QUICK_START["mg_salvos"]) or last)
+
+
 func _scan_machinegoons() -> void:
 	_mg_site = -1
+	_mg_air = false
+	for r in sim.rockets:
+		if str(r["seat"]) == HUMAN:
+			_mg_air = true
+			if int(r["id"]) > _mg_rocket:
+				_mg_rocket = int(r["id"])
+				if int(r["tube"]) == 0:
+					_mg_salvos += 1
 	for n in sim.nodes:
 		if n["owner"] == HUMAN and n["structure"] == "machinegoon" and n["build_kind"] == "":
 			_mg_site = n["id"]
@@ -981,7 +1004,7 @@ func _doomed(id: int) -> bool:
 func _tick_probe() -> void:
 	## Once a Machinegoon of yours stands, a small scripted rival line walks at it so it has something to shoot (the
 	## Training AI may take a minute to come). Tries again if nothing was killed.
-	if _mg_site < 0 or _mg_kills >= float(Rules.QUICK_START["mg_kill_shown"]) * Rules.SCALE:
+	if _mg_site < 0 or _mg_done():
 		return
 	if float(_mg_probe["next"]) < 0.0:
 		_mg_probe["next"] = sim.time + float(Rules.QUICK_START["probe_delay"])
@@ -1436,7 +1459,7 @@ func chips() -> Array:
 
 func _phase(g: Dictionary) -> String:
 	## Which of a step's lines applies now: "main", "prep" (something must come first), "wait" (building / waiting),
-	## "watch", "now" (the moment), "send" (the take card's second line).
+	## "watch", "reload" (its first rocket is out), "now" (the moment), "send" (the take card's second line).
 	match str(g.get("id", "")):
 		"take":
 			return "send" if sim.time - float(_enter_t.get("take", sim.time)) > float(Rules.QUICK_START["take_send_after"]) \
@@ -1450,7 +1473,7 @@ func _phase(g: Dictionary) -> String:
 			return "pie" if s >= 0 and ui_inspector == s else "main"
 		"machinegoon":
 			if _mg_site >= 0:
-				return "watch"
+				return "reload" if _mg_salvos > 0 and Rules.GAT_ROCKETS else "watch"
 			var site := _mg_site_id()
 			if site >= 0 and sim.nodes[site]["owner"] == HUMAN:
 				if sim.nodes[site]["build_kind"] != "":
@@ -1896,6 +1919,7 @@ func _fmt(text: String) -> String:
 	var vals := {
 		"secs": str(int(Rules.BUILD_SECONDS)),
 		"ls": _mmss(Rules.LAST_STAND_TIME),
+		"reload": str(int(Rules.GAT_SALVO_S)),
 		"cost": str(Rules.shown(sim.upgrade_cost(sim.nodes[site]))) if site >= 0 else str(Rules.shown(Rules.VAT_COST[1])),
 	}
 	var t := _take_target()

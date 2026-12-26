@@ -312,6 +312,7 @@ func test_lines() -> void:
 	var long := []
 	for k in TutorialDirector.LINES:
 		var t := str(TutorialDirector.LINES[k])
+		t = t.replace("{gat}", Rules.GAT_NAME).replace("{GAT}", Rules.GAT_CAPS)
 		if banned.search(t):
 			bad.append(k)
 		var shown_t := RegEx.create_from_string("[{][a-z_0-9]+[}]").sub(t, "000000", true)   # a placeholder ~ 6 characters
@@ -504,12 +505,20 @@ func test_machinegoon() -> void:
 	d.ui_inspector = -1
 	run_for(d, sim, Rules.BUILD_SECONDS + 0.5)
 	check(sim.nodes[n["M"]]["structure"] == "machinegoon" and not d.goals.goal_done("machinegoon"), "MACHINEGOON negative: built, no kill yet - not passed")
-	var probe := {"seen": false, "open": true}
+	var probe := {"seen": false, "open": true, "reload": -1.0, "read": 0.0, "ids": {}}
 	var t := run_until(d, sim, func(): return d.goals.goal_done("machinegoon"), 90.0, func(_t):
 		probe["open"] = probe["open"] and d.target()["open"]
 		for h in sim.hordes:
 			if h["owner"] == "B" and int(h["target"]) == n["M"]:
-				probe["seen"] = true)
+				probe["seen"] = true
+		for x in sim.rockets:
+			if int(x["node"]) == n["M"]: probe["ids"][int(x["id"])] = true
+		if d.card()["text"].begins_with("Empty tube"):
+			if probe["reload"] < 0.0: probe["reload"] = sim.time
+			probe["read"] = sim.time - float(probe["reload"]))
+	if Rules.GAT_ROCKETS:
+		check(probe["ids"].size() == 2 and sim.rockets.is_empty() and float(probe["read"]) > 3.0,
+				"MACHINEGOON: two rockets landed, the reload card stood %.1f s (%d rockets, line %d)" % [probe["read"], probe["ids"].size(), int(d._mg_probe["tries"])])
 	check(probe["seen"] and probe["open"], "MACHINEGOON: a scripted rival line walks at it - an undimmed watch moment")
 	check(d.goals.goal_done("machinegoon") and sim.nodes[n["M"]]["owner"] == "A" and d.current_id() == "free",
 			"MACHINEGOON: done when it has shot rival units, M held -> free play (%.0f s)" % t)

@@ -125,7 +125,7 @@ func _build(home: bool) -> void:
 		_key(_match, "Arena", Rect2(82, 3, 75, 44), "NEW LOOK", ArenaA.on, look.bind(true))
 		var doors := _box(Vector2(safe + 6.0 * _u, 4.0 * _u), Vector2(160, 94) * _u)   # UNITS IN / OUT + machines: top left, clear of the platforms
 		_doors = doors
-		_key(doors, "WayIn", Rect2(3, 2, 75, 44), "IN: " + UnitDoors.way_in, UnitDoors.way_in != "A", way_in)
+		_key(doors, "WayIn", Rect2(3, 2, 75, 44), "IN: " + UnitDoors.way_in, UnitDoors.way_in == "B", way_in)
 		_key(doors, "WayOut", Rect2(82, 2, 75, 44), "OUT: " + ("NEW" if UnitDoors.way_out else "NOW"), UnitDoors.way_out, way_out)
 		_key(doors, "Rockets", Rect2(3, 48, 75, 44), "ROCKETS" if Rules.GAT_ROCKETS_FLAG else "GATLING", Rules.GAT_ROCKETS_FLAG, rockets)
 		_key(doors, "Machines", Rect2(82, 48, 75, 44), "MACH: " + ("NEW" if Family.on else "OLD"), Family.on, machines)

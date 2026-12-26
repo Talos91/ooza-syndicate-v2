@@ -69,7 +69,7 @@ func sync(sim: Sim, viewer: String) -> void:
 			units.juicer_in = LowStructures.juicer(sim.nodes[int(h["route"][-1])])
 			units.juicer_out = LowStructures.juicer(sim.nodes[int(h["route"][0])])
 			units.juicers = LowStructures.on_way(sim, h["route"])
-		units.mouths_in = []                             # UNITS IN / OUT (--units-in, --units-out; off by default)
+		units.mouths_in = []                             # UNITS IN / OUT (--units-in, --units-out)
 		units.way_out = {}
 		if UnitDoors.way_in != "A":
 			var goal: Dictionary = sim.nodes[int(h["route"][-1])]

@@ -1,5 +1,5 @@
 extends SceneTree
-## GOO ROCKET BATTERY (trial, Rules.GAT_ROCKETS / --gat-rockets; Daniele 2026-12-25): the switch is off by default; same kills per second
+## GOO ROCKET BATTERY (trial, Rules.GAT_ROCKETS / --gat-rockets; Daniele 2026-12-25): on by default, --gat-rockets=0 = the stream; same kills per second
 ## as the stream against one line, tier by tier; reach, ammo, area, following, a lost target, no waste, empty garrison, Echo jam, Anchor,
 ## decoys, neutral batteries, capture in flight, no friendly damage, the snapshot, determinism.
 ##   Godot --headless --path . --script res://tests/test_gat_rockets.gd        Exit code 0 = all passed.
@@ -108,7 +108,7 @@ func _fresh(tier: int, seat := "A") -> Array:
 
 
 func _run() -> void:
-	check(Rules.GAT_ROCKETS == ("--gat-rockets" in OS.get_cmdline_user_args()), "the switch is off unless --gat-rockets is given (%s)" % Rules.GAT_ROCKETS)
+	check(Rules.GAT_ROCKETS == not "--gat-rockets=0" in OS.get_cmdline_user_args(), "rockets are on unless --gat-rockets=0 is given (%s)" % Rules.GAT_ROCKETS)
 	Rules.GAT_ROCKETS = false
 	check(is_equal_approx(Sim.gat_reach(), 7.6), "off: reach 7.6 m")
 	var s0 := _sim()
