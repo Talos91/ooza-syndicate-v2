@@ -85,6 +85,15 @@ static func kit3_art(piece: String, neon_state := false) -> Node3D:
 	var low := LowStructures.piece(piece)            # LOW STRUCTURES (debug only, --low-structures)
 	if low != "":
 		path = low
+	var battery := GatRockets.piece(piece)           # GOO ROCKETS (trial, only with --gat-rockets): Astra's battery, once its files are in
+	if battery != "":
+		path = battery
+		repaint = ""                                 # (the Googatling's paint does not fit it)
+	var fam := Family.piece(piece)                   # THE MACHINE FAMILY (--machines=old = the machines of 0.33)
+	if fam != "":
+		path = fam
+		repaint = ""
+		low = ""
 	if not _scenes.has(path):
 		_scenes[path] = load(path)
 	var art: Node3D = (_scenes[path] as PackedScene).instantiate()
@@ -104,6 +113,8 @@ static func kit3_art(piece: String, neon_state := false) -> Node3D:
 		Repaint.apply(art, piece)
 	if low != "":
 		LowStructures.apply(art, piece)
+	if fam != "":
+		Family.apply(art, piece)
 	return art
 
 

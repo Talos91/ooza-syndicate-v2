@@ -90,9 +90,12 @@ static func leap(centre: Vector3, door: Vector3, side: Vector3, lateral: float, 
 	var out := door - centre
 	out.y = 0.0
 	out = out.normalized()
-	var b := LAND_Y / (2.0 * TOP_T - 1.0)
+	var bowl := Family.bowl()                        # the family's juicer: its bowl stands higher and further back
+	var b := (LAND_Y if bowl.is_empty() else float(bowl[1]) + 0.45) / (2.0 * TOP_T - 1.0)
 	var y := 2.0 * b * TOP_T * u - b * u * u
 	var p := centre + out * lerpf(JUMP + Rules.EXIT_R, LAND_R, u) + side * (lateral + lane * SPREAD * u)
+	if not bowl.is_empty():
+		p += Rules.front_dir() * float(bowl[2]) * smoothstep(0.0, 1.0, u)
 	p.y = door.y + y
 	return [p, lerpf(1.0, 0.3, smoothstep(0.88, 1.0, u)), 0.2 * absf(1.0 - u / TOP_T) * smoothstep(0.0, 0.15, u)]
 
@@ -161,7 +164,7 @@ static func step(units: UnitView, vis: Dictionary, sim: Sim, dt: float) -> void:
 		var k := age / SPLASH_T
 		var p: Vector3 = s[1]
 		units.add_blob(s[2], p + Vector3.DOWN * 0.25, Vector3(0.55 + 0.5 * k, 0.24 * (1.0 - k), 0.55 + 0.5 * k))   # the crown spreading on the goo
-		var c: Vector3 = s[4]                       # the ring: drops run round the bowl's edge from there, clear of the bodies
+		var c: Vector3 = s[4] + (Rules.front_dir() * float(Family.bowl()[2]) if Family.on else Vector3.ZERO)                       # the ring: drops run round the bowl's edge from there, clear of the bodies
 		var a0 := atan2(p.z - c.z, p.x - c.x)
 		for d in range(DROPS):
 			var a := a0 + (float(d) - (DROPS - 1) * 0.5) * (0.25 + 0.75 * k)
