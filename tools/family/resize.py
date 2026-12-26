@@ -3,7 +3,8 @@ Vat T3: back tanks = T1's tanks, front as they were. Vat T4: back = T1's, front 
 Laser: the tower 10 % taller, a cut diamond on top (gem())."""
 import numpy as np; from famlib import *; import classes
 SRC = dict(T1=('Vat_T1', 2.18, -.865), T3=('Vat_T3', 2.383, -.59), R2=('Rocket_T2', 2.522, -1.19))          # machine, middle of its right tank
-PLAN = dict(Vat_T3=[('T3', 2.383, -.59), ('T1', 1.40, -2.75)], Vat_T4=[('T3', 2.75, .12), ('T1', 1.42, -3.60)], Rocket_T3=[('R2', 2.54, -.14), ('R2', 1.75, -2.42)])   # pairs, in the order of the mouths
+PLAN = dict(Vat_T3=[('T3', 2.383, -.59), ('T1', 1.40, -2.75)], Vat_T4=[('T3', 2.75, .12), ('T1', 1.59, -3.60)], Rocket_T3=[('R2', 2.54, -.14), ('R2', 1.75, -2.42)])   # pairs, in the order of the mouths
+TURN = {('Vat_T4', 'T1'): 75}                                                  # degrees: T4's back tanks have an oval foot, turned they get 0.17 m further out before the floor portal stops them (Daniele 2026-12-26: 'moved out')
 MID = (0, -1.49, 5.92, 1.15, 0, -1.08, 6.55)                                   # T4's middle vat: old x, z, ring bottom; growth; new x, z, ring bottom
 LOW = dict(Rocket_T3=.05)                                                      # a thinner base plate: the feet reach down to it
 SILO = -.845                                                                   # vat T1 and T2 get T3's centre silo, collar, coupling and side pipes, standing where T3's stand (Daniele 2026-12-26)
@@ -20,7 +21,9 @@ def grow(p):
     x0, z0, h0, g, x1, z1, h1 = MID; y = p[..., 1]; o = p.copy(); o[..., 0] = x1 + (p[..., 0] - x0) * g; o[..., 2] = z1 + (p[..., 2] - z0) * g
     o[..., 1] = np.where(y >= h0 - .001, h1 + (y - h0) * g, np.where(y <= .39, y, .39 + (y - .39) * (h1 - .39) / (h0 - .39))); return o
 def of(src, s, T): M, x, z = SRC[src]; c = mid(T); return np.hypot(c[0] - s * x, c[2] - z) < 1.15
+def spin(M, src, s, V): a = np.radians(s * TURN.get((M, src), 0)); c, n = np.cos(a), np.sin(a); o = V.copy(); o[..., 0] = c * V[..., 0] - n * V[..., 2]; o[..., 2] = n * V[..., 0] + c * V[..., 2]; return o
 def put(M, src, s, x, z, T):
+    if (M, src) in TURN: c = np.array([s * SRC[src][1], 0, SRC[src][2]]); T = spin(M, src, s, T - c) + c
     T = T + np.array([s * (x - SRC[src][1]), 0, z - SRC[src][2]])
     if M in LOW: T[..., 1] = np.where(T[..., 1] < .12, LOW[M], T[..., 1])
     return T
@@ -72,7 +75,7 @@ def body(L):
         for src, px, pz in P:
             for s in (-1, 1):
                 l = [x for x in L if x['M'] == SRC[src][0] and x['node'] == 'body' and tanky(x['M'], 'body', x['T']) and of(src, s, x['T'])]; assert len(l) == 6, (M, src, s, len(l))
-                out += [dict(x, M=M, T=put(M, src, s, px, pz, x['T'])) for x in l]
+                out += [dict(x, M=M, T=put(M, src, s, px, pz, x['T']), cn=spin(M, src, s, x['cn'])) for x in l]
     return out
 def model(M, m, read):
     """a famlib.Model: its glass, goo, light rings, mouths, emitter"""
@@ -90,7 +93,7 @@ def model(M, m, read):
     i = 0
     for k, px, pz in PLAN[M]:
         for s in (-1, 1):
-            i += 1; a = [d['world'] for n, d in src[k].nodes.items() if n.startswith('mouth_') and np.hypot(d['world'][0, 3] - s * SRC[k][1], d['world'][2, 3] - SRC[k][2]) < .1]; assert len(a) == 1; w = a[0].copy(); w[:3, 3] += [s * (px - SRC[k][1]), 0, pz - SRC[k][2]]; m.nodes[f'mouth_{i}']['world'] = w
+            i += 1; a = [d['world'] for n, d in src[k].nodes.items() if n.startswith('mouth_') and np.hypot(d['world'][0, 3] - s * SRC[k][1], d['world'][2, 3] - SRC[k][2]) < .1]; assert len(a) == 1; w = a[0].copy(); w[:3, 3] = put('', k, s, px, pz, w[:3, 3]) if (M, k) not in TURN else [s * px, w[1, 3], pz]; m.nodes[f'mouth_{i}']['world'] = w
     if M == 'Vat_T4': w = m.nodes['mouth_5']['world'] = m.nodes['mouth_5']['world'].copy(); w[:3, 3] = grow(w[:3, 3]); w[:3, :3] *= MID[3]
 def gem():
     """the laser's diamond: six sides, a pointed crown, star facets, a pointed foot in the tower. Every facet = a bright edge round a flat face, brightest near the core.
