@@ -608,10 +608,10 @@ static var NODE_BUILDS := {"common": ["vat", "machinegoon"], "relay": ["laser", 
 const NODE_CATEGORIES := ["normal", "special", "relay", "relay_special"]
 # THE SHOOTING STRUCTURE'S SHOWN NAME, the one place (Daniele picks it; the internal id stays "machinegoon"): lessons, build button,
 # node card, cosmetics, campaign goal, refusals, skill texts. A new name = these four lines ("a" stands before it in some texts).
-const GAT_NAME := "Googatling"
-const GAT_CAPS := "GOOGATLING"
-const GAT_TILE := "GATLING"           # the cosmetics' small tile
-const GAT_SHORT := "GAT"              # the build triangle
+const GAT_NAME := "Gooket Launcher"
+const GAT_CAPS := "GOOKET LAUNCHER"
+const GAT_TILE := "GOOKET"            # the cosmetics' small tile
+const GAT_SHORT := "GOOKET"           # the build triangle
 const JUICER := "Juicer"              # the forge's shown name in 3.0 (Sim.STRUCTURE_NAMES, refusals, build lines)
 # MACHINEGOON: a continuous goo stream at the nearest enemy line whose head is within MACHINEGOON_RANGE of the node
 # centre, 2 / 3.5 / 5 kills/s shown; body kills bypass combat math like the laser; the node produces nothing

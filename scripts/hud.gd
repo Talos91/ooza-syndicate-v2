@@ -1655,7 +1655,7 @@ class ActionWedge:
 			_text(str(ln[0]), Vector2(0, (float(i) - (lines.size() - 1) / 2.0) * gap), float(ln[1]), ln[2], maxw, min_fs)
 		_ci.draw_set_transform(Vector2.ZERO)
 
-	const SLICE_NAMES := {"MACHINEGOON": "GOON", "MONSTER HUB": "HUB"}   # Daniele 2026-11-05: short names on the slice only (the card keeps the full)
+	const SLICE_NAMES := {Rules.GAT_CAPS: Rules.GAT_SHORT, "MONSTER HUB": "HUB"}   # Daniele 2026-11-05: short names on the slice only (the card keeps the full)
 
 	static func sector_for(span: float) -> String:
 		## GMN-2: "50" / "40" when the director's finished sector of that angle is in the game and fits a slice of `span`

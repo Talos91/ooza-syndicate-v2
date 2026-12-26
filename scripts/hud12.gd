@@ -533,6 +533,17 @@ const TRI_LIFT := 20.0                            # origin = the node's centre, 
 const SHORT := {"UPGRADE": "", "MACHINEGOON": Rules.GAT_SHORT, "VAT": "VAT", "LASER": "LASER", "FORGE": "JUICE", "JUICER": "JUICE", "SWITCH": "SWITCH"}
 
 
+static func tri_width(poly: PackedVector2Array, y: float) -> Vector2:
+	## How wide the piece is at height y, and its middle there.
+	var x := []
+	for i in range(poly.size()):
+		var p := poly[i]
+		var q := poly[(i + 1) % poly.size()]
+		if (p.y - y) * (q.y - y) < 0.0:
+			x.append(lerpf(p.x, q.x, (y - p.y) / (q.y - p.y)))
+	return Vector2.ZERO if x.size() < 2 else Vector2(float(x.max()) - float(x.min()), (float(x.max()) + float(x.min())) / 2.0)
+
+
 static func draw_tri(w) -> void:
 	## One build action on its round-12 triangle: the grey glass (the piece's half), the seat neon on its rim (dimmed when you
 	## can't), the action's short name (UPGRADE = the next tier) and its price, all at the floor size or more.
@@ -565,7 +576,14 @@ static func draw_tri(w) -> void:
 	var y1 := lerpf(base_y, apex_y, 0.42)
 	var y2 := lerpf(base_y, apex_y, 0.16)
 	var ink := Color(INK, 0.5 if off else 1.0)
-	HudLab.text_c(w, word, Vector2(cx, y1), fs(15.0, k), ink, font, maxi(2, int(round(2.0 * k))), Color(0, 0, 0, 0.75))
+	var wfs := fs(15.0, k)
+	if font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs).x > tri_width(poly, y1).x - 6.0 * k:   # a long name: on the wide edge, the price over it
+		wfs = fs(FLOOR_PT, k)
+		var y0 := y1
+		y1 = lerpf(base_y, apex_y, 0.15)
+		y2 = lerpf(y0, apex_y, 0.08)
+		cx = tri_width(poly, y1).y
+	HudLab.text_c(w, word, Vector2(cx, y1), wfs, ink, font, maxi(2, int(round(2.0 * k))), Color(0, 0, 0, 0.75))
 	HudLab.text_c(w, price, Vector2(cx, y2), fs(FLOOR_PT, k), Color("ff8a8a") if off else Color(w.accent.lightened(0.4), 1.0), font,
 			maxi(2, int(round(2.0 * k))), Color(0, 0, 0, 0.75))
 
