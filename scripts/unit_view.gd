@@ -101,6 +101,9 @@ var _ghost := false                  # add_horde is drawing its owner's Ghost Li
 var juicer_in := LowStructures.NONE    # LOW STRUCTURES (debug only): HordeView sets them per line - the centre of the juicer it
 var juicer_out := LowStructures.NONE   # goes into / comes out of
 var juicers := PackedVector3Array()    # every juicer on the line's way
+var mouths_in := []                    # UNITS IN / OUT (UnitDoors): HordeView sets them per line - the openings it jumps into,
+var in_centre := Vector3.ZERO          # their machine's centre,
+var way_out := {}                      # and the floor portals it comes up from
 var fog := PackedVector3Array()      # POWERS (0.22.2): HordeView sets it per line - Fog of War circles (x, z, r^2) it hides in
 
 
@@ -361,6 +364,9 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 				mask |= 1 << k
 				if gone == 0 and absorb and juicer_in != LowStructures.NONE and travel - L < 1.0:
 					_juiced(h, lanes, j, time)
+				elif gone == 0 and absorb and not mouths_in.is_empty() and travel - L < 1.0 \
+						and (fog.is_empty() or not fogged(fog, in_centre)):
+					UnitDoors.in_now(owner, mouths_in, j, time)
 				if gone > 0:
 					_spawn(h, gone, j, travel if gone == 1 else lip, dist - lip, time, tr)
 			continue
@@ -369,7 +375,7 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 		if travel > L or drawn >= MAX_PER_HORDE:
 			continue
 		drawn += 1
-		var door_d := (L - travel) if from_tanks else minf(travel, L - travel)   # dropped bodies are already out
+		var door_d := (L - travel) if from_tanks or not way_out.is_empty() else minf(travel, L - travel)   # dropped bodies are already out
 		var door := smoothstep(0.0, 1.0, clampf(door_d / DOOR, 0.0, 1.0))
 		if batch == null:
 			continue                                  # (add_unit drew nothing for a faction without a model)
@@ -412,6 +418,23 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 				var lp := LowStructures.leap(juicer_in if into else juicer_out, pts[-1] if into else pts[0], side, lateral, _lane(col, lanes), u)
 				_put_unit(batch, model_scale, owner, lp[0], yaw, 0.0, 0.0, -float(lp[2]), lp[1])
 				continue
+		if not mouths_in.is_empty() and h["state"] != "fight" and L - travel < UnitDoors.FAN:   # UNITS IN: up into the machine's openings
+			var ip := UnitDoors.into(int(h["route"][-1]), owner, in_centre, pts[-1], mouths_in, j, _lane(col, lanes), L - travel, at + side * lateral, time)
+			if not ip.is_empty():
+				var iw := maxf(0.0, sin(time * WAVE + fmod(j * 0.618 + float(id) * 0.137, 1.0) * TAU)) * HOP if L - travel > float(UnitDoors.JUMP[UnitDoors.way_in][0]) else 0.0
+				_put_unit(batch, model_scale, owner, ip[0], face_yaw(((ip[3] as Vector3) * Vector3(1, 0, 1)).normalized(), to_cam, screen_right), iw, 0.0, -float(ip[2]), ip[1])
+				continue
+		if not way_out.is_empty() and travel < float(way_out["join"]):          # UNITS OUT: up a floor portal and across to its place
+			var js: float = way_out["join"]
+			var jx := clampf(minf(js, L - js) / Rules.BRAWL_EXPAND, 0.0, 1.0)
+			var jf := ((Sim.sample(h, js + BEND)[0] as Vector3) - (Sim.sample(h, js - BEND)[0] as Vector3)) * Vector3(1, 0, 1)
+			var place := (Sim.sample(h, js)[0] as Vector3) + jf.normalized().cross(Vector3.UP) * (col - (row_size - 1) * 0.5) * lane_w * jx
+			var op := UnitDoors.out_of(way_out, owner, j, travel, place, time)
+			if not op.is_empty():
+				var ow := sin(time * WAVE + fmod(j * 0.618 + float(id) * 0.137, 1.0) * TAU)
+				_put_unit(batch, model_scale, owner, op[0], face_yaw(((op[2] as Vector3) * Vector3(1, 0, 1)).normalized(), to_cam, screen_right),
+						maxf(0.0, ow) * HOP, ow * ROLL, ow * SQUASH * soft, op[1])
+			continue
 		var phase := fmod(j * 0.618 + float(id) * 0.137, 1.0)
 		var wave := sin(time * WAVE + phase * TAU)
 		if j < hop_n and dist < hop_run:              # J4 slice 5: the first bodies out of the door jump once (stateless: from dist)
