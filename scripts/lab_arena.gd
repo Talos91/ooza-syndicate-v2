@@ -120,6 +120,7 @@ func _build(home: bool) -> void:
 		var vp := get_viewport().get_visible_rect().size
 		var safe := _inset()
 		_match = _box(Vector2(safe + 6.0 * _u, vp.y - 89.0 * _u), Vector2(160, 86) * _u)   # clear of the nearest platform (its taps); over the map's name
+		_key(_match, "Guns", Rect2(164, 3, 78, 44), "ROCKETS" if Rules.GAT_ROCKETS else "GATLING", Rules.GAT_ROCKETS, guns)   # beside the panel
 		_text = _label(_match, Rect2(5, 47, 153, 36), "", 9.5)
 		_key(_match, "Today", Rect2(3, 3, 75, 44), "TODAY", not ArenaA.on, look.bind(false))
 		_key(_match, "Arena", Rect2(82, 3, 75, 44), "NEW LOOK", ArenaA.on, look.bind(true))
@@ -224,6 +225,16 @@ func play() -> void:
 	m.map_path = MAP
 	m.mode = "1v1"
 	m.deploy()
+
+
+func guns() -> void:
+	## GOO ROCKETS or today's Googatling: a rule, so the same match starts again with it.
+	if Net.online() or Net.in_room():
+		return
+	Rules.GAT_ROCKETS_FLAG = not Rules.GAT_ROCKETS_FLAG
+	Rules.GAT_ROCKETS = Rules.GAT_ROCKETS_FLAG
+	Slots3._kit3_points.clear()                        # muzzles are measured on the machine
+	main.restart.call_deferred()
 
 
 func look(arena: bool) -> void:

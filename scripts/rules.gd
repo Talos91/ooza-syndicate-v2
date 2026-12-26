@@ -201,8 +201,10 @@ static var GAT_ROCKETS_FLAG := "--gat-rockets" in OS.get_cmdline_user_args()   #
 static var GAT_ROCKETS := GAT_ROCKETS_FLAG
 static var GAT_ROCKET_REACH := 1.5 * R                    # 11.4 m from the node centre (the stream: GAT_REACH 7.6; laser 12)
 static var GAT_ROCKET_COUNT := {1: 1, 2: 2, 3: 4}         # rockets a salvo, by tier
-static var GAT_SALVO_S := _gat_arg("--gat-reload=", 3.0)  # s of reload after a salvo, targets or not (trial: --gat-reload=<s>)
-static var GAT_LOAD_S := _gat_arg("--gat-load=", GAT_SALVO_S)   # s of the stream's kills one salvo carries (--gat-load=<s>; default: the whole reload)
+const GAT_RELOAD := 3.0              # the reload and the load in play (chosen from the AI matches of 2026-12-26)
+const GAT_LOAD := 3.0
+static var GAT_SALVO_S := _gat_arg("--gat-reload=", GAT_RELOAD)  # s of reload after a salvo, targets or not (trial: --gat-reload=<s>)
+static var GAT_LOAD_S := _gat_arg("--gat-load=", GAT_LOAD)   # s of the stream's kills one salvo carries (--gat-load=<s>)
 static var GAT_ROCKET_FLIGHT := 1.2                       # s from launch to landing, whatever the distance
 static var GAT_ROCKET_RADIUS := 3.0                       # m: the circle a landing rocket hits (6 m of column in it = 50 sim units, over any load here)
 static var GAT_ROCKET_STAGGER := 0.12                     # s between the rockets of one salvo
