@@ -45,11 +45,12 @@ func _near(a: Color, b: Color) -> bool:
 
 const CIRCLE := 4.37       # the platform's inner circle (assets/arena_a/platform.glb: the inner edge of the dark groove)
 const PORTAL := Vector2(3.44, 0.74)   # a floor portal's middle (+-x, +-z) and its radius
+const SCREEN := Vector3(0, 2.023, 3.663)   # the screen's middle on every machine (tools/family/resize.py SCREEN)
 const LOW := 0.65          # bases, feet and plates end under this; the leaning screen starts at 0.69 m and may reach out over the circle
 
 
 func _stands(machine: String) -> Array:
-	## Daniele 2026-12-26: a structure's bases stay inside the inner circle and off the four floor portals. -> [farthest reach, nearest edge to a portal's middle]
+	## The master layout (Daniele 2026-12-26): a structure's bases stay inside the inner circle and off the four floor portals. -> [farthest reach, nearest edge to a portal's middle, the screen's middle]
 	var far := 0.0
 	var near := 99.0
 	var root3 := (load(Family.DIR + machine + ".glb") as PackedScene).instantiate() as Node3D
@@ -81,14 +82,16 @@ func _stands(machine: String) -> Array:
 						near = minf(near, c.distance_to(Geometry2D.get_closest_point_to_segment(c, q[k], q[(k + 1) % q.size()])))
 						if k > 1 and Geometry2D.point_is_inside_triangle(c, q[0], q[k - 1], q[k]):
 							near = 0.0
+	var at: Vector3 = (root3.find_child("screen_face", true, false) as Node3D).position
 	root3.free()
-	return [far, near]
+	return [far, near, at]
 
 
 func _run() -> void:
 	for k in FamilyData.M:
 		var r := _stands(k)
 		_ok("%s stands inside the inner circle, portals free" % k, r[0] <= CIRCLE and r[1] >= PORTAL.y, "reach %.2f of %.2f m, %.2f m from a portal's middle (radius %.2f)" % [r[0], CIRCLE, r[1], PORTAL.y])
+		_ok("%s has its screen in the one place" % k, (r[2] as Vector3).distance_to(SCREEN) < 0.01, r[2])
 	root.size = Vector2i(1688, 780)
 	await _frames(3)
 	seed(7)

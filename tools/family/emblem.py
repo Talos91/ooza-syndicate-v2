@@ -74,6 +74,6 @@ def trim(P, M):
         if x['node'] != 'body' or shell_rule(x['T'], M) != 'plate': continue
         q = x['T'].copy(); mid = (q[..., 2].min() + q[..., 2].max()) / 2; wide = np.abs(q[..., 0]) > np.abs(q[..., 0]).max() - .01
         for (c, r), k, s in ((front, q[..., 2] > mid, 1), (rear, q[..., 2] < mid, -1)):
-            e = (.55 if M == 'Vat_T4' else .9) * r; new = np.where(wide, abs(c[0]) + e, abs(c[0])); nz = np.where(wide, c[2], c[2] + s * e); q[..., 0] = np.where(k, np.sign(q[..., 0]) * new, q[..., 0]); q[..., 2] = np.where(k, nz, q[..., 2])
+            e = (.55 if M in ('Vat_T3', 'Vat_T4') else .9) * r; new = np.where(wide, abs(c[0]) + e, abs(c[0])); nz = np.where(wide, c[2], c[2] + s * e); q[..., 0] = np.where(k, np.sign(q[..., 0]) * new, q[..., 0]); q[..., 2] = np.where(k, nz, q[..., 2])
         x['T'] = q; n += 1
     print('TRIM', M, n, 'plate, front feet', front[0].round(2), round(front[1], 2), 'rear', rear[0].round(2), round(rear[1], 2))
