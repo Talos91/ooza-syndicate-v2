@@ -104,6 +104,7 @@ var juicers := PackedVector3Array()    # every juicer on the line's way
 var mouths_in := []                    # UNITS IN / OUT (UnitDoors): HordeView sets them per line - the openings it jumps into,
 var in_centre := Vector3.ZERO          # their machine's centre,
 var way_out := {}                      # and the floor portals it comes up from
+var out_early := false                # ... or, from a relay node (no portals), drawn clear of the machine from the start
 var fog := PackedVector3Array()      # POWERS (0.22.2): HordeView sets it per line - Fog of War circles (x, z, r^2) it hides in
 
 
@@ -377,6 +378,10 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 		drawn += 1
 		var door_d := (L - travel) if from_tanks or not way_out.is_empty() else minf(travel, L - travel)   # dropped bodies are already out
 		var door := smoothstep(0.0, 1.0, clampf(door_d / DOOR, 0.0, 1.0))
+		var early := out_early and travel < UnitDoors.EARLY.y                    # out of a relay node (no portals): seen at once
+		var tread := lerpf(UnitDoors.EARLY.x, UnitDoors.EARLY.y, travel / UnitDoors.EARLY.y) if early else travel
+		if early:
+			door = lerpf(0.35, 1.0, smoothstep(0.0, UnitDoors.RISE_T * Rules.move_speed(), travel))
 		if batch == null:
 			continue                                  # (add_unit drew nothing for a faction without a model)
 		# the heading over the metre either side, not the polyline segment's: where the bridge meets the
@@ -385,11 +390,11 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 		var at: Vector3
 		var fwd: Vector3
 		if walk:                                      # Sim.sample's three samples, one segment walk
-			var s0 := clampf(travel, 0.0, end)
+			var s0 := clampf(tread, 0.0, end)
 			seg = _seg(cum, s0, seg)
 			at = _pos(cum, pts, s0, seg)
-			var s1 := clampf(travel + BEND, 0.0, end)
-			var s2 := clampf(travel - BEND, 0.0, end)
+			var s1 := clampf(tread + BEND, 0.0, end)
+			var s2 := clampf(tread - BEND, 0.0, end)
 			fwd = _pos(cum, pts, s1, _seg(cum, s1, seg)) - _pos(cum, pts, s2, _seg(cum, s2, seg))
 			fwd.y = 0.0
 			fwd = fwd.normalized() if fwd.length() > 0.001 else (pts[seg + 1] - pts[seg]).normalized()
@@ -424,8 +429,8 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 				var iw := maxf(0.0, sin(time * WAVE + fmod(j * 0.618 + float(id) * 0.137, 1.0) * TAU)) * HOP if L - travel > float(UnitDoors.JUMP[UnitDoors.way_in][0]) else 0.0
 				_put_unit(batch, model_scale, owner, ip[0], face_yaw(((ip[3] as Vector3) * Vector3(1, 0, 1)).normalized(), to_cam, screen_right), iw, 0.0, -float(ip[2]), ip[1])
 				continue
-		if not way_out.is_empty() and travel < float(way_out["join"]):          # UNITS OUT: up a floor portal and across to its place
-			var js: float = way_out["join"]
+		if not way_out.is_empty() and travel < UnitDoors.join_of(way_out, j):          # UNITS OUT: up a floor portal and across to its place
+			var js := UnitDoors.join_of(way_out, j)
 			var jx := clampf(minf(js, L - js) / Rules.BRAWL_EXPAND, 0.0, 1.0)
 			var jf := ((Sim.sample(h, js + BEND)[0] as Vector3) - (Sim.sample(h, js - BEND)[0] as Vector3)) * Vector3(1, 0, 1)
 			var place := (Sim.sample(h, js)[0] as Vector3) + jf.normalized().cross(Vector3.UP) * (col - (row_size - 1) * 0.5) * lane_w * jx

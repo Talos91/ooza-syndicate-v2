@@ -37,9 +37,15 @@ const OPEN_T := 0.22
 const SHUT_T := 0.35
 const SPLASH_T := 0.3
 # out
-const PORTS := 2                     # portals at once: the nearest to the bridge and the next one
+const PORTS := 2                     # portals at once: the two that can start first
 const RISE_T := 0.3                  # s a body takes to come up
-const RUN := 1.2                     # how much faster than the column a body from a portal may run
+const RUN := 1.2                     # how much faster than the column a body from a portal may walk
+const SLOW := 0.75                   # and how much slower
+const CLEAR := 3.95                  # m from the machine's centre they keep
+const TURN := 0.2                    # cosine: they join the line going its way, not against it
+const ASIDE := 1.7                   # m: behind the machine they step this far out past its tanks first, so that they are seen
+const SNAP_T := 0.07                 # s a portal takes to open: the body is already rising
+const EARLY := Vector2(1.7, 6.0)      # a relay node has no portals: its bodies start this many metres along (clear of the machine), true from the second on
 const JOIN := 0.4                    # m before the bridge every body is in its true place
 
 static var _cache := {}              # node id -> {"vn", "all": [world Vector4], doors: {0|1: row}}
@@ -218,7 +224,7 @@ static func way_of(n: Dictionary, h: Dictionary) -> Dictionary:
 
 
 static func way(n: Dictionary, h: Dictionary) -> Dictionary:
-	## How a line leaves this node: {"join": metres of path where every body is in its true place, "ports": [[world pos, path metre it comes up at]]},
+	## How a line leaves this node: {"join": metres of path where every body is in its true place, "ports": [[world pos, path metre it comes up at, metre it joins at]]},
 	## {} = the old way (no portals here, or a path that does not start at the door).
 	var spans: Array = h["spans"]
 	if spans.is_empty() or not has_ports(n) or ports().is_empty():
@@ -227,19 +233,56 @@ static func way(n: Dictionary, h: Dictionary) -> Dictionary:
 	var p0: Vector3 = (h["pts"] as PackedVector3Array)[0]
 	if absf(Vector2(p0.x - o.x, p0.z - o.z).length() - Rules.EXIT_R) > 0.05:
 		return {}
-	var join: float = float(spans[0]["s0"]) - JOIN
-	if join < 2.0:
+	var last: float = float(spans[0]["s0"]) - JOIN
+	if last < 2.0:
 		return {}
-	var e: Vector3 = Sim.sample(h, join)[0]
+	# WHERE EACH PORTAL'S BODIES JOIN THE LINE (Daniele 2026-12-26: "they don t immediately start to get out"): the sim walks the line from
+	# the door round the ring, so a portal beside the bridge had to wait 2 s for it. Now: the join with which a body can come up soonest,
+	# at once if there is one, at about the walking speed, not turning back on itself and clear of the machine.
 	var list := []
 	for p in ports():
 		var w := Vector3(o.x + p.x, p0.y, o.z + p.z)
-		list.append([w, w.distance_to(e)])
-	list.sort_custom(func(a, b): return a[1] < b[1])
-	var out := []
-	for i in range(mini(PORTS, list.size())):
-		out.append([list[i][0], maxf(0.0, join - float(list[i][1]) / RUN)])
-	return {"join": join, "ports": out, "node": n["id"]}
+		var best := []
+		var s := 1.0
+		while s <= last + 0.001:
+			var e: Vector3 = Sim.sample(h, s)[0]
+			var go := (e - w) * Vector3(1, 0, 1)
+			var d := go.length()
+			var on := ((Sim.sample(h, s + 0.3)[0] as Vector3) - (Sim.sample(h, s - 0.3)[0] as Vector3)) * Vector3(1, 0, 1)
+			var near := Geometry2D.get_closest_point_to_segment(Vector2(o.x, o.z), Vector2(w.x, w.z), Vector2(e.x, e.z)).distance_to(Vector2(o.x, o.z))
+			if d > 0.5 and d <= s * RUN and near > CLEAR and go.normalized().dot(on.normalized()) > TURN:
+				var up := maxf(0.0, s - d / SLOW)
+				var off := absf(d / (s - up) - 1.0)
+				if best.is_empty() or up < best[1] - 0.05 or (up < best[1] + 0.05 and off < best[3]):
+					best = [w, up, s, off]
+			s += 0.2
+		if not best.is_empty():
+			var cam := Rules.front_dir()
+			var rel := (w - o) * Vector3(1, 0, 1)
+			var wide := rel - cam * rel.dot(cam)
+			best.append(wide.normalized() * ASIDE if rel.dot(cam) < 0.0 else Vector3.ZERO)
+			list.append(best)
+	if list.is_empty():
+		return {}
+	list.sort_custom(func(x, y): return x[1] < y[1] if absf(x[1] - y[1]) > 0.05 else x[3] < y[3])
+	list = list.slice(0, PORTS)
+	var cam := Rules.front_dir()                          # the first body comes up on the side the camera sees, if both can start together
+	if list.size() > 1 and list[1][1] < list[0][1] + 0.05 and ((list[1][0] as Vector3) - (list[0][0] as Vector3)).dot(cam) > 0.1:
+		list.reverse()
+	return {"join": list.map(func(x): return x[2]).max(), "ports": list, "node": n["id"]}
+
+
+static func early(n: Dictionary, h: Dictionary) -> bool:
+	## A line out of a relay node's machine by its door: drawn from beside the machine at once, not from inside it.
+	if n["relay"] == "" or int(n["plaza"]) >= 0 or n["node_kind"] == "junction" or n.get("structure", "") == "forge":
+		return false
+	var p := ((h["pts"] as PackedVector3Array)[0] - (n["pos"] as Vector3)) * Vector3(1, 0, 1)
+	return absf(p.length() - Rules.EXIT_R) < 0.05 and not (h["spans"] as Array).is_empty() and float(h["spans"][0]["s0"]) > EARLY.y
+
+
+static func join_of(w: Dictionary, j: int) -> float:
+	## The path metre at which body j is in its true place.
+	return w["ports"][j % (w["ports"] as Array).size()][2]
 
 
 static func out_of(w: Dictionary, seat: String, j: int, travel: float, place: Vector3, time: float) -> Array:
@@ -252,9 +295,10 @@ static func out_of(w: Dictionary, seat: String, j: int, travel: float, place: Ve
 		_want(_key(w["node"], port.x, port.z), port, _port_r, seat, time, false)
 	if lead < 0.0:
 		return []
-	var g := clampf(lead / maxf(float(w["join"]) - up, 0.01), 0.0, 1.0)
+	var g := clampf(lead / maxf(float(w["ports"][k][2]) - up, 0.01), 0.0, 1.0)
 	var rise := clampf(lead / (RISE_T * Rules.move_speed()), 0.0, 1.0)
 	var p := port.lerp(place, g)
+	p += (w["ports"][k][4] as Vector3) * smoothstep(0.0, 0.25, g) * (1.0 - smoothstep(0.25, 1.0, g))
 	p.y = lerpf(port.y, place.y, g) + 0.55 * sin(PI * rise)            # a hop up out of the hole
 	return [p, lerpf(0.35, 1.0, smoothstep(0.0, 0.8, rise)), place - port]
 
@@ -292,7 +336,7 @@ static func step(host: Node3D, units: UnitView, sim: Sim, vis: Dictionary, dt: f
 	for key in _use.keys():
 		var u: Dictionary = _use[key]
 		var on: bool = sim.time - float(u["t"]) < 0.12
-		u["open"] = move_toward(float(u["open"]), 1.0 if on else 0.0, dt / (OPEN_T if on else SHUT_T))
+		u["open"] = move_toward(float(u["open"]), 1.0 if on else 0.0, dt / ((OPEN_T if u["top"] else SNAP_T) if on else SHUT_T))
 		var mi = u["mi"]
 		if mi != null and (not is_instance_valid(mi) or (mi as Node).get_parent() != host):
 			mi = null                                   # (a new match's scene)
