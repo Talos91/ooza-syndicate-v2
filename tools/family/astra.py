@@ -4,9 +4,9 @@ import sys, json, struct, numpy as np; from PIL import Image, ImageDraw; from fa
 D, W = (sys.argv + ['', ''])[1:3]
 H = lambda s: np.array([[int(h[i:i + 2], 16) for i in (0, 2, 4)] for h in s.split()], float); lum = lambda c: c @ np.array([.299, .587, .114])
 OLD, NEW = H('180A08 3A1F18 8A4A32 C4794F D99870 F2C3A0 FFE6D0'), H('160A07 351B14 6B3B2A A5654A C98A68 F0C4A4 FBE2CE')
-def lighter(c, k=1.2, less=.13):
-    """Daniele 2026-12-26: copper "20% lighter in general": 20 % brighter, a little less saturated, the highlights eased so that they do not burn out"""
-    c = np.asarray(c, float); g = lum(c)[..., None]; c = g + (c - g) * (1 - less); return np.minimum(c * k, c + (255 - c) * .5)
+def lighter(c, k=1.42, less=.15):
+    """Daniele 2026-12-26: copper "20% lighter in general", measured on screen (the tone curve eats about a third of what the paint gains). One factor for all three channels, so the hue stays copper; it eases off towards white so that highlights do not burn out"""
+    c = np.asarray(c, float); g = lum(c)[..., None]; c = g + (c - g) * (1 - less); v = c.max(-1, keepdims=True) / 255; return c * k / (1 + (k - 1) * v ** 3)
 def copper(c):
     mx, mn = c.max(-1), c.min(-1); s = (mx - mn) / np.maximum(mx, 1); r, g, b = c[..., 0], c[..., 1], c[..., 2]; hue = 60 * (g - b) / np.maximum(r - b, 1); return np.clip((s - .22) / .13, 0, 1) * (r >= g) * (g >= b * .95) * np.clip((44 - hue) / 8, 0, 1) * np.clip((mx - 34) / 16, 0, 1)
 def uvs(path):
