@@ -37,9 +37,10 @@ var _layer: CanvasLayer
 var _moved: Array = []                  # [node, former parent]: the camera and the sky layers, back on detach
 
 
-static func attach(m: Node3D, s: float) -> RenderScale:
+static func attach(m: Node3D, s: float, full := false) -> RenderScale:
 	## Puts the match's 3D on the scaled path (no-op at scale >= 1 or while one is up). Returns the node, or null.
-	if s >= 0.999 or current != null or m == null or not (m.get("cam") is Camera3D):
+	## full = also at scale 1.0 (ARENA BRIGHT, desktop: this path draws the picture phones show; the root's own pass is flatter and darker).
+	if (s >= 0.999 and not full) or current != null or m == null or not (m.get("cam") is Camera3D):
 		return null
 	var r := RenderScale.new()
 	r.name = "RenderScale"

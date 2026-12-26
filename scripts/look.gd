@@ -118,7 +118,8 @@ static func lab_world(main: Node) -> void:
 				env.glow_bloom = 0.0              # (bloom > 0 blooms every pixel whatever the threshold: the white haze at 1920)
 				env.glow_intensity = 0.5           # the neon halo stays, the cream shell does not haze over
 				if not bool(main.get("mobile")):   # the desktop path (no RenderScale SubViewport) renders the cream ~1.5x brighter:
-					env.tonemap_exposure = 0.5     # 0.9 clipped 19 % of the 1920 board at >= 250 luma; 0.5: 2.5 % (baseline 2.9 %)
+					env.tonemap_exposure = _knob("--exposure=", PHONE_EXPOSURE if ArenaA.on else 0.5)   # ARENA BRIGHT 0.34.x: 0.5 was for the cream kit (0.9 clipped it);
+					                                   # the painted arena is mixed for 0.9 (ArenaA.TONE), so 0.5 made every desktop browser dark. --old-look keeps 0.5
 				else:
 					env.tonemap_exposure = _knob("--exposure=", PHONE_EXPOSURE)   # MAP PALE 0.31.4: the phone exposure
 
@@ -128,7 +129,7 @@ static func lab_world(main: Node) -> void:
 # alone barely lift it; with the canvas background (Scenery.build_environment: BG_CANVAS) it had nothing to reflect and read
 # as a black silhouette. A sky used ONLY for reflections (the background stays the canvas, nothing else draws it) gives the
 # metal a warm grey-gold world to mirror; the warm ambient keeps the gold trim gold. Light values only: no texture,
-# material or map change. Phone and desktop take the same values (desktop keeps its own exposure 0.5 below).
+# material or map change. Phone and desktop take the same values (desktop has its own exposure only in the old look: lab_world).
 const SUN_K := 0.8                                    # the warm key: 1.1 x 0.8 = 0.88 (was x 0.45 = 0.495)
 const AMBIENT_ENERGY := 0.4                           # was 0.3 (Scenery.build_environment)
 const AMBIENT_WARM := Color(1.0, 0.93, 0.82)          # was the cream kit's mint-white (0.86, 0.9, 0.86)
