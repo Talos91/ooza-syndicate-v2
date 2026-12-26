@@ -13,6 +13,7 @@ static var on := OS.has_feature("arena_lab") or "--arena-lab" in OS.get_cmdline_
 var main: Node
 var _home: Panel
 var _match: Panel
+var _doors: Panel
 var _text: Label
 var _u := 0.0                                        # viewport units per point
 var _keys := {}
@@ -98,11 +99,12 @@ func _key(p: Control, id: String, r: Rect2, text: String, lit: bool, call: Calla
 
 func _build(home: bool) -> void:
 	## (again whenever the screen changes size)
-	for p in [_home, _match]:
+	for p in [_home, _match, _doors]:
 		if p != null:
 			p.queue_free()
 	_home = null
 	_match = null
+	_doors = null
 	_text = null
 	_keys = {}
 	if home:
@@ -121,6 +123,10 @@ func _build(home: bool) -> void:
 		_text = _label(_match, Rect2(5, 47, 153, 36), "", 9.5)
 		_key(_match, "Today", Rect2(3, 3, 75, 44), "TODAY", not ArenaA.on, look.bind(false))
 		_key(_match, "Arena", Rect2(82, 3, 75, 44), "NEW LOOK", ArenaA.on, look.bind(true))
+		var doors := _box(_match.position - Vector2(0, 50.0 * _u), Vector2(160, 48) * _u)   # UNITS IN / OUT: changes at once, mid-play
+		_doors = doors
+		_key(doors, "WayIn", Rect2(3, 2, 75, 44), "IN: " + UnitDoors.way_in, UnitDoors.way_in != "A", way_in)
+		_key(doors, "WayOut", Rect2(82, 2, 75, 44), "OUT: " + ("NEW" if UnitDoors.way_out else "NOW"), UnitDoors.way_out, way_out)
 
 
 func _inset() -> float:
@@ -153,6 +159,7 @@ func _process(dt: float) -> void:
 		_home.visible = tv.has_area()
 	if _match != null:
 		_match.visible = in_match and not Net.online() and not "--lab-hide" in OS.get_cmdline_user_args()
+		_doors.visible = _match.visible
 	if not in_match or _text == null:
 		return
 	if _flips > 0:
@@ -182,6 +189,16 @@ func readout() -> String:
 	return "%s  %d FPS (cap %d)  avg %.1f ms\n5%% slow %.1f ms  worst %.0f ms\nmatch avg %.1f ms  3D x%.2f  draw %d" % [look_name(), roundi(1000.0 / maxf(avg, 0.01)),
 		Engine.max_fps, avg, s[int((s.size() - 1) * 0.95)], s[-1], _sum_all / maxf(1.0, _n_all), RenderScale.scale_now(),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))]
+
+
+func way_in() -> void:
+	UnitDoors.next_in()
+	_build.call_deferred(false)                        # (the button goes with the panel: after the tap is done)
+
+
+func way_out() -> void:
+	UnitDoors.way_out = not UnitDoors.way_out
+	_build.call_deferred(false)
 
 
 func play() -> void:

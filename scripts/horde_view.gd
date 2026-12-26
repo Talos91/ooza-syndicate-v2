@@ -69,6 +69,15 @@ func sync(sim: Sim, viewer: String) -> void:
 			units.juicer_in = LowStructures.juicer(sim.nodes[int(h["route"][-1])])
 			units.juicer_out = LowStructures.juicer(sim.nodes[int(h["route"][0])])
 			units.juicers = LowStructures.on_way(sim, h["route"])
+		units.mouths_in = []                             # UNITS IN / OUT (--units-in, --units-out; off by default)
+		units.way_out = {}
+		if UnitDoors.way_in != "A":
+			var goal: Dictionary = sim.nodes[int(h["route"][-1])]
+			var pts: PackedVector3Array = h["pts"]
+			units.in_centre = goal["pos"]
+			units.mouths_in = UnitDoors.row(goal, vis.get(int(goal["id"]), {}), ((pts[-1] - (goal["pos"] as Vector3)) * Vector3(1, 0, 1)).normalized())
+		if UnitDoors.way_out and float(h["s"]) - Sim.chain_length(h) < 20.0:
+			units.way_out = UnitDoors.way(sim.nodes[int(h["route"][0])], h)
 		_draw(h, viewer, sim.time, dt, _drop_for(sim, h))
 		_draw_speed(h, sim.time)
 	units.fog = _no_fog
@@ -78,6 +87,7 @@ func sync(sim: Sim, viewer: String) -> void:
 				(pools[id]["speed"] as Node).queue_free()
 			pools.erase(id)
 	LowStructures.step(units, vis, sim, dt)
+	UnitDoors.step(self, units, sim, vis, dt)
 	units.flush()
 	PerfProfile.lap("horde", _pt)
 
@@ -187,7 +197,7 @@ func _draw_speed(h: Dictionary, time: float) -> void:
 func _drop_for(sim: Sim, h: Dictionary) -> Dictionary:
 	## The vat a streaming line is still leaving, if its model can dispense (see vat_drop): its spouts
 	## plus what is still to come out of the door. {} = the line starts at the door as before.
-	if not h["streaming"]:
+	if not h["streaming"] or not units.way_out.is_empty():   # (UNITS OUT: they come up the floor portals)
 		return NO_DROP
 	var src: Dictionary = sim.nodes[h["route"][0]]
 	if src["streaming"].get("hid", -1) != h["id"] or float(src["streaming"].get("remaining", 0.0)) <= 0.0:
