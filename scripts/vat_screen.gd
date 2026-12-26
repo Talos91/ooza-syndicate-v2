@@ -68,9 +68,10 @@ const STATES := {                  # full-a face states (compose_fulla.py, the l
 
 # ARMOUR (Daniele 2026-12-26: "show it at the bottom of the screen there should be 1 to 3 small shield representing it"): with shields
 # the state's picture moves up and gets a little smaller: state -> [size, middle, new middle] (glass px); the others stay as locked
-const SHIELD_H := 15.0                 # (Daniele 2026-12-26: "the shields can be smaller so they don't touch the digit")
-const SHIELD_Y := 93.0
-const LIFTED := {1: [0.88, 53.5, 40.5], 2: [0.88, 53.5, 40.5], 3: [0.97, 53.5, 39.5], 4: [0.84, 51.5, 41.0], 5: [0.84, 51.5, 41.0], 6: [0.97, 53.5, 39.5]}
+const SHIELD_H := 13.0                 # (Daniele 2026-12-26: "the shields can be smaller so they don't touch the digit"; then "there should be
+                                       # a bit of space" to the bottom border: ~6 px free above and below, the frame is 4 px)
+const SHIELD_Y := 88.5
+const LIFTED := {1: [0.82, 53.5, 39.0], 2: [0.82, 53.5, 39.0], 3: [0.90, 53.5, 38.5], 4: [0.84, 51.5, 41.0], 5: [0.82, 51.5, 38.5], 6: [0.90, 53.5, 38.5]}
 
 static var _tex := {}
 static var _boxes := {}
