@@ -30,8 +30,8 @@ func _scene() -> void:
 	# every machine there is, in turn, the nearest nodes first; relays carry the laser and the juicer
 	var kinds := [["vat", 2], ["machinegoon", 2], ["vat", 3], ["machinegoon", 1], ["vat", 1], ["machinegoon", 3], ["vat", 4]]
 	var rel := ["laser", "forge"]
-	var i := 0
-	var r := 0
+	var i := int(_arg("shift", "0"))                  # another start: other machines at the ends of the same lines
+	var r := i % 2
 	for n in m.sim.nodes:
 		if int(n["plaza"]) >= 0 or n["node_kind"] == "junction": continue
 		n["owner"] = "A" if i % 2 == 0 or str(n["relay"]) != "" else "B"

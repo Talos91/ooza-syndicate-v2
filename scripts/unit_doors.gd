@@ -14,15 +14,15 @@ const MODES := ["A", "B", "C"]
 static var way_in := _arg("--units-in=", "A")
 static var way_out := _arg("--units-out=", "1") == "1"
 
-# today's machines, until the ones with mouth nodes are in: x, height, z, inner diameter
+# the old machines' lids (not the pipe on top of them), for builds without the family: x, height, z, inner diameter
 const MEASURED := {
-	"VatT1": [Vector4(2.11, 6.5, -1.23, 1.7)],
-	"VatT2": [Vector4(-2.11, 6.5, -1.23, 1.7), Vector4(2.11, 6.5, -1.23, 1.7)],
-	"VatT3": [Vector4(-2.4, 3.7, 1.08, 1.6), Vector4(2.4, 3.7, 1.08, 1.6), Vector4(-2.11, 6.5, -1.23, 1.7), Vector4(2.11, 6.5, -1.23, 1.7)],
+	"VatT1": [Vector4(2.11, 5.5, -1.23, 1.7)],
+	"VatT2": [Vector4(-2.11, 5.5, -1.23, 1.7), Vector4(2.11, 5.5, -1.23, 1.7)],
+	"VatT3": [Vector4(-2.4, 3.1, 1.08, 1.6), Vector4(2.4, 3.1, 1.08, 1.6), Vector4(-2.11, 5.5, -1.23, 1.7), Vector4(2.11, 5.5, -1.23, 1.7)],
 	"VatT4": [Vector4(-2.46, 4.1, 1.47, 1.5), Vector4(2.46, 4.1, 1.47, 1.5), Vector4(-2.48, 4.9, -1.66, 1.5), Vector4(2.48, 4.9, -1.66, 1.5)],
-	"GooGatling_T1": [Vector4(2.41, 6.3, -1.23, 1.7)],
-	"GooGatling_T2": [Vector4(-2.41, 6.3, -1.23, 1.7), Vector4(2.41, 6.3, -1.23, 1.7)],
-	"GooGatling_T3": [Vector4(-2.3, 3.6, 1.08, 1.6), Vector4(2.3, 3.6, 1.08, 1.6), Vector4(-2.41, 6.3, -1.23, 1.7), Vector4(2.41, 6.3, -1.23, 1.7)],
+	"GooGatling_T1": [Vector4(2.41, 5.5, -1.23, 1.7)],
+	"GooGatling_T2": [Vector4(-2.41, 5.5, -1.23, 1.7), Vector4(2.41, 5.5, -1.23, 1.7)],
+	"GooGatling_T3": [Vector4(-2.3, 3.1, 1.08, 1.6), Vector4(2.3, 3.1, 1.08, 1.6), Vector4(-2.41, 5.5, -1.23, 1.7), Vector4(2.41, 5.5, -1.23, 1.7)],
 	"Laser": [Vector4(-2.69, 2.95, 0.0, 1.6), Vector4(2.69, 2.95, 0.0, 1.6)],
 }
 const ROW := 1.5                     # m: the openings a door uses are the nearest one and those this little deeper
@@ -45,6 +45,7 @@ static var _cache := {}              # node id -> {"vn", "all": [world Vector4],
 static var _ports := PackedVector3Array()   # the platform's floor portals (from its model), deck centre = origin
 static var _port_r := 0.74
 static var _use := {}                # "node:in:k" / "node:out:k" -> {"t": last wanted, "pos", "r", "seat", "open", "mi", "mat", "collar"}
+static var _ways := {}               # line id -> [its points, way()]
 static var _sp := []                 # splashes [time, pos, seat]
 static var _disc: ArrayMesh
 static var _shader: Shader
@@ -197,6 +198,17 @@ static func ports() -> PackedVector3Array:
 	return _ports
 
 
+static func way_of(n: Dictionary, h: Dictionary) -> Dictionary:
+	## way(), worked out once per line (again if its path changes).
+	var c: Array = _ways.get(h["id"], [])
+	if c.is_empty() or c[2] != n["id"] or c[0] != h["pts"]:
+		if _ways.size() > 256:
+			_ways.clear()
+		c = [h["pts"], way(n, h), n["id"]]
+		_ways[h["id"]] = c
+	return c[1]
+
+
 static func way(n: Dictionary, h: Dictionary) -> Dictionary:
 	## How a line leaves this node: {"join": metres of path where every body is in its true place, "ports": [[world pos, path metre it comes up at]]},
 	## {} = the old way (no portals here, or a path that does not start at the door).
@@ -345,4 +357,5 @@ static func clear() -> void:
 				fam.open_iris(c["vn"], i, 0.0)
 	_use.clear()
 	_cache.clear()
+	_ways.clear()
 	_sp.clear()
