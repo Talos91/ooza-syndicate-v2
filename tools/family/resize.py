@@ -3,8 +3,8 @@ Vat T3: back tanks = T1's tanks, front as they were. Vat T4: back = T1's, front 
 Laser: the tower 10 % taller, a cut diamond on top (gem())."""
 import numpy as np; from famlib import *; import classes
 SRC = dict(T1=('Vat_T1', 2.18, -.865), T3=('Vat_T3', 2.383, -.59), R2=('Rocket_T2', 2.522, -1.19))          # machine, middle of its right tank
-PLAN = dict(Vat_T3=[('T3', 2.383, -.59), ('T1', 1.40, -2.75)], Vat_T4=[('T3', 2.75, .12), ('T1', 1.59, -3.60)], Rocket_T3=[('R2', 2.54, -.14), ('R2', 1.75, -2.42)])   # pairs, in the order of the mouths
-TURN = {('Vat_T4', 'T1'): 75}                                                  # degrees: T4's back tanks have an oval foot, turned they get 0.17 m further out before the floor portal stops them (Daniele 2026-12-26: 'moved out')
+PLAN = dict(Vat_T3=[('T3', 2.383, -.59), ('T1', 1.40, -2.75)], Vat_T4=[('T3', 2.75, .12), ('T1', 1.80, -3.60)], Rocket_T3=[('R2', 2.54, -.14), ('R2', 1.75, -2.42)])   # pairs, in the order of the mouths
+TURN = {('Vat_T4', 'T1'): 90}                                                  # degrees: T4's back tanks have an oval foot; turned, it covers 5 % of the floor portal beside it instead of 13 % (Daniele's drawing of 2026-12-26, version D)
 MID = (0, -1.49, 5.92, 1.15, 0, -1.08, 6.55)                                   # T4's middle vat: old x, z, ring bottom; growth; new x, z, ring bottom
 LOW = dict(Rocket_T3=.05)                                                      # a thinner base plate: the feet reach down to it
 SILO = -.845                                                                   # vat T1 and T2 get T3's centre silo, collar, coupling and side pipes, standing where T3's stand (Daniele 2026-12-26)
