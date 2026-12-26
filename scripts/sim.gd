@@ -4847,10 +4847,13 @@ func garrison_div(n: Dictionary) -> float:
 
 
 func armour_cap(n: Dictionary) -> float:
-	## VAT ARMOUR: what this node's armour climbs to - an owned vat's tier value, 1.0 for anything else.
-	if n["owner"] == "" or not has_vat(n):
+	## VAT ARMOUR: what this node's armour climbs to - an owned vat's or Gooket Launcher's tier value, 1.0 for anything else and on
+	## every relay node (Daniele 2026-12-26: "for now not on relays node only vat/gooket nodes").
+	if n["owner"] == "" or n["relay"] != "":
 		return 1.0
-	return float(Rules.ARMOUR_TIER.get(int(n["tier"]), 1.0))
+	if n["structure"] == "machinegoon":
+		return float(Rules.ARMOUR_GAT.get(int(n["tier"]), 1.0))
+	return float(Rules.ARMOUR_TIER.get(int(n["tier"]), 1.0)) if has_vat(n) else 1.0
 
 
 func armour_full_in(n: Dictionary) -> float:

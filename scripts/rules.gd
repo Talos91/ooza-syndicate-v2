@@ -653,9 +653,12 @@ static var FORGE_COST := 200              # 40 shown (Daniele 2026-10-27, Ooze D
 const FORGE_DEFENCE := 1.25
 # VAT ARMOUR (Daniele, 2026-11-03): an owned vat's garrison takes ARMOUR_TIER[tier] times less damage (multiplied with
 # Fortify / Aegis and the forge, Sim.garrison_div). Capture (and an upgrade, a swap back to a vat) starts it at 1.0 and it
-# regains ARMOUR_REGAIN_PER_S up to the tier's value: T2 in 20 s, T3 40 s, T4 60 s. A captured T4 stays T4, armour 1.0.
-# Neutral nodes and non-vat structures: 1.0. Dimensionless, so the x5 shown scale does not apply.
-const ARMOUR_TIER := {1: 1.0, 2: 1.2, 3: 1.4, 4: 1.6}
+# regains ARMOUR_REGAIN_PER_S up to the tier's value: T2 in 10 s, T3 20 s, T4 30 s. A captured T4 stays T4, armour 1.0.
+# 0.35.0 (Daniele, 2026-12-26): "lower it as right now T4 fully stacked is foundamentally impossible to take" (was 1.0 / 1.2 / 1.4 / 1.6),
+# and the Gooket Launcher has it too: "10/20/30 at t1/2/3 so it offset the super low production with a bit more defense". Relay nodes,
+# the laser, the juicer and neutral nodes: 1.0. Dimensionless, so the x5 shown scale does not apply. (static: the AI study sets them)
+static var ARMOUR_TIER := {1: 1.0, 2: 1.1, 3: 1.2, 4: 1.3}
+static var ARMOUR_GAT := {1: 1.1, 2: 1.2, 3: 1.3}
 const ARMOUR_REGAIN_PER_S := 0.01
 const FORGE_BONUS_DEFAULT := 0.5
 static var forge_bonus: float = FORGE_BONUS_DEFAULT  # live-tunable (Alpha 11: +50 on the 100 attack scale)

@@ -466,16 +466,26 @@ static func draw_card(hud, ci: Control) -> void:
 	if int(n["tier"]) > 0 and n["relay"] == "" and not ("T%d" % int(n["tier"])) in head:
 		head += " T%d" % int(n["tier"])
 	head = head.to_upper()
+	if RUSSO.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(12.5, k)).x > CARD_TITLE.size.x * k and who != "":   # GOOKET LAUNCHER T3: without the faction (the goo has its colour)
+		head = head.trim_prefix(who.trim_suffix("·").strip_edges().to_upper()).strip_edges().trim_prefix("·").strip_edges()
 	text(ci, head, Vector2(CARD_TITLE.position.x, CARD_TITLE.get_center().y) * k, fit(head, 14.0, k, CARD_TITLE.size.x * k, RUSSO), INK, RUSSO, -1)
 	var sub: String = "%d / %d UNITS" % [Rules.shown(units), Rules.shown(cap)]
+	var sub_w: float = CARD_SUB.size.x
+	var shields := NodeNoir.shield_count(float(n["armour_cap"])) if owner != "" else 0
+	if shields > 0:                                    # ARMOUR: its shields at the right end of the units line, filling as it regains
+		var sh := 14.0
+		var row := shields * sh * 0.84 + (shields - 1) * 4.0
+		sub_w -= row + 6.0
+		NodeNoir.plain_shields(ci, Vector2(CARD_SUB.end.x - row / 2.0, CARD_SUB.get_center().y) * k, shields, float(n["armour"]), sh * k,
+				4.0 * k, 1.2 * k, col)
 	var l3 := str(hud.inspector_label.text).replace("\n", " · ").strip_edges()
 	if l3 != "":
 		var both := sub + " · " + l3
-		if RAJ.get_string_size(both, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(12.5, k)).x <= CARD_SUB.size.x * k:
+		if RAJ.get_string_size(both, HORIZONTAL_ALIGNMENT_LEFT, -1, fpx(12.5, k)).x <= sub_w * k:
 			sub = both
 		else:
 			sub = l3 if hud.inspector_progress.visible else sub
-	text(ci, sub, Vector2(CARD_SUB.position.x, CARD_SUB.get_center().y) * k, fit(sub, 12.5, k, CARD_SUB.size.x * k, RAJ), TEAL, RAJ, -1)
+	text(ci, sub, Vector2(CARD_SUB.position.x, CARD_SUB.get_center().y) * k, fit(sub, 12.5, k, sub_w * k, RAJ), TEAL, RAJ, -1)
 	var bar := Rect2(CARD_BAR.position * k, CARD_BAR.size * k)
 	var bf: float = f
 	var bc: Color = col

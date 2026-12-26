@@ -344,6 +344,11 @@ func _show(n: Dictionary, s: Dictionary, tiers: Dictionary) -> void:
 			for k in ["vs", "frac", "pts", "secs"]:
 				if st.has(k):
 					look[k] = st[k]
+	var shields := NodeNoir.shield_count(float(n["armour_cap"])) if owner != "" and int(st["vs"]) <= 6 else 0
+	if shields > 0 and str(look["mode"]) in ["state", "count"]:   # ARMOUR: 1-3 small shields under the number, in the owner's colour
+		look["shields"] = shields
+		look["armour"] = snappedf(float(n["armour"]), 0.01)       # (a new picture once a second while it regains)
+		look["shield_col"] = face_ink(owner)
 	look["frame"] = st["frame"]
 	look["frame_w"] = st["frame_w"]
 	look["stripes"] = st.get("stripes", 0.0)

@@ -1260,7 +1260,7 @@ func inspect(id: int, cam: Camera3D) -> void:
 	inspector.add_child(hub)
 	inspector.set_meta("close", hub)
 	# ui-node (Daniele 2026-11-04, "compact card"): the node's card in the HUD's glass - [emblem] FACTION · STRUCTURE [T2], the
-	# units bar (units / cap in lit goo), the armour shields (vats: one per 0.1 of the tier's armour, filling as it regains),
+	# units bar (units / cap in lit goo), the armour shields (vats, Gookets: one per 0.1 of the tier's armour, filling as it regains),
 	# one status line, the build bar while building. The army stats line (garrison / attack / speed %) left the card.
 	var info_bg := PanelContainer.new()
 	info_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2379,7 +2379,7 @@ func _refresh_inspector(cam: Camera3D) -> void:
 	var hidden_pop := owner != "" and not sim.allied(owner, human)
 	inspector_tier.visible = (n["relay"] == "" and str(n["structure"]) in ["vat", "machinegoon", ""]) or n["relay"] == "launcher"   # the launcher has tiers (proto merge)
 	inspector_units.visible = not hidden_pop
-	inspector_shields.visible = owner != "" and Sim.has_vat(n) and NodeNoir.shield_count(float(n["armour_cap"])) > 0
+	inspector_shields.visible = owner != "" and NodeNoir.shield_count(float(n["armour_cap"])) > 0
 	inspector_label.text = _status_line(n, hidden_pop)
 	inspector_label.visible = inspector_label.text != ""
 	inspector_tier.queue_redraw()
