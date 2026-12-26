@@ -17,10 +17,10 @@ const LIGHT := [0.0, 0.16, 0.3]
 const LIGHT_RIM := [0.0, 0.08, 0.15]
 # COPPER MACHINES (Daniele 2026-12-25 "i want it in the next staging build aswell all of them"): Astra's copper paint is the new look's; --grey-machines = the grey one.
 static var copper := not ("--grey-machines" in OS.get_cmdline_user_args())
-# CALMER COPPER (Daniele 2026-12-26, on his phone: "too copper", "too much in your face"): B is the default; --copper=A calmer, same places / =B calmer and fewer parts / =0 as painted by Astra (0.32.1).
+# CALMER COPPER (Daniele 2026-12-26, on his phone: "too copper", "too much in your face"): C is the default = B 20 % lighter ("20% lighter in general", the same day; tools/family/lighter_old.py); --copper=A calmer, same places / =B calmer and fewer parts / =0 as painted by Astra (0.32.1).
 static var tone := _tone()
-const TONES := {"0": "c", "A": "ca", "B": "cb"}
-const TONE := "B"
+const TONES := {"0": "c", "A": "ca", "B": "cb", "C": "cd"}
+const TONE := "C"
 const COPPER_GAIN := 1.0             # the one correction for the game's light, all machines alike (--mc-gain= to try others)
 static var _hand := "" if "--rp-standin" in OS.get_cmdline_user_args() else "_a"
 
@@ -119,6 +119,7 @@ static func unit_material(faction: String) -> ShaderMaterial:
 const STAGE := {6: ["vat", 1, "A"], 3: ["vat", 2, "A"], 8: ["vat", 3, "A"], 0: ["machinegoon", 1, "A"], 5: ["vat", 4, "A"], 1: ["machinegoon", 2, "B"],
 		4: ["machinegoon", 3, "A"], 7: ["vat", 1, "B"], 9: ["vat", 3, "B"], 2: ["laser", 1, "A"], 10: ["forge", 1, "A"]}
 const T4_STAGE := {8: [1, "A"], 3: [4, "A"], 6: [2, "A"], 9: [1, ""], 5: [4, ""], 1: [2, ""], 7: [1, "B"], 4: [4, "B"], 2: [2, "B"]}
+const TIERS := {8: [1, "A"], 6: [2, "A"], 5: [3, "A"], 9: [4, "A"], 1: [1, "B"], 3: [2, "B"], 4: [3, "B"], 0: [4, "B"]}   # Y-07: vats T1-T4 in both players' colours
 static var aim := deg_to_rad(PaintedTrial.knob("--rp-aim=", 0.0)) if PaintedTrial.knob("--rp-aim=", -999.0) > -999.0 else INF
 static var aim_step := deg_to_rad(PaintedTrial.knob("--rp-aimstep=", 0.0))
 
@@ -129,13 +130,14 @@ static var staged := false
 static func stage(sim: Sim) -> void:
 	## Debug picture (--rp-stage: owned, --rp-stage=n: nobody's): one of every machine. --rp-aim=<deg> holds the guns, --rp-aimstep=<deg> adds that much per node.
 	var a := OS.get_cmdline_user_args()
-	if "--rp-stage=t4" in a:                                         # COPPER T4: yours left, nobody's middle, the rival's right, T1 / T2 / T4 in each
+	var tiers: Dictionary = TIERS if "--rp-stage=tiers" in a else T4_STAGE
+	if "--rp-stage=t4" in a or "--rp-stage=tiers" in a:                                         # COPPER T4: yours left, nobody's middle, the rival's right, T1 / T2 / T4 in each
 		staged = true
-		for id in T4_STAGE:
+		for id in tiers:
 			var x: Dictionary = sim.nodes[id]
 			x["structure"] = "vat"
-			x["tier"] = T4_STAGE[id][0]
-			x["owner"] = T4_STAGE[id][1]
+			x["tier"] = tiers[id][0]
+			x["owner"] = tiers[id][1]
 			x["units"] = PaintedTrial.knob("--rp-units=", 60.0)
 		return
 	if not ("--rp-stage" in a or "--rp-stage=n" in a):

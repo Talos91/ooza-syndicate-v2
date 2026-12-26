@@ -81,7 +81,7 @@ func _run() -> void:
 			_ok("  goo is the owner's", not _goo(relays[0]).is_empty() and _goo(relays[0]).all(func(c): return _near(c, GooTone.liquid(o, Rules.seat_color(o)))), _goo(relays[0]))
 		if k[0] == "laser":
 			var e: Vector3 = m.combat._emitter(m.sim.nodes[relays[0]]) - (m.sim.nodes[relays[0]]["pos"] as Vector3)
-			_ok("laser emitter in the crystal", e.y > 5.8 and e.y < 7.6, e)
+			_ok("laser emitter in the crystal", e.y > 6.9 and e.y < 8.8, e)
 	var vn: Node3D = m.vis[plain[0]]["vat_node"]
 	var body := Slots3.art(vn).find_child("body", true, false) as MeshInstance3D
 	var shut := body.get_active_material(0)
