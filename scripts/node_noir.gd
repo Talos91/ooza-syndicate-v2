@@ -11,7 +11,7 @@ extends RefCounted
 
 const GLASS_TOP := Color("16212c")
 const GLASS_LOW := Color("0a1119")
-const SHIELD_STEP := 0.1                        # one shield per 0.1 of armour above x1.0 (T2 = 2, T3 = 4, T4 = 6)
+const SHIELD_STEP := 0.1                        # one shield per 0.1 of armour above x1.0 (vat T2 / T3 / T4 and Gooket T1 / T2 / T3 = 1 / 2 / 3)
 
 
 static func mine_or_seat(owner: String, human: String) -> Color:
@@ -181,6 +181,26 @@ static func shield(ci: CanvasItem, c: Vector2, h: float, fill: float, col: Color
 	var loop := shape.duplicate()
 	loop.append(shape[0])
 	neon(ci, loop, col if fill >= 1.0 else col.darkened(0.15), maxf(1.0, 1.3 * s), glow if fill >= 1.0 else 0.0, 1.0 if fill > 0.0 else 0.6)
+
+
+static func plain_shields(ci: CanvasItem, mid: Vector2, n: int, armour: float, h: float, gap: float, line: float, col: Color) -> void:
+	## n flat shields in a row round `mid` (0.35.0: the machine's screen and the node card): full = that tenth of the armour is there,
+	## part full = it is coming back, outline = not yet.
+	var w := h * 0.84
+	var x := mid.x - (n * w + (n - 1) * gap) * 0.5 + w * 0.5
+	for i in range(n):
+		var at := Vector2(x + i * (w + gap), mid.y)
+		var shape := shield_outline(at, h)
+		var f := shield_fill(i, armour)
+		if f >= 0.995:
+			ci.draw_colored_polygon(shape, col)
+		elif f > 0.05:
+			var y := at.y + h * (0.5 - f)
+			for part in Geometry2D.intersect_polygons(shape, PackedVector2Array([Vector2(at.x - w, y), Vector2(at.x + w, y), at + Vector2(w, h), at + Vector2(-w, h)])):
+				if part.size() >= 3:
+					ci.draw_colored_polygon(part, Color(col, 0.85))
+		shape.append(shape[0])
+		ci.draw_polyline(shape, Color(col, 1.0 if f >= 0.995 else 0.75), line, true)
 
 
 static func shields_row(ci: CanvasItem, centre: Vector2, h: float, armour: float, cap: float, col: Color, s: float, t: float) -> Rect2:

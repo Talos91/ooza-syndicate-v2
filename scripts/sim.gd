@@ -593,7 +593,7 @@ func has_hub(seat: String) -> bool:
 	return false
 
 
-const STRUCTURE_NAMES := {"vat": "Vat", "machinegoon": "Googatling", "laser": "Laser tower", "forge": Rules.JUICER,
+const STRUCTURE_NAMES := {"vat": "Vat", "machinegoon": Rules.GAT_NAME, "laser": "Laser tower", "forge": Rules.JUICER,
 		"monster_hub": "Monster hub"}
 
 
@@ -617,7 +617,7 @@ func can_build(node_id: int, seat: String, kind: String) -> String:
 				return "A relay holds a Laser tower or a %s" % Rules.JUICER
 			"special":
 				return "A special node holds only its vat"
-		return "A node holds a vat or a Googatling"
+		return "A node holds a vat or a %s" % Rules.GAT_NAME
 	if n["structure"] == kind:
 		return "A %s already stands here" % STRUCTURE_NAMES[kind]
 	if n["structure"] != "" and n["swap_cd"] > 0.0:
@@ -668,7 +668,7 @@ func can_upgrade(node_id: int, seat: String) -> String:
 			return "Vats stop at T3 - a T4 only stands where the map puts it"
 	elif st == "machinegoon":
 		if n["tier"] >= 3:
-			return "Googatling is already at max tier"
+			return "%s is already at max tier" % Rules.GAT_NAME
 	elif st == "":
 		return "Nothing to upgrade here"
 	else:
@@ -924,7 +924,7 @@ static func gat_reach() -> float:
 	return Rules.GAT_ROCKET_REACH if Rules.GAT_ROCKETS else Rules.GAT_REACH
 
 
-# ------------------------------------------------------------------ goo rockets (Rules.GAT_ROCKETS, off by default)
+# ------------------------------------------------------------------ goo rockets (Rules.GAT_ROCKETS)
 # Decided for the trial (Daniele 2026-12-25; the open details in the most conservative reading):
 # - TARGET GONE in flight: the rocket keeps flying to where the line last was and hits whoever is in the circle; it never picks a new line.
 # - EMPTY GARRISON: a rocket leaves only when the garrison holds its whole price; short of that the tubes wait (the regrowing garrison
@@ -4847,10 +4847,13 @@ func garrison_div(n: Dictionary) -> float:
 
 
 func armour_cap(n: Dictionary) -> float:
-	## VAT ARMOUR: what this node's armour climbs to - an owned vat's tier value, 1.0 for anything else.
-	if n["owner"] == "" or not has_vat(n):
+	## VAT ARMOUR: what this node's armour climbs to - an owned vat's or Gooket Launcher's tier value, 1.0 for anything else and on
+	## every relay node (Daniele 2026-12-26: "for now not on relays node only vat/gooket nodes").
+	if n["owner"] == "" or n["relay"] != "":
 		return 1.0
-	return float(Rules.ARMOUR_TIER.get(int(n["tier"]), 1.0))
+	if n["structure"] == "machinegoon":
+		return float(Rules.ARMOUR_GAT.get(int(n["tier"]), 1.0))
+	return float(Rules.ARMOUR_TIER.get(int(n["tier"]), 1.0)) if has_vat(n) else 1.0
 
 
 func armour_full_in(n: Dictionary) -> float:

@@ -44,7 +44,7 @@ func _play(way: String, out: bool) -> Dictionary:
 	seed(11)
 	sim.rng.seed = 11 if "rng" in sim else 0
 	var log := []
-	var res := {"jump": 0.0, "where": "", "late": 0.0, "bodies": 0}
+	var res := {"jump": 0.0, "where": "", "late": 0.0, "bodies": 0, "by": []}
 	var pairs := []
 	for e in sim.edges:
 		for d in [[int(e["a"]), int(e["b"])], [int(e["b"]), int(e["a"])]]:
@@ -67,6 +67,7 @@ func _play(way: String, out: bool) -> Dictionary:
 			g["structure"] = kind[0]
 			g["tier"] = kind[1]
 		await _frames(45)                                 # the models change
+		var before: int = UnitDoors.landed
 		var mine := []
 		for d in two:
 			sim.nodes[d[0]]["units"] = 150.0
@@ -84,6 +85,7 @@ func _play(way: String, out: bool) -> Dictionary:
 			_watch(sim, two, kind, res, last, way)
 			if not mine.any(func(h): return h in sim.hordes): break
 		await _frames(15)
+		res["by"].append(UnitDoors.landed - before)
 	res["sim"] = log
 	res["in"] = UnitDoors.landed
 	return res
@@ -172,6 +174,7 @@ func _portals() -> void:
 	var n_lines := 0
 	var fast := 0.0
 	var clear := INF
+	var soon := 0.0
 	for e in sim.edges:
 		for d in [[int(e["a"]), int(e["b"])], [int(e["b"]), int(e["a"])]]:
 			var n: Dictionary = sim.nodes[d[0]]
@@ -184,18 +187,21 @@ func _portals() -> void:
 			n_lines += 1
 			many = many and (w["ports"] as Array).size() >= 2
 			ok = ok and float(w["join"]) < float(h["spans"][0]["s0"])
-			var place: Vector3 = Sim.sample(h, w["join"])[0]
-			for j in range(2):
+			soon = maxf(soon, float(w["ports"][0][1]))
+			for j in range((w["ports"] as Array).size()):
+				var join := UnitDoors.join_of(w, j)
+				var place: Vector3 = Sim.sample(h, join)[0]
 				var was := Vector3(INF, INF, INF)
-				for i in range(int(float(w["join"]) / 0.02) + 1):
+				for i in range(int(join / 0.02) + 1):
 					var a := UnitDoors.out_of(w, "A", j, i * 0.02, place, 0.0)
 					if a.is_empty(): continue
 					if was.x != INF: fast = maxf(fast, (a[0] as Vector3).distance_to(was) / 0.02)
 					was = a[0]
 					clear = minf(clear, Vector2(was.x - n["pos"].x, was.z - n["pos"].z).length())
-				far = maxf(far, (UnitDoors.out_of(w, "A", j, float(w["join"]), place, 0.0)[0] as Vector3).distance_to(place))
+				far = maxf(far, (UnitDoors.out_of(w, "A", j, join, place, 0.0)[0] as Vector3).distance_to(place))
 	check(UnitDoors.ports().size() == 4, "four floor portals read from the platform model (%s)" % str(UnitDoors.ports()))
 	check(ok and many and n_lines > 0, "every line out of a normal platform uses two portals (%d ways)" % n_lines)
+	check(soon < 0.05 * Rules.move_speed(), "the first body starts to come up with the order, on every way (latest %.2f s)" % (soon / Rules.move_speed()))
 	check(far < 0.01, "every body is in its true place before the bridge (%.3f m off)" % far)
 	check(clear > 3.9, "they never cross the machine (nearest %.2f m from its centre)" % clear)
 	print("      fastest body from a portal: %.2f times the walking speed" % fast)
@@ -218,6 +224,8 @@ func _run() -> void:
 				var at := range(mini(x.size(), y.size())).filter(func(q): return x[q] != y[q])
 				print("      first difference: step %d, %d values against %d, fields %s: %s / %s" % [i, x.size(), y.size(), str(at.slice(0, 4)), str(at.slice(0, 4).map(func(q): return x[q])), str(at.slice(0, 4).map(func(q): return y[q]))])
 				break
+	for k in ["B", "C", "B + portals"]:                # each machine by itself, its vats full and breathing (2026-12-26: only the laser was entered)
+		check((runs[k]["by"] as Array).min() >= 30, "%s: units go in through the openings of every machine: %s" % [k, str(range(KINDS.size()).map(func(i): return "%s T%d %d" % [KINDS[i][0], KINDS[i][1], runs[k]["by"][i]]))])
 	check(runs["B"]["in"] > 100 and runs["B"]["in"] == runs["C"]["in"], "every body goes in once: %d in B, %d in C" % [runs["B"]["in"], runs["C"]["in"]])
 	print("      bodies drawn: A %d, B %d, C %d, portals %d" % [a["bodies"], runs["B"]["bodies"], runs["C"]["bodies"], runs["A + portals"]["bodies"]])
 	if _arg("dump", "") != "":

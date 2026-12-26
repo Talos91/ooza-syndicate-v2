@@ -157,11 +157,19 @@ func _play(path: String, mode: String, level: String, spec: Dictionary, seed_val
 	var gat := {}                                     # GOOGATLING per seat: [node-s standing, node-s firing, node-s empty, kills shown]
 	var laser := {}                                   # LASER per seat: units shown killed by each finished burst
 	var beam := {}                                    # node id -> [seat, units shown so far] of the burst it is firing
+	var took := []                                    # captures as they happen: [t, by, from, structure, tier] of the machine that fell
+	var ev_n := 0
 	while not sim.over and sim.time < 600.0:
 		for ai in ais:
 			ai.think(sim, dt)
+		var was := sim.nodes.map(func(n): return [n["owner"], n["structure"], int(n["tier"])])
 		sim.step(dt)
 		sim.fx_events.clear()
+		for i in range(mini(ev_n, sim.events.size()), sim.events.size()):
+			var ce: Dictionary = sim.events[i]
+			if str(ce["type"]) == "capture":
+				took.append([snappedf(ce["t"], 0.1), ce["seat"]] + was[int(ce["node"])])
+		ev_n = sim.events.size()
 		for n in sim.nodes:
 			if n["structure"] == "laser" or beam.has(n["id"]):
 				var ls: Dictionary = n["shot"]
@@ -230,4 +238,4 @@ func _play(path: String, mode: String, level: String, spec: Dictionary, seed_val
 			"loadouts": sim.loadouts, "winner": sim.winner, "t": snappedf(sim.time, 0.1), "over": sim.over, "forced": forced,
 			"draw": draw, "ls_t": ls_t, "vls_t": vls_t, "builds": builds, "casts": casts, "caps": caps, "snaps": snaps,
 			"losses": losses, "bursts": bursts, "monsters": monsters, "elim": elim, "seed": seed_value,
-			"gat": gat, "laser": laser}
+			"gat": gat, "laser": laser, "took": took}

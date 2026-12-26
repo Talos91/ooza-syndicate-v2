@@ -35,7 +35,7 @@ Live build: https://oozesyndicate.com
 - [ ] **Menus look exactly like 0.23.21** (no round-3 look, no THEME row in SETTINGS); pause / results screens too.
 
 ## 0.23.21 (staging: https://oozesyndicate.com/staging/)
-- [ ] **Vat armour**: tap an upgraded vat of yours - the inspector shows "Armour x1.x"; capture one and watch it climb back ("-> x1.6 in 60 s" on a T4).
+- [ ] **Armour**: 1-3 small shields under the number (vat T2 / T3 / T4, Gooket T1 / T2 / T3); capture one and watch them fill, one every 10 s.
 - [ ] **Balance R1 + c2**: Demolish / Sever / Scorch / Quake slower to recharge, Spore Burst 1.5x, Core Meltdown 4 per unit; BLOOM no production lean, EMBER attack 1.10, SOLAR vats a little slower, VEX garrisons 8 % softer (was 11 %).
 - [ ] **Overdrive** (was Rewire): VEX's ultimate, 15 s, lines 2x, doors 3x, charge ~90 s - name, icon and charge line right everywhere?
 - [ ] **Rotor cooldown 14 s**: a rotation relay waits 14 s before it fires again; other relays still 5 s.

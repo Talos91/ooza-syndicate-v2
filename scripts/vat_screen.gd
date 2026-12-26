@@ -66,6 +66,12 @@ const STATES := {                  # full-a face states (compose_fulla.py, the l
 	"dizzy": ["eyes_dizzy", "mouth_o"], "shocked": ["eyes_wide", "mouth_o"],
 }
 
+# ARMOUR (Daniele 2026-12-26: "show it at the bottom of the screen there should be 1 to 3 small shield representing it"): with shields
+# the state's picture moves up and gets a little smaller: state -> [size, middle, new middle] (glass px); the others stay as locked
+const SHIELD_H := 15.0                 # (Daniele 2026-12-26: "the shields can be smaller so they don't touch the digit")
+const SHIELD_Y := 93.0
+const LIFTED := {1: [0.88, 53.5, 40.5], 2: [0.88, 53.5, 40.5], 3: [0.97, 53.5, 39.5], 4: [0.84, 51.5, 41.0], 5: [0.84, 51.5, 41.0], 6: [0.97, 53.5, 39.5]}
+
 static var _tex := {}
 static var _boxes := {}
 
@@ -73,6 +79,7 @@ var canvas: Control
 var look := {}                     # what VatCount wants now (see _draw_screen)
 var age := 0.0                     # s since the current reaction started (its animation clock)
 var animating := false
+var _lift := Vector3(1.0, 0.0, 0.0)  # size, x, y of the picture over its shields (LIFTED)
 var _clock := 0.0
 var _redraw := true
 var rng := RandomNumberGenerator.new()
@@ -177,6 +184,11 @@ func _draw_screen() -> void:
 	if glitch > 0.0:
 		rng.seed = int(_clock * 30.0) * 7919 + int(look.get("seed", 0))
 		shake.x = (rng.randf() - 0.5) * 6.0 * glitch
+	_lift = Vector3(1.0, 0.0, 0.0)
+	if int(look.get("shields", 0)) > 0:
+		var l: Array = LIFTED[int(look.get("vs", 1)) if mode == "state" else 1]
+		_lift = Vector3(l[0], W * 0.5 * (1.0 - l[0]), l[2] - l[1] * l[0])
+		_draw_shields(c, int(look["shields"]), float(look["armour"]), look["shield_col"])
 	match mode:
 		"face":
 			_draw_face(c, shake)
@@ -189,6 +201,7 @@ func _draw_screen() -> void:
 		"off":
 			pass
 		_:
+			_place(c, Vector2.ZERO)
 			_draw_count(c, str(look.get("text", "")), look.get("ink", Color.WHITE), float(look.get("pulse", 0.0)))
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if glitch > 0.0:                                     # tears in the AI colour
@@ -204,13 +217,21 @@ func _draw_screen() -> void:
 		_frame(c, fc, float(look.get("frame_w", 4.0)), float(look.get("stripes", 0.0)))
 
 
+func _place(c: Control, o: Vector2) -> void:
+	c.draw_set_transform(Vector2(_lift.y, _lift.z) + o * _lift.x, 0.0, Vector2.ONE * _lift.x)
+
+
+func _draw_shields(c: Control, n: int, armour: float, col: Color) -> void:
+	NodeNoir.plain_shields(c, Vector2(W * 0.5, SHIELD_Y), n, armour, SHIELD_H, 7.0, 2.0, col)
+
+
 # ------------------------------------------------------------------ the 10 states (glass art px, the mock's places)
 func _draw_state(c: Control) -> void:
 	var vs := int(look.get("vs", 1))
 	var text := str(look.get("text", ""))
 	var ink: Color = look.get("ink", Color.WHITE)
 	var frac := float(look.get("frac", 0.0))
-	c.draw_set_transform(ART_O, 0.0, Vector2.ONE)       # art px places -> the centred art canvas
+	_place(c, ART_O)                                    # art px places -> the centred art canvas
 	match vs:
 		3:                                               # UPGRADE READY: count left, gold double chevron right
 			_count_at(c, text, ink, Vector2(123, 100), 112.0, Rect2(ART_SAFE.position.x, ART_SAFE.position.y, 182, ART_SAFE.size.y))
@@ -246,7 +267,7 @@ func _draw_state(c: Control) -> void:
 			_text(c, Vector2(76, 100), "WAIT", 40.0, GREY, 84.0)
 			_count_at(c, text, ink, Vector2(196, 96), 96.0, Rect2(124, ART_SAFE.position.y, ART_SAFE.end.x - 124, ART_SAFE.size.y))
 		_:                                               # 1 yours / 2 rival or neutral: the count (the 0.30.6 size)
-			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)   # (centred on the whole glass)
+			_place(c, Vector2.ZERO)                      # (centred on the whole glass)
 			_draw_count(c, text, ink, float(look.get("pulse", 0.0)))
 
 

@@ -121,6 +121,15 @@ func _gun(sim: Sim, id: int, seat := "A", tier := 1) -> void:
 
 
 func _part_a() -> void:
+	var rockets: bool = Rules.GAT_ROCKETS
+	if rockets:
+		check(is_equal_approx(Sim.gat_reach(), 1.5 * Rules.R), "rockets: reach = one and a half platforms, %.1f m" % Sim.gat_reach())
+	Rules.GAT_ROCKETS = false                       # this part is the stream's own reach, power and ammo (--gat-rockets=0)
+	_part_a_stream()
+	Rules.GAT_ROCKETS = rockets
+
+
+func _part_a_stream() -> void:
 	# ------------------------------------------------------------ A: the Googatling covers its own platform only (3.0 default)
 	# (L09C is baked at R 6: its joint platforms overlap at R 7.6 until WP2 rebakes, so distances are taken from Rules.R)
 	_rules3()
@@ -386,6 +395,13 @@ func _walked(speed: float, dt_total := 0.5) -> float:
 
 
 func _part_d() -> void:
+	var rockets: bool = Rules.GAT_ROCKETS
+	Rules.GAT_ROCKETS = false                       # the stream's own settings (--gat-rockets=0)
+	_part_d_stream()
+	Rules.GAT_ROCKETS = rockets
+
+
+func _part_d_stream() -> void:
 	# ------------------------------------------------------------ D: unit speed, Googatling reach / power / ammo
 	_rules3()
 	check(Rules.UNIT_SPEED == 0.75 and is_equal_approx(Rules.move_speed(), Rules.BRAWL_SPEED * 0.75)

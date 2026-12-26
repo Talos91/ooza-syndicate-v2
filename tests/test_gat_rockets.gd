@@ -1,5 +1,5 @@
 extends SceneTree
-## GOO ROCKET BATTERY (trial, Rules.GAT_ROCKETS / --gat-rockets; Daniele 2026-12-25): the switch is off by default; same kills per second
+## GOO ROCKET BATTERY (trial, Rules.GAT_ROCKETS / --gat-rockets; Daniele 2026-12-25): on by default, --gat-rockets=0 = the stream; same kills per second
 ## as the stream against one line, tier by tier; reach, ammo, area, following, a lost target, no waste, empty garrison, Echo jam, Anchor,
 ## decoys, neutral batteries, capture in flight, no friendly damage, the snapshot, determinism.
 ##   Godot --headless --path . --script res://tests/test_gat_rockets.gd        Exit code 0 = all passed.
@@ -108,7 +108,7 @@ func _fresh(tier: int, seat := "A") -> Array:
 
 
 func _run() -> void:
-	check(Rules.GAT_ROCKETS == ("--gat-rockets" in OS.get_cmdline_user_args()), "the switch is off unless --gat-rockets is given (%s)" % Rules.GAT_ROCKETS)
+	check(Rules.GAT_ROCKETS == not "--gat-rockets=0" in OS.get_cmdline_user_args(), "rockets are on unless --gat-rockets=0 is given (%s)" % Rules.GAT_ROCKETS)
 	Rules.GAT_ROCKETS = false
 	check(is_equal_approx(Sim.gat_reach(), 7.6), "off: reach 7.6 m")
 	var s0 := _sim()
@@ -148,7 +148,7 @@ func _run() -> void:
 		_hold(f2[0], [l2], 6.0 * Rules.GAT_SALVO_S + 1.8)   # six reloads and the last salvo's flight
 		var kills := _lost(f2[0], "B")
 		var spent := 5000.0 - float(f2[1]["units"])
-		check(absf(kills / salvos / Rules.GAT_SALVO_S - stream[t][0] / 20.0) < 0.05, "T%d: %.2f kills/s on one line, the stream %.2f" % [t, kills / salvos / Rules.GAT_SALVO_S, stream[t][0] / 20.0])
+		check(absf(kills / salvos / Rules.GAT_LOAD_S - stream[t][0] / 20.0) < 0.05, "T%d: a salvo kills %.1f on one line, the stream %.1f in %.1f s" % [t, kills / salvos, stream[t][0] / 20.0 * Rules.GAT_LOAD_S, Rules.GAT_LOAD_S])
 		check(absf(spent * 3.0 - kills) < 0.5, "T%d: 1 unit per 3 kills (%.1f spent, %.1f killed)" % [t, spent, kills])
 	# the reload as the lever: equal kills a second whatever the reload; a fixed load = fewer kills in total
 	for c in [[4.5, 4.5, 8.0], [6.0, 6.0, 8.0], [6.0, 3.0, 4.0]]:
@@ -160,8 +160,8 @@ func _run() -> void:
 		_hold(fr[0], [lr], 4.0 * c[0] + 1.8)
 		var rate: float = _lost(fr[0], "B") / 5.0 / c[0]
 		check(absf(rate - c[2]) < 0.05, "reload %.1f s, load of %.1f s: %.2f kills/s at T1" % [c[0], c[1], rate])
-	Rules.GAT_SALVO_S = 3.0
-	Rules.GAT_LOAD_S = 3.0
+	Rules.GAT_SALVO_S = Rules.GAT_RELOAD
+	Rules.GAT_LOAD_S = Rules.GAT_LOAD
 	# it cannot be skipped: the target leaves and returns, the battery is upgraded, it changes hands
 	var fl := _fresh(1)
 	var ls: Sim = fl[0]

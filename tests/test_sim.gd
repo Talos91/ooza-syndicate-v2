@@ -19,6 +19,42 @@ func run_until(sim: Sim, cond: Callable, limit: float, dt := 0.05) -> float:
 	return t
 
 
+
+func _drain_by_rockets() -> void:
+	## GOO ROCKETS: a T1 battery at a standing column: a whole rocket's price or nothing, no trickle, new units are ammo at once.
+	var s := _tp()
+	var n: Dictionary = s.nodes[1]
+	n["owner"] = "A"
+	n["structure"] = "machinegoon"
+	n["tier"] = 1
+	n["units"] = 0.0
+	s.nodes[0]["owner"] = "B"
+	s.nodes[0]["units"] = 600.0
+	var hf := s.send(0, 3, 1.0)
+	run_until(s, func(): return (Sim.sample(hf, hf["s"])[0] as Vector3).distance_to(n["pos"]) < Rules.R, 20.0, 0.02)
+	hf["speed"] = 0.0
+	var load := Sim.rocket_load(n)
+	var price := load * Sim.gat_ammo()
+	var secs := func(t: float) -> float:
+		var l: float = s.combat_losses.get("B", 0.0)
+		for i in range(roundi(t / 0.05)): s.step(0.05)
+		return s.combat_losses.get("B", 0.0) - l
+	s.rockets.clear()
+	n["units"] = price + 0.5
+	n["cannon_cd"] = 0.0
+	var first: float = secs.call(Rules.GAT_SALVO_S - 0.05)
+	check(absf(first - load) < 0.3, "rockets: it fires its garrison first, one rocket's load a reload (%.2f)" % first)
+	n["units"] = 0.0
+	var dry: float = secs.call(Rules.GAT_SALVO_S)
+	check(dry == 0.0 and s.rockets.is_empty() and n["units"] < price, "rockets: run dry, it waits for a whole rocket's price (%.1f of %.1f)" % [n["units"], price])
+	check(not bool(n["shot"].get("trickle", false)), "rockets: its shot never reads as a trickle (fx)")
+	n["units"] += price
+	var u: float = n["units"]
+	var again: float = secs.call(Rules.GAT_ROCKET_FLIGHT + 0.1)
+	check(absf(again - load) < 0.3, "rockets: units walking in are ammo: the next rocket leaves at once (%.2f)" % again)
+	var made: float = s.gat_rate(n) * (Rules.GAT_ROCKET_FLIGHT + 0.1)
+	check(absf(u + made - n["units"] - again * Sim.gat_ammo()) < 0.2, "rockets: every kill is paid from the garrison (%.2f)" % (u + made - n["units"]))
+
 func _init() -> void:
 	Rules.archived_on = true                          # 0.23.21: Mire / Anchor / Bypass are archived; their code is still tested
 	# OOZE 3.0 (WP1): this suite tests the 0.25 rules through the legacy static vars (plan sec 2.2); tests/test_rules3.gd tests
@@ -1112,7 +1148,7 @@ func _audit_fixes() -> void:
 		st.nodes[0]["units"] = 2000.0
 		st.nodes[3]["units"] = 5000.0
 		var lh := st.send(0, 3, 1.0)                       # through node 1 and on, still streaming out of node 0
-		var reach: float = Rules.LASER_RANGE if kind == "laser" else Rules.MACHINEGOON_RANGE
+		var reach: float = Rules.LASER_RANGE if kind == "laser" else Sim.gat_reach()   # (stream: 10 m in this suite; rockets 11.4)
 		var c1: Vector3 = tn["pos"]
 		var guard := 0
 		while guard < 3000 and lh in st.hordes and not _straddles(lh, 1, c1, reach):
@@ -1124,7 +1160,7 @@ func _audit_fixes() -> void:
 		st._bodies.clear()
 		var in_range: bool = straddles and lh in st._hordes_in_range(tn, reach)
 		var lost0: float = st.combat_losses.get("B", 0.0)
-		for i in range(10):
+		for i in range(10 if kind == "laser" or not Rules.GAT_ROCKETS else 70):   # (a rocket lands 1.2 s after its launch)
 			st.step(0.02)
 		var at: Vector3 = tn["shot"].get("pos", Vector3(INF, 0, 0))
 		check(straddles and in_range and st.combat_losses.get("B", 0.0) > lost0 + 0.1 and at.distance_to(c1) <= reach + 0.5,
@@ -1570,15 +1606,21 @@ func _rules_0_18_10() -> void:
 		var hb := s.send(0, 3, 1.0)                   # B's line comes at the machinegoon (0 -> 1 -> 3)
 		run_until(s, func(): return (Sim.sample(hb, hb["s"])[0] as Vector3).distance_to(gn["pos"]) < Rules.R, 20.0, 0.02)   # 3.0: on the platform (was 10 - 4.5 m at R 6)
 		hb["speed"] = 0.0
+		if Rules.GAT_ROCKETS:                          # the salvos of the way in are over: one salvo from here
+			s.rockets.clear()
+			gn["units"] = Sim.gat_cap(gn) * 0.9            # (not full: a full one does not regrow in its first step)
+			gn["cannon_cd"] = 0.0
+		var secs: float = Rules.GAT_SALVO_S if Rules.GAT_ROCKETS else 1.0   # ROCKETS: a salvo carries its reload's kills
 		var l0: float = s.combat_losses.get("B", 0.0)
 		var u1: float = gn["units"]
-		for i in range(20):
+		for i in range(int(secs * 20.0) - (1 if Rules.GAT_ROCKETS else 0)):   # (- 1: the next salvo stays out)
 			s.step(0.05)
 		var killed: float = s.combat_losses.get("B", 0.0) - l0
-		check(absf(killed - Rules.MACHINEGOON_RATE[tier]) < 0.3, "a T%d machinegoon kills %.1f a second (%.2f)" % [tier, Rules.MACHINEGOON_RATE[tier], killed])
+		check(absf(killed / secs - Rules.MACHINEGOON_RATE[tier]) < 0.3, "a T%d machinegoon kills %.1f a second (%.2f)" % [tier, Rules.MACHINEGOON_RATE[tier], killed / secs])
 		check(int(gn["shot"].get("target_horde", -1)) == hb["id"] and float(gn["shot"]["kills"]) > 0.0, "its shot names the line it streams at (fx)")
-		check(absf((u1 - gn["units"]) - (killed - s.gat_rate(gn))) < 0.2,
-				"every kill is paid from its garrison, which regrows meanwhile (%.2f spent = %.2f killed - %.2f made)" % [u1 - gn["units"], killed, s.gat_rate(gn)])
+		var made: float = s.gat_rate(gn) * (secs - (0.05 if Rules.GAT_ROCKETS else 0.0))
+		check(absf((u1 - gn["units"]) - (killed - made)) < 0.2,
+				"every kill is paid from its garrison, which regrows meanwhile (%.2f spent = %.2f killed - %.2f made)" % [u1 - gn["units"], killed, made])
 	# ---------------------------------------------------------------- GOOGAT (Daniele 2026-11-06, Desk dec-googatling): its
 	# ammo IS its garrison, grown at half the same-tier vat rate up to the node's cap; it fires that, then each unit as made
 	check(Rules.GOOGATLING_PROD == 0.5, "googat numbers: ammo regrows at 0.5x the same-tier vat (Daniele 2026-11-14: back to 0.5; 0.25 read as no production)")
@@ -1619,6 +1661,11 @@ func _rules_0_18_10() -> void:
 	var hf := s.send(0, 3, 1.0)
 	run_until(s, func(): return (Sim.sample(hf, hf["s"])[0] as Vector3).distance_to(gf["pos"]) < Rules.R, 20.0, 0.02)   # 3.0: on the platform (was 10 - 4.5 m at R 6)
 	hf["speed"] = 0.0
+	if Rules.GAT_ROCKETS:
+		_drain_by_rockets()
+	var stream: bool = not Rules.GAT_ROCKETS          # the rest of this block is the stream's own (--gat-rockets=0): run it on the stream
+	Rules.GAT_ROCKETS = false
+	s.rockets.clear()
 	gf["units"] = 10.0
 	var kills := []
 	for sec in range(4):
@@ -1636,6 +1683,7 @@ func _rules_0_18_10() -> void:
 	for i in range(20):
 		s.step(0.05)
 	check(absf(s.combat_losses.get("B", 0.0) - l1 - Sim.gat_fire_rate(gf)) < 0.3, "units walking in are more ammo: full rate again")
+	Rules.GAT_ROCKETS = not stream
 	s._capture(gf, "B", 5.0)
 	check(absf(gf["units"] - 5.0) < 0.001, "a captured googat's ammo is the capturer's garrison")
 	var sn := _tp()                                    # a NEUTRAL one regrows nothing (Daniele 2026-11-11: neutral nodes do not regrow)
@@ -2429,10 +2477,12 @@ func _skills_tests() -> void:
 		hg["s"] = hg["spans"][0]["s1"] - 1.0
 		if anchored:
 			s.cast("A", "map", hg["spans"][0]["edge"])
-		for k in range(20):
+		for k in range(20 if not Rules.GAT_ROCKETS else int(Rules.GAT_SALVO_S * 20.0) - 1):   # (rockets: one salvo, launch to landing)
+			s.time += 0.05 if Rules.GAT_ROCKETS else 0.0
 			s._step_structures(0.05)
 		gun_loss.append(300.0 - hg["units"])
-	check(absf(gun_loss[0] - Rules.MACHINEGOON_RATE[1]) < 0.1 and absf(gun_loss[1] - Rules.MACHINEGOON_RATE[1] * 0.5) < 0.1,
+	var full: float = Rules.MACHINEGOON_RATE[1] * (Rules.GAT_LOAD_S if Rules.GAT_ROCKETS else 1.0)
+	check(absf(gun_loss[0] - full) < 0.1 and absf(gun_loss[1] - full * 0.5) < 0.1,
 			"Anchor: your lines on it take half the machinegoon kills too (%.1f vs %.1f)" % [gun_loss[1], gun_loss[0]])
 	# ---------------------------------------------------------------- Bypass: both states for 8 s, then the normal outcome
 	s = _mk(sw, "null", "null", {"A": {"map": "bypass"}})

@@ -79,19 +79,27 @@ func _effects(sim: Sim) -> void:
 	faded.material_override = Mats.glow(Color.WHITE, 0.9)
 	faded.transparency = 0.5
 	_add(faded)
-	for m in [Mats.goo(str(sim.factions.keys()[0])) as Material, _spark_material(), _ghost_material()]:   # instanced ones
+	var inst := []                                       # instanced ones: [mesh, material, custom data]
+	for m in [Mats.goo(str(sim.factions.keys()[0])) as Material, _spark_material(), _ghost_material()]:
+		inst.append([quad, m, Color(0, 0, 0, TINY)])
+	var fx = main.get("combat")
+	if fx != null and fx.rocket_view != null:            # GOO ROCKETS: the rocket, its shell, trail, landing ring and splat
+		for c in (fx.rocket_view as Node).get_children():
+			if c is MultiMeshInstance3D:
+				inst.append([(c as MultiMeshInstance3D).multimesh.mesh, (c as MultiMeshInstance3D).material_override, Color(-99, 0.5, 99, 99)])
+	for it in inst:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
 		mm.use_custom_data = true
-		mm.mesh = quad
+		mm.mesh = it[0]
 		mm.instance_count = 1
 		mm.set_instance_transform(0, Transform3D())
 		mm.set_instance_color(0, Color.WHITE)
-		mm.set_instance_custom_data(0, Color(0, 0, 0, TINY))
+		mm.set_instance_custom_data(0, it[2])
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		mmi.material_override = m
+		mmi.material_override = it[1]
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mmi.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2))
 		_add(mmi)

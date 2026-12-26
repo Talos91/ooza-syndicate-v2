@@ -615,7 +615,7 @@ static func draw_slice_words(w, lit: bool, k: float) -> void:
 	else:
 		text_c(w._words, w.glyph, gc, int(round(18.0 * u)), Color(INK, a), w.symbol_font)
 	var room: float = (w.a1 - w.a0) * 84.0 * u * 0.9
-	var name := str(w.title)
+	var name: String = Rules.GAT_SHORT if str(w.title) == Rules.GAT_CAPS else str(w.title)
 	var fnt := bold()
 	var floor_px := float(w.floor_px)
 	var fs := fit_px(name, maxf(13.0 * u, floor_px), room, fnt, minf(floor_px, 11.0 * u))

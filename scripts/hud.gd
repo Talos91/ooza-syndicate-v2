@@ -1260,7 +1260,7 @@ func inspect(id: int, cam: Camera3D) -> void:
 	inspector.add_child(hub)
 	inspector.set_meta("close", hub)
 	# ui-node (Daniele 2026-11-04, "compact card"): the node's card in the HUD's glass - [emblem] FACTION · STRUCTURE [T2], the
-	# units bar (units / cap in lit goo), the armour shields (vats: one per 0.1 of the tier's armour, filling as it regains),
+	# units bar (units / cap in lit goo), the armour shields (vats, Gookets: one per 0.1 of the tier's armour, filling as it regains),
 	# one status line, the build bar while building. The army stats line (garrison / attack / speed %) left the card.
 	var info_bg := PanelContainer.new()
 	info_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1345,8 +1345,8 @@ func inspect(id: int, cam: Camera3D) -> void:
 	_refresh_inspector(cam)
 
 
-const STRUCT_LABEL := {"vat": "VAT", "machinegoon": "GOOGATLING", "laser": "LASER TOWER", "forge": "JUICER", "monster_hub": "MONSTER HUB"}
-const BUILD_LABEL := {"machinegoon": "GOOGATLING", "vat": "VAT", "laser": "LASER", "forge": "JUICER", "monster_hub": "MONSTER HUB"}   # 3.0: the forge is the JUICER (Rules.JUICER)
+const STRUCT_LABEL := {"vat": "VAT", "machinegoon": Rules.GAT_CAPS, "laser": "LASER TOWER", "forge": "JUICER", "monster_hub": "MONSTER HUB"}
+const BUILD_LABEL := {"machinegoon": Rules.GAT_CAPS, "vat": "VAT", "laser": "LASER", "forge": "JUICER", "monster_hub": "MONSTER HUB"}   # 3.0: the forge is the JUICER (Rules.JUICER)
 const RELAY_ACCENT := Color("ffb238")   # 0.19.0: SWITCH's own accent (Daniele: "add some visibility to the
                                          # buttons / models of the relays") - distinct from the seat colour
 
@@ -1655,7 +1655,7 @@ class ActionWedge:
 			_text(str(ln[0]), Vector2(0, (float(i) - (lines.size() - 1) / 2.0) * gap), float(ln[1]), ln[2], maxw, min_fs)
 		_ci.draw_set_transform(Vector2.ZERO)
 
-	const SLICE_NAMES := {"MACHINEGOON": "GOON", "MONSTER HUB": "HUB"}   # Daniele 2026-11-05: short names on the slice only (the card keeps the full)
+	const SLICE_NAMES := {Rules.GAT_CAPS: Rules.GAT_SHORT, "MONSTER HUB": "HUB"}   # Daniele 2026-11-05: short names on the slice only (the card keeps the full)
 
 	static func sector_for(span: float) -> String:
 		## GMN-2: "50" / "40" when the director's finished sector of that angle is in the game and fits a slice of `span`
@@ -2379,7 +2379,7 @@ func _refresh_inspector(cam: Camera3D) -> void:
 	var hidden_pop := owner != "" and not sim.allied(owner, human)
 	inspector_tier.visible = (n["relay"] == "" and str(n["structure"]) in ["vat", "machinegoon", ""]) or n["relay"] == "launcher"   # the launcher has tiers (proto merge)
 	inspector_units.visible = not hidden_pop
-	inspector_shields.visible = owner != "" and Sim.has_vat(n) and NodeNoir.shield_count(float(n["armour_cap"])) > 0
+	inspector_shields.visible = owner != "" and NodeNoir.shield_count(float(n["armour_cap"])) > 0
 	inspector_label.text = _status_line(n, hidden_pop)
 	inspector_label.visible = inspector_label.text != ""
 	inspector_tier.queue_redraw()
@@ -2435,7 +2435,7 @@ func _structure_word(n: Dictionary) -> String:
 	if n["relay"] != "":
 		return "%s RELAY" % str(n["relay"]).to_upper() + (" + %s" % STRUCT_LABEL.get(n["structure"], str(n["structure"]).to_upper()) if n["structure"] != "" else "")
 	if n["structure"] == "machinegoon":
-		return "GOOGATLING"
+		return Rules.GAT_CAPS
 	return STRUCT_LABEL.get(n["structure"], "VAT")
 
 
@@ -2608,7 +2608,7 @@ func _structure_line(n: Dictionary) -> String:
 	if n["relay"] != "":
 		return "%s RELAY" % n["relay"].to_upper() + (" + %s" % STRUCT_LABEL.get(n["structure"], str(n["structure"]).to_upper()) if n["structure"] != "" else " (empty socket)")
 	if n["structure"] == "machinegoon":
-		return "GOOGATLING T%d" % n["tier"]
+		return "%s T%d" % [Rules.GAT_CAPS, n["tier"]]
 	return "VAT T%d" % n["tier"]
 
 

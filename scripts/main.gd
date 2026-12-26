@@ -1026,8 +1026,8 @@ static func restore_own_settings() -> void:
 	Rules.apply_balance("")
 	Rules.forge_bonus = Rules.FORGE_BONUS_DEFAULT
 	Rules.GAT_ROCKETS = Rules.GAT_ROCKETS_FLAG
-	Rules.GAT_SALVO_S = Rules._gat_arg("--gat-reload=", 3.0)
-	Rules.GAT_LOAD_S = Rules._gat_arg("--gat-load=", Rules.GAT_SALVO_S)
+	Rules.GAT_SALVO_S = Rules._gat_arg("--gat-reload=", Rules.GAT_RELOAD)
+	Rules.GAT_LOAD_S = Rules._gat_arg("--gat-load=", Rules.GAT_LOAD)
 	if not own_settings.is_empty():
 		Rules.last_stand = bool(own_settings["last_stand"])
 		Rules.abilities_on = bool(own_settings["abilities_on"])
