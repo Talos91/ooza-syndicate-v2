@@ -194,8 +194,22 @@ static var room_rules := false                   # a room's round wrote its sett
 # --- end AUDIT FIX ---
 
 
+static var _pour_told := false
+
+
+func _tell_pour() -> void:
+	## Web: the page's loading scene (web/pour, OozePour) covers the canvas until the first screen is really drawn, then opens.
+	if _pour_told or not OS.has_feature("web"):
+		return
+	_pour_told = true
+	for i in range(3):
+		await RenderingServer.frame_post_draw
+	JavaScriptBridge.eval("window.OozePour&&OozePour.ready()", true)
+
+
 func _ready() -> void:
 	var map_explicit := false
+	_tell_pour()
 	if FullscreenGate.needed():                        # phones play fullscreen (Alpha 14 playtest)
 		add_child(FullscreenGate.new())
 	Engine.max_fps = Net.DEDICATED_FPS if Net.dedicated else 60   # never spin faster than the screen (menu included)
