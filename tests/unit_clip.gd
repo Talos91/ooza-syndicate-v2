@@ -38,7 +38,7 @@ func _run() -> void:
 		var clip: float = 100.0 * s[1] / s[0]
 		var edge: float = 100.0 * s[2] / s[0]
 		if clip > LIMIT or edge > 0.0 or s[4] > 0: bad += 1
-		print("%s  %-26s bodies %6d  clip %5.1f %%  edge %5.1f %%  pile %5.1f %%  in circle %5.1f %%   %s" % ["PASS" if clip <= LIMIT and edge <= 0.0 and s[4] == 0 else "FAIL", k, s[0], clip, edge, 100.0 * s[3] / s[0], 100.0 * s[4] / s[0], worst.get(k, "")])
+		print("%s  %-28s bodies %6d  clip %5.1f %%  edge %5.1f %%  pile %5.1f %%  in circle %5.1f %%   %s" % ["PASS" if clip <= LIMIT and edge <= 0.0 and s[4] == 0 else "FAIL", k, s[0], clip, edge, 100.0 * s[3] / s[0], 100.0 * s[4] / s[0], worst.get(k, "")])
 	print("unit_clip: %d failure(s)" % bad)
 	quit(mini(bad, 1))
 func _play(code: String, kind: String) -> void:
@@ -91,7 +91,7 @@ func _hold(sim: Sim, foe: int, kind: String) -> void:
 func _cloud(n: Dictionary) -> Dictionary:
 	## the machine's surface as points 0.1 m apart, from the node's place
 	var vn: Node3D = m.vis[n["id"]]["vat_node"]
-	var key := str(m.vis[n["id"]]["model_key"])
+	var key := str(m.vis[n["id"]]["model_key"]) + Family.machine(vn)
 	if clouds.has(key): return clouds[key]
 	var out := {}
 	var art: Node3D = Slots3.art(vn) if Slots3.art(vn) != null else vn
@@ -128,7 +128,7 @@ func _look(sim: Sim, kind: String) -> void:
 			var t: Transform3D = b.xf[k]
 			all.append([t.origin, t.basis.y.length() / maxf(u._scale.get(fac, 1.0), 0.001), Rules.look_size(fac)])
 	for n in sim.nodes:
-		if not _plain(n): continue
+		if n["node_kind"] == "junction" or int(n["plaza"]) >= 0: continue
 		var vn = m.vis[n["id"]]["vat_node"]
 		if not is_instance_valid(vn) or not vn.visible: continue
 		var o: Vector3 = n["pos"]
@@ -140,7 +140,7 @@ func _look(sim: Sim, kind: String) -> void:
 			var r := Vector2(p.x, p.z).length()
 			if r > 7.6 or a[1] < 0.75: continue
 			var role := _role(sim, n, a[0])
-			var key: String = kind + " " + role
+			var key: String = (kind if _plain(n) else "relay " + str(n["structure"])) + " " + role
 			var s: Array = sum.get_or_add(key, [0, 0, 0, 0, 0])
 			s[0] += 1
 			if _clips(cloud, p, 0.65 * float(a[2]) * BODY, str(vn and Family.machine(vn))):

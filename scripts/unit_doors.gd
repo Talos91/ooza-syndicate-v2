@@ -31,11 +31,12 @@ const MEASURED := {
 const BREATH := 0.1                  # how far from its full size a machine may be and still count as standing
 # per setting: [metres of path the jump takes, how far it rises over the opening]
 const JUMP := {"B": [3.2, 1.2], "C": [2.4, 0.6]}
-const INNER := 4.4                   # m: the platform's dark inner circle (seen from above; the slabs begin at 4.6, the portals sit at 4.87)
+const INNER := 4.37                  # m: the platform's dark inner circle (measured with the machines' builder; the portals sit at 4.87)
 const RIM := 7.6                     # m: the platform's edge
 const FINE := 0.25                   # m: cell of a machine's height map
 const HALF := 26                     # cells from its middle to its side
 const SECT := 72                     # directions round it
+const EDGE := 360                    # directions its outermost low parts are kept in
 const TURNS := 36                    # take-off places tried round the circle
 const FAR := 14.0                    # m of path before the end they may leave the column at the earliest
 const SCREEN := 3.0                  # m: half the number screen and some: no jump crosses in front of it
@@ -53,7 +54,7 @@ const RUN := 1.2                     # how much faster than the column a body fr
 const SLOW := 0.75                   # and how much slower
 const TURN := 0.35                    # rad they may go against the line's way round the ring to join it
 const SNAP_T := 0.07                 # s a portal takes to open: the body is already rising
-const EARLY := Vector2(2.9, 6.0)      # a relay node has no portals: its bodies start this many metres along (clear of the machine), true from the second on
+const EARLY := 6.0      # a relay node has no portals: its bodies start this many metres along (clear of the machine), true from the second on
 const JOIN := 0.4                    # m before the bridge every body is in its true place
 
 static var _cache := {}              # node id -> {"vn", "all": [world Vector4], doors: {0|1: row}}
@@ -133,7 +134,7 @@ static func _read(node: Node3D, key: String) -> Array:
 
 # ------------------------------------------------------------------ the machine's shape
 static func shape(node: Node3D, key: String, still: Transform3D, centre: Vector3) -> Dictionary:
-	## {"h": height map (FINE cells round the node), "reach": how far out it stands on the deck per direction, "walk" / "arcs": worked out from
+	## {"h": height map (FINE cells round the node), "reach": its outermost point a walking body can touch, per direction (feet, and the screen leaning out over the deck), "walk" / "arcs": worked out from
 	## them per body size}. From the model's triangles, once per machine.
 	var fam := _family(node)
 	key += "|" + (str(fam.machine(node)) if fam != null else "")
@@ -141,8 +142,8 @@ static func shape(node: Node3D, key: String, still: Transform3D, centre: Vector3
 		return _shapes[key]
 	var h := PackedFloat32Array()
 	h.resize(4 * HALF * HALF)
-	var reach := PackedFloat32Array()
-	reach.resize(SECT)
+	var reach := PackedVector2Array()
+	reach.resize(EDGE)
 	var art := Slots3.art(node)
 	for mi in (art if art != null else node).find_children("*", "MeshInstance3D", true, false):
 		var mesh := (mi as MeshInstance3D).mesh
@@ -167,8 +168,9 @@ static func shape(node: Node3D, key: String, still: Transform3D, centre: Vector3
 					h[cz * 2 * HALF + cx] = maxf(h[cz * 2 * HALF + cx], p.y)
 					var r := Vector2(p.x, p.z).length()
 					if r > INNER - 0.5 and p.y < 1.2:
-						var t := posmod(roundi(atan2(p.z, p.x) / TAU * SECT), SECT)
-						reach[t] = maxf(reach[t], r)
+						var t := posmod(roundi(atan2(p.z, p.x) / TAU * EDGE), EDGE)
+						if r > reach[t].length():
+							reach[t] = Vector2(p.x, p.z)
 	_shapes[key] = {"h": h, "reach": reach, "walk": {}, "arcs": {}}
 	return _shapes[key]
 
@@ -200,13 +202,12 @@ static func _walk(sh: Dictionary, b: float) -> PackedFloat32Array:
 		w[i] = INNER + b
 		if sh.is_empty():
 			continue
-		for d in range(-9, 10):
-			var r: float = sh["reach"][posmod(i + d, SECT)]
-			var a := absf(float(d)) * TAU / SECT
-			if r <= 0.0:
-				continue
-			if r * sin(a) < b:
-				w[i] = maxf(w[i], r * cos(a) + sqrt(b * b - pow(r * sin(a), 2.0)))
+		var out := Vector2.from_angle(i * TAU / SECT)
+		for d in range(-45, 46):
+			var e: Vector2 = sh["reach"][posmod(i * (EDGE / SECT) + d, EDGE)]
+			var off := absf(out.cross(e))
+			if e != Vector2.ZERO and off < b:
+				w[i] = maxf(w[i], out.dot(e) + sqrt(b * b - off * off) + 0.05)
 	if not sh.is_empty():
 		var hard := w.duplicate()
 		for i in range(SECT):                        # no corners: they swing out before it and back in after
@@ -542,12 +543,17 @@ static func way(n: Dictionary, h: Dictionary, sh := {}) -> Dictionary:
 	return {"join": list.map(func(x): return x[2]).max(), "ports": list, "node": n["id"], "c": Vector3(o.x, p0.y, o.z), "walk": walk, "b": b}
 
 
-static func early(n: Dictionary, h: Dictionary) -> bool:
-	## A line out of a relay node's machine by its door: drawn from beside the machine at once, not from inside it.
+static func early(n: Dictionary, entry: Dictionary, h: Dictionary) -> Vector2:
+	## A line out of a relay node's machine by its door: drawn from beside the machine at once, not from inside it:
+	## (the path metre its bodies start at, the one from which that is true), ZERO = not such a line.
 	if n["relay"] == "" or int(n["plaza"]) >= 0 or n["node_kind"] == "junction" or n.get("structure", "") == "forge":
-		return false
+		return Vector2.ZERO
 	var p := ((h["pts"] as PackedVector3Array)[0] - (n["pos"] as Vector3)) * Vector3(1, 0, 1)
-	return absf(p.length() - Rules.EXIT_R) < 0.05 and not (h["spans"] as Array).is_empty() and float(h["spans"][0]["s0"]) > EARLY.y
+	if absf(p.length() - Rules.EXIT_R) > 0.05 or (h["spans"] as Array).is_empty():
+		return Vector2.ZERO
+	var from := _near(_walk(shape_of(n, entry), half_width(h["faction"])), atan2(p.z, p.x)) - Rules.EXIT_R
+	var to := minf(EARLY, float(h["spans"][0]["s0"]))   # (a bridge right at the door: by the time they are on it)
+	return Vector2(from, to) if to > from + 0.5 else Vector2.ZERO
 
 
 static func join_of(w: Dictionary, j: int) -> float:
@@ -578,9 +584,9 @@ static func _round(w: Dictionary, port: Vector3, place: Vector3, g: float) -> Ve
 	var c: Vector3 = w["c"]
 	var p := Vector2(port.x - c.x, port.z - c.z)
 	var e := Vector2(place.x - c.x, place.z - c.z)
-	var a := p.angle() + wrapf(e.angle() - p.angle(), -PI, PI) * g
+	var a := p.angle() + wrapf(e.angle() - p.angle(), -PI, PI) * lerpf(g * g, g, smoothstep(0.0, 0.5, g))   # (outwards first, then round)
 	var r := lerpf(p.length(), e.length(), smoothstep(0.0, 0.6, g))
-	r = lerpf(r, minf(maxf(r, _near(w["walk"], a)), RIM - float(w["b"])), smoothstep(0.0, 0.2, g) * (1.0 - smoothstep(0.85, 1.0, g)))
+	r = lerpf(r, minf(maxf(r, _near(w["walk"], a)), RIM - float(w["b"])), smoothstep(0.0, 0.15, g) * (1.0 - smoothstep(0.85, 1.0, g)))
 	return Vector3(c.x + cos(a) * r, port.y, c.z + sin(a) * r)
 
 

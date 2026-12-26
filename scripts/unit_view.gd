@@ -106,7 +106,7 @@ var plan_out := {}                     # out of a juicer (the same way backwards
 var rings := []                        # the platforms it walks round,
 var in_centre := Vector3.ZERO          # their machine's centre,
 var way_out := {}                      # and the floor portals it comes up from
-var out_early := false                # ... or, from a relay node (no portals), drawn clear of the machine from the start
+var out_early := Vector2.ZERO                # ... or, from a relay node (no portals), drawn clear of the machine from the start
 var fog := PackedVector3Array()      # POWERS (0.22.2): HordeView sets it per line - Fog of War circles (x, z, r^2) it hides in
 
 
@@ -384,8 +384,8 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 		drawn += 1
 		var door_d := (L - travel) if from_tanks or not way_out.is_empty() else minf(travel, L - travel)   # dropped bodies are already out
 		var door := smoothstep(0.0, 1.0, clampf(door_d / DOOR, 0.0, 1.0))
-		var early := out_early and travel < UnitDoors.EARLY.y                    # out of a relay node (no portals): seen at once
-		var tread := lerpf(UnitDoors.EARLY.x, UnitDoors.EARLY.y, travel / UnitDoors.EARLY.y) if early else travel
+		var early := travel < out_early.y                    # out of a relay node (no portals): seen at once
+		var tread := lerpf(out_early.x, out_early.y, travel / out_early.y) if early else travel
 		if early:
 			door = lerpf(0.35, 1.0, smoothstep(0.0, UnitDoors.RISE_T * Rules.move_speed(), travel))
 		if batch == null:

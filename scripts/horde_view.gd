@@ -73,7 +73,7 @@ func sync(sim: Sim, viewer: String) -> void:
 		units.plan_out = {}
 		units.rings = UnitDoors.rings(sim, h, vis)
 		units.way_out = {}
-		units.out_early = false
+		units.out_early = Vector2.ZERO
 		if UnitDoors.way_in != "A":
 			var goal: Dictionary = sim.nodes[int(h["route"][-1])]
 			units.in_centre = goal["pos"]
@@ -83,7 +83,7 @@ func sync(sim: Sim, viewer: String) -> void:
 				units.plan_out = UnitDoors.plan_of(home, vis.get(int(home["id"]), {}), h, false)
 		if UnitDoors.way_out and float(h["s"]) - Sim.chain_length(h) < 20.0:
 			units.way_out = UnitDoors.way_of(sim.nodes[int(h["route"][0])], vis.get(int(h["route"][0]), {}), h)
-			units.out_early = UnitDoors.early(sim.nodes[int(h["route"][0])], h)
+			units.out_early = UnitDoors.early(sim.nodes[int(h["route"][0])], vis.get(int(h["route"][0]), {}), h)
 		_draw(h, viewer, sim.time, dt, _drop_for(sim, h))
 		_draw_speed(h, sim.time)
 	units.fog = _no_fog
