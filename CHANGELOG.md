@@ -1,5 +1,13 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.34.0 "the machine family" - 2026-12-26 (for STAGING and LAB; live stays 0.31.21)
+
+- Release = 0.33.0 e416fe83 + family-rockets f4a229c6 + units-in-out. The room pack is re-keyed to 0.34.0.
+  - Nine new machines in one family, with irises on their tanks.
+  - Units go into the machines and come out of the floor portals.
+  - Goo rockets instead of the Googatling: a trial behind a switch, off by default.
+  - Lab only: buttons for units in (A / B / C), units out, rockets / Googatling, machines new / old.
+
 ## 0.33.0 "units first" - 2026-12-26 (for STAGING; live stays 0.31.21)
 
 - Release = 0.32.2 8af48946 + laser-reach 2656d236 + menus-033 02615073. Protocol unchanged (net.gd identical, ooze20-net-9); sim.gd changed, so the room pack is re-keyed to 0.33.0.

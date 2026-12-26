@@ -123,10 +123,12 @@ func _build(home: bool) -> void:
 		_text = _label(_match, Rect2(5, 47, 153, 36), "", 9.5)
 		_key(_match, "Today", Rect2(3, 3, 75, 44), "TODAY", not ArenaA.on, look.bind(false))
 		_key(_match, "Arena", Rect2(82, 3, 75, 44), "NEW LOOK", ArenaA.on, look.bind(true))
-		var doors := _box(_match.position - Vector2(0, 50.0 * _u), Vector2(160, 48) * _u)   # UNITS IN / OUT: changes at once, mid-play
+		var doors := _box(_match.position - Vector2(0, 96.0 * _u), Vector2(160, 94) * _u)   # UNITS IN / OUT + machines: at once, mid-play
 		_doors = doors
 		_key(doors, "WayIn", Rect2(3, 2, 75, 44), "IN: " + UnitDoors.way_in, UnitDoors.way_in != "A", way_in)
 		_key(doors, "WayOut", Rect2(82, 2, 75, 44), "OUT: " + ("NEW" if UnitDoors.way_out else "NOW"), UnitDoors.way_out, way_out)
+		_key(doors, "Rockets", Rect2(3, 48, 75, 44), "ROCKETS" if Rules.GAT_ROCKETS_FLAG else "GATLING", Rules.GAT_ROCKETS_FLAG, rockets)
+		_key(doors, "Machines", Rect2(82, 48, 75, 44), "MACH: " + ("NEW" if Family.on else "OLD"), Family.on, machines)
 
 
 func _inset() -> float:
@@ -198,6 +200,20 @@ func way_in() -> void:
 
 func way_out() -> void:
 	UnitDoors.way_out = not UnitDoors.way_out
+	_build.call_deferred(false)
+
+
+func rockets() -> void:
+	## GOO ROCKETS / Googatling: a rule, so the same match restarts from 0:00.
+	if Net.online() or Net.in_room():
+		return
+	Rules.GAT_ROCKETS_FLAG = not Rules.GAT_ROCKETS_FLAG
+	Rules.GAT_ROCKETS = Rules.GAT_ROCKETS_FLAG
+	main.restart.call_deferred()
+
+
+func machines() -> void:
+	Family.switch_to(not Family.on, main)
 	_build.call_deferred(false)
 
 
