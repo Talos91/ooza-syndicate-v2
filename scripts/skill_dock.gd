@@ -714,7 +714,7 @@ func sync(dt: float) -> void:
 		else:
 			b.squeeze = move_toward(b.squeeze, 1.0 if b.held else 0.0, dt / (Juice.PRESS_IN if b.held else Juice.PRESS_OUT))
 		b.pivot_offset = b.size / 2.0
-		b.scale = Vector2.ONE * (1.0 + 0.07 * b.pulse + 0.05 * b.burst) * (1.0 - (1.0 - Juice.PRESS_DOWN) * b.squeeze)
+		b.scale = Vector2.ONE * (1.0 if HudI5.on() else 1.0 + 0.07 * b.pulse + 0.05 * b.burst) * (1.0 - (1.0 - Juice.PRESS_DOWN) * b.squeeze)
 		b.state(id, cd, frac, ready, fires)
 	if armed >= 0:
 		var slot: String = SLOTS[armed]

@@ -18,9 +18,11 @@ const SHARE_FILL := Rect2(41, 9, 350, 24)           # in the share tube
 const KEY_EDGE := 3.0                                # pt: the keys' right edge, gap and size
 const KEY_GAP := 4.0
 const KEY := 44.0
-const RAIL_Y := 194.0 / 3.0                          # pt: the first skill's tap area (82 x 86 pt)
-const RAIL_GAP := 14.0
-const RAIL_END := 1107.0 / 3.0                       # pt: the foot of the rail's bottom bend
+const RAIL_Y := 188.0 / 3.0                          # pt: the first skill's tap area (82 x 86 pt)
+const RAIL_GAP := 37.0 / 3.0
+const KEYS_Y := 96.0                                 # the tube's, portraits' and keys' one centre line
+const COLLAR := Vector2(10, 42)                      # tube-collar as it is, never stretched
+const RAIL_END := 1119.0 / 3.0                       # pt: the foot of the rail's bottom bend
 const SKILL_AT := Vector2(15, 1)                     # the skill's shape in its tap area
 const GOO_C := Vector2(108, 78)
 const GOO_R := 56.0
@@ -44,6 +46,7 @@ const INNER := Color("10263b")
 const GLASS := Color("79cdf1")
 
 static var _tex := {}
+static var _dock                                       # the match's skill column (Pipes)
 static var _flag := "--hud-i5" in OS.get_cmdline_user_args()
 
 
@@ -163,12 +166,22 @@ static func face_window(i: int, u: float) -> Rect2:
 class Pipes:
 	extends Control
 	var keys := 2
+	var dock
+	var _rail := []
+
+	func _process(_dt: float) -> void:                  # the column settles a frame after the layout: draw again when it moved
+		if is_instance_valid(dock) and dock.slots.size() > 2:
+			var now := [dock.global_position, dock.slots[1].position, dock.slots[2].position]
+			if now != _rail:
+				_rail = now
+				queue_redraw()
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_anchors_preset(Control.PRESET_FULL_RECT)
 
 	func _draw() -> void:
+		HudI5._dock = dock
 		HudI5.draw_pipes(self, get_viewport_rect().size, keys)
 
 
@@ -184,24 +197,60 @@ static func draw_pipes(ci: CanvasItem, vp: Vector2, keys: int) -> void:
 	var right := vp.x - UiKit.safe_insets(vp).z - SCREEN.x * u   # ... and anchored to the safe right edge
 	var put := func(n: String, x: float, y: float, w: float, h: float, o: float, rot := false, mir := false) -> void:
 		HudI5.piece(ci, n, Rect2(o + x * u, y * u, w * u, h * u), u, Color.WHITE, rot, mir)
+	# ONE tube (Daniele's sketch, round 6): in through the top, straight on behind bar and keys to the right edge, a T between PAUSE and
+	# SOUND down behind the skills and out through the right edge.
+	var y := KEYS_Y * u
+	var x0 := mid + 531.0 * u
+	var tee := right + 2391.0 * u
+	var foot := rail_shape(2, u).y + (COLLAR.x + 1.0) * u
 	put.call("tube-straight", 456, 0, 36, 39, mid, true)
 	put.call("tube-bend-90", 456, 39, 75, 75, mid)
-	put.call("tube-straight", 531, 78, 91, 36, mid)
-	put.call("tube-collar", 453, 10, 42, 10, mid, true)
-	put.call("tube-collar", 532, 76, 8, 40, mid)
-	put.call("tube-collar", 543, 75, 27, 42, mid)
-	var key_left := right + (2247.0 - 144.0 * maxi(keys - 2, 0)) * u
-	var x0 := mid + 622.0 * u                              # ONE tube (Daniele's sketch, round 6): from the bend straight on behind the
-	piece(ci, "tube-straight", Rect2(x0, 78.0 * u, right + 2463.0 * u - x0, 36.0 * u), u)   # bar and the keys, as long as the screen needs
-	put.call("tube-collar", 1962, 75, 27, 42, mid)
-	put.call("tube-straight", 2373, 114, 36, 918, right, true)
+	piece(ci, "tube-straight", Rect2(x0, y - 18.0 * u, vp.x - x0, 36.0 * u), u)
+	put.call("tube-straight", 2373, 114, 36, foot / u - 114.0, right, true)
 	put.call("tube-tee", 2340, 78, 102, 66, right)
-	put.call("tube-bend-90", 2373, 1032, 75, 75, right)
-	piece(ci, "tube-straight", Rect2(right + 2448.0 * u, 1071.0 * u, maxf(vp.x - right - 2448.0 * u, 2.0), 36.0 * u), u)
-	piece(ci, "tube-collar", Rect2(key_left - 22.0 * u, 75.0 * u, 27.0 * u, 42.0 * u), u)
-	put.call("tube-collar", 2465, 1068, 27, 42, right)
-	for y in [136, 185, 450, 485, 750, 785, 1050]:
-		put.call("tube-collar", 2370, y, 42, 10, right, true)
+	put.call("tube-bend-90", 2373, foot / u, 75, 75, right)
+	piece(ci, "tube-straight", Rect2(right + 2448.0 * u, foot + 39.0 * u, maxf(vp.x - right - 2448.0 * u, 2.0), 36.0 * u), u)
+	for c in collars(vp, keys):
+		collar(ci, c[0], c[1], u)
+
+
+static func rail_shape(i: int, u: float) -> Vector2:
+	## Skill i's drawn top and foot on the screen, from where the dock's column really put it (it rounds its gaps to whole units).
+	var top := RAIL_Y * 3.0 * u + SKILL_AT.y * u + i * (HudP1.PLATE.y + RAIL_GAP) * 3.0 * u
+	if is_instance_valid(_dock) and i < _dock.slots.size():
+		top = _dock.global_position.y + (_dock.slots[i] as Control).position.y + SKILL_AT.y * u
+	return Vector2(top, top + 255.0 * u)
+
+
+static func collars(vp: Vector2, keys: int) -> Array:
+	## Every connector of the tube: [centre, true = on an upright tube]. Rule (Daniele 2026-12-28): one kind, one size, touching the part, wherever
+	## the tube enters or leaves one; one in the middle of the small gaps between the keys; none loose, none at the screen's edge.
+	var u := Hud12.px(vp) / 3.0
+	var mid := vp.x / 2.0 - SCREEN.x / 2.0 * u
+	var right := vp.x - UiKit.safe_insets(vp).z - SCREEN.x * u
+	var h := COLLAR.x / 2.0 + 1.0                          # (1 px of air, as between the keys: 12 px gap, 10 px connector)
+	var out := [[Vector2(mid + (PORTRAIT[0].position.x - h) * u, KEYS_Y * u), false], [Vector2(mid + (PORTRAIT[1].end.x + h) * u, KEYS_Y * u), false]]
+	var edge := SCREEN.x - KEY_EDGE * 3.0                  # SOUND's right side
+	for i in range(1, maxi(keys, 2)):                      # between two keys
+		out.append([Vector2(right + (edge - i * 132.0 - (i - 0.5) * 12.0) * u, KEYS_Y * u), false])
+	out.append([Vector2(right + (edge - maxi(keys, 2) * 144.0 + 12.0 - h) * u, KEYS_Y * u), false])
+	if vp.x - right - edge * u > 30.0 * u:                 # (a notch at the right: the tube is seen again behind SOUND)
+		out.append([Vector2(right + (edge + h) * u, KEYS_Y * u), false])
+	out.append([Vector2(right + 2391.0 * u, (144.0 + h) * u), true])   # the T's foot
+	for i in range(3):
+		var r := rail_shape(i, u)
+		out.append([Vector2(right + 2391.0 * u, r.x - h * u), true])
+		out.append([Vector2(right + 2391.0 * u, r.y + h * u), true])
+	return out
+
+
+static func collar(ci: CanvasItem, c: Vector2, upright: bool, u: float) -> void:
+	## The one slim connector, on whole screen pixels so that all of them are the same.
+	var f: float = ci.get_viewport().get_screen_transform().get_scale().x
+	var sz := (COLLAR * u * f).round()
+	if upright:
+		sz = Vector2(sz.y, sz.x)
+	piece(ci, "tube-collar", Rect2((c * f - sz / 2.0).round() / f, sz / f), u, Color.WHITE, upright)
 
 
 # ------------------------------------------------------------------------------------------------ the top bar
@@ -277,7 +326,8 @@ static func chat_dot(dot: Control, key: Button) -> void:
 
 static func topkey(b: Button) -> void:
 	smooth(b)
-	piece(b, "key-round", Rect2(Vector2.ZERO, b.size), b.size.x / 132.0, Color(0.8, 0.8, 0.8) if b.button_pressed or b.is_hovered() else Color.WHITE)
+	var d := minf(KEY * Hud12.px(b.get_viewport_rect().size), b.size.x)   # (the touch stays 44 pt where the HUD shrinks, the key does not grow)
+	piece(b, "key-round", Rect2((b.size - Vector2(d, d)) / 2.0, Vector2(d, d)), d / 132.0, Color(0.8, 0.8, 0.8) if b.button_pressed or b.is_hovered() else Color.WHITE)
 
 
 # ------------------------------------------------------------------------------------------------ the skills
@@ -519,11 +569,17 @@ static func draw_ring(hud) -> void:
 	var d := Vector2(392, 392) * u * s
 	piece(g, "machine-ring", Rect2(-d / 2.0, d), u * s)
 	var n: int = (lay["keys"] as Array).size()
-	var cs := Vector2(48, 44) * u * s
+	lay["collars"] = []
 	for i in range(n):
 		var a := deg_to_rad(float(lay["base"]) + key_off(i, n, float(lay["step"])))
-		g.draw_set_transform(Vector2(cos(a), sin(a)) * 201.0 * u * s, a)
-		g.draw_texture_rect(tex("action-collar"), Rect2(-cs / 2.0, cs), false)
+		var dir := Vector2(cos(a), sin(a))               # a short piece of the tube to the key, the same connector where it leaves the ring
+		var from := 194.0 * u * s
+		var to := (((lay["keys"] as Array)[i] as Rect2).get_center() - g.global_position).length()
+		var c := COLLAR * u
+		g.draw_set_transform(dir * from, a)
+		g.draw_texture_rect(tex("tube-straight"), Rect2(0, -18.0 * u, maxf(to - from, 1.0), 36.0 * u), false)
+		g.draw_texture_rect(tex("tube-collar"), Rect2(2.0 * u * s, -c.y / 2.0, c.x, c.y), false)
+		lay["collars"].append([g.global_position + dir * (from + 2.0 * u * s + c.x / 2.0), a])
 	g.draw_set_transform(Vector2.ZERO)
 
 
@@ -652,7 +708,7 @@ static func chat_skin(vp: Vector2, sim, roster: Dictionary, me: int) -> String:
 	var u := Hud12.px(vp) / 3.0
 	var right := vp.x - UiKit.safe_insets(vp).z - SCREEN.x * u
 	var img := {}
-	for n in ["panel-tab", "key-round", "key-oval", "chat-field"]:
+	for n in ["panel-tab", "panel", "key-round", "key-oval", "chat-field"]:
 		img[n] = "data:image/png;base64," + Marshalls.raw_to_base64((tex(n) as ImageTexture).get_image().save_png_to_buffer())
 	var who := {}
 	var seen := []

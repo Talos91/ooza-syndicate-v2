@@ -71,6 +71,16 @@ func _shot(name: String) -> void:
 	img.save_png(out.path_join("%s-%s.png" % [name, tag]))
 	var vp: Vector2 = root.get_visible_rect().size
 	var ppt := UiKit.pt_per_px(vp)
+	var f: float = root.get_screen_transform().get_scale().x      # every connector's place, for tests/collar_check.py
+	var cl := []
+	for c in (HudI5.collars(vp, m.hud.i5_pipes.keys) if m.hud.i5_pipes else []):   # (today's look has no tube)
+		cl.append([c[0].x * f, c[0].y * f, 90.0 if c[1] else 0.0])
+	if is_instance_valid(m.hud.inspector):
+		for c in (m.hud.get_meta("i5_menu", {}) as Dictionary).get("collars", []):
+			cl.append([c[0].x * f, c[0].y * f, rad_to_deg(c[1])])
+	var cf := FileAccess.open(out.path_join("%s-%s.collars.json" % [name, tag]), FileAccess.WRITE)
+	cf.store_string(JSON.stringify(cl))
+	cf.close()
 	var d := _pieces()
 	var scr := Rect2(Vector2.ZERO, vp).grow(0.6)
 	for n in d:

@@ -25,8 +25,12 @@
  #ooze-chat.i5 form{position:absolute;inset:0;padding:0;pointer-events:none}#ooze-chat.i5 form>*{pointer-events:auto}
  #ooze-chat.i5 input{position:absolute;box-sizing:border-box;left:calc(36*var(--u));top:calc(366*var(--u));width:calc(501*var(--u));height:calc(132*var(--u));padding:0 calc(14*var(--u));background:none;color:#f2e6d0;border:0 solid;font:max(16px,calc(42*var(--u))) OozeBody,system-ui;outline:0}
  #ooze-chat.i5 .send{left:calc(558*var(--u));top:calc(366*var(--u));width:calc(258*var(--u));height:calc(132*var(--u));line-height:0}
- #ooze-chat.i5 .exit,#ooze-chat.i5 .send,#ooze-chat.i5 input{min-width:44px;min-height:44px} #ooze-chat.i5 .chat-actions{display:none}#ooze-chat.i5 #ooze-chat-status{display:none}
- @media(pointer:coarse) and (orientation:landscape){#ooze-chat:not(.i5){width:min(320px,44vw);height:min(170px,46dvh)}#ooze-chat.i5.composing{top:4px!important}#ooze-chat.composing:not(.i5){height:min(205px,70dvh);top:4px}}
+ #ooze-chat.i5 .exit,#ooze-chat.i5 .send,#ooze-chat.i5 input{min-width:44px;min-height:44px} #ooze-chat.i5 .skin.low{display:none}
+ #ooze-chat.i5.typing .skin{display:none}#ooze-chat.i5.typing .skin.low{display:block}#ooze-chat.i5.typing h2{display:none}
+ #ooze-chat.i5.typing #ooze-chat-log{top:calc(27*var(--u));width:calc(768*var(--u));height:calc(56*var(--u));overflow:hidden}#ooze-chat.i5.typing #ooze-chat-log p{white-space:nowrap}#ooze-chat.i5.typing #ooze-chat-log p:not(:last-child){display:none}
+ #ooze-chat.i5.typing input{left:calc(24*var(--u));top:calc(84*var(--u));width:calc(426*var(--u))}#ooze-chat.i5.typing .send{left:calc(462*var(--u));top:calc(84*var(--u));width:calc(234*var(--u))}#ooze-chat.i5.typing .exit{left:calc(708*var(--u));top:calc(84*var(--u))}
+ #ooze-chat.i5 .chat-actions{display:none}#ooze-chat.i5 #ooze-chat-status{display:none}
+ @media(pointer:coarse) and (orientation:landscape){#ooze-chat:not(.i5){width:min(320px,44vw);height:min(170px,46dvh)}#ooze-chat.composing:not(.i5){height:min(205px,70dvh);top:4px}}
  `;document.head.appendChild(style);
  const toggle=document.createElement('button');toggle.id='ooze-chat-toggle';toggle.textContent='Chat';toggle.hidden=true;toggle.setAttribute('aria-expanded','false');
  function close(){input?.blur();panel?.remove();panel=null;toggle.setAttribute('aria-expanded','false');document.getElementById('canvas')?.focus()}
@@ -35,14 +39,18 @@
  /* The match's window in the game's own shapes (HudI5.chat_skin): place in shares of the canvas, images, fonts, the players' colours. */
  let skin=null,fonts=null;
  function slice(el,src,l,t,r,b){const u='var(--u)';el.style.borderWidth=[t,r,b,l].map(v=>`calc(${v}*${u})`).join(' ');el.style.borderImage=`url(${src}) ${t} ${r} ${b} ${l} fill stretch`}
- function place(){if(!panel||!skin)return;const c=(document.getElementById('canvas')||document.documentElement).getBoundingClientRect(),u=skin.u*c.height;panel.style.setProperty('--u',u+'px');panel.style.left=c.left+skin.x*c.width+'px';panel.style.top=c.top+skin.y*c.height+'px';panel.style.width=skin.w*u+'px';panel.style.height=skin.h*u+'px'}
+ function place(){if(!panel||!skin)return;const c=(document.getElementById('canvas')||document.documentElement).getBoundingClientRect(),u=skin.u*c.height;panel.style.setProperty('--u',u+'px');panel.style.left=c.left+skin.x*c.width+'px';panel.style.width=skin.w*u+'px';
+ // The phone's keyboard is up (it covers the page, only the visual viewport shrinks): one line, the field and the keys, just above it - the bar and the field stay in sight.
+ const v=window.visualViewport,typing=!!v&&v.scale<1.05&&document.activeElement===input&&v.height<innerHeight*.8,h=(typing?234:skin.h)*u,top=c.top+skin.y*c.height;
+ panel.classList.toggle('typing',typing);panel.style.height=h+'px';panel.style.top=(typing?Math.max(v.offsetTop+2,Math.min(top,v.offsetTop+v.height-h-4)):top)+'px';if(typing)log.scrollTop=log.scrollHeight}
  function dress(){if(!fonts&&window.FontFace){fonts=[['OozeHead',skin.head],['OozeBody',skin.body]].map(([n,d])=>{const f=new FontFace(n,`url(data:font/ttf;base64,${d})`);document.fonts.add(f);f.load();return f})}
- panel.classList.add('i5');const back=document.createElement('div');back.className='skin';slice(back,skin.img['panel-tab'],516,128,40,38);panel.prepend(back);
+ panel.classList.add('i5');const back=document.createElement('div');back.className='skin';slice(back,skin.img['panel-tab'],516,128,40,38);const low=document.createElement('div');low.className='skin low';slice(low,skin.img.panel,38,38,38,38);panel.prepend(back,low);
  const head=panel.querySelector('header'),title=document.createElement('h2');title.textContent='CHAT';head.firstChild.replaceWith(title);
  const exit=head.querySelector('button');exit.className='exit';exit.style.backgroundImage=`url(${skin.img['key-round']})`;
  form.hidden=false;const send=form.querySelector('button');send.className='send';send.textContent='SEND';slice(send,skin.img['key-oval'],63,64,63,64);slice(input,skin.img['chat-field'],20,20,20,20);
- input.placeholder='Message';input.onfocus=()=>panel?.classList.add('composing');input.onblur=()=>panel?.classList.remove('composing');place()}
- window.addEventListener('resize',place);
+ for(const b of [send,exit])b.onmousedown=e=>e.preventDefault();   // the field keeps the focus: else the keyboard closes, the window moves and the tap misses its key
+ input.placeholder='Message';input.onfocus=()=>{panel?.classList.add('composing');place()};input.onblur=()=>{panel?.classList.remove('composing');place()};place()}
+ window.addEventListener('resize',place);window.visualViewport?.addEventListener('resize',place);window.visualViewport?.addEventListener('scroll',place);
  function open(){if(panel){close();return}panel=document.createElement('section');panel.id='ooze-chat';panel.setAttribute('aria-label','Compact room chat');toggle.setAttribute('aria-expanded','true');
  const head=document.createElement('header');head.textContent='CHAT';const exit=document.createElement('button');exit.type='button';exit.textContent='CLOSE ×';exit.setAttribute('aria-label','Close chat and return to match');exit.onclick=close;head.append(exit);
  log=document.createElement('div');log.id='ooze-chat-log';log.setAttribute('role','log');

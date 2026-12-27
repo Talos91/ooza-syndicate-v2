@@ -604,6 +604,7 @@ func _h12_layout(vp: Vector2) -> void:
 			HudI5.chat_dot(_chat_dot, b)
 	if i5_pipes:
 		i5_pipes.keys = keys.size()
+		i5_pipes.dock = dock
 		i5_pipes.queue_redraw()
 	if dock.slots.size() > 0:
 		dock.position = (z["skill0"] as Rect2).position - (dock.slots[0] as Control).position

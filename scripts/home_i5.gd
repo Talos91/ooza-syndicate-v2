@@ -78,10 +78,10 @@ static func draw(m) -> void:
 	say.call("HIT QUOTA. OR BECOME IT.", MOTTO, L, 0.0, 12.5, Kit45.MUTED44, false, -1)
 	# --- header: level, SCRAP, CHIPS, sound, settings, on its tube out through the right edge
 	var out := maxf(full.x - page.x - R, size.x - R) / u  # the screen's right edge in shape px
-	put.call("menu-tube-straight", Rect2(2385, 56, out - 2385, 57), R, 0.0)
+	put.call("menu-tube-straight", Rect2(2385, 55.5, out - 2385, 54), R, 0.0)
 	put.call("menu-tube-straight", Rect2(2415, 552, out - 2415, 54), R, P)
-	put.call("tube-collar", Rect2(2499, 48, 24, 72), R, 0.0)
-	put.call("tube-collar", Rect2(2499, 546, 24, 66), R, P)
+	put.call("tube-collar", Rect2(2502, 49.5, 24, 66), R, 0.0)
+	put.call("tube-collar", Rect2(2502, 546, 24, 66), R, P)
 	put.call("header", Rect2(1557, 6, 945, 153), R, 0.0)
 	Progression.level()
 	say.call("LEVEL %d" % int(Progression.level_for(Progression.xp)["level"]), Rect2(1596, 55, 198, 54), R, 0.0, 14.0, Kit45.INK44)
@@ -162,10 +162,10 @@ static func draw(m) -> void:
 	var x0 := (-page.x - M) / u
 	put.call("menu-tube-straight", Rect2(x0, 1026, full.x / u, 93), M, B)
 	put.call("menu-tube-collar", Rect2(194, 1017, 135, 111), M, B)
-	put.call("menu-tube-collar", Rect2(2206, 1017, 135, 111), M, B)
+	put.call("menu-tube-collar", Rect2(2203, 1017, 135, 111), M, B)
 	put.call("housing-left", Rect2(319, 996, 108, 153), M, B)
-	put.call("housing-middle", Rect2(427, 996, 1697, 153), M, B)
-	put.call("housing-right", Rect2(2124, 996, 108, 153), M, B)
+	put.call("housing-middle", Rect2(427, 996, 1678, 153), M, B)
+	put.call("housing-right", Rect2(2105, 996, 108, 153), M, B)   # (parts.json: 19 px further right = off the middle, over the bands)
 	for it in [["HOME", 363.0, ""], ["ARMIES", 699.0, "armies"], ["PROFILE", 1503.0, "profile"], ["GUIDE", 1839.0, "guide"]]:
 		var r := Rect2(it[1], 1007, 330, 132)
 		put.call("key-bottom", r, M, B)
