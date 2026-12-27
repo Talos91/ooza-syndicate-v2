@@ -254,6 +254,11 @@ func _ready() -> void:
 			Progression.reload_all()
 		elif arg == "--locks=on":                        # PROGRESSION screenshot helper: the locks as players will see them
 			Progression.unlock_all = false
+	if load("res://scripts/tap_probe.gd").asked():       # ?taps in the address: where the game felt the press, for a tester's screenshot
+		var tw: Node = load("res://scripts/tap_probe.gd").new()
+		tw.main = self
+		tw.watch = true
+		add_child(tw)
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--tap-probe":                      # dev: marks on every node / key, prints what a press picks (tests/web_tap_check.py)
 			var tp: Node = load("res://scripts/tap_probe.gd").new()

@@ -2,7 +2,7 @@
 A real Web export in headless Chrome as an Android phone with touch (own temp profile, muted, never on screen), run with --tap-probe
 (scripts/tap_probe.gd): magenta marks on every node / key, found in the BROWSER's screenshot and tapped there through CDP touches; the game says
 what it picked. PASS = every mark seen is picked, within TOL of its centre.
-  python tests/web_tap_check.py <web export folder> [match|menu|all] [only this case] [--shots=<folder>] [--chain=<cases per page>] [--head=<html tried in the page head>]
+  python tests/web_tap_check.py <web export folder> [match|menu|all] [only this case] [--shots=<folder>] [--chain=<cases per page>] [--taps=1: with the tester's ?taps lines] [--head=<html tried in the page head>]
 Needs: Chrome, pip websockets numpy pillow scipy. Exit 0 = all passed."""
 import asyncio, base64, functools, http.server, io, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.request
 import numpy as np
@@ -115,13 +115,14 @@ async def run(kind, name, steps, port, dbg):
                 ok = bool(off) and miss == 0 and max(off) <= TOL and len(spots) >= min(4, len(v["at"]))
                 print("%s %-5s %-20s #%d  marks %2d/%2d  worst %5.1f css px  inner %s dpr %s canvas %s rect %s  game window %s view %s 3D %s%s%s" % ("PASS" if ok else "FAIL", kind, name, n, len(spots), len(v["at"]),
                       max(off) if off else -1, c["inner"], c["dpr"], c["canvas"], [round(z, 1) for z in c["rect"]], v["window"], [round(z) for z in v["view"]], str(v["sub"]) + dr, "  FULL" if c["full"] else "", "" if c["vv"][2] == 1 and c["scroll"] == [0, 0] else "  vv %s scroll %s" % (c["vv"], c["scroll"])), flush=True)
+                if SHOTS and "taps" in OPT: await asyncio.sleep(0.4); (await look()).save(os.path.join(SHOTS, "%s-%s-%d-taps.png" % (kind, name, n)))
                 if not ok: bad.append(n); [print("      " + t) for t in notes[:6]]
                 notes.clear()
 
             for c in ("Runtime.enable", "Page.enable"): await cmd(c)
             await screen(steps[0]); await cmd("Emulation.setTouchEmulationEnabled", enabled=True, maxTouchPoints=5); await cmd("Emulation.setUserAgentOverride", userAgent=UA, platform="Android")
             await cmd("Page.addScriptToEvaluateOnNewDocument", source="try{sessionStorage.setItem('ooze20-windowed','1')}catch(e){}")
-            await cmd("Page.navigate", url="http://127.0.0.1:%d/tap-%s.html" % (port, kind))
+            await cmd("Page.navigate", url="http://127.0.0.1:%d/tap-%s.html%s" % (port, kind, "?taps" if "taps" in OPT else ""))
             t0 = time.time()
             while view[0] is None or not view[0]["at"]:
                 await asyncio.sleep(0.3)

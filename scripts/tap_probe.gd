@@ -3,7 +3,12 @@ extends Node
 ## match's camera) or, in a menu, a magenta square lies on every key; the check finds them in the browser's own screenshot and taps them. Prints
 ##   TAPPROBE {"node" | "key", "x", "y"}   what a press at that point picks
 ##   TAPVIEW {...}                          the sizes the game works with, whenever they change (and the truth: where each target should be)
+## With ?taps in the page's address (watch) it only shows: a cross where the game felt the press, the node it picked, its sizes; the page
+## draws its own ring there (web/viewport-fix.js). For a tester's screenshot; nothing is stored or sent.
 var main: Node
+var watch := false
+var _show: Label
+var _cross: Array[ColorRect] = []                    # two lines, exactly on the press
 var _marks := {}                                    # node id -> MeshInstance3D
 var _squares: CanvasLayer
 var _last := ""
@@ -43,7 +48,48 @@ func _keys() -> Array:
 	return out
 
 
+static func asked() -> bool:
+	return OS.has_feature("web") and JavaScriptBridge.eval("/[?&]taps\\b/.test(location.search)", true) == true
+
+
+func _watch(p: Vector2) -> void:
+	if _show == null:
+		var l := CanvasLayer.new()
+		l.layer = 125
+		add_child(l)
+		_show = Label.new()
+		_show.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_show.add_theme_color_override("font_color", Color.WHITE)
+		_show.add_theme_color_override("font_outline_color", Color.BLACK)
+		_show.add_theme_constant_override("outline_size", 8)
+		l.add_child(_show)
+		for sz in [Vector2(40, 3), Vector2(3, 40)]:
+			var c := ColorRect.new()
+			c.color = Color(1, 0.85, 0.2)
+			c.size = sz
+			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			l.add_child(c)
+			_cross.append(c)
+	var vp := get_viewport().get_visible_rect().size
+	var rs := RenderScale.current
+	var got := "menu"
+	if main.started:
+		var n: int = main._node_at(main._ground(p), p)
+		var c: Vector2 = main.cam.unproject_position(main.sim.nodes[n]["pos"]) if n >= 0 else p
+		got = ("node %d, centre %d,%d" % [n, c.x, c.y]) if n >= 0 else "no node"
+		if main.hud.pointer_over_ui(p):
+			got += ", on the HUD"
+	_show.text = "game: press %d,%d  %s\nview %dx%d  window %dx%d  3D %s" % [p.x, p.y, got, vp.x, vp.y, get_window().size.x, get_window().size.y,
+			str(rs.sub.size) if rs != null else "direct"]
+	_show.add_theme_font_size_override("font_size", int(maxf(12.0 / maxf(UiKit.pt_per_px(vp), 0.01), 8.0)))
+	_show.position = Vector2(vp.x * 0.25, vp.y * 0.78)
+	for c in _cross:
+		c.position = p - c.size / 2.0
+
+
 func _process(dt: float) -> void:
+	if watch:
+		return
 	_aim()
 	if main.started and "--tap-drop" in OS.get_cmdline_user_args():   # an open Fold that proves too slow: its 3D goes to the scaled path in mid-match
 		_play += dt
@@ -95,6 +141,9 @@ func _name(b: BaseButton) -> String:
 
 func _input(e: InputEvent) -> void:
 	if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT):
+		return
+	if watch:
+		_watch(e.position)
 		return
 	var d := {"x": snappedf(e.position.x, 0.1), "y": snappedf(e.position.y, 0.1)}
 	if main.started:
