@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d1wnlm443a8xa"
-path="res://.godot/imported/action-collar.png-ace5415bb67ebb644125243dcfa38892.ctex"
+uid="uid://drsb4xn6jfx63"
+path="res://.godot/imported/price-plate.png-83013050e44b1b8f76498a4ff088b3fd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/hud_i5/action-collar.png"
-dest_files=["res://.godot/imported/action-collar.png-ace5415bb67ebb644125243dcfa38892.ctex"]
+source_file="res://assets/ui/hud_i5/price-plate.png"
+dest_files=["res://.godot/imported/price-plate.png-83013050e44b1b8f76498a4ff088b3fd.ctex"]
 
 [params]
 

@@ -44,7 +44,7 @@
  const v=window.visualViewport,typing=!!v&&v.scale<1.05&&document.activeElement===input&&v.height<innerHeight*.8,h=(typing?234:skin.h)*u,top=c.top+skin.y*c.height;
  panel.classList.toggle('typing',typing);panel.style.height=h+'px';panel.style.top=(typing?Math.max(v.offsetTop+2,Math.min(top,v.offsetTop+v.height-h-4)):top)+'px';if(typing)log.scrollTop=log.scrollHeight}
  function dress(){if(!fonts&&window.FontFace){fonts=[['OozeHead',skin.head],['OozeBody',skin.body]].map(([n,d])=>{const f=new FontFace(n,`url(data:font/ttf;base64,${d})`);document.fonts.add(f);f.load();return f})}
- panel.classList.add('i5');const back=document.createElement('div');back.className='skin';slice(back,skin.img['panel-tab'],516,128,40,38);const low=document.createElement('div');low.className='skin low';slice(low,skin.img.panel,38,38,38,38);panel.prepend(back,low);
+ panel.classList.add('i5');const back=document.createElement('div');back.className='skin';slice(back,skin.img['panel-tab'],516,128,40,38);const low=document.createElement('div');low.className='skin low';slice(low,skin.img['machine-card'],34,34,34,34);panel.prepend(back,low);
  const head=panel.querySelector('header'),title=document.createElement('h2');title.textContent='CHAT';head.firstChild.replaceWith(title);
  const exit=head.querySelector('button');exit.className='exit';exit.style.backgroundImage=`url(${skin.img['key-round']})`;
  form.hidden=false;const send=form.querySelector('button');send.className='send';send.textContent='SEND';slice(send,skin.img['key-oval'],63,64,63,64);slice(input,skin.img['chat-field'],20,20,20,20);

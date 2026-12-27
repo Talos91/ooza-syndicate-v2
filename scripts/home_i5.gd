@@ -73,15 +73,18 @@ static func draw(m) -> void:
 	# --- the name
 	var lr: Rect2 = at.call(LOGO, L, 0.0)
 	art.calls.append(func(ci):
-		ci.draw_texture_rect(raw("logo-glow"), lr, false, Color(1, 1, 1, 0.8))
-		ci.draw_texture_rect(raw("logo"), lr, false))
-	say.call("HIT QUOTA. OR BECOME IT.", MOTTO, L, 0.0, 12.5, Kit45.MUTED44, false, -1)
+		for i in range(6):                                  # a soft dark area behind it, its own glow, the copper lit: readable over the shelf
+			ci.draw_style_box(_dark(u, i), lr.grow_individual(20.0 * u, 0.0, 10.0 * u, 36.0 * u).grow(-i * 12.0 * u))
+		for i in range(2):
+			ci.draw_texture_rect(raw("logo-glow"), lr, false, Color(1.2, 1.2, 1.2, 1.0))
+		ci.draw_texture_rect(raw("logo"), lr, false, Color(1.55, 1.5, 1.4)))
+	say.call("HIT QUOTA. OR BECOME IT.", MOTTO, L, 0.0, 12.5, Kit45.INK44, false, -1)
 	# --- header: level, SCRAP, CHIPS, sound, settings, on its tube out through the right edge
 	var out := maxf(full.x - page.x - R, size.x - R) / u  # the screen's right edge in shape px
 	put.call("menu-tube-straight", Rect2(2385, 55.5, out - 2385, 54), R, 0.0)
 	put.call("menu-tube-straight", Rect2(2415, 552, out - 2415, 54), R, P)
-	put.call("tube-collar", Rect2(2502, 49.5, 24, 66), R, 0.0)
-	put.call("tube-collar", Rect2(2502, 546, 24, 66), R, P)
+	put.call("flat-tube-collar", Rect2(2502, 49.5, 24, 66), R, 0.0)
+	put.call("flat-tube-collar", Rect2(2502, 546, 24, 66), R, P)
 	put.call("header", Rect2(1557, 6, 945, 153), R, 0.0)
 	Progression.level()
 	say.call("LEVEL %d" % int(Progression.level_for(Progression.xp)["level"]), Rect2(1596, 55, 198, 54), R, 0.0, 14.0, Kit45.INK44)
@@ -92,8 +95,8 @@ static func draw(m) -> void:
 	for x in [1812.0, 1989.0]:
 		var q: Rect2 = at.call(Rect2(x - 1.5, 53, 3, 58), R, 0.0)
 		art.calls.append(func(ci): ci.draw_rect(q, HudI5.METAL))
-	put.call("key-oval", Rect2(2175, 17, 150, 132), R, 0.0)
-	put.call("key-oval", Rect2(2334, 17, 150, 132), R, 0.0)
+	put.call("flat-key-oval", Rect2(2175, 17, 150, 132), R, 0.0)
+	put.call("flat-key-oval", Rect2(2334, 17, 150, 132), R, 0.0)
 	pic.call(Kit45.art("ICON-SOUND"), Rect2(2217, 50, 66, 66), R, 0.0)
 	pic.call(Kit45.art("ICON-SETTINGS"), Rect2(2376, 50, 66, 66), R, 0.0)
 	var cross: Rect2 = at.call(Rect2(2250, 66, 33, 34), R, 0.0)
@@ -109,7 +112,7 @@ static func draw(m) -> void:
 	gear.name = "SettingsGear"
 	gear.tooltip_text = "SETTINGS"
 	if m._install_available():                            # (not in Astra's picture: the free place beside the header)
-		put.call("key-oval", Rect2(1015, 17, 522, 132), R, 0.0)
+		put.call("flat-key-oval", Rect2(1015, 17, 522, 132), R, 0.0)
 		say.call("INSTALL THE GAME", Rect2(1055, 55, 442, 56), R, 0.0, 13.0, Kit45.INK44)
 		hit.call(Rect2(1015, 17, 522, 132), R, 0.0, "INSTALL THE GAME", m._open_install)
 	# --- the modes
@@ -117,7 +120,7 @@ static func draw(m) -> void:
 	var back := not Net.rejoin.is_empty()                 # dropped out of a room: back into the same seat
 	put.call("panel", Rect2(1932, 279, 570, 594), R, P)
 	for y in [300.0, 440.0, 579.0]:
-		put.call("key-oval", Rect2(1956, y, 522, 132), R, P)
+		put.call("flat-key-oval", Rect2(1956, y, 522, 132), R, P)
 	if m._online_open or back:
 		_light(art, at.call(Rect2(1956, 300, 522, 132), R, P), u, m.faction)
 	if back:
@@ -189,6 +192,15 @@ static func draw(m) -> void:
 
 
 static var _raw := {}
+
+
+static func _dark(u: float, i: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.01, 0.015, 0.02, 0.14)
+	sb.set_corner_radius_all(int((90.0 - i * 10.0) * u))
+	sb.shadow_color = Color(0.01, 0.015, 0.02, 0.10)
+	sb.shadow_size = int(26.0 * u)
+	return sb
 
 
 static func raw(n: String) -> Texture2D:
@@ -268,7 +280,7 @@ static func _online(m, st: Kit45.Stage, R: float, P: float, u: float, web: bool)
 	for t in calls:
 		var r := Rect2(box.position + Vector2(36 + 309 * i, 141) * u, Vector2(297, 135) * u)
 		art.calls.append(func(ci):
-			HudI5.piece(ci, "key-oval", r, u, Color.WHITE if web else Color(0.6, 0.6, 0.6))
+			HudI5.piece(ci, "flat-key-oval", r, u, Color.WHITE if web else Color(0.6, 0.6, 0.6))
 			_say(ci, m, t, r, 15.0 * u * 3.0, Kit45.INK44 if web else Kit45.MUTED44, true, 0))
 		var p := st.pt_of(r.grow(6.0 * u))              # (the touch: 44 pt also on a low phone)
 		var b := st.tap(p.position.x, p.position.y, p.size.x, p.size.y, calls[t])
