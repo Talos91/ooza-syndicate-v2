@@ -1025,10 +1025,11 @@ const SKILLS := {
 	# THREE MOMENTS (Daniele 2026-12-27, "Yes, build it"; 01 Rules/PROPOSAL-bridge-skills-2026-12.md): Wreck is the wall (unchanged),
 	# Tremor the moat of your OWN platform, home included (was: any platform but a home, down 6, cd 105), Snip the quick trap
 	# (was: warn 1.5, down 6, cd 90).
-	"quake": {"name": "Tremor", "slot": "map", "cd": 90.0, "target": "own_platform",
+	# 2026-12-28 (Daniele: "Yes, change both"): Snip cd 45 -> 65 (lift +21.5), Tremor cd 90 -> 70 (lift +4.6); target +8 to +16
+	"quake": {"name": "Tremor", "slot": "map", "cd": 70.0, "target": "own_platform",
 			"desc": "Defend one of your platforms, home too: every bridge to it falls after 1.5 s with all on it, yours too. Back after 8 s.",
 			"warn": 1.5, "down": 8.0},
-	"sever": {"name": "Snip", "slot": "map", "cd": 45.0, "target": "deck",
+	"sever": {"name": "Snip", "slot": "map", "cd": 65.0, "target": "deck",
 			"desc": "A quick trap: any bridge, relay bridges too, drops after 0.5 s with all on it. Back after 1 s, so wait for a full bridge.",
 			"warn": 0.5, "down": 1.0},
 	"backwash": {"name": "Bounce", "slot": "map", "cd": 32.0, "target": "deck",

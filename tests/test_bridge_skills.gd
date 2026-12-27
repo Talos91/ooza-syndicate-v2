@@ -117,7 +117,7 @@ func _run() -> void:
 				back = t
 		check(absf(gone - 0.5) < 0.03 and absf(back - gone - 1.0) < 0.03 and s.is_edge_open(ei),
 				"Snip, %s: gone after %.2f s, back %.2f s later" % [x[0], gone, back - gone])
-		check(absf(s.cooldown("A", "map") - (45.0 - t)) < 0.1, "Snip: 45 s cooldown")
+		check(absf(s.cooldown("A", "map") - (65.0 - t)) < 0.1, "Snip: 65 s cooldown")
 	# ------------------------------------------------------------ 3. Tremor's targets
 	var s3 := _sim(joint_map["m"] if not joint_map.is_empty() else best["m"], "quake")
 	var home: int = s3.homes["A"]
@@ -160,7 +160,7 @@ func _run() -> void:
 		elif g4 >= 0.0 and b4 < 0.0 and not s4.demolished.has(hd[0]):
 			b4 = t4
 	check(absf(g4 - 1.5) < 0.03 and absf(b4 - g4 - 8.0) < 0.03, "Tremor: gone after %.2f s, back %.2f s later" % [g4, b4 - g4])
-	check(absf(s4.cooldown("A", "map") - (90.0 - t4)) < 0.1, "Tremor: 90 s cooldown")
+	check(absf(s4.cooldown("A", "map") - (70.0 - t4)) < 0.1, "Tremor: 70 s cooldown")
 	# ------------------------------------------------------------ 4. the AI's moment
 	var held := {"sever": [0, 0], "quake": [0, 0]}
 	for id in held:
