@@ -5733,6 +5733,7 @@ func _target_pos(kind: String, target, seat: String) -> Vector3:
 #                     viewer may not see (views only: the Sim and the data online are unchanged for now).
 #   portal    map     [entrance, exit] within SKILLS.portal.reach bridges: "portal" on the entrance "node"
 #                     {"exit"}; TWO-WAY (Daniele, 2026-09-29): either end leads to the other. A route into an end ends there (h["portal"] = {"node", "exit", "dest"});
+#                     (2026-12-28: a line already pouring into an end at the cast goes through too, _portal_catch; pours_at(h))
 #                     what pours in comes out of the exit as a carry line (h["carry_src"], "no_portal") walking
 #                     on to "dest" - or lands at the exit when that was the goal. fx "portal_pass" {"hid",
 #                     "node", "exit", "seat"} once per line. When it ends, lines still on the way walk on.
@@ -5999,6 +6000,9 @@ func _power_cast(seat: String, id: String, target, ev: Dictionary) -> void:
 			ev["exit"] = b
 			ev["affects"] = _hostile_list(seat, [nodes[a]["owner"], nodes[b]["owner"]])
 			for h in hordes:                                 # lines already on their way through the entrance
+				if h["state"] == "absorb":                 # TUNNEL 2026-12-28 (Daniele): already pouring into an end, enemy or own:
+					_portal_catch(h, a, b)                 # what is left of it goes through too
+					continue
 				if h.get("no_portal", false) or h.has("portal") or h["state"] == "absorb" or h.get("retreat", false):
 					continue
 				var ahead := false                         # an end still ahead of its head (either end: two-way)
@@ -6130,6 +6134,28 @@ func _step_armed() -> void:
 
 
 # ---- Portal
+func _portal_catch(h: Dictionary, a: int, b: int) -> void:
+	## A Tunnel opens on the node this line is pouring into: from now on its units land at the other end (_portal_carry), as an attack or a
+	## reinforcement there. What has landed stays landed. A retreating line goes on as it is, and so does one an older, closed Tunnel
+	## still carries on to a goal further away.
+	var at: int = h["target"]
+	if h.get("retreat", false) or not at in [a, b] or (h.has("portal") and not int(h["portal"]["dest"]) in [at, int(h["portal"]["exit"])]):
+		return
+	h["portal"] = {"node": at, "exit": b if at == a else a, "dest": at}
+	h.erase("carry_id")
+	h["thru"] = 0.0
+
+
+func pours_at(h: Dictionary) -> int:
+	## Where a pouring line's units land now: its target, or a Tunnel's exit (-1 = they walk on from there as a new line).
+	var at: int = h["target"]
+	if not h.has("portal") or at != int(h["portal"]["node"]) or collapsed.get(int(h["portal"]["exit"]), false):
+		return at
+	if h.has("carry_id"):
+		return -1
+	return int(h["portal"]["exit"])
+
+
 func _portal_cut(h: Dictionary, route: Array) -> Array:
 	## A route into a Portal's entrance ends there; h["portal"] remembers the exit and where the line is going.
 	var dest: int = route[-1]
@@ -6168,6 +6194,7 @@ func _portal_carry(n: Dictionary, h: Dictionary, x: float) -> void:
 		h.erase("portal")                                   # the exit is gone: they land at the entrance
 		_arrive(n, h, x)
 		return
+	h["thru"] = float(h.get("thru", 0.0)) + x             # (the view's bodies at the exit: TunnelOut)
 	if not p.get("passed", false):
 		p["passed"] = true
 		fx_events.append({"type": "portal_pass", "hid": h["id"], "node": n["id"], "exit": ex, "seat": h["owner"]})

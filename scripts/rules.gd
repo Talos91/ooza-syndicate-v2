@@ -1047,7 +1047,7 @@ const SKILLS := {
 	# any player's line that enters one end comes out of the other and walks on to its target - both ways (Daniele,
 	# 2026-09-29, Decisions page: "twoway")
 	"portal": {"name": "Tunnel", "slot": "map", "cd": 55.0, "target": "node_pair",
-			"desc": "Link two nodes up to 3 bridges apart for 12 s: every line entering one comes out of the other.",
+			"desc": "Link two nodes up to 3 bridges apart for 12 s: every line entering one comes out of the other, also one already landing.",
 			"dur": 12.0, "reach": 3},
 	# share of the garrison leaves at once (door rate x burst) for the nearest own node not under attack, by route.
 	# No immunity (Daniele, 2026-09-29: "no immunity at all, just let's make sure it's not OP"): towers, Scorch,
