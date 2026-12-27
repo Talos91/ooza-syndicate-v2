@@ -6,7 +6,7 @@ stand-ins (flat-*) whose painted part has come. Then: the Godot import, pictures
 import glob, json, os, shutil, sys
 import numpy as np
 from PIL import Image
-src, check = sys.argv[1], "--check" in sys.argv
+src, check, new = sys.argv[1], "--check" in sys.argv, "--new" in sys.argv      # --new = also parts the game does not draw yet
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."); dst = os.path.join(root, "assets/ui/hud_i5"); PAD = 16
 P = {p["name"]: p for p in json.load(open(os.path.join(src, "parts.json"), encoding="utf8"))["parts"]}
 bad = []; margin = {}; repeat = {}; todo = []; unused = []
@@ -22,7 +22,8 @@ for f in sorted(glob.glob(os.path.join(src, "painted", "*.png"))):
     p = P[base]; im = Image.open(f).convert("RGBA"); a = np.asarray(im).astype(int); w, h = im.size
     if [w, h] != p["canvas_size"]: bad.append("%s: canvas %dx%d, parts.json %s" % (n, w, h, p["canvas_size"])); continue
     old = os.path.join(dst, n + ".png"); known = os.path.exists(old)
-    if known and Image.open(old).size != (w, h): bad.append("%s: canvas %dx%d, the game's %s" % (n, w, h, Image.open(old).size))
+    if known and Image.open(old).size != (w, h) and p["margins"] != "fixed": print("%s: now %dx%d (its middle stretches: fits)" % (n, w, h))
+    elif known and Image.open(old).size != (w, h): bad.append("%s: canvas %dx%d, the game's %s" % (n, w, h, Image.open(old).size))
     al = a[..., 3].copy(); al[PAD:h - PAD, PAD:w - PAD] = 0
     if al.max() > 24: bad.append("%s: paint in the clear border (alpha %d)" % (n, al.max()))
     m = p["margins"]; r = repeats(p)
@@ -37,7 +38,7 @@ for f in sorted(glob.glob(os.path.join(src, "painted", "*.png"))):
             print("%s: repeats every %d px (%s), jump at the seam %.1f, inside at most %.1f" % (n, L, ax, seam, step))
             if seam > max(step * 1.5, 6): bad.append("%s: a seam shows where it repeats (%.1f against %.1f)" % (n, seam, step))
             if (hi - lo) % L and n in ("panel-tab", "machine-card", "key-oval", "chat-field"): print("  NOTE %s: middle %d is no multiple of %d (the chat page tiles the whole middle)" % (n, hi - lo, L))
-    (todo if known else unused).append((n, f))
+    (todo if known or new else unused).append((n, f))
 have = {n for n, _ in todo}
 flat = [os.path.basename(f)[5:-4] for f in glob.glob(os.path.join(dst, "flat-*.png"))]
 menu = {"key-bottom", "header", "panel", "housing-middle"} <= have                # HOME changes as a whole: only when its own parts are in the folder

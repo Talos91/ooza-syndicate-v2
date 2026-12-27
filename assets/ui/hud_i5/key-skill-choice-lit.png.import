@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cfpg2u0jgf2h5"
-path="res://.godot/imported/flat-key-oval.png-b8f0e6bb12aecabaf38dc37840d72026.ctex"
+uid="uid://d0mes8v5sw5qk"
+path="res://.godot/imported/key-skill-choice-lit.png-fe8807a672c5341a908cf613278dfb20.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/hud_i5/flat-key-oval.png"
-dest_files=["res://.godot/imported/flat-key-oval.png-b8f0e6bb12aecabaf38dc37840d72026.ctex"]
+source_file="res://assets/ui/hud_i5/key-skill-choice-lit.png"
+dest_files=["res://.godot/imported/key-skill-choice-lit.png-fe8807a672c5341a908cf613278dfb20.ctex"]
 
 [params]
 

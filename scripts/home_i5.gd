@@ -81,8 +81,8 @@ static func draw(m) -> void:
 	say.call("HIT QUOTA. OR BECOME IT.", MOTTO, L, 0.0, 12.5, Kit45.INK44, false, -1)
 	# --- header: level, SCRAP, CHIPS, sound, settings, on its tube out through the right edge
 	var out := maxf(full.x - page.x - R, size.x - R) / u  # the screen's right edge in shape px
-	put.call("menu-tube-straight", Rect2(2385, 55.5, out - 2385, 54), R, 0.0)
-	put.call("menu-tube-straight", Rect2(2415, 552, out - 2415, 54), R, P)
+	put.call("menu-tube-straight", Rect2(2385, 36, out - 2385, 93), R, 0.0)
+	put.call("menu-tube-straight", Rect2(2415, 532, out - 2415, 93), R, P)
 	put.call(HudI5.menu("tube-collar"), Rect2(2502, 49.5, 24, 66), R, 0.0)
 	put.call(HudI5.menu("tube-collar"), Rect2(2502, 546, 24, 66), R, P)
 	put.call("header", Rect2(1557, 6, 945, 153), R, 0.0)
@@ -162,28 +162,12 @@ static func draw(m) -> void:
 		hit.call(camp, R, P, "CAMPAIGN SOON", Callable(), true)
 	_match(m, art, st, put, say, hit, at, R, P, u)
 	# --- the foot: the tube across the whole screen, the housing, PLAY
-	var x0 := (-page.x - M) / u
-	put.call("menu-tube-straight", Rect2(x0, 1026, full.x / u, 93), M, B)
-	put.call("menu-tube-collar", Rect2(194, 1017, 135, 111), M, B)
-	put.call("menu-tube-collar", Rect2(2203, 1017, 135, 111), M, B)
-	put.call("housing-left", Rect2(319, 996, 108, 153), M, B)
-	put.call("housing-middle", Rect2(427, 996, 1678, 153), M, B)
-	put.call("housing-right", Rect2(2105, 996, 108, 153), M, B)   # (parts.json: 19 px further right = off the middle, over the bands)
-	for it in [["HOME", 363.0, ""], ["ARMIES", 699.0, "armies"], ["PROFILE", 1503.0, "profile"], ["GUIDE", 1839.0, "guide"]]:
-		var r := Rect2(it[1], 1007, 330, 132)
-		put.call("key-bottom", r, M, B)
-		var id: String = it[2]
-		if id == "":
-			_light(art, at.call(r, M, B), u, m.faction)
-			pic.call(_house(), Rect2(r.position.x + 36, 1043, 60, 60), M, B)
-		else:
-			pic.call(Kit45.art("NAV-%s-INK" % it[0]), Rect2(r.position.x + 36, 1043, 60, 60), M, B)
-			hit.call(r, M, B, it[0], func(): m._on_tab(id))
-		say.call(it[0], Rect2(r.position.x + 105, 1048, 205, 50), M, B, 14.0, Kit45.INK44)
-	var pr: Rect2 = at.call(Rect2(1029, 956, 474, 204), M, B)
-	art.calls.append(func(ci): ci.draw_texture_rect(HudI5.tinted("play-raised", HudI5.GLASS, Color("e9b04a")), pr, false))
-	say.call("PLAY", Rect2(1107, 1016, 318, 84), M, B, 24.0, Color("2a1608"))
-	hit.call(Rect2(1041, 966, 450, 183), M, B, "PLAY", m.deploy)
+	var pg := PageI5.open(m, st, 0.001)
+	pg.u = u
+	pg.o = Vector2(M, B)
+	pg.art.queue_free()                                   # (HOME draws on its own layer)
+	pg.art = art
+	pg.bar("home")
 	var low := size.x / u < 2480.0                        # a narrow page: the housing reaches the corner, the version goes above it
 	var ver := st.txt(Rules.version_label(), st.W - 126.0, st.pt_of(at.call(Rect2(0, 940, 10, 10), 0.0, B)).position.y if low else st.H - 18.0, 120.0, 17.0, 12.5, Kit45.MUTED44, false, 2)
 	ver.name = "HomeVersionText"

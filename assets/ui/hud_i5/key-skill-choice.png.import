@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://763dmy22qmob"
-path="res://.godot/imported/flat-tube-collar.png-fe7251f6abb31ed17aa5d602e98ea990.ctex"
+uid="uid://kcjfmc4tlvpn"
+path="res://.godot/imported/key-skill-choice.png-0192fa2414b302083fb9e0240164a37c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/hud_i5/flat-tube-collar.png"
-dest_files=["res://.godot/imported/flat-tube-collar.png-fe7251f6abb31ed17aa5d602e98ea990.ctex"]
+source_file="res://assets/ui/hud_i5/key-skill-choice.png"
+dest_files=["res://.godot/imported/key-skill-choice.png-0192fa2414b302083fb9e0240164a37c.ctex"]
 
 [params]
 

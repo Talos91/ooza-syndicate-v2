@@ -44,10 +44,10 @@
  const v=window.visualViewport,typing=!!v&&v.scale<1.05&&document.activeElement===input&&v.height<innerHeight*.8,h=(typing?234:skin.h)*u,top=c.top+skin.y*c.height;
  panel.classList.toggle('typing',typing);panel.style.height=h+'px';panel.style.top=(typing?Math.max(v.offsetTop+2,Math.min(top,v.offsetTop+v.height-h-4)):top)+'px';if(typing)log.scrollTop=log.scrollHeight}
  function dress(){if(!fonts&&window.FontFace){fonts=[['OozeHead',skin.head],['OozeBody',skin.body]].map(([n,d])=>{const f=new FontFace(n,`url(data:font/ttf;base64,${d})`);document.fonts.add(f);f.load();return f})}
- panel.classList.add('i5');const back=document.createElement('div');back.className='skin';slice(back,'panel-tab',516,128,40,38);const low=document.createElement('div');low.className='skin low';slice(low,'machine-card',34,34,34,34);panel.prepend(back,low);
+ panel.classList.add('i5');const back=document.createElement('div');back.className='skin';slice(back,'panel-tab',516,132,48,48);const low=document.createElement('div');low.className='skin low';slice(low,'machine-card',34,34,34,34);panel.prepend(back,low);
  const head=panel.querySelector('header'),title=document.createElement('h2');title.textContent='CHAT';head.firstChild.replaceWith(title);
  const exit=head.querySelector('button');exit.className='exit';exit.style.backgroundImage=`url(${skin.img['key-round']})`;
- form.hidden=false;const send=form.querySelector('button');send.className='send';send.textContent='SEND';slice(send,'key-oval',63,64,63,64);slice(input,'chat-field',20,20,20,20);
+ form.hidden=false;const send=form.querySelector('button');send.className='send';send.textContent='SEND';slice(send,'key-oval',63,64,63,64);slice(input,'chat-field',22,22,22,22);
  for(const b of [send,exit])b.onmousedown=e=>e.preventDefault();   // the field keeps the focus: else the keyboard closes, the window moves and the tap misses its key
  input.placeholder='Message';input.onfocus=()=>{panel?.classList.add('composing');place()};input.onblur=()=>{panel?.classList.remove('composing');place()};place()}
  window.addEventListener('resize',place);window.visualViewport?.addEventListener('resize',place);window.visualViewport?.addEventListener('scroll',place);

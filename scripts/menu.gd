@@ -2617,6 +2617,11 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 		_army_back = show_lobby                        # (SAVE · LOBBY sends the pick to the room)
 	var rlock := Net.in_room() and Net.ready_locked()  # READY in a room: the room keeps your skills until you UN-READY
 	var sub := _army_back != show_main
+	if HudI5.on():                                     # TEST (--hud-i5): Astra's painted page
+		bare_open("OOZE / ARMIES", "armies", (func(): _leave_armies()) if sub else Callable())
+		scene.show_room("pages")
+		ArmiesI5.draw(self, sub, rlock)
+		return
 	## menu44 03 / 04 (Daniele "Yes, lock and build" 2026-12-03): ARMIES + its sub-line; the faction row (five 104 pt keys,
 	## their dots) with SKILLS / CUSTOM at the right; SKILLS = the faction panel (name, picture, trait, stats) and the skills
 	## panel (the ultimate + RESET, the ACTIVE and MAP rows of 50 pt keys); CUSTOM = the wardrobe (_customize_body).

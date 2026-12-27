@@ -110,16 +110,17 @@ static func piece(ci: CanvasItem, n: String, r: Rect2, u: float, mod := Color.WH
 		var sx := [0.0, float(m[0]), ts.x - m[2], ts.x]
 		var sy := [0.0, float(m[1]), ts.y - m[3], ts.y]
 		if dx_small(sx, sz.x, u) and not rep.has("x"):                         # a part drawn shorter than it is: a middle strip of its size (never squeezed = blurred)
-			var c: float = (sx[1] + sx[2]) / 2.0
-			var hw := maxf((sz.x / u - m[0] - m[2]) / 2.0, 0.5)
-			sx = [0.0, sx[1], sx[2], sx[3], c - hw, c + hw]
-		var dx := [0.0, m[0] * u, sz.x - m[2] * u, sz.x]
+			var hw := sz.x / u / 2.0
+			sx = [0.0, hw, hw, ts.x - hw, ts.x]                                # its left half and its right half: they mirror each other, so they meet without a seam
+		var dx := [0.0, m[0] * u, sz.x - m[2] * u, sz.x] if sx.size() == 4 else [0.0, sz.x / 2.0, sz.x / 2.0, sz.x]
+		if sx.size() == 5:
+			sx = [0.0, sx[1], sx[3], sx[4]]
 		var dy := [0.0, m[1] * u, sz.y - m[3] * u, sz.y]
 		for a in range(3):
 			for b in range(3):
 				if sx[a + 1] > sx[a] and sy[b + 1] > sy[b] and dx[a + 1] > dx[a] and dy[b + 1] > dy[b]:
 					tile(ci, t, Rect2(dx[a], dy[b], dx[a + 1] - dx[a], dy[b + 1] - dy[b]),
-							Rect2(sx[4], sy[b], sx[5] - sx[4], sy[b + 1] - sy[b]) if a == 1 and sx.size() > 4 else Rect2(sx[a], sy[b], sx[a + 1] - sx[a], sy[b + 1] - sy[b]),
+							Rect2(sx[a], sy[b], sx[a + 1] - sx[a], sy[b + 1] - sy[b]),
 							Vector2(float(rep.get("x", 0)) if a == 1 else 0.0, float(rep.get("y", 0)) if b == 1 else 0.0), u, mod)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
@@ -137,6 +138,32 @@ static func tile(ci: CanvasItem, t: Texture2D, to: Rect2, from: Rect2, rep: Vect
 			ci.draw_texture_rect_region(t, Rect2(to.position + Vector2(x, y), Vector2(w, h)), Rect2(from.position, piece_sz * Vector2(w / st.x, h / st.y)), mod)
 			x += st.x
 		y += st.y
+
+
+static func tabbed(ci: CanvasItem, n: String, r: Rect2, tab: float, u: float) -> void:
+	## panel-tab / quote-box: ONE painted frame whose tab is `tab` shape px wide and whose plate has any size. Kept 1:1: the two left corners with their
+	## screws (60 px), the tab's round end (100 px), the right rim; stretched: the plain rims between them. Rows: MARGIN's top / bottom.
+	var t := tex(n)
+	var ts := t.get_size()
+	var m: Array = HudI5Parts.MARGIN[n]
+	var te: float = m[0]                                   # where the painted tab ends
+	var sx := [0.0, 60.0, te - 100.0, te, ts.x - m[2], ts.x]
+	var dx := [0.0, 60.0 * u, (tab - 100.0) * u, tab * u, r.size.x - m[2] * u, r.size.x]
+	var sy := [0.0, float(m[1]), ts.y - m[3], ts.y]
+	var dy := [0.0, m[1] * u, r.size.y - m[3] * u, r.size.y]
+	for a in range(5):
+		for b in range(3):
+			if dx[a + 1] > dx[a] and dy[b + 1] > dy[b]:
+				var room: float = (dx[a + 1] - dx[a]) / u
+				if room < sx[a + 1] - sx[a] - 0.5:             # shorter than painted: at its own size (squeezed = a blurred step in the rim), its start fading into its end
+					var to := Rect2(r.position + Vector2(dx[a], dy[b]), Vector2(dx[a + 1] - dx[a], dy[b + 1] - dy[b]))
+					ci.draw_texture_rect_region(t, to, Rect2(sx[a], sy[b], room, sy[b + 1] - sy[b]))
+					for i in range(12):
+						var x0 := i / 12.0
+						ci.draw_texture_rect_region(t, Rect2(to.position + Vector2(to.size.x * x0, 0), Vector2(to.size.x / 12.0, to.size.y)),
+								Rect2(sx[a + 1] - room * (1.0 - x0), sy[b], room / 12.0, sy[b + 1] - sy[b]), Color(1, 1, 1, i / 11.0))
+					continue
+				ci.draw_texture_rect_region(t, Rect2(r.position + Vector2(dx[a], dy[b]), Vector2(dx[a + 1] - dx[a], dy[b + 1] - dy[b])), Rect2(sx[a], sy[b], sx[a + 1] - sx[a], sy[b + 1] - sy[b]))
 
 
 static func menu(n: String) -> String:

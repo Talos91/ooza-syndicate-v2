@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://00nij3666ewk"
-path="res://.godot/imported/menu-tube-collar.png-498ce1b2e0056217769093f4f01621c0.ctex"
+uid="uid://mxnbyau8suom"
+path="res://.godot/imported/porthole.png-a6e65524d45d0d07adbb4c733b393708.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/hud_i5/menu-tube-collar.png"
-dest_files=["res://.godot/imported/menu-tube-collar.png-498ce1b2e0056217769093f4f01621c0.ctex"]
+source_file="res://assets/ui/hud_i5/porthole.png"
+dest_files=["res://.godot/imported/porthole.png-a6e65524d45d0d07adbb4c733b393708.ctex"]
 
 [params]
 
