@@ -37,16 +37,11 @@ static func missile() -> String:
 	return DIR + "Rocket_missile.glb" if on and ResourceLoader.exists(DIR + "Rocket_missile.glb") else ""
 
 
-static func metal() -> String:
-	## The machines' metal: "" = polished light bronze with a shine (Daniele 2026-12-26); --fam-metal=b2 = the statue bronze before it, no shine.
-	return "_b2" if "--fam-metal=b2" in OS.get_cmdline_user_args() else ""
-
-
 static func _body(name: String) -> ShaderMaterial:
 	if not _mat.has(name):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/family_body.gdshader")
-		m.set_shader_parameter("paint", load(DIR + "family_paint%s.png" % metal()))
+		m.set_shader_parameter("paint", load(DIR + "family_paint.png"))
 		m.set_shader_parameter("gain", PaintedTrial.knob("--fam-gain=", 1.0))
 		m.set_shader_parameter("angle", FamilyData.IRIS_ANGLE)
 		m.set_shader_parameter("shrink", FamilyData.IRIS_SHRINK)
@@ -58,7 +53,7 @@ static func _body(name: String) -> ShaderMaterial:
 		m.set_shader_parameter("mouths", mo)
 		var bowl = FamilyData.M[name]["bowl"]
 		m.set_shader_parameter("rings", mo if bowl == null else [Vector4(bowl[0], bowl[4], bowl[2], bowl[3])])
-		m.set_shader_parameter("shine", 0.0 if metal() != "" else PaintedTrial.knob("--fam-shine=", 1.0))
+		m.set_shader_parameter("shine", 1.0)
 		var shut := clampf(PaintedTrial.knob("--iris=", 0.0), 0.0, 1.0)      # pictures: every iris at this share
 		m.set_shader_parameter("open", PackedFloat32Array([shut, shut, shut, shut, shut]))
 		ArenaA.tone(m)
