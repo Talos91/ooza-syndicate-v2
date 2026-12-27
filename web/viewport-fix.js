@@ -42,7 +42,9 @@
  } catch (e) { return; }
  const style = document.createElement('style');
  style.textContent = 'html,body{margin:0;height:100%;overflow:hidden;background:#000}' +
-  '#canvas{position:fixed;left:0;top:0}' +
+  // A Fold opened and closed again: the canvas still has the wide size, Chrome keeps the page that wide and shrinks it (77 %), so
+  // the game never hears of the small screen. So never wider than the page (iOS: its size is corrected above, left alone).
+  '#canvas{position:fixed;left:0;top:0' + (ios ? '' : ';max-width:100vw') + '}' +
   '#ooze-safe-probe{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;' +
   'padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}';
  document.head.appendChild(style);
