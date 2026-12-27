@@ -243,6 +243,44 @@ func _run() -> void:
 			m.drag_from = -1
 			m._drag_out = false
 			k += 1
+	if want.is_empty() or "sendedges" in want:        # the open ring on the outermost machine of every side: its number, its neighbours' numbers
+		m.paused = false
+		for e in [["left", Vector2(-1, 0)], ["right", Vector2(1, 0)], ["top", Vector2(0, -1)], ["bottom", Vector2(0, 1)]]:
+			var ids: Array = nodes.duplicate()
+			ids.sort_custom(func(a, b): return _at(a).dot(e[1]) > _at(b).dot(e[1]))
+			var id: int = ids[0]
+			var from := -1
+			for q in plain:
+				if q != id and str(m.sim.nodes[q]["owner"]) in ["", m.HUMAN] and not m.sim.find_route(q, id).is_empty() and (from < 0 or _at(q).distance_to(_at(id)) > _at(from).distance_to(_at(id))):
+					from = q
+			var was := [m.sim.nodes[from]["owner"], m.sim.nodes[from]["units"]]
+			m.sim.nodes[from]["owner"] = m.HUMAN
+			m.sim.nodes[from]["units"] = 80.0
+			for w: String in ["50", "25", "75", "all"]:
+				m.send_ring12._demo = "%s:%d:%d" % [w, id, from]
+				var t2 := Time.get_ticks_msec()
+				while Time.get_ticks_msec() - t2 < 3000 and not (m.send_ring12.target == id and m.send_ring12.pick >= 1):
+					await process_frame
+				if m.send_ring12.target == id and m.send_ring12.pick >= 1:
+					break
+			await _shot("7-send-" + str(e[0]))
+			var sr = m.send_ring12
+			_say(sr.target == id and sr.pick >= 1, "7-send-%s: the ring is open on %d" % [e[0], id])
+			if sr.target == id:
+				var u: float = sr.ppx / 3.0
+				var c: Vector2 = sr.lay["c"]
+				var d: Vector2 = HudI5.centre_at(sr, c, u)
+				var num: Rect2 = m.vat_count.screen_rect(id, m.cam)
+				print("I5 ring %s: machine %d from %d, span %.0f, disc moved %.0f pt" % [e[0], id, from, rad_to_deg(float(sr.lay["span"])), c.distance_to(d) / sr.ppx])
+				_say(d.distance_to(d.clamp(num.position, num.end)) >= 81.0 * u, "7-send-%s: the disc leaves the number free" % e[0])
+				_say(str(m.hud.overlay.route.get("label", "")) == "", "7-send-%s: no tag under the ring" % e[0])
+			m.send_ring12._demo = ""
+			m.send_ring12.end()
+			m.drag_from = -1
+			m._drag_out = false
+			_say(not m.sim.over, "7-send-%s: the match still runs" % e[0])
+			m.sim.nodes[from]["owner"] = was[0]
+			m.sim.nodes[from]["units"] = was[1]
 	if want.is_empty() or "chat" in want:             # the third key of an online match (shown by hand: no room here)
 		m._end_drag()
 		hud.chat_button.visible = true

@@ -2754,7 +2754,8 @@ func _draw_drag(from: int, b: Vector3, screen: Vector2) -> void:
 		route_label.text = "%s · %d units · %d s" % [verb.to_upper(), Rules.shown(count), int(round(seconds))]
 		route_label.position = tn["pos"] + Vector3(0, 6.5, 0)
 		route_label.visible = true
-		_route_hud({"pts": pts, "ok": true, "target": target, "label": route_label.text})
+		var ringed := HudI5.on() and send_ring12 != null and send_ring12.is_open()   # (the open ring says it: SEND n · %)
+		_route_hud({"pts": pts, "ok": true, "target": target, "label": "" if ringed else route_label.text})
 		return
 	_route_hud({"pts": PackedVector3Array([a, b]), "ok": true, "free": true})   # ui-node: the finger's ribbon (overlay)
 	drag_mesh.surface_begin(Mesh.PRIMITIVE_LINES, mat)          # cancel / no node that way: the finger's line only

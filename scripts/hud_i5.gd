@@ -38,10 +38,6 @@ const CARD_CLOSE := Rect2(426, 24, 132, 132)
 const HINT := Rect2(621, 1050, 1290, 93)
 const KEY_SZ := Vector2(234, 201)
 const RED := Color("ff7a6b")
-const MARGIN := {"tube-straight": [1, 0, 1, 0], "flat-tube-collar": [3, 4, 3, 4], "price-plate": [19, 18, 19, 18], "machine-card": [127, 34, 144, 34], "hint-bar": [23, 22, 23, 22],
-		"top-bar": [160, 30, 160, 30], "share-tube": [54, 20, 54, 20], "progress": [12, 10, 12, 10],
-		"menu-tube-straight": [1, 0, 1, 0], "panel": [38, 38, 38, 38], "panel-tab": [516, 128, 40, 38], "header": [36, 36, 36, 36],
-		"key-oval": [63, 64, 63, 64], "flat-key-oval": [63, 64, 63, 64], "key-map": [159, 65, 65, 65], "key-bottom": [63, 64, 63, 64], "housing-middle": [1, 9, 1, 9]}
 const METAL := Color("915334")
 const INNER := Color("10263b")
 const GLASS := Color("79cdf1")
@@ -71,6 +67,10 @@ static func tinted(n: String, from: Color, to: Color) -> Texture2D:
 	if not _tex.has(key):
 		var img := (tex(n) as ImageTexture).get_image()
 		img.clear_mipmaps()
+		var mid := img.get_pixelv(img.get_size() / 2)
+		if absf(mid.r - from.r) + absf(mid.g - from.g) + absf(mid.b - from.b) > 0.06:   # painted: it has its own colour
+			_tex[key] = tex(n)
+			return _tex[key]
 		for y in img.get_height():
 			for x in img.get_width():
 				var px := img.get_pixel(x, y)
@@ -102,13 +102,14 @@ static func piece(ci: CanvasItem, n: String, r: Rect2, u: float, mod := Color.WH
 	elif mirror:
 		xf = Transform2D(Vector2(-1, 0), Vector2(0, 1), Vector2(r.end.x, r.position.y))
 	ci.draw_set_transform_matrix(xf)
-	if not MARGIN.has(n):
+	if not HudI5Parts.MARGIN.has(n):
 		ci.draw_texture_rect(t, Rect2(Vector2.ZERO, sz), false, mod)
 	else:
-		var m: Array = MARGIN[n]
+		var m: Array = HudI5Parts.MARGIN[n]
+		var rep: Dictionary = HudI5Parts.REPEAT.get(n, {})
 		var sx := [0.0, float(m[0]), ts.x - m[2], ts.x]
 		var sy := [0.0, float(m[1]), ts.y - m[3], ts.y]
-		if dx_small(sx, sz.x, u):                         # a part drawn shorter than it is: a middle strip of its size (never squeezed = blurred)
+		if dx_small(sx, sz.x, u) and not rep.has("x"):                         # a part drawn shorter than it is: a middle strip of its size (never squeezed = blurred)
 			var c: float = (sx[1] + sx[2]) / 2.0
 			var hw := maxf((sz.x / u - m[0] - m[2]) / 2.0, 0.5)
 			sx = [0.0, sx[1], sx[2], sx[3], c - hw, c + hw]
@@ -117,9 +118,30 @@ static func piece(ci: CanvasItem, n: String, r: Rect2, u: float, mod := Color.WH
 		for a in range(3):
 			for b in range(3):
 				if sx[a + 1] > sx[a] and sy[b + 1] > sy[b] and dx[a + 1] > dx[a] and dy[b + 1] > dy[b]:
-					ci.draw_texture_rect_region(t, Rect2(dx[a], dy[b], dx[a + 1] - dx[a], dy[b + 1] - dy[b]),
-							Rect2(sx[4], sy[b], sx[5] - sx[4], sy[b + 1] - sy[b]) if a == 1 and sx.size() > 4 else Rect2(sx[a], sy[b], sx[a + 1] - sx[a], sy[b + 1] - sy[b]), mod)
+					tile(ci, t, Rect2(dx[a], dy[b], dx[a + 1] - dx[a], dy[b + 1] - dy[b]),
+							Rect2(sx[4], sy[b], sx[5] - sx[4], sy[b + 1] - sy[b]) if a == 1 and sx.size() > 4 else Rect2(sx[a], sy[b], sx[a + 1] - sx[a], sy[b + 1] - sy[b]),
+							Vector2(float(rep.get("x", 0)) if a == 1 else 0.0, float(rep.get("y", 0)) if b == 1 else 0.0), u, mod)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+static func tile(ci: CanvasItem, t: Texture2D, to: Rect2, from: Rect2, rep: Vector2, u: float, mod := Color.WHITE) -> void:
+	## Part of a shape: stretched into `to`, or (rep > 0 on an axis) its first rep px laid again and again at their own size, the last one cut.
+	var st := Vector2(rep.x * u if rep.x > 0.0 else to.size.x, rep.y * u if rep.y > 0.0 else to.size.y)
+	var piece_sz := Vector2(rep.x if rep.x > 0.0 else from.size.x, rep.y if rep.y > 0.0 else from.size.y)
+	var y := 0.0
+	while y < to.size.y - 0.01:
+		var h := minf(st.y, to.size.y - y)
+		var x := 0.0
+		while x < to.size.x - 0.01:
+			var w := minf(st.x, to.size.x - x)
+			ci.draw_texture_rect_region(t, Rect2(to.position + Vector2(x, y), Vector2(w, h)), Rect2(from.position, piece_sz * Vector2(w / st.x, h / st.y)), mod)
+			x += st.x
+		y += st.y
+
+
+static func menu(n: String) -> String:
+	## The menu's own copy of a part while its painting is not in yet (tools/hud_i5_parts.py takes the flat one away).
+	return "flat-" + n if ResourceLoader.exists(DIR + "flat-" + n + ".png") else n
 
 
 static func slot(x: float, y: float, w: float, h: float, u: float) -> Rect2:
@@ -604,7 +626,10 @@ static func draw_ring(hud) -> void:
 		var to := (((lay["keys"] as Array)[i] as Rect2).get_center() - g.global_position).length()
 		var c := COLLAR * u
 		g.draw_set_transform(dir * from, a)
-		g.draw_texture_rect(tex("tube-straight"), Rect2(0, -18.0 * u, maxf(to - from, 1.0), 36.0 * u), false)
+		var long := maxf(to - from, 1.0)
+		var tw := float(tex("tube-straight").get_width())
+		tile(g, tex("tube-straight"), Rect2(0, -18.0 * u, long, 36.0 * u), Rect2(0, 0, minf(long / u, tw), 36),
+				Vector2(float((HudI5Parts.REPEAT.get("tube-straight", {}) as Dictionary).get("x", 0)), 0), u)
 		g.draw_texture_rect(tex("tube-collar"), Rect2(-1.0 * u, -c.y / 2.0, c.x, c.y), false)
 		lay["collars"].append([g.global_position + dir * (from - 1.0 * u + c.x / 2.0), a])
 	g.draw_set_transform(Vector2.ZERO)
@@ -718,7 +743,7 @@ static func draw_send(sr, c: Vector2, accent: Color, goo: Color, units: float) -
 		var b2 := slot(count_box[i].x, count_box[i].y, 102, 40, u)
 		ring_word(sr, p + b1.get_center(), SendRing12.NAMES[i], 15.0, HudP1.INK, accent)
 		ring_word(sr, p + b2.get_center(), "-%d" % Rules.shown(int(floorf(units * float(SendRing12.FRACTIONS[i])))), 12.5, accent.lerp(Color.WHITE, 0.6), accent)
-	draw_centre(sr, c, accent, u)
+	draw_centre(sr, centre_at(sr, c, u), accent, u)
 
 
 static func ring_word(sr, p: Vector2, t: String, pt: float, col: Color, goo: Color) -> void:
@@ -749,7 +774,33 @@ static func draw_send_fan(sr, c: Vector2, accent: Color, goo: Color, units: floa
 		var p := c + Vector2(cos(m), sin(m)) * 250.0 * u
 		ring_word(sr, p - Vector2(0, 22) * u, SendRing12.NAMES[i], 15.0, HudP1.INK, accent)
 		ring_word(sr, p + Vector2(0, 25) * u, "-%d" % Rules.shown(int(floorf(units * float(SendRing12.FRACTIONS[i])))), 12.5, accent.lerp(Color.WHITE, 0.6), accent)
-	draw_centre(sr, c, accent, u)
+	draw_centre(sr, centre_at(sr, c, u), accent, u)
+
+
+static func centre_at(sr, c: Vector2, u: float) -> Vector2:
+	## The machine stays in sight inside the open ring: its number must be readable, so the disc moves aside, as little as needed
+	## and always inside the ring's hole (the whole hole takes the finger, wherever the disc is drawn).
+	var nums := []
+	for nd in sr.main.sim.nodes:
+		var r: Rect2 = sr.main.vat_count.screen_rect(nd["id"], sr.main.cam)
+		if r.has_area():
+			nums.append(r)
+	var best := c
+	var low := INF
+	for i in range(12):
+		for j in range(1 if i == 0 else 32):
+			var p := c + Vector2.from_angle(TAU * j / 32.0 - PI / 2.0) * 10.0 * i * u
+			var cost := 10.0 * i * u
+			for r: Rect2 in nums:
+				var gap := p.distance_to(p.clamp(r.position, r.end)) - 87.0 * u      # (the disc is 81, 2 pt of air)
+				if gap < 0.0:
+					cost += 1000.0 - gap * 10.0
+			if not (sr.screen_bounds as Rect2).encloses(Rect2(p, Vector2.ZERO).grow(81.0 * u)):
+				cost += 500.0
+			if cost < low - 0.01:
+				low = cost
+				best = p
+	return best
 
 
 static func draw_centre(sr, c: Vector2, accent: Color, u: float) -> void:
@@ -771,8 +822,11 @@ static func chat_skin(vp: Vector2, sim, roster: Dictionary, me: int) -> String:
 	var u := Hud12.px(vp) / 3.0
 	var right := vp.x - UiKit.safe_insets(vp).z - SCREEN.x * u
 	var img := {}
+	var rep := {}                                         # a middle that repeats (CSS border-image)
 	for n in ["panel-tab", "machine-card", "key-round", "key-oval", "chat-field"]:
 		img[n] = "data:image/png;base64," + Marshalls.raw_to_base64((tex(n) as ImageTexture).get_image().save_png_to_buffer())
+		var ax: Dictionary = HudI5Parts.REPEAT.get(n, {})
+		rep[n] = "%s %s" % ["repeat" if ax.has("x") else "stretch", "repeat" if ax.has("y") else "stretch"]
 	var who := {}
 	var seen := []
 	for id in roster:
@@ -783,7 +837,7 @@ static func chat_skin(vp: Vector2, sim, roster: Dictionary, me: int) -> String:
 		for id in roster:
 			who[str(id)]["name"] = "YOU" if int(id) == me else "RIVAL"
 	return JSON.stringify({"x": (right + CHAT.position.x * u) / vp.x, "y": CHAT.position.y * u / vp.y, "u": u / vp.y, "w": CHAT.size.x, "h": CHAT.size.y,
-			"img": img, "who": who, "head": Marshalls.raw_to_base64((HudP1.RUSSO as FontFile).data), "body": Marshalls.raw_to_base64((HudP1.RAJ as FontFile).data)})
+			"img": img, "rep": rep, "who": who, "head": Marshalls.raw_to_base64((HudP1.RUSSO as FontFile).data), "body": Marshalls.raw_to_base64((HudP1.RAJ as FontFile).data)})
 
 
 static func _seat(roster: Dictionary, id) -> String:
