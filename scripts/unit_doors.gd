@@ -13,6 +13,7 @@ class_name UnitDoors
 ## walking bodies keep to the slabs round it; they cross its edge only in the air, on the jump, above whatever the machine has there. Where a
 ## machine is and how high comes from its own triangles (shape()), so a changed model needs nothing here. tests/unit_clip.gd counts the overlaps.
 
+const SHAPES := "res://assets/family/unit_shapes.res"    # written by tests/bake_unit_shapes.gd: again after any change of a machine or of the way in
 const MODES := ["A", "B", "C"]
 static var way_in := _arg("--units-in=", "B")
 static var way_out := _arg("--units-out=", "1") == "1"
@@ -66,7 +67,9 @@ static var _port_r := 0.74
 static var _use := {}                # "node:in:k" / "node:out:k" -> {"t": last wanted, "pos", "r", "seat", "open", "mi", "mat", "collar"}
 static var _ways := {}               # line id -> [its points, way()]
 static var _plans := {}              # "line id:in / out" -> [its points, machine, plan()]
-static var _shapes := {}             # machine -> shape()
+static var _shapes := {}             # machine and how it stands -> shape()
+static var _baked = null             # the same, worked out beforehand (SHAPES), so that no frame of a match waits for it
+static var fresh := false            # tests, bake: work every shape out from its model
 static var _sp := []                 # splashes [time, pos, seat]
 static var _disc: ArrayMesh
 static var _shader: Shader
@@ -137,12 +140,31 @@ static func _read(node: Node3D, key: String) -> Array:
 
 # ------------------------------------------------------------------ the machine's shape
 static func shape(node: Node3D, key: String, still: Transform3D, centre: Vector3) -> Dictionary:
-	## {"h": height map (FINE cells round the node), "reach": its outermost point a walking body can touch, per direction (feet, and the screen leaning out over the deck), "walk" / "arcs": worked out from
-	## them per body size}. From the model's triangles, once per machine.
+	## A machine's shape, once per machine and way of standing on its platform: from SHAPES, or worked out here (measure()) if it is not there.
+	key = shape_key(node, key, still, centre)
+	if not _shapes.has(key):
+		var had: Dictionary = {} if fresh else baked()
+		_shapes[key] = had[key] if had.has(key) else measure(node, still, centre)
+	return _shapes[key]
+
+
+static func shape_key(node: Node3D, key: String, still: Transform3D, centre: Vector3) -> String:
 	var fam := _family(node)
 	key += "|" + (str(fam.machine(node)) if fam != null else "")
-	if _shapes.has(key):
-		return _shapes[key]
+	var x := still * node.global_transform               # how it stands: turned with the view, or beside its platform's middle
+	var p := x.origin - centre
+	return key + "|%d|%.2f,%.2f,%.2f" % [posmod(roundi(rad_to_deg(x.basis.get_euler().y)), 360), p.x + 0.0001, p.y + 0.0001, p.z + 0.0001]
+
+
+static func baked() -> Dictionary:
+	if _baked == null:
+		_baked = load(SHAPES).get_meta("shapes") if ResourceLoader.exists(SHAPES) else {}
+	return _baked
+
+
+static func measure(node: Node3D, still: Transform3D, centre: Vector3) -> Dictionary:
+	## {"h": height map (FINE cells round the node), "reach": its outermost point a walking body can touch, per direction (feet, and the screen leaning out over the deck), "walk" / "arcs": worked out from
+	## them per body size}. From the model's triangles, once per machine.
 	var h := PackedFloat32Array()
 	h.resize(4 * HALF * HALF)
 	var reach := PackedVector2Array()
@@ -174,8 +196,7 @@ static func shape(node: Node3D, key: String, still: Transform3D, centre: Vector3
 						var t := posmod(roundi(atan2(p.z, p.x) / TAU * EDGE), EDGE)
 						if r > reach[t].length():
 							reach[t] = Vector2(p.x, p.z)
-	_shapes[key] = {"h": h, "reach": reach, "walk": {}, "arcs": {}}
-	return _shapes[key]
+	return {"h": h, "reach": reach, "walk": {}, "arcs": {}}
 
 
 static func _over(h: PackedFloat32Array, x: float, z: float, r: float) -> float:
@@ -287,7 +308,7 @@ static func _land(m: Vector4, a: float, lane: float) -> Vector3:
 static func _arcs(sh: Dictionary, all: Array, b: float) -> Array:
 	## Every free way through the air: [opening, direction of the take-off, its distance from the middle, rise]; free = no part of the machine is
 	## higher than the body's feet anywhere under it. (None free: the least bad.)
-	var kb := roundi(b * 100.0)
+	var kb := roundi(b * 100.0) + (0 if way_in == "B" else 1000)
 	if sh["arcs"].has(kb):
 		return sh["arcs"][kb]
 	var peak: float = Array(sh["h"]).max()
