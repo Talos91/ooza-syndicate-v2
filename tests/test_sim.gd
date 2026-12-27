@@ -2871,7 +2871,9 @@ func _powers_tests() -> void:
 			"POWERS: the new powers can be picked in a loadout")
 	# ---------------------------------------------------------------- Quake
 	var s := _mk(tp, "null", "ember", {"B": {"map": "quake"}})
-	check("not a home" in s.cast_check("B", "map", 3), "Quake: refused on a home")
+	check("only guards your own" in s.cast_check("B", "map", 3) and "only guards your own" in s.cast_check("B", "map", 1) and s.cast_check("B", "map", 4) == "",
+			"Quake (2026-12-27): refused on an enemy home and a neutral platform, taken on its own home")
+	s.nodes[1]["owner"] = "B"
 	var e10 := s._edge_index(1, 0)
 	var e13 := s._edge_index(1, 3)
 	s.nodes[3]["units"] = 300.0
@@ -2883,8 +2885,8 @@ func _powers_tests() -> void:
 	check(not s.is_edge_open(e10) and not s.is_edge_open(e13) and s.find_route(3, 4).is_empty(), "Quake: then every deck touching the platform is gone")
 	_steps(s, 3.0)
 	check(s.fall_losses.get("A", 0.0) > 0.0, "Quake: riders fall (%.0f)" % s.fall_losses.get("A", 0.0))
-	_steps(s, 3.2)
-	check(s.is_edge_open(e10) and s.is_edge_open(e13) and s.demolished.is_empty(), "Quake: the decks are back after 6 s")
+	_steps(s, 5.2)
+	check(s.is_edge_open(e10) and s.is_edge_open(e13) and s.demolished.is_empty(), "Quake: the decks are back after 8 s")
 	# ---------------------------------------------------------------- Sever (a relay deck too)
 	s = _mk(sw, "null", "ember", {"B": {"map": "sever"}})
 	var rd := -1
@@ -2893,10 +2895,10 @@ func _powers_tests() -> void:
 			rd = i
 			break
 	check(rd >= 0 and s.cast("B", "map", rd), "Sever: cast on a relay deck")
-	_steps(s, 1.6)
-	check(not s.is_edge_open(rd) and s.demolished.has(rd), "Sever: the relay deck is cut after the warning")
-	_steps(s, 10.0)
-	check(s.is_edge_open(rd) and not s.demolished.has(rd), "Sever: back after 10 s")
+	_steps(s, 0.6)
+	check(not s.is_edge_open(rd) and s.demolished.has(rd), "Sever: the relay deck is cut after its 0.5 s warning")
+	_steps(s, 1.0)
+	check(s.is_edge_open(rd) and not s.demolished.has(rd), "Sever: back after 1 s")
 	s = _mk(tp, "null", "ember", {"A": {"map": "anchor"}, "B": {"map": "sever"}})
 	s.cast("A", "map", e10)
 	check("anchored" in s.cast_check("B", "map", e10), "Sever: an anchored deck holds")

@@ -5364,7 +5364,7 @@ func targets_for(seat: String, slot: String) -> Array:
 			for n in nodes:
 				if n["relay"] != "":
 					cands.append(n["id"])
-		"platform", "enemy_structure", "point", "enemy_node":   # POWERS
+		"own_platform", "enemy_structure", "point", "enemy_node":   # POWERS
 			for n in nodes:
 				cands.append(n["id"])
 		"node_pair":                                   # POWERS (Portal): the entrances; then portal_exits(entrance)
@@ -5719,10 +5719,11 @@ func _target_pos(kind: String, target, seat: String) -> Vector3:
 # Daniele, 2026-09-28: "we need more powers like demolish as its very fun and very op". Spec and first numbers:
 # Docs/Game Design/Ooze Syndicate 2.0/01 Rules/NEW-POWERS-2026-09-28.md (numbers in Rules.SKILLS). Every power
 # is an ordinary skill: cast_check -> cast -> effects / fx events, streamed in snapshots like the others.
-#   quake     map     platform (not a home): every deck touching it gets a Demolish-style warning, then drops
+#   quake     map     one of the caster's OWN platforms, home included (2026-12-27; it was any platform but a home):
+#                     every deck touching it (never a joint) gets a Demolish-style warning, then drops
 #                     (riders fall) for SKILLS.quake.down s. Effects: "quake" on each "edge" (phase warning /
 #                     down, "center"), plus one on the "node" (phase "", "edges") for the view's shake.
-#   sever     map     any deck, relay decks too: warning, then down for SKILLS.sever.down s ("sever" on "edge").
+#   sever     map     any deck, relay decks too: a short warning, then down for SKILLS.sever.down s ("sever" on "edge").
 #   backwash  map     a deck: every hostile line whose head is on it is shoved back to the lip it came from
 #                     (its order stands; nothing lost). fx {"type": "backwash", "edge", "seat", "hids"}.
 #   sinkhole  active  an enemy structure: a vat / Machinegoon drops a tier, a T1 or single-tier one is destroyed
@@ -5834,21 +5835,21 @@ func _power_check(seat: String, id: String, target) -> String:
 		"quake":
 			var i := _as_int(target)
 			if not _node_ok(i):
-				return "Pick a platform"
-			if i in homes.values():
-				return "Pick a platform that is not a home"
+				return "Pick one of your platforms"
+			if nodes[i]["owner"] != seat:                  # THREE MOMENTS (2026-12-27): your own door only, home included
+				return "%s only guards your own platforms" % sk["name"]
 			if _quake_decks(i).is_empty():
-				return "No deck there can drop"
+				return "No bridge there can drop now"
 		"sever":
 			var ei := _as_int(target)
 			if not _deck_ok(ei):
-				return "Pick a deck"
+				return "Pick a bridge"
 			if deck_going(ei):
-				return "That deck is already coming down"
+				return "That bridge is already coming down"
 			if anchor_state(ei) != null:
-				return "That deck is anchored"
+				return "That bridge is anchored"
 			if _deck_moving(ei) or not is_edge_open(ei):
-				return "That deck is not there now"
+				return "That bridge is not there now"
 		"backwash":
 			var ei := _as_int(target)
 			if not _deck_ok(ei):
