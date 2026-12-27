@@ -30,14 +30,14 @@
   "Y-03": {
    "flip": "Y",
    "lake": "orchid",
-   "scale": 1.54,
-   "rock_top": -1.38
+   "scale": 1.6,
+   "rock_top": -1.43
   },
   "Y-04": {
    "flip": "XY",
    "lake": "emerald",
-   "scale": 1.56,
-   "rock_top": -1.4
+   "scale": 1.46,
+   "rock_top": -1.05
   },
   "Y-05": {
    "flip": "none",

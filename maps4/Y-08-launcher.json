@@ -78,7 +78,7 @@
    "socket": null,
    "ring": 1,
    "category": "relay",
-   "relay": "retract",
+   "relay": "switch",
    "nodeCategory": "relay",
    "home": false,
    "neutral": {
@@ -151,7 +151,7 @@
    "socket": null,
    "ring": 1,
    "category": "relay",
-   "relay": "retract",
+   "relay": "switch",
    "nodeCategory": "relay",
    "home": false,
    "neutral": {
@@ -278,9 +278,9 @@
    "tier": "L",
    "seconds": 6.3,
    "level": 0,
-   "state": null,
+   "state": "s1",
    "relay": 2,
-   "retracts": true,
+   "retracts": false,
    "deckMetres": 12.6,
    "modules": 3.15,
    "centreDistance": 27.8,
@@ -295,9 +295,9 @@
    "tier": "L",
    "seconds": 6.3,
    "level": 0,
-   "state": null,
+   "state": "s1",
    "relay": 6,
-   "retracts": true,
+   "retracts": false,
    "deckMetres": 12.6,
    "modules": 3.15,
    "centreDistance": 27.8,
@@ -312,9 +312,9 @@
    "tier": "L",
    "seconds": 6.22,
    "level": 0,
-   "state": null,
+   "state": "s2",
    "relay": 2,
-   "retracts": true,
+   "retracts": false,
    "deckMetres": 12.44,
    "modules": 3.11,
    "centreDistance": 27.64,
@@ -329,9 +329,9 @@
    "tier": "L",
    "seconds": 6.22,
    "level": 0,
-   "state": null,
+   "state": "s2",
    "relay": 6,
-   "retracts": true,
+   "retracts": false,
    "deckMetres": 12.44,
    "modules": 3.11,
    "centreDistance": 27.64,
@@ -458,7 +458,7 @@
   ]
  },
  "nodeCategoryNote": "SPECIAL = a neutral vat T4 hotspot (huge garrison, most production), mirrored fair; never a home (Daniele 2026-11-27)",
- "note": "Y-08 Launcher (was G-08): 9 platforms, 10 bridges + 2 joints, decks 4.83-12.6 m, 92 x 55 m. Centre SPECIAL T4 kept; launchers -> retract relays (launcher slot: no launcher in 0.30.0). 0.30.1: stretched x1.06 / y1.00 into the no-left-HUD box, then pieces spread up to 7.8 m (clusters rigid, same graph, decks between them longer). 0.30.7: spread x1.093 / y1.00, 10 bridges routed (radial ports, kit radii), travel times kept.",
+ "note": "Y-08 Launcher (was G-08): 9 platforms, 10 bridges + 2 joints, decks 4.83-12.6 m, 92 x 55 m. Centre SPECIAL T4 kept; launchers -> switch relays (launcher slot: no launcher in 0.30.0). 0.30.1: stretched x1.06 / y1.00 into the no-left-HUD box, then pieces spread up to 7.8 m (clusters rigid, same graph, decks between them longer). 0.30.7: spread x1.093 / y1.00, 10 bridges routed (radial ports, kit radii), travel times kept.",
  "ruleWaivers": {
   "G05": "3.0: deck lengths off the kit tiers on purpose (joined inside a cluster, long between clusters)",
   "L01": "3.0: the Last Stand is the quota (lastStand.quota), no corner methods",
@@ -2379,7 +2379,20 @@
     ]
    }
   ],
-  "relays": {},
+  "relays": {
+   "2": {
+    "mount": [
+     -0.5592,
+     -0.829
+    ]
+   },
+   "6": {
+    "mount": [
+     0.7193,
+     0.6947
+    ]
+   }
+  },
   "glb": "",
   "verify": {
    "clashes": 0,
