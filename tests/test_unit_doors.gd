@@ -3,7 +3,7 @@ extends "res://tests/unit_clip.gd"
 ##   godot --headless --fixed-fps 30 --path . -s res://tests/test_unit_doors.gd -- --no-telemetry --no-account [dump=<json>]
 ## 1. no drawn body touches a machine: all nine and both relay types, 0 overlaps (tests/unit_clip.gd's count, at the current machines);
 ## 2. each way itself, in fine steps: no skips, clear of the circle, into an opening, up a portal at once, true at the bridge;
-## 3. the sim is the same, step for step, in A, B, C and with the portals; every body goes in, none twice.   [only=clip / only=sim]
+## 3. the sim is the same, step for step, in A, B, C and with the portals; every body goes in, none twice.   [only=clip / only=sim / only=baked]
 const MATCH := [["vat", 1], ["vat", 2], ["vat", 3], ["vat", 4], ["machinegoon", 1], ["machinegoon", 2], ["machinegoon", 3], ["laser", 1], ["forge", 1]]
 const SIZES := {19: 1, 20: 2, 39: 2, 40: 3, 69: 3, 70: 99}    # column (units as shown): openings at most (Daniele 2026-12-27)
 var bad := 0
@@ -170,15 +170,59 @@ func _ways() -> void:
 	check(minf(ways["circle"], ways["portal"]) >= UnitDoors.INNER, "on the deck they stay out of the machines' circle, %.2f m (nearest middle: in %.2f, out %.2f)" % [UnitDoors.INNER, ways["circle"], ways["portal"]])
 	check(ways["soon"] < 0.1, "the first body starts to come up with the order, on every way (latest %.2f s)" % ways["soon"])
 	check(ways["true"] < 0.01, "every body is in its true place at the join (%.3f m off)" % ways["true"])
+func _alike(a, b) -> bool:
+	## The same but for rounding (a vat breathes while it is measured).
+	if a is Dictionary and b is Dictionary: return a.size() == b.size() and a.keys().all(func(k): return b.has(k) and _alike(a[k], b[k]))
+	if typeof(a) != typeof(b): return false
+	if a is float: return absf(a - b) < 0.0001
+	if a is Vector2 or a is Vector3: return a.distance_to(b) < 0.0001
+	if typeof(a) >= TYPE_ARRAY: return a.size() == b.size() and range(a.size()).all(func(i): return _alike(a[i], b[i]))
+	return a == b
+func _baked() -> void:
+	## UnitDoors.SHAPES holds what the models give today, for every machine and faction, and a match measures nothing itself (0.35.0: up to 1.2 s stops).
+	var bake := load("res://tests/bake_unit_shapes.gd")
+	UnitDoors.fresh = true
+	UnitDoors._shapes.clear()
+	UnitDoors.clear()
+	load("res://scripts/main.gd").relaunch = {"faction": "vex", "rival": "null", "mode": "1v1", "map": _map()}
+	change_scene_to_file("res://main.tscn")
+	await _frames(120)
+	m = current_scene
+	for k in ["ais", "seat_ais", "bots"]:
+		if m.get(k) != null: m.get(k).clear()
+	var seen := {}
+	var stale := []
+	for kind in MATCH + [["", 1]]:
+		for i in range(50):
+			for n in m.sim.nodes:
+				n["owner"] = "A" if n["id"] != m.sim.homes["B"] else "B"
+				if n["node_kind"] != "junction" and int(n["plaza"]) < 0 and (n["relay"] != "") == (kind[0] in ["laser", "forge", ""]):
+					n["structure"] = kind[0]
+					n["tier"] = kind[1]
+			await process_frame
+		for n in m.sim.nodes:
+			if n["node_kind"] == "junction" or int(n["plaza"]) >= 0: continue
+			var sh: Dictionary = UnitDoors.shape_of(n, m.vis[n["id"]])
+			if sh.is_empty(): continue
+			var key: String = UnitDoors._shapes.find_key(sh)
+			if seen.has(key): continue
+			seen[key] = true
+			bake.complete(n, m.vis[n["id"]], sh)
+			var had: Dictionary = UnitDoors.baked().get(key, {}).duplicate()
+			if key.contains("Juicer") and had.has("h"): had["h"] = sh["h"]      # (its blade turns)
+			if not _alike(had, sh): stale.append(key)
+	UnitDoors.fresh = false
+	check(seen.size() >= 10 and stale.is_empty(), "the shapes worked out beforehand are the machines' own: %d compared, %s (else run tests/bake_unit_shapes.gd)" % [seen.size(), "all the same" if stale.is_empty() else "stale: " + str(stale)])
 func _run() -> void:
 	root.size = Vector2i(1688, 780)
 	await _frames(3)
-	if _arg("only", "") != "sim":
+	if _arg("only", "") in ["", "clip"]:
 		check(await _count(KINDS, ["Y-17"]) == 0, "no body touches a machine, stands in its circle or over the edge: nine machines and the relays")
 		for r in ["relay laser", "relay forge"]:
 			check(sum.keys().any(func(k): return k.begins_with(r)), "%s seen" % r)
 		_ways()
-	if _arg("only", "") != "clip": await _same()
+	if _arg("only", "") in ["", "baked"]: await _baked()
+	if _arg("only", "") in ["", "sim"]: await _same()
 	print("ALL PASSED" if bad == 0 else "FAILURES (%d)" % bad)
 	quit(0 if bad == 0 else 1)
 func _same() -> void:

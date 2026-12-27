@@ -132,6 +132,7 @@ func _loads(sim: Sim) -> Array[Callable]:
 		seats.append(seat)
 		if hv != null:
 			jobs.append(hv.load_faction.bind(str(sim.factions[seat])))
+	jobs.append(UnitDoors.baked)                         # the machines' shapes, for the units going in
 	var keys := {}
 	for seat in seats:
 		for spec in [["vat", 1], ["vat", 2], ["vat", 3], ["machinegoon", 1], ["laser", 1], ["forge", 1], ["monster_hub", 1]]:
