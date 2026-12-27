@@ -3746,67 +3746,18 @@ func _selected_map() -> Dictionary:
 
 func show_setup() -> void:
 	_last_show = show_setup                  # a resize that changes the phone sizing rebuilds it (_fit)
-	## MATCH SETUP = menu44 01 (Daniele "Yes, lock and build" 2026-12-03; SCREENS/painted/01): one panel of 44 pt selectors in
-	## three columns (MAP | ARMY | AI LEVEL, RIVAL, RULES, COLOUR), each opening its sheet / page; MODE is gone (1V1
-	## only, UX #6); BACK, the hint, and PLAY (gold) saves the setup and starts the match (CONFIRM SETUP is gone).
+	## PLAY VS AI = the online lobby (LobbyPage "solo", 2026-12-27, Daniele: it "should simply be the same"): you and the AI on the platforms.
+	## Your unit: army, colour, skills. The AI's seat or AI LEVEL: its level and army. The hanging screen: RULES (the map) and CHANGE MAP.
 	if _lobby_sheet == "":
 		_draft = {}
-	var sel := _selected_map()
-	var modes := _modes_of(sel)
+	var modes := _modes_of(_selected_map())
 	if not mode in modes:
 		mode = modes[0]
-	var st := _page44("OOZE / PLAY VS AI", "home", "MATCH SETUP", "PLAY VS AI", show_main, faction)
-	var R := st.W - 22.0
-	## LIFE PASS 01 (Daniele LOCKED 2026-12-03; round-03-life/BUILD-HANDOFF-LIFE.md, lifepass.py page()): the map as a picture
-	## card (MAP · 1V1, its name, > ; tap = MAP PICKER), the army as a hero card (no goo pool; tap = ARMY), and five 54 pt
-	## keys showing their values as pictures - AI LEVEL pips, the rival's faction dots, the SETTING crop, RULES, the COLOUR dot.
-	_panel44(st, 22, 62, R - 22.0, 196)
-	var dflt := Rules.last_stand and Rules.abilities_on and not Rules.hide_enemy_counts
-	var enemies := _enemy_seats()
-	var first: String = enemies[0] if not enemies.is_empty() else "B"
-	var rf := str(rival_picks.get(first, "random"))
-	var mc := st.key("KEY44", 30, 70, 300, 180, "", _open_maps)
-	mc.text = "MAP " + str(sel.get("name", "")).replace("*", "").to_upper()   # (tests find the keys by their text)
-	Life44.card(mc, UiKit.map_thumb(MapPool.thumb(str(sel.get("code", "")))))
-	_t44(st, 44, 210, 240, "MAP · %s" % mode.to_upper(), 11.0, Kit45.TEAL44)
-	_t44(st, 44, 224, 240, str(sel.get("name", "")).replace("*", "").to_upper(), 18.0, Kit45.INK44, true)
-	_t44(st, 314, 232, 20, ">", 16.0, Kit45.INK44, true, 1, true)
-	var ac := st.key("KEY44", 338, 70, 150, 180, "", func(): _pick(show_factions))
-	ac.text = "ARMY " + str(UiKit.NAMES[faction])
-	Life44.card(ac, Life44.army_tex(faction, 150.0), true)
-	_t44(st, 352, 204, 120, "ARMY", 11.0, Kit45.TEAL44)
-	_t44(st, 352, 218, 120, str(UiKit.NAMES[faction]), 18.0, Kit45.INK44, true)
-	var x0 := 496.0
-	var cw := (R - 8.0 - x0 - 8.0) / 2.0
-	var kh := 66.0                                     # two rows of keys, then the summary line: down to the cards' foot (y 250)
-	var small := func(i: int, kicker: String, value: String, call: Callable) -> Rect2:
-		return _life_key(st, x0 + (i % 2) * (cw + 8.0), 70.0 + (i / 2) * (kh + 8.0), cw, kh, kicker, value, call, false, 56.0 if i == 3 else 0.0)
-	var q := small.call(0, "AI LEVEL", ai_level.to_upper(), func(): _open_setup_sheet("seat:" + first)) as Rect2
-	Life44.pips(st, q.position.x + 14.0, q.position.y + 52.0, Rules.AI_LEVELS.keys().map(func(k): return str(k).to_lower()).find(ai_level.to_lower()) + 1)
-	q = small.call(1, "RIVAL " + first, str(UiKit.NAMES.get(rf, "RANDOM")), func(): _open_setup_sheet("seat:" + first))
-	var rcols := []
-	for f in (FACTIONS.filter(func(x): return x != faction) if not UiKit.NAMES.has(rf) else [rf]):
-		rcols.append(UiKit.accent(f))
-	Life44.dots(st, q.position.x + 16.0, q.position.y + 52.0, rcols, 4.5, 14.0)
-	# LOBBY FIXES (0.31.21): no SETTING key (every arena has its own fixed background; see show_lobby). RULES and COLOUR move
-	# up a key; the summary line sits centred under them.
-	q = small.call(2, "RULES", "STANDARD" if dflt else "CUSTOM", func(): _open_setup_sheet("rules"))
-	_t44(st, q.position.x + 12.0, q.position.y + 44.0, q.size.x - 24.0, "COLLECTION DAY · SKILLS" if Rules.last_stand and Rules.abilities_on else
-			"COLLECTION DAY %s · SKILLS %s" % ["ON" if Rules.last_stand else "OFF", "ON" if Rules.abilities_on else "OFF"], 11.0, Kit45.MUTED44)
-	q = small.call(3, "COLOUR", str(COLOUR_NAMES[colour]), func(): _open_setup_sheet("colour"))
-	Life44.glow_dot(st, q.end.x - 22.0, q.position.y + kh / 2.0, 7.0, Rules.FACTIONS[faction][1] if colour == "faction" else Rules.SEATS[colour])
-	_t44(st, x0 + cw + 4.0, 232.0, cw * 2.0 + 8.0, "YOU + %d AI · picks are saved" % enemies.size(), 13.0, Kit45.INK44_OFF, false, 1, true)
-	var by := st.H - 110.0
-	st.key("KEY44", 22, by, 90, 44, "BACK", show_main)
-	Life44.vesk(self, st, 128, by, R - 148.0 - 144.0, "setup")
-	var pb := st.key("GOLD44", R - 148.0, by, 148, 44, "PLAY", func():
-		_save_last_setup()
-		deploy())
-	Life44.gold(pb)
-	shell_raise()
+	bare_open("OOZE / PLAY VS AI", "setup", _lobby_back)
+	LobbyPage.draw(self, true, false, "Press START when you are. Your picks are saved.", "solo")
 	if _bg_sheet and _lobby_sheet == "":
 		_lobby_sheet = "setting"
-	if _lobby_sheet != "":
+	if _lobby_sheet != "" and _lobby_sheet != "choose":
 		_setup_sheet_draw()
 
 
@@ -4505,6 +4456,9 @@ const CODE_CHARS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # a room code's charact
 func show_online() -> void:
 	## UX pass (Alpha 24 step 3): no ONLINE page - HOME's ONLINE tile hosts (straight into the room) or opens the JOIN WITH
 	## CODE sheet; a failed join (Net.status) or a room you left lands back on HOME with the sheet.
+	if _room_try != "":                                # a room you made or went back to is gone: its own page says why, never JOIN
+		show_lobby()
+		return
 	_join_open = Net.status != "" or _code_error != "" or _join_open
 	show_main()
 
@@ -4559,6 +4513,68 @@ func _pick_faction(f: String) -> void:
 var _versus_warmed := false
 
 
+# --- HOST / RECONNECT (2026-12-27, Daniele: HOST opened the JOIN page for a moment): Net is in no room until the server answers, and the way out
+# of "no room" was the JOIN page. Now the lobby itself waits for the room (LobbyPage "opening"), and says so when it does not come.
+static var _room_try := ""                         # "host" | "reconnect": the room was asked for here (static: a lost match reloads the scene)
+static var _room_was_open := false                 # it opened: what went wrong later is a closed room, not a failed start
+var _open_slow := false                            # the waiting page already says the server is slow
+var _open_sig := ""                                # what the waiting page says now
+const OPEN_SLOW := 6.0                             # seconds
+
+
+func open_room(how: String) -> void:
+	_room_try = how
+	_room_was_open = false
+	_join_open = false
+	_lobby_sheet = ""
+	_lobby_note = ""
+	if how == "reconnect":
+		var f := str(Net.rejoin.get("faction", faction))
+		faction = f if f in FACTIONS else faction
+		ArmyPresets.send_to(Net, faction)
+		Net.reconnect()
+	else:
+		ArmyPresets.send_to(Net, faction)
+		Net.host_room(faction)
+	show_lobby()
+
+
+func _stop_opening() -> void:
+	## CANCEL / BACK: home. A room we never got into is forgotten; one we dropped out of keeps its RECONNECT.
+	var forget := _room_try == "host" and not _room_was_open
+	_room_try = ""
+	Net.leave(forget)
+	main.restore_own_settings()
+	show_main()
+
+
+func _draw_opening() -> void:
+	_lobby_sheet = ""
+	var failed: bool = Net.bridge == null
+	_open_slow = not failed and Net._elapsed > OPEN_SLOW
+	var back := _room_try == "reconnect"
+	var o := {"failed": failed, "back": _stop_opening, "gold": "START", "go": Callable(), "title": "GOING BACK IN" if back else "OPENING YOUR ROOM"}
+	var hint := "Asking the room server for your seat." if back else "Asking the room server for a room."
+	if _open_slow:
+		hint = "The room server is slow to answer. Still trying."
+	if Net.status.begins_with("The match server"):     # (it could not host: this browser does, unranked)
+		hint = Net.status
+	if failed:
+		hint = Net.status if Net.status != "" else "The room server did not answer."
+		var again := "reconnect" if not Net.rejoin.is_empty() else "host"
+		o["title"] = "ROOM CLOSED" if _room_was_open else ("NOT BACK IN" if back else "NO ROOM YET")
+		o["gold"] = "RECONNECT" if again == "reconnect" else ("NEW ROOM" if _room_was_open or back else "TRY AGAIN")
+		o["go"] = func(): open_room(again)
+	var sig := "%s|%s|%s" % [o["title"], o["gold"], hint]
+	if _page == "lobby" and sig == _open_sig and _built_pt > 0.0 and _built_w > 0.0:
+		return                                         # (the same words again: a redraw is one empty frame; a resize clears _built_*)
+	_open_sig = sig
+	bare_open("OOZE / ROOM", "lobby", _stop_opening)
+	_chat_btn = null
+	_chat_seen = -1
+	LobbyPage.draw(self, true, false, hint, "opening", o)
+
+
 func show_lobby() -> void:
 	_last_show = show_lobby                  # a resize that changes the phone sizing rebuilds it (_fit)
 	if not _versus_warmed:                   # 0.23.3: the VERSUS art decoded while the lobby sits, not on DEPLOY
@@ -4567,6 +4583,12 @@ func show_lobby() -> void:
 		for id in Net.roster:
 			fs.append(str(Net.roster[id]["faction"]))
 		(func(): VersusScreen.warm_art(fs)).call_deferred()
+	if _room_try != "":
+		if not Net.connected:                      # asked for, not there yet - or not any more
+			_draw_opening()
+			return
+		_room_was_open = true
+		_open_sig = ""
 	if not Net.in_room():
 		show_online()
 		return
@@ -4599,6 +4621,7 @@ var _chat_seen := -1                               # ROUND 4: the last chat line
 
 
 func _leave_room() -> void:
+	_room_try = ""
 	_lobby_sheet = ""
 	_army_back = Callable()                            # LOBBY FIXES (0.31.21): ARMIES' way back is not the lobby any more
 	Net.leave()
@@ -4685,6 +4708,14 @@ func _open_lobby_sheet(which: String) -> void:
 var _choose_info := ""                             # the lobby's choose panel: the skill tapped last (its line is shown)
 
 
+func _lobby_again() -> void:
+	## The open lobby drawn again: the room's, or PLAY VS AI's.
+	if Net.in_room():
+		show_lobby()
+	else:
+		show_setup()
+
+
 func _choose_army(f: String) -> void:
 	## The lobby's ARMY keys: the pick and its skills go to the room; you stay where you are.
 	if f == faction or Net.ready_locked() or Net.active:
@@ -4692,23 +4723,26 @@ func _choose_army(f: String) -> void:
 	faction = f
 	main.SEAT_FACTIONS[main.HUMAN] = f
 	_choose_info = ""
-	ArmyPresets.room_faction(Net, f)
-	show_lobby()
+	if Net.in_room():
+		ArmyPresets.room_faction(Net, f)
+	_lobby_again()
 
 
 func _choose_skill(slot: String, id: String) -> void:
 	_choose_info = id
 	if not (Net.ready_locked() or Net.active):
 		ArmyPresets.set_pick(faction, slot, id)
-		ArmyPresets.send_to(Net, faction)
-	show_lobby()
+		if Net.in_room():
+			ArmyPresets.send_to(Net, faction)
+	_lobby_again()
 
 
 func _choose_reset() -> void:
 	_choose_info = ""
 	ArmyPresets.reset(faction)
-	ArmyPresets.send_to(Net, faction)
-	show_lobby()
+	if Net.in_room():
+		ArmyPresets.send_to(Net, faction)
+	_lobby_again()
 
 
 func _close_lobby_sheet() -> void:
@@ -4723,6 +4757,8 @@ func _lobby_back() -> void:
 	## The room's BACK (Esc, a phone's back): closes an open sheet. It never leaves the room: only LEAVE ROOM does (2026-12-26).
 	if _lobby_sheet != "":
 		_close_lobby_sheet()
+	elif not Net.in_room():                            # PLAY VS AI: nothing to lose, back to HOME
+		show_main()
 
 
 func _sheet_frame(kicker: String, headline: String, dims: Vector2) -> Rect2:
@@ -5108,6 +5144,8 @@ func _poll_code(dt: float) -> void:
 func _process(dt: float) -> void:
 	## The room code comes from the native DOM field (phone keyboards: web/room-ui.js, Alpha 11's).
 	_speed_step()
+	if _page == "lobby" and _room_try != "" and not Net.connected and Net.bridge != null and (Net._elapsed > OPEN_SLOW) != _open_slow:
+		show_lobby()                                   # (the server is slow: say so)
 	if _page == "lobby" and _lobby_sheet == "":              # ROUND 4: the room chat panel shows a new line
 		var hist: Array = Net.chat_history
 		var last := int(hist[-1].get("id", hist.size())) if not hist.is_empty() else -1

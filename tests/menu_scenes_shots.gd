@@ -115,6 +115,16 @@ func _ready() -> void:
 		m.show_main()
 		await _snap("home-online")
 		m._online_open = false
+		await _frames(6)                               # (the resize's own redraw of HOME first)
+		m.faction = "vex"                              # PLAY VS AI: the same lobby, no room
+		if FileAccess.file_exists("res://maps4/Y-06-strait-2.json"):
+			m.map_path = "res://maps4/Y-06-strait-2.json"
+		for a in [["solo", "ember", ""], ["solo-random", "random", ""], ["solo-choose", "ember", "choose"], ["solo-ai", "ember", "seat:B"], ["solo-rules", "ember", "rules"]]:
+			m.rival_picks["B"] = a[1]
+			m._lobby_sheet = a[2]
+			m.show_setup()
+			await _snap(a[0])
+		m._lobby_sheet = ""
 		_room(2, false)
 		m._lobby_sheet = ""
 		m.show_lobby()

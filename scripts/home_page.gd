@@ -74,9 +74,7 @@ static func draw(m) -> void:
 	var web := OS.has_feature("web")
 	if not Net.rejoin.is_empty():                      # dropped out of a room: back into the same seat
 		var rb := st.key("KEY44", kx, y, wide, 44, "", func():
-			ArmyPresets.send_to(Net, str(Net.rejoin.get("faction", m.faction)))
-			Net.reconnect()
-			m.show_lobby(), true, not web)
+			m.open_room("reconnect"), true, not web)
 		rb.text = "RECONNECT %s" % str(Net.rejoin["code"])
 		st.txt("RECONNECT", kx + 3, y + 5, wide - 6, 18, 12.5, Kit45.INK44, true, 1)
 		st.txt(str(Net.rejoin["code"]), kx + 3, y + 21, wide - 6, 18, 12.5, Kit45.TEAL44, true, 1)
@@ -163,12 +161,11 @@ static func _online(m, st: Kit45.Stage, x: float, y: float, web: bool) -> void:
 	st.txt("Share a room code. 1 v 1.", x + 12, y + 25, 172, 18, 12.5, Kit45.MUTED44, false)
 	var hb := st.key("KEY44", x + 8, y + 54, 86, 48, "HOST", func():
 		m._online_open = false
-		ArmyPresets.send_to(Net, m.faction)
-		Net.host_room(m.faction)
-		m.show_lobby(), false, not web)
+		m.open_room("host"), false, not web)
 	var jb := st.key("KEY44", x + 102, y + 54, 86, 48, "JOIN", func():
 		m._online_open = false
 		m._join_open = true
+		m._room_try = ""
 		Net.status = ""
 		m._code_error = ""
 		m.show_main(), false, not web)
