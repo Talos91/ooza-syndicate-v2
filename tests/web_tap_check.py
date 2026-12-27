@@ -103,6 +103,7 @@ async def run(kind, name, steps, port, dbg):
                     if e > TOL: notes.append("tap %.0f,%.0f css -> game %.0f,%.0f picks '%s' (%.0f css px off)" % (x, y, q["x"], q["y"], got, e))
                 if own:                                 # the send gesture: from the own node over every other one, back home, let go
                     good = 0; k2 = c["inner"][0] / v["view"][0]; here = {g: min(spots, key=lambda t: (t[0] - a[0] * k2) ** 2 + (t[1] - a[1] * k2) ** 2) for g, a in v["at"].items()}
+                    here = {g: t for g, t in here.items() if abs(t[0] - v["at"][g][0] * k2) < 12 and abs(t[1] - v["at"][g][1] * k2) < 12 or g == own[0]}   # (a mark hidden under a text or the ?taps cross is not a place to drag to)
                     await asyncio.sleep(0.6); await cmd("Input.dispatchTouchEvent", type="touchStart", touchPoints=[{"x": own[1], "y": own[2], "id": 1}])
                     for g, (x, y) in here.items():
                         if g == own[0]: continue

@@ -48,8 +48,8 @@ func _keys() -> Array:
 	return out
 
 
-static func asked() -> bool:
-	return OS.has_feature("web") and JavaScriptBridge.eval("/[?&]taps\\b/.test(location.search)", true) == true
+static func asked() -> bool:                          # (a word: eval hands a JS true over as the number 1, and 1 == true is false here)
+	return OS.has_feature("web") and JavaScriptBridge.eval("/[?&]taps\\b/.test(location.search) ? 'yes' : ''", true) == "yes"
 
 
 func _watch(p: Vector2) -> void:
