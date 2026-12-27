@@ -1,5 +1,11 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.35.1 "no stop" - 2026-12-27 (for STAGING and LAB; live stays 0.31.21)
+
+- 0.35.0 + arrival-freeze d910b1dd.
+  - The picture no longer stops when the first big column arrives at a machine: the machines' shapes are worked out beforehand (assets/family/unit_shapes.res).
+  - After any change of a machine model run tests/bake_unit_shapes.gd again; test_unit_doors fails if the file is stale.
+
 ## 0.35.0 "rockets" - 2026-12-27 (for STAGING and LAB; live stays 0.31.21)
 
 - Release = 0.34.0 4c741025 + gat-rockets-035 31ff61a8 + arena-bright 4ed0dcf7 + family-fix 55315fd0 + loading-pour 86503b7f. The rules changed, so the room pack is re-keyed to 0.35.0.
