@@ -48,14 +48,14 @@
   "Y-06": {
    "flip": "X",
    "lake": "emerald",
-   "scale": 1.26,
-   "rock_top": -1.37
+   "scale": 1.3,
+   "rock_top": -1.16
   },
   "Y-07": {
    "flip": "Y",
    "lake": "cobalt",
-   "scale": 1.3,
-   "rock_top": -1.71
+   "scale": 1.32,
+   "rock_top": -1.74
   },
   "Y-08": {
    "flip": "XY",
@@ -66,8 +66,8 @@
   "Y-09": {
    "flip": "none",
    "lake": "cobalt",
-   "scale": 1.26,
-   "rock_top": -1.6
+   "scale": 1.34,
+   "rock_top": -1.02
   },
   "Y-10": {
    "flip": "X",
@@ -126,8 +126,8 @@
   "Y-19": {
    "flip": "Y",
    "lake": "cobalt",
-   "scale": 1.2,
-   "rock_top": -1.6
+   "scale": 1.32,
+   "rock_top": -2.16
   },
   "Z-01": {
    "flip": "XY",
@@ -144,8 +144,8 @@
   "Z-03": {
    "flip": "X",
    "lake": "orchid",
-   "scale": 1.22,
-   "rock_top": -1.01
+   "scale": 1.28,
+   "rock_top": -1.06
   },
   "Z-04": {
    "flip": "Y",
