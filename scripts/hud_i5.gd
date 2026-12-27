@@ -1,0 +1,625 @@
+class_name HudI5
+extends RefCounted
+## THE MATCH INTERFACE "B5-1" FROM ASTRA'S FLAT SHAPES (interface round 5; Daniele on B5-1: "the ingame seems perfect") - A TEST,
+## behind `--hud-i5`, default OFF. Shapes copied 1:1 from References/Art direction 2026-12 - menus units first/interface-5/shapes into
+## assets/ui/hud_i5 (3 px per pt, 16 px clear border); every place below is parts.json's, in ITS px (screen 2532 x 1170 = 844 x 390 pt).
+## Hud12 / HudP1 keep the plumbing (zones, pit, faces, dock, send gesture); HudP1's and SendRing12's drawing hands over to this file.
+## Anchors: bar + portraits + their tubes = the screen's middle; keys, rail and their tubes = the safe right edge; menu = the machine.
+## Goo = the faction's colour, neon (rings, armed) = the seat's colour.
+
+const DIR := "res://assets/ui/hud_i5/"
+const PAD := 16
+const SCREEN := Vector2(2532, 1170)
+const BAR := Rect2(630, 12, 1272, 165)
+const PORTRAIT := [Rect2(566, 2, 188, 188), Rect2(1778, 2, 188, 188)]
+const FACE_WIN := Rect2(13, 13, 162, 162)           # in the portrait
+const SHARE := Rect2(1050, 87, 432, 42)
+const SHARE_FILL := Rect2(41, 9, 350, 24)           # in the share tube
+const KEY_EDGE := 3.0                                # pt: the keys' right edge, gap and size
+const KEY_GAP := 4.0
+const KEY := 44.0
+const RAIL_Y := 194.0 / 3.0                          # pt: the first skill's tap area (82 x 86 pt)
+const RAIL_GAP := 14.0
+const RAIL_END := 1107.0 / 3.0                       # pt: the foot of the rail's bottom bend
+const SKILL_AT := Vector2(15, 1)                     # the skill's shape in its tap area
+const GOO_C := Vector2(108, 78)
+const GOO_R := 56.0
+const RING_C := Vector2(108, 90)
+const RING_R := 65.0
+const RING_A0 := 146.0
+const RING_SPAN := 248.0
+const PILL := Rect2(8, 146, 200, 101)                # the pill's window in the skill shape
+const CARD := Vector2(567, 180)
+const CARD_AT := Vector2(22, 205)
+const CARD_CLOSE := Rect2(426, 24, 132, 132)
+const HINT := Rect2(621, 1050, 1290, 93)
+const KEY_SZ := Vector2(234, 201)
+const RED := Color("ff7a6b")
+const MARGIN := {"tube-straight": [1, 0, 1, 0], "tube-collar": [3, 4, 3, 4], "machine-card": [127, 34, 144, 34], "hint-bar": [23, 22, 23, 22],
+		"top-bar": [160, 30, 160, 30], "share-tube": [54, 20, 54, 20], "progress": [12, 10, 12, 10]}
+const METAL := Color("915334")
+const INNER := Color("10263b")
+
+static var _tex := {}
+static var _flag := "--hud-i5" in OS.get_cmdline_user_args()
+
+
+static func on() -> bool:
+	return _flag and HudP1.on()
+
+
+static func tex(n: String) -> Texture2D:
+	## The shape without its clear border, with mipmaps (phones draw it at half size and less).
+	if not _tex.has(n):
+		var img: Image = (load(DIR + n + ".png") as Texture2D).get_image()
+		img = img.get_region(Rect2i(PAD, PAD, img.get_width() - 2 * PAD, img.get_height() - 2 * PAD))
+		img.generate_mipmaps()
+		_tex[n] = ImageTexture.create_from_image(img)
+	return _tex[n]
+
+
+static func smooth(ci: CanvasItem) -> void:
+	if ci.texture_filter != CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS:
+		ci.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+
+static func piece(ci: CanvasItem, n: String, r: Rect2, u: float, mod := Color.WHITE, rot90 := false, mirror := false) -> void:
+	## Shape n in r (screen px), its 9-slice corners at u px per shape px; rot90 = turned a quarter clockwise, r = where it ends up.
+	var t := tex(n)
+	var ts := t.get_size()
+	var xf := Transform2D(0.0, r.position)
+	var sz := r.size
+	if rot90:
+		xf = Transform2D(PI / 2.0, Vector2(r.end.x, r.position.y))
+		sz = Vector2(r.size.y, r.size.x)
+	elif mirror:
+		xf = Transform2D(Vector2(-1, 0), Vector2(0, 1), Vector2(r.end.x, r.position.y))
+	ci.draw_set_transform_matrix(xf)
+	if not MARGIN.has(n):
+		ci.draw_texture_rect(t, Rect2(Vector2.ZERO, sz), false, mod)
+	else:
+		var m: Array = MARGIN[n]
+		var sx := [0.0, float(m[0]), ts.x - m[2], ts.x]
+		var sy := [0.0, float(m[1]), ts.y - m[3], ts.y]
+		var dx := [0.0, m[0] * u, sz.x - m[2] * u, sz.x]
+		var dy := [0.0, m[1] * u, sz.y - m[3] * u, sz.y]
+		for a in range(3):
+			for b in range(3):
+				if sx[a + 1] > sx[a] and sy[b + 1] > sy[b] and dx[a + 1] > dx[a] and dy[b + 1] > dy[b]:
+					ci.draw_texture_rect_region(t, Rect2(dx[a], dy[b], dx[a + 1] - dx[a], dy[b + 1] - dy[b]),
+							Rect2(sx[a], sy[b], sx[a + 1] - sx[a], sy[b + 1] - sy[b]), mod)
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+static func slot(x: float, y: float, w: float, h: float, u: float) -> Rect2:
+	## A parts.json word / icon box (measured with the 16 px border) in the shape's own drawn px.
+	return Rect2((x - PAD) * u, (y - PAD) * u, w * u, h * u)
+
+
+static func words(ci: CanvasItem, t: String, r: Rect2, pt: float, k: float, col: Color, font: Font, align := 0) -> bool:
+	## t in its box at pt or smaller, never under the 12.5 pt floor; false = it did not fit the box at the floor.
+	var fs := HudP1.fit(t, pt, k, r.size.x, font)
+	var x := r.get_center().x if align == 0 else (r.position.x if align < 0 else r.end.x)
+	HudP1.text(ci, t, Vector2(x, r.get_center().y), fs, col, font, align)
+	return font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= r.size.x + 0.5
+
+
+# ------------------------------------------------------------------------------------------------ places
+
+static func zones(vp: Vector2, d: Dictionary) -> void:
+	var k := Hud12.px(vp)
+	var u := k / 3.0
+	var r := vp.x - UiKit.safe_insets(vp).z
+	d["nav"] = Rect2(vp.x / 2.0 - BAR.size.x * u / 2.0, BAR.position.y * u, BAR.size.x * u, BAR.size.y * u)
+	var ks := maxf(KEY * k, 44.0 / UiKit.pt_per_px(vp))    # never under 44 pt, also where the HUD shrinks (360 pt high)
+	for i in range(3):
+		d["key%d" % i] = Rect2(r - (KEY_EDGE + KEY / 2.0 + i * (KEY + KEY_GAP)) * k - ks / 2.0, (10.0 + KEY / 2.0) * k - ks / 2.0, ks, ks)
+		d["skill%d" % i] = Rect2(r - (HudP1.RAIL_EDGE + HudP1.PLATE.x) * k, (RAIL_Y + i * (HudP1.PLATE.y + RAIL_GAP)) * k, HudP1.PLATE.x * k, HudP1.PLATE.y * k)
+	for i in range(2):
+		var f: Rect2 = portrait_rect(i, u)
+		d["face_l" if i == 0 else "face_r"] = Rect2((d["nav"] as Rect2).position + f.position, f.size)
+
+
+static func portrait_rect(i: int, u: float) -> Rect2:
+	## In the bar's px.
+	var p: Rect2 = PORTRAIT[i]
+	return Rect2((p.position - BAR.position) * u, p.size * u)
+
+
+static func face_window(i: int, u: float) -> Rect2:
+	var p := portrait_rect(i, u)
+	return Rect2(p.position + FACE_WIN.position * u, FACE_WIN.size * u)
+
+
+# ------------------------------------------------------------------------------------------------ the tubes (under everything)
+
+class Pipes:
+	extends Control
+	var keys := 2
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+
+	func _draw() -> void:
+		HudI5.draw_pipes(self, get_viewport_rect().size, keys)
+
+
+static func foot_x(vp: Vector2) -> float:
+	## The left edge of the rail's tube at its foot (its collars included).
+	return vp.x - UiKit.safe_insets(vp).z - (SCREEN.x - 2362.0) * Hud12.px(vp) / 3.0
+
+
+static func draw_pipes(ci: CanvasItem, vp: Vector2, keys: int) -> void:
+	smooth(ci)
+	var u := Hud12.px(vp) / 3.0
+	var mid := vp.x / 2.0 - SCREEN.x / 2.0 * u           # the shapes' x 0, middle-anchored
+	var right := vp.x - UiKit.safe_insets(vp).z - SCREEN.x * u   # ... and anchored to the safe right edge
+	var put := func(n: String, x: float, y: float, w: float, h: float, o: float, rot := false, mir := false) -> void:
+		HudI5.piece(ci, n, Rect2(o + x * u, y * u, w * u, h * u), u, Color.WHITE, rot, mir)
+	put.call("tube-straight", 456, 0, 36, 39, mid, true)
+	put.call("tube-bend-90", 456, 39, 75, 75, mid)
+	put.call("tube-straight", 531, 78, 91, 36, mid)
+	put.call("tube-collar", 453, 10, 42, 10, mid, true)
+	put.call("tube-collar", 532, 76, 8, 40, mid)
+	put.call("tube-collar", 543, 75, 27, 42, mid)
+	var key_left := right + (2247.0 - 144.0 * maxi(keys - 2, 0)) * u
+	var x0 := mid + 622.0 * u                              # ONE tube (Daniele's sketch, round 6): from the bend straight on behind the
+	piece(ci, "tube-straight", Rect2(x0, 78.0 * u, right + 2463.0 * u - x0, 36.0 * u), u)   # bar and the keys, as long as the screen needs
+	put.call("tube-collar", 1962, 75, 27, 42, mid)
+	put.call("tube-straight", 2373, 114, 36, 918, right, true)
+	put.call("tube-tee", 2340, 78, 102, 66, right)
+	put.call("tube-bend-90", 2373, 1032, 75, 75, right)
+	piece(ci, "tube-straight", Rect2(right + 2448.0 * u, 1071.0 * u, maxf(vp.x - right - 2448.0 * u, 2.0), 36.0 * u), u)
+	piece(ci, "tube-collar", Rect2(key_left - 22.0 * u, 75.0 * u, 27.0 * u, 42.0 * u), u)
+	put.call("tube-collar", 2465, 1068, 27, 42, right)
+	for y in [136, 185, 450, 485, 750, 785, 1050]:
+		put.call("tube-collar", 2370, y, 42, 10, right, true)
+
+
+# ------------------------------------------------------------------------------------------------ the top bar
+
+static func draw_bar(nav) -> void:
+	## Hud12.Nav._draw: the bar, both portraits' rings (UnitFace draws the units over them), YOU / RIVAL, QUOTA, clock, share, status.
+	var u: float = nav.size.x / BAR.size.x
+	var k := u * 3.0
+	var hud = nav.hud
+	var sim = hud.sim
+	piece(nav, "top-bar", Rect2(Vector2.ZERO, nav.size), u)
+	for i in range(2):
+		var seat: String = nav.me if i == 0 else nav.foe
+		var out: bool = sim.factions.has(seat) and hud._seat_out(seat)
+		var col: Color = Rules.seat_color(seat)
+		var pr := portrait_rect(i, u)
+		piece(nav, "portrait", pr, u)
+		nav.draw_arc(pr.get_center(), 83.0 * u, 0.0, TAU, 64, Color(col, 0.3 if out else 1.0), 4.0 * u, true)
+		words(nav, "YOU" if i == 0 else "RIVAL", slot(201 if i == 0 else 898, 38, 205, 42, u), 12.5, k, HudP1.INK, HudP1.RAJ)
+		if Rules.quota:
+			var pop: float = float(nav.qpop[i])
+			words(nav, "QUOTA %d" % int(sim.quota_of(seat)), slot(192 if i == 0 else 888, 94, 224, 46, u), 15.0 * (1.0 + 0.1 * sin(PI * pop)), k,
+					Color(col.lightened(0.15).lerp(Color.WHITE, 0.45 * pop), 0.5 if out else 1.0), HudP1.RUSSO)
+	var t := float(sim.time)
+	var cp := float(nav.cpop)
+	words(nav, "%02d:%02d" % [int(t) / 60, int(t) % 60], slot(536, 24, 232, 52, u), 17.0 * (1.0 + float(Juice.CLOCK_PULSE["amp"]) * cp * cp), k,
+			HudP1.CLOCK_INK.lerp(HudP1.GOLD, 0.75 * cp), HudP1.RUSSO)
+	var st := Rect2((SHARE.position - BAR.position) * u, SHARE.size * u)
+	piece(nav, "share-tube", st, u)
+	share_fill(nav, Rect2(st.position + SHARE_FILL.position * u, SHARE_FILL.size * u), nav.share, Hud12.goo_of(nav.me, sim), Hud12.goo_of(nav.foe, sim), u)
+	var s: Dictionary = HudP1.status(hud)
+	if s.is_empty():
+		return
+	var a := float(s["a"]) * (1.0 - float(nav.spop))
+	var box := slot(509, 132, 286, 38, u)
+	box.position.y += 8.0 * k * float(nav.spop) * float(nav.spop)
+	var ic := 12.0 * k
+	var fs := HudP1.fit(str(s["text"]), 12.5, k, box.size.x - ic - 2.0 * k, HudP1.RAJ)
+	var tw := HudP1.RAJ.get_string_size(str(s["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var x0 := box.get_center().x - (tw + ic + 2.0 * k) / 2.0
+	HudP1.ink_icon(nav, HudP1.icon(s["icon"]), Vector2(x0 + ic / 2.0, box.get_center().y), ic, Color(s["col"], a))
+	HudP1.text(nav, str(s["text"]), Vector2(x0 + ic + 2.0 * k, box.get_center().y), fs, Color(s["col"], a), HudP1.RAJ, -1)
+
+
+static func share_fill(ci: CanvasItem, r: Rect2, share: float, left: Color, right: Color, u: float) -> void:
+	var x := r.position.x + r.size.x * clampf(share, 0.0, 1.0)
+	var pts := HudP1.round_rect_pts(r, r.size.y / 2.0)
+	for side in [[r.position.x - 1.0, x, left], [x, r.end.x + 1.0, right]]:
+		var b := PackedVector2Array([Vector2(side[0], r.position.y - 1), Vector2(side[1], r.position.y - 1), Vector2(side[1], r.end.y + 1), Vector2(side[0], r.end.y + 1)])
+		if side[1] - side[0] > 0.5:
+			for part in Geometry2D.intersect_polygons(pts, b):
+				ci.draw_colored_polygon(part, side[2])
+	if share > 0.01 and share < 0.99:
+		ci.draw_rect(Rect2(x - 3.0 * u, r.position.y, 6.0 * u, r.size.y), Color.WHITE)
+
+
+static func chat_dot(dot: Control, key: Button) -> void:
+	## The unread count: Astra's counter on the chat key's upper right edge (hud.gd shows it and writes the number).
+	var u := key.size.x / 132.0
+	var sb := StyleBoxTexture.new()
+	if not _tex.has("chat-counter-red"):                   # parts.json: the inside is tinted "unread red"
+		var img := (tex("chat-counter") as ImageTexture).get_image()
+		img.clear_mipmaps()
+		for y in img.get_height():
+			for x in img.get_width():
+				var px := img.get_pixel(x, y)
+				if px.a > 0.0 and px.b > px.r:
+					img.set_pixel(x, y, Color("d3252f", px.a))
+		img.generate_mipmaps()
+		_tex["chat-counter-red"] = ImageTexture.create_from_image(img)
+	sb.texture = _tex["chat-counter-red"]
+	dot.add_theme_stylebox_override("panel", sb)
+	dot.size = Vector2(60, 60) * u
+	dot.position = Vector2(81, -18) * u
+	var l: Label = dot.get_child(0)
+	l.add_theme_font_override("font", HudP1.RUSSO)
+	l.add_theme_font_size_override("font_size", HudP1.fpx(12.5, u * 3.0))
+	l.size = dot.size
+	l.position = Vector2.ZERO
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+
+static func topkey(b: Button) -> void:
+	smooth(b)
+	piece(b, "key-round", Rect2(Vector2.ZERO, b.size), b.size.x / 132.0, Color(0.8, 0.8, 0.8) if b.button_pressed or b.is_hovered() else Color.WHITE)
+
+
+# ------------------------------------------------------------------------------------------------ the skills
+
+static func draw_skill(sl) -> void:
+	## charging = the goo and the seat ring grow, the seconds; READY = full, gold ring and word; ARMED = the pill lit in the seat colour;
+	## refused tap = red; not usable = dimmed + padlock.
+	smooth(sl)
+	var dock = sl.dock
+	var u: float = sl.size.x / 246.0
+	var k := u * 3.0
+	var off: bool = sl.id == "" or not dock.sim.abilities_on or dock.sim.over
+	var armed: bool = dock.armed == sl.index
+	var full: bool = sl.is_ready or sl.fires > 0 or armed
+	var goo: Color = Hud12.goo_of(str(dock.human), dock.sim)
+	var seat: Color = Rules.seat_color(str(dock.human))
+	var o := SKILL_AT * u
+	var dim := Color(0.55, 0.55, 0.55) if off else Color.WHITE
+	piece(sl, "skill", Rect2(o, Vector2(216, 255) * u), u, dim)
+	var lvl: float = Hud12.vial_level(sl)
+	HudP1.goo_socket(sl, o + GOO_C * u, GOO_R * u, lvl, Color(goo, 0.55) if off else goo, dock._t, k)
+	var arc := deg_to_rad(RING_SPAN) * clampf(lvl, 0.0, 1.0)
+	if arc > 0.01 and not off:
+		var rc: Color = seat if armed or not full else HudP1.GOLD
+		sl.draw_arc(o + RING_C * u, RING_R * u, deg_to_rad(RING_A0), deg_to_rad(RING_A0) + arc, 48, rc.lerp(Color.WHITE, sl.pulse * 0.6), 7.0 * u, true)
+	if armed or sl.warn > 0.0:
+		var c: Color = HudNoir.ENEMY if sl.warn > 0.0 else seat
+		var pill := HudP1.round_rect_pts(Rect2(o + PILL.position * u, PILL.size * u), 46.0 * u, 10)
+		sl.draw_colored_polygon(pill, Color(c.darkened(0.45), 1.0 if armed else sl.warn))
+		pill.append(pill[0])
+		sl.draw_polyline(pill, Color(c, 1.0 if armed else sl.warn), 7.0 * u, true)
+	var tx: Texture2D = HudSkin.skill_icon(sl.id)
+	if tx:
+		SkillDock.draw_icon_fit(sl, tx, o + GOO_C * u, 63.0 * u, Color.WHITE if full and not off else HudP1.DIM_INK * Color(1, 1, 1, 0.6 if off else 1.0))
+	if off:
+		HudLab._padlock(sl, o + (GOO_C + Vector2(40, 40)) * u, 6.0 * k)
+	var state := "—"
+	if full and not off and sl.fires <= 0:
+		state = "READY"
+	elif sl.fires > 0:
+		state = "x%d" % sl.fires
+	elif not off and sl.cd > 0.0:
+		state = "%d" % int(ceil(sl.cd))
+	var r1 := slot(35, 165, 178, 44, u)
+	var r2 := slot(31, 214, 186, 39, u)
+	r1.position += o
+	r2.position += o
+	words(sl, state, r1, 15.0, k, HudP1.GOLD if state == "READY" else Color(HudP1.INK, 0.55 if off else 1.0), HudP1.RUSSO)
+	var nm := "—"
+	if sl.id != "":
+		nm = SkillDock.plate_name(" ".join(dock.name_lines(sl.id, r2.size.x)))
+		if HudP1.RUSSO.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, HudP1.fpx(12.5, k)).x > r2.size.x:
+			nm = SkillDock.plate_name(nm.get_slice(" ", 0))
+	words(sl, nm, r2, 13.0, k, Color(HudP1.INK, 0.55 if off else 1.0), HudP1.RUSSO)
+
+
+static func place_hint(dock) -> void:
+	## The hint bar of an armed skill: as painted, wider only when the words need it, never under the rail or past the left edge.
+	var pn: Control = dock.hint_panel
+	if not pn.has_meta("i5"):
+		pn.set_meta("i5", true)
+		pn.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		dock.hint_label.visible = false
+		pn.draw.connect(func(): HudI5.draw_hint(dock))
+	var vp: Vector2 = dock.get_viewport_rect().size
+	var u := Hud12.px(vp) / 3.0
+	var ins := UiKit.safe_insets(vp)
+	var room := Vector2(ins.x + 24.0 * u, dock.position.x - 12.0 * u)
+	var w := clampf(HINT.size.x * u, 0.0, room.y - room.x)
+	pn.size = Vector2(w, HINT.size.y * u)
+	pn.position = Vector2(clampf((vp.x - w) / 2.0, room.x, room.y - w), vp.y - ins.w - (SCREEN.y - HINT.end.y) * u - pn.size.y)
+	pn.queue_redraw()
+
+
+static func draw_hint(dock) -> void:
+	var pn: Control = dock.hint_panel
+	smooth(pn)
+	var u := pn.size.y / HINT.size.y
+	var k := u * 3.0
+	piece(pn, "hint-bar", Rect2(Vector2.ZERO, pn.size), u)
+	var all: String = dock.hint_label.text
+	var nm := all.get_slice("  ·  ", 0)
+	var rest := "·  " + all.substr(nm.length() + 5)
+	var room := pn.size.x - 56.0 * u
+	var fs := HudP1.fpx(13.5, k)
+	var gap := 30.0 * u
+	var nw := 0.0
+	var rw := 0.0
+	while true:
+		nw = HudP1.RUSSO.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		rw = HudP1.RAJ.get_string_size(rest, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		if nw + gap + rw <= room or fs <= HudP1.fpx(12.5, k):
+			break
+		fs -= 1
+	if nw + gap + rw > room:                               # a narrow screen: without "tap the slot again to cancel"
+		rest = rest.get_slice("  ·  tap the slot", 0)
+		rw = HudP1.RAJ.get_string_size(rest, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var x := (pn.size.x - nw - gap - rw) / 2.0
+	var y := pn.size.y / 2.0
+	HudP1.text(pn, nm, Vector2(x, y), fs, Rules.seat_color(str(dock.human)), HudP1.RUSSO, -1)
+	HudP1.text(pn, rest, Vector2(x + nw + gap, y), fs, HudP1.INK, HudP1.RAJ, -1)
+
+
+# ------------------------------------------------------------------------------------------------ the machine's menu
+
+static func layout_menu(hud, vp: Vector2) -> void:
+	## Ring on the platform; the action keys on its arc, turned as little as needed from their painted side so they stay in the play
+	## area and off every number; the card in the first corner (top left as painted) that hides neither the menu nor a number.
+	var u := Hud12.px(vp) / 3.0
+	var sim = hud.sim
+	var cam: Camera3D = hud.main.cam
+	var at: Vector2 = cam.unproject_position(sim.nodes[hud.inspector_id]["pos"])
+	hud.inspector.position = at
+	var acts: Array = hud.inspector_actions
+	var n := acts.size()
+	var relay := n >= 3
+	var ks := 58.0 / 67.0 if relay else 1.0
+	var dist := (271.5 if relay else 321.0) * u
+	var step := 65.0 if relay else 49.0
+	var home := 75.0 if relay else 0.0
+	var ksz := KEY_SZ * u * ks
+	var area: Rect2 = hud._inspector_bounds()
+	var numbers: Array[Rect2] = []
+	for nd in sim.nodes:
+		if not sim.collapsed.get(nd["id"], false) and hud.main.vat_count != null:
+			var sr: Rect2 = hud.main.vat_count.screen_rect(nd["id"], cam)
+			if sr.has_area():
+				numbers.append(sr)
+	var key := [hud.inspector_id, n, at.round(), area, numbers.size(), hud.inspector.get_meta("card")]
+	var lay: Dictionary = hud.get_meta("i5_menu", {})
+	if lay.get("key") != key:
+		lay = {"key": key, "relay": relay}
+		var best := INF
+		for q in range(72):
+			var b := home + (q / 2 + q % 2) * 5.0 * (1.0 if q % 2 == 0 else -1.0)
+			var st := step                                  # slanting, two keys would touch at the painted step: open it a little
+			var rects := _key_rects(at, n, b, st, dist, ksz)
+			while n == 2 and st < 70.0 and (rects[0] as Rect2).grow(3.0 * u).intersects(rects[1]):
+				st += 1.0
+				rects = _key_rects(at, n, b, st, dist, ksz)
+			var cost := absf(b - home) * 0.4
+			for r: Rect2 in rects:
+				var lost := 1.0 - r.intersection(area).get_area() / r.get_area()
+				cost += 90.0 + 600.0 * lost if lost > 0.001 else 0.0
+				for sr in numbers:
+					cost += _hides(r, sr)
+			if cost < best:
+				best = cost
+				lay["base"] = b
+				lay["step"] = st
+				lay["keys"] = rects
+		var ins := UiKit.safe_insets(vp)
+		var cs := CARD * u
+		var x1: float = hud.dock.position.x - 6.0 * u if hud.dock.visible else vp.x - ins.z - 22.0 * u
+		var top := CARD_AT.y * u
+		var low := vp.y - ins.w - 60.0 * u - cs.y                # over the map's name
+		var ring_r := (196.0 * 153.0 / 189.0 if relay else 196.0) * u
+		best = INF
+		var x0 := ins.x + CARD_AT.x * u
+		var tries := []                                      # along the top from the painted corner, then along the bottom
+		for y in [top, low]:
+			for j in range(9):
+				tries.append(Vector2(lerpf(x0, x1 - cs.x, j / 8.0), y))
+		for i in range(tries.size()):
+			var r := Rect2(tries[i], cs)
+			var cost := i * 2.0
+			if at.distance_to(at.clamp(r.position, r.end)) < ring_r + 6.0 * u:   # the ring is round
+				cost += 200.0
+			for nd in sim.nodes:                             # never on a machine's middle (its tap)
+				if not sim.collapsed.get(nd["id"], false) and r.has_point(cam.unproject_position(nd["pos"])):
+					cost += 60.0
+			for kr: Rect2 in lay["keys"]:
+				if r.grow(3.0 * u).intersects(kr):
+					cost += 200.0
+			for sr in numbers:
+				cost += _hides(r, sr)
+			if cost < best:
+				best = cost
+				lay["card"] = r
+		hud.set_meta("i5_menu", lay)
+	var now: float = Time.get_ticks_msec() - hud._inspector_opened_ms
+	for i in range(n):
+		var w = acts[i]["button"]
+		var r: Rect2 = lay["keys"][i]
+		var t := clampf((now - i * 45.0) / 230.0, 0.0, 1.0)
+		w.grow = 1.0 - pow(1.0 - t, 3.0)
+		w.i5 = Rect2(Vector2.ZERO, r.size)
+		w.custom_minimum_size = r.size
+		w.size = r.size
+		w.position = r.position - at
+		for c in w.get_children():
+			if c is CanvasItem:
+				(c as CanvasItem).visible = false
+	var card: Control = hud.inspector.get_meta("card")
+	card.position = (lay["card"] as Rect2).position - at
+	var hub: Control = hud.inspector.get_meta("close")
+	hub.custom_minimum_size = Vector2.ONE * maxf(CARD_CLOSE.size.x * u, 44.0 / UiKit.pt_per_px(vp))
+	hub.size = hub.custom_minimum_size
+	hub.position = card.position + CARD_CLOSE.get_center() * u - hub.size / 2.0
+	hud.inspector.move_child(hub, -1)
+	hud._inspector_guides.queue_redraw()
+
+
+static func on_number(main, r: Rect2) -> bool:
+	for nd in main.sim.nodes:
+		var sr: Rect2 = main.vat_count.screen_rect(nd["id"], main.cam)
+		if sr.has_area() and r.intersects(sr):
+			return true
+	return false
+
+
+static func _hides(r: Rect2, number: Rect2) -> float:
+	## The cost of piece r over a machine's number: any real overlap weighs more than any turn of the keys.
+	var part := r.grow(3.0).intersection(number).get_area() / number.get_area()
+	return 80.0 + 300.0 * part if part > 0.0 else 0.0
+
+
+static func _key_rects(at: Vector2, n: int, base: float, step: float, dist: float, ksz: Vector2) -> Array:
+	var out := []
+	for i in range(n):
+		var a := deg_to_rad(base + key_off(i, n, step))
+		out.append(Rect2(at + Vector2(cos(a), sin(a)) * dist - ksz / 2.0, ksz))
+	return out
+
+
+static func key_off(i: int, n: int, step: float) -> float:
+	## Two keys: the first on top (-24.5); a relay's three: the first at +65 (140 deg), as painted.
+	return (float(i) - (n - 1) / 2.0) * step * (-1.0 if n >= 3 else 1.0)
+
+
+static func draw_ring(hud) -> void:
+	var g: Control = hud._inspector_guides
+	var lay: Dictionary = hud.get_meta("i5_menu", {})
+	if lay.is_empty():
+		return
+	smooth(g)
+	var u := Hud12.px(g.get_viewport_rect().size) / 3.0
+	var s := 153.0 / 189.0 if lay["relay"] else 1.0
+	var d := Vector2(392, 392) * u * s
+	piece(g, "machine-ring", Rect2(-d / 2.0, d), u * s)
+	var n: int = (lay["keys"] as Array).size()
+	var cs := Vector2(48, 44) * u * s
+	for i in range(n):
+		var a := deg_to_rad(float(lay["base"]) + key_off(i, n, float(lay["step"])))
+		g.draw_set_transform(Vector2(cos(a), sin(a)) * 201.0 * u * s, a)
+		g.draw_texture_rect(tex("action-collar"), Rect2(-cs / 2.0, cs), false)
+	g.draw_set_transform(Vector2.ZERO)
+
+
+static func draw_action(w) -> void:
+	## One action key: the symbol, the short name, the price (red = too dear) or why not.
+	smooth(w)
+	var k := Hud12.px(w.get_viewport_rect().size)
+	var u: float = w.size.x / KEY_SZ.x
+	var lit: bool = not w.disabled and w.afford >= 1.0
+	var hot: bool = w.is_hovered() or w.button_pressed
+	w.modulate.a = clampf(w.grow * 1.5, 0.0, 1.0)
+	piece(w, "action-key", Rect2(Vector2.ZERO, w.size), u, Color(1.25, 1.25, 1.25) if hot and lit else (Color.WHITE if lit else Color(0.72, 0.72, 0.72)))
+	var ink: Color = (HudP1.GOLD if w.kind == "SWITCH" else HudP1.INK) if lit else HudP1.DIM_INK
+	var ic: String = {"VAT": "F1_vat", "MACHINEGOON": "F2_machinegoon", "LASER": "F3_laser", "FORGE": "F4_forge", "JUICER": "F4_forge"}.get(w.kind, "")
+	var im := slot(105, 43, 56, 56, u).get_center()
+	if ic != "":
+		HudP1.ink_icon(w, HudP1.icon(ic), im, 62.0 * u, ink)
+	else:
+		w._icon(im, (42.0 if w.kind == "SWITCH" else 26.0) * u, ink)
+	var nm := str(Hud12.SHORT.get(w.kind, w.title))
+	if w.kind in ["UPGRADE", "SWITCH"]:
+		nm = str(w.title).get_slice(" ", 0)
+	words(w, nm, slot(30, 116, 206, 40, u), 13.0, k, HudP1.INK if lit else HudP1.DIM_INK, HudP1.RUSSO)
+	var low: String = w.why if w.why != "" else str(w.cost).replace(" UNITS", "")
+	var box := slot(89, 171, 88, 40, u)
+	var tw := HudP1.RAJ.get_string_size(low, HORIZONTAL_ALIGNMENT_LEFT, -1, HudP1.fpx(12.5, k)).x
+	if tw > box.size.x:                                    # FREE · 7.5 s, COOLDOWN: Astra's plate is too narrow, a wider one drawn here
+		var wide := Rect2(box.get_center() - Vector2(tw / 2.0 + 14.0 * u, 21.0 * u), Vector2(tw + 28.0 * u, 42.0 * u))
+		w.draw_colored_polygon(HudP1.round_rect_pts(wide.grow(4.0 * u), 17.0 * u), METAL if lit else METAL.darkened(0.28))
+		w.draw_colored_polygon(HudP1.round_rect_pts(wide, 13.0 * u), INNER)
+		box = wide
+	HudP1.text(w, low, box.get_center(), HudP1.fpx(12.5, k), RED if w.afford < 1.0 else (HudP1.GOLD if lit else HudP1.DIM_INK), HudP1.RAJ)
+
+
+static func draw_close(hub) -> void:
+	smooth(hub)
+	var u: float = hub.size.x / 132.0
+	piece(hub, "key-round", Rect2(Vector2.ZERO, hub.size), u, Color(1.3, 1.3, 1.3) if hub.is_hovered() or hub.button_pressed else Color.WHITE)
+	var c: Vector2 = hub.size / 2.0
+	for d in [Vector2(1, 1), Vector2(1, -1)]:
+		hub.draw_line(c - d * 16.0 * u, c + d * 16.0 * u, HudP1.INK, 6.0 * u, true)
+
+
+static func draw_card(hud, ci: Control) -> void:
+	if hud.inspector_id < 0:
+		return
+	smooth(ci)
+	var n: Dictionary = hud.sim.nodes[hud.inspector_id]
+	var u: float = ci.size.x / CARD.x
+	var k := u * 3.0
+	piece(ci, "machine-card", Rect2(Vector2.ZERO, ci.size), u)
+	var owner := str(n["owner"])
+	var goo: Color = Hud12.goo_of(owner, hud.sim) if owner != "" else Color(0.75, 0.75, 0.75)
+	var cap := maxf(float(hud.sim.node_cap(n)), 1.0)
+	var f := clampf(float(n["units"]) / cap, 0.0, 1.0)
+	var c := slot(32, 50, 106, 106, u).get_center()
+	var hidden: bool = not hud.inspector_units.visible
+	HudP1.goo_socket(ci, c, 48.0 * u, 0.0 if hidden else f, goo, float(hud.sim.time), k)
+	ci.draw_arc(c, 50.0 * u, 0.0, TAU, 48, METAL, 6.0 * u, true)
+	if str(n["relay"]) != "":                              # the relay's own sign, as on its pad and its key
+		HudP1.text(ci, str(Rules.RELAY_GLYPH.get(n["relay"], "")), c, int(74.0 * u), HudP1.INK, hud.SYMBOL_FONT)
+	else:
+		HudP1.ink_icon(ci, HudP1.icon(str(HudP1.STRUCT_ICON.get(str(n["structure"]), "F24_ooze_mark"))), c, 62.0 * u, HudP1.INK)
+	var head := str(hud.inspector_first.text).trim_prefix("·").strip_edges().to_upper()
+	if hud.inspector_tier.visible and int(n["tier"]) > 0:
+		head += " T%d" % int(n["tier"])
+	var r := slot(151, 39, 282, 46, u)
+	if HudP1.RUSSO.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, HudP1.fpx(12.5, k)).x > r.size.x:   # GOOKET LAUNCHER T3
+		head = head.replace(Rules.GAT_CAPS, Rules.GAT_SHORT).get_slice(" + ", 0)
+	words(ci, head, r, 14.0, k, HudP1.INK, HudP1.RUSSO, -1)
+	var building: bool = hud.inspector_progress.visible
+	var sub := "HIDDEN" if hidden else "%d / %d UNITS" % [Rules.shown(float(n["units"])), Rules.shown(cap)]
+	if building:
+		sub = "%d s" % int(ceil(float(n["build_timer"])))
+	words(ci, sub, slot(151, 91, 209, 44, u), 12.5, k, HudP1.TEAL, HudP1.RAJ, -1)
+	var shields := NodeNoir.shield_count(float(n["armour_cap"])) if owner != "" else 0
+	if shields > 0:
+		NodeNoir.plain_shields(ci, slot(366, 92, 69, 39, u).get_center(), shields, float(n["armour"]), 11.0 * k, 2.0 * k, 1.2 * k, hud.inspector_col)
+	var pr := slot(151, 145, 282, 21, u)
+	piece(ci, "progress", pr, u)
+	var v := clampf(float(hud.inspector_progress.value) / 100.0, 0.0, 1.0) if building else (0.0 if hidden else f)
+	if v > 0.01:
+		var fr := Rect2(pr.position + Vector2(4, 4) * u, Vector2(maxf((pr.size.x - 8.0 * u) * v, 13.0 * u), 13.0 * u))
+		ci.draw_colored_polygon(HudP1.round_rect_pts(fr, 6.4 * u), HudP1.GOLD if building else goo)
+
+
+# ------------------------------------------------------------------------------------------------ the send ring (SendRing12._draw_art)
+
+static func draw_send(sr, c: Vector2, accent: Color, goo: Color, units: float) -> void:
+	smooth(sr)
+	var u: float = sr.ppx / 3.0
+	var o := c - Vector2(360, 360) * u
+	var at := [Vector2(0, 0), Vector2(360, 0), Vector2(360, 360), Vector2(0, 360)]
+	var name_box := [Vector2(133, 144), Vector2(143, 144), Vector2(143, 154), Vector2(133, 154)]
+	var count_box := [Vector2(140, 197), Vector2(150, 197), Vector2(150, 207), Vector2(140, 207)]
+	var pcs := ["send-25", "send-50", "send-75", "send-all"]
+	for i in range(4):
+		var on_it: bool = sr.pick == i + 1
+		var p: Vector2 = o + at[i] * u
+		piece(sr, pcs[i], Rect2(p, Vector2(360, 360) * u), u)
+		var a: Vector2 = SendRing12.seg_angles(sr.lay, i)
+		sr.draw_colored_polygon(NodeNoir.clean(sr._goo_slice(c, a.x, a.y, 195.0 * u, 314.0 * u)), INNER)   # dark glass: the goo keeps its colour
+		sr._goo(c, a, i, goo, on_it, 195.0 * u, 314.0 * u)
+		if on_it:
+			sr._lit_socket(c, a, accent, 195.0 * u, 314.0 * u)
+		var b1 := slot(name_box[i].x, name_box[i].y, 116, 49, u)
+		var b2 := slot(count_box[i].x, count_box[i].y, 102, 40, u)
+		sr._text(p + b1.get_center(), SendRing12.NAMES[i], 15.0, Color.WHITE)
+		sr._text(p + b2.get_center(), "-%d" % Rules.shown(int(floorf(units * float(SendRing12.FRACTIONS[i])))), 12.5, accent.lerp(Color.WHITE, 0.6))
+	var cp := c - Vector2(81, 81) * u
+	piece(sr, "send-centre", Rect2(cp, Vector2(162, 162) * u), u)
+	sr.draw_circle(c, 71.0 * u, INNER, true, -1.0, true)
+	if sr.pick == 0:
+		sr.draw_arc(c, 76.0 * u, 0.0, TAU, 48, accent, 7.0 * u, true)
+	sr._text(cp + slot(34, 44, 126, 55, u).get_center(), "-%d" % sr.leaving(), 16.0, accent.lerp(Color.WHITE, 0.45))
+	sr._text(cp + slot(49, 105, 96, 39, u).get_center(), sr._share_name(SendRing12.last_fraction), 12.5, Color.WHITE)

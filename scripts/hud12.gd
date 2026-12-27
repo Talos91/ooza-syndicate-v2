@@ -402,6 +402,10 @@ class Nav extends Control:
 		size = r.size
 		var s := r.size.x / HudP1.BAR.x
 		for i in range(faces.size()):
+			if HudI5.on():
+				var win := HudI5.face_window(i, r.size.x / HudI5.BAR.size.x)
+				faces[i].lay(win, win.size.x / 2.0)
+				continue
 			var fr := HudP1.face_rect(i, over)
 			faces[i].lay(Rect2(fr.position * s, fr.size * s).grow(-HudP1.FACE_BEZEL * s), 4.0 * s)
 		queue_redraw()

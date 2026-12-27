@@ -61,6 +61,7 @@ var action_buttons: Dictionary = {}    # stable action name -> the inspector's B
 var switch_ring: Control                # 0.19.0: the SWITCH button's READY / cooldown ring (SwitchRing)
 var _inspector_guides: Control          # 0.23.x radial redesign: the glowing arc the card fan stands on
 var _inspector_opened_ms := 0           # when the ring opened: the cards deal out from the vat over ~0.25 s
+var i5_pipes: HudI5.Pipes                  # TEST (--hud-i5)
 var _fan := {}                          # this frame's fan geometry for _draw_inspector_guides
 # UI (Alpha 21): the in-match screens are full-screen layers MatchScreens draws into (SCREEN-SYSTEM 17-20)
 var end_panel: Control                 # VICTORY / DEFEAT, and its MATCH DETAILS page
@@ -470,6 +471,10 @@ func _lab_setup() -> void:
 		if Hud12.on():                                # round 12 (no left HUD): the nav capsule (style P1: with the living unit portraits)
 			lab_tube.visible = false
 			nav12 = Hud12.Nav.new()
+			if HudI5.on():                            # TEST (--hud-i5): the tubes, under every other piece
+				i5_pipes = HudI5.Pipes.new()
+				root.add_child(i5_pipes)
+				root.move_child(i5_pipes, 0)
 			root.add_child(nav12)
 			root.move_child(nav12, top_panel.get_index())
 			nav12.setup(self)
@@ -595,6 +600,11 @@ func _h12_layout(vp: Vector2) -> void:
 		b.size = kr.size
 		b.custom_minimum_size = kr.size
 		b.position = kr.position
+		if b == chat_button and HudI5.on():
+			HudI5.chat_dot(_chat_dot, b)
+	if i5_pipes:
+		i5_pipes.keys = keys.size()
+		i5_pipes.queue_redraw()
 	if dock.slots.size() > 0:
 		dock.position = (z["skill0"] as Rect2).position - (dock.slots[0] as Control).position
 		dock._place_hint()
@@ -614,6 +624,8 @@ func _h12_layout(vp: Vector2) -> void:
 	version_label.position = Vector2(vp.x - UiKit.safe_insets(vp).z - Hud12.EDGE * k - version_label.size.x, bottom - version_label.size.y - 2.0 * k)
 	if version_label.position.x < rail_x - 40.0 * k:   # a long version string: right-aligned under the rail, never over the pit's middle
 		version_label.position.x = rail_x - 40.0 * k
+	if HudI5.on() and version_label.position.y < HudI5.RAIL_END * k:   # a low screen: beside the tube's foot, not on it
+		version_label.position.x = minf(version_label.position.x, HudI5.foot_x(vp) - version_label.size.x)
 	if nav12 and HudP1.on():                          # style P1: the bar draws the status line itself (CATCH-UP / LAST STAND)
 		nav12.over = HudP1.face_over(vp, maxi(keys.size(), 2), z)
 		nav12.lay(z["nav"])
@@ -1490,6 +1502,8 @@ class ActionWedge:
 
 	func content_point() -> Vector2:
 		## Local: the middle of the slice, where its glyph / name / price sit.
+		if i5.has_area():
+			return i5.get_center()
 		if not tri12.is_empty():
 			var p := tri12_poly()
 			return (p[0] + p[1] + p[2] + p[3]) / 4.0
@@ -1497,6 +1511,7 @@ class ActionWedge:
 		var rr := (hex_r(m, r_in, hex_base) + hex_r(m, outer(), hex_base)) / 2.0
 		return centre() + _shift() + Vector2(cos(m), sin(m)) * rr
 
+	var i5 := Rect2()           # TEST (--hud-i5): this action's own key (local px); empty = off
 	var tri12 := {}             # round 12: {"piece", "half" 0 / 1, "origin" (local px), "k" px per pt, "up"} - a build triangle
 
 	func tri12_poly() -> PackedVector2Array:
@@ -1510,6 +1525,8 @@ class ActionWedge:
 		return out
 
 	func _has_point(pt: Vector2) -> bool:
+		if i5.has_area():
+			return i5.has_point(pt)
 		if not tri12.is_empty():
 			return Geometry2D.is_point_in_polygon(pt, tri12_poly())
 		var d := pt - centre() - _shift()
@@ -1531,6 +1548,8 @@ class ActionWedge:
 
 	func bbox_global() -> Rect2:
 		var gt := get_global_transform()
+		if i5.has_area():
+			return gt * i5
 		if not tri12.is_empty():                       # round 12: the triangle's own box
 			var tp := tri12_poly()
 			var tb := Rect2(gt * tp[0], Vector2.ZERO)
@@ -1565,6 +1584,9 @@ class ActionWedge:
 	func _draw() -> void:
 		## ui-node: a slice of smoked glass, LIT in the accent when you can do it, GREYED when not (no goo), the neon tube on its
 		## outer edge, the glyph, the name, the price (in red when you can't afford it) or the reason.
+		if i5.has_area():
+			HudI5.draw_action(self)
+			return
 		if not tri12.is_empty():
 			Hud12.draw_tri(self)
 			return
@@ -1818,6 +1840,8 @@ class InspectorHub:
 
 	func _has_point(pt: Vector2) -> bool:
 		var d := pt - size / 2.0
+		if HudI5.on():
+			return d.length() <= size.x / 2.0
 		var rel := d.angle() - hex_base
 		return d.length() <= size.x / 2.0 * 0.866 / cos(rel - round(rel / (PI / 3.0)) * (PI / 3.0))
 
@@ -1825,6 +1849,9 @@ class InspectorHub:
 		queue_redraw()
 
 	func _draw() -> void:
+		if HudI5.on():
+			HudI5.draw_close(self)
+			return
 		var s := ui_scale
 		var c := size / 2.0
 		var r := size.x / 2.0 * (0.55 + 0.45 * grow)       # the hexagon's corner radius
@@ -2173,6 +2200,9 @@ static func _poly_area(poly: PackedVector2Array) -> float:
 
 func _layout_inspector_wheel(p: Vector2, _vp: Vector2) -> void:
 	## The hex pie, the hub and the info card, placed fresh every frame (see the block comment above inspect()).
+	if HudI5.on():                                   # TEST (--hud-i5): Astra's flat shapes
+		HudI5.layout_menu(self, _vp)
+		return
 	var bounds := _inspector_bounds()
 	var s := ui_scale
 	var n := inspector_actions.size()
@@ -2322,6 +2352,9 @@ func _layout_inspector_wheel(p: Vector2, _vp: Vector2) -> void:
 func _draw_inspector_guides(col: Color) -> void:
 	## The node's own hex ring (the pie's hub sits inside it) and a dark backing under the pie, so the seams
 	## between slices read as clean dark lines over any background.
+	if HudI5.on():                                   # TEST (--hud-i5): Astra's flat shapes
+		HudI5.draw_ring(self)
+		return
 	if _fan.is_empty() or bool(_fan.get("tri12", false)):   # round 12: the triangles need no dark backing
 		return
 	var s := ui_scale

@@ -506,6 +506,9 @@ func _draw() -> void:
 
 func _draw_art(c: Vector2, accent: Color, goo: Color, units: float) -> void:
 	## The painted ring (style r01): frame + empty sockets, the picked state's own piece, then the goo, the neon, the words.
+	if HudI5.on():                                   # TEST (--hud-i5): Astra's flat shapes
+		HudI5.draw_send(self, c, accent, goo, units)
+		return
 	var sz := ART_PT * ppx
 	var r := Rect2(c - Vector2(sz, sz) / 2.0, Vector2(sz, sz))
 	var n: String = ("ring-pick-" + str(ART_KEYS[pick - 1])) if pick >= 1 and pick <= 4 else "ring-idle"
@@ -602,6 +605,8 @@ func bubble_rect() -> Rect2:
 			c + Vector2(-ro - 8.0 * ppx - sz.x, -sz.y / 2.0), c + Vector2(-sz.x / 2.0, ro + 8.0 * ppx)]
 	for b: Rect2 in [bounds, screen_bounds]:          # the pit first; the safe screen when the painted ring opened over the band
 		for p in tries:
+			if HudI5.on() and HudI5.on_number(main, Rect2(p, sz)):
+				continue
 			if b.encloses(Rect2(p, sz)):
 				return Rect2(p, sz)
 	var r := Rect2(tries[0], sz)
