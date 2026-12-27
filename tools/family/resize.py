@@ -1,10 +1,10 @@
 """resize.py: Daniele's sizes and places (2026-12-26), applied to our copy while it is built; Astra's files are only read. A tank is always a whole tank of one of Astra's machines, moved.
-Vat T3: back tanks = T1's tanks, front as they were. Vat T4: back = T1's, front = T3's front tanks, the middle vat 15 % thicker and taller. Rocket T3: all four = rocket T2's.
+Vat T2 and T3: every tank = T1's tank (Daniele 2026-12-28). Vat T4: back = T1's, front = T3's front tanks, the middle vat 15 % thicker and taller. Rocket T3: all four = rocket T2's.
 Laser: the tower 10 % taller, a cut diamond on top (gem())."""
 import numpy as np; from famlib import *; import classes
 SRC = dict(T1=('Vat_T1', 2.18, -.865), T3=('Vat_T3', 2.383, -.59), R2=('Rocket_T2', 2.522, -1.19))          # machine, middle of its right tank
-PLAN = dict(Vat_T3=[('T3', 1.92, 1.20), ('T1', 1.35, -.92)], Vat_T4=[('T3', 2.74, 1.58), ('T1', 2.30, -1.66)], Rocket_T3=[('R2', 2.88, 1.05), ('R2', 2.66, -1.66)])   # pairs, in the order of the mouths
-# Vat T3, Daniele 2026-12-28 ("the central silo is much more apart from the vats than T2 and T1"): its four tanks stand round the silo as closely as on T1 and T2, .22 to .26 m clear (before: 1.03 front, 1.41 back)
+PLAN = dict(Vat_T3=[('T1', 2.18, 1.14), ('T1', 1.32, -.99)], Vat_T4=[('T3', 2.74, 1.58), ('T1', 2.30, -1.66)], Rocket_T3=[('R2', 2.88, 1.05), ('R2', 2.66, -1.66)])   # pairs, in the order of the mouths
+# Vat T3, Daniele 2026-12-28 ("the central silo is much more apart from the vats than T2 and T1"): its four tanks stand round the silo nearly as closely as on T1 and T2 (before: 1.03 m clear at the front, 1.41 at the back); "make all vat of T3 the taller type": all four are T1's
 TURN = {}                                                                      # degrees a pair of tanks is turned on its own axis
 MID = (0, -1.49, 5.92, 1.15, 0, .42, 6.55)                                   # T4's middle vat: old x, z, ring bottom; growth; new x, z, ring bottom
 # Daniele 2026-12-26: every base stands inside the platform's inner circle (4.37 m) and off the floor portals. Vat T4 after his drawing daniele-T4-FINAL-drawing.png: the whole machine forward,
@@ -13,10 +13,11 @@ SCREEN = 1.50; LEG = (.30, 3.90)                                               #
 OUT = dict(Rocket_T2=.26)                                                      # tanks further out, from under the launcher
 PLATE = dict(Vat_T4=(3.2, -2.30, 2.45))   # PLATE = base plate: half width, back, front
 JUICE = (3.423, -2.55, -1.017, 2.80, -1.61, 1.64)                              # juicer: its right tank's old x, z, the bowl's old z, the tank's new x, z (no longer on the back portals), how far the bowl goes forward
-LINK = (.80, .96)                                                              # vat T3: how far from the middle of the front and the back tank their link starts
+LINK = (.96, .96)                                                              # vat T3: how far from the middle of the front and the back tank their link starts
 LOW = dict(Rocket_T3=.05)                                                      # a thinner base plate: the feet reach down to it
 SILO = -.845                                                                   # vat T1 and T2 get T3's centre silo, collar, coupling and side pipes, standing where T3's stand (Daniele 2026-12-26)
-BACK = -.46                                                                    # vat T2's back tank makes room for it
+BACK = -.46                                                                    # vat T2's back hose goes with the silo
+REAR = -2.776                                                                  # vat T2's back tank, z before ahead(): one of T1's tanks (Daniele 2026-12-28: "T2 has the back vat different from the others")
 STAND, GEM_Y, GEM_H = 1.10, 6.60, 2.60                                         # laser: the tower's stretch, the gem's lowest point and height
 # Daniele 2026-12-26, two drawings: the corner tanks go inward, the room behind is used. The limits: the floor portals' middle is (3.44, 3.44) m, radius .74, no foot stands on one
 # (tests/portal_sight.gd); a front tank stays behind the screen's back; no tank cuts another (tests: ooze-wt/family-work/fix/opt.py searched the places, cut.py checks the built models).
@@ -37,7 +38,7 @@ def put(M, src, s, x, z, T):
     return T
 def ramp(v, a, b): return np.clip((v - a) / (b - a), 0, 1)
 def bend(T, D, a=0., b=1.):
-    """a hose (rings of seven or eight corners, a flat cap at both ends): every ring moves as a whole, from nothing at the end nearest the machine's middle axis to D at its other end; a, b = the share of its length on which it bends"""
+    """a hose (rings of seven to nine corners, a flat cap at both ends): every ring moves as a whole, from nothing at the end nearest the machine's middle axis to D at its other end; a, b = the share of its length on which it bends"""
     q, F = np.unique(T.reshape(-1, 3).round(4), axis=0, return_inverse=True); F = F.reshape(-1, 3); near = [set() for _ in q]
     for f in F: [near[i].update(f) for i in f]
     def rings(first):
@@ -47,15 +48,15 @@ def bend(T, D, a=0., b=1.):
             if len(nx) != len(first): return None
             R.append(nx); seen |= nx
         return R
-    N = fnormal(q[F]); caps = {tuple(sorted(set(F[(N @ m > w) & (np.abs((q[F] - q[f[0]]) @ m).max(1) < .002)].ravel()))) for m, f in zip(N, F) for w in (.999, .9999)}; ends = [r for r in (rings(c) for c in caps if len(c) in (7, 8)) if r]; assert ends, 'no end cap'
+    N = fnormal(q[F]); caps = {tuple(sorted(set(F[(N @ m > w) & (np.abs((q[F] - q[f[0]]) @ m).max(1) < .002)].ravel()))) for m, f in zip(N, F) for w in (.999, .9999)}; ends = [r for r in (rings(c) for c in caps if len(c) in (7, 8, 9)) if r]; assert ends, 'no end cap'
     R = min(ends, key=lambda r: abs(q[list(r[0]), 0].mean()))
     c = np.array([q[list(r)].mean(0) for r in R]); l = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]); k = ramp(l / l[-1], a, b); k = k * k * (3 - 2 * k); o = q.copy()
     for r, w in zip(R, k): o[list(r)] += np.array(D) * w
     return o[F]
 def t3_hose(T, n, s, fx, fz, bx, bz):
-    """vat T3: the hoses to the four tanks and the links between them, in Astra's places before ahead(); front tank from (2.383, -.59), back tank from Astra's smaller one at (1.675, -2.51)"""
+    """vat T3: the hoses to the four tanks and the links between them, in Astra's places before ahead(); the front hose fitted to T1's tank as in silo(), back tank from Astra's smaller one at (1.675, -2.51)"""
     V = T * [s, 1, 1]
-    if n == 136: V = bend(V, (fx - 2.383 + .05, 0, fz + .59))
+    if n == 136: V = bend(V, (fx - 2.18 - .24, 0, fz + .865 - .12))
     elif n == 220: V = bend(V, (bx - 1.675 - .13, .30, bz + 2.51 + .09), .25, 1)
     elif n == 28:                                                               # the link: from glass to glass, along the line between the two tanks
         lo, hi = V.reshape(-1, 3).min(0), V.reshape(-1, 3).max(0); d = np.array([bx - fx, bz - fz]); l = np.hypot(*d); d /= l; t = LINK[0] + (hi[2] - V[..., 2]) / (hi[2] - lo[2]) * (l - LINK[1] - LINK[0]); w = V[..., 0] - (lo[0] + hi[0]) / 2
@@ -108,9 +109,13 @@ def silo(M, L):
         if k in ('silo', 'coupling') or (k == 'rubber' and n == 136) or (M == 'Vat_T1' and n == 28 and k == 'steel' and abs(c[0]) < .1): continue
         T = T.copy(); z0 = -1.69 if M == 'Vat_T1' else -.395
         if M == 'Vat_T1' and k == 'copper' and n == 116: T[..., [0, 2]] = T[..., [0, 2]] * .80 - np.array([0, z0]) * .80 + np.array([0, SILO]); T[..., 1] = 4.70 + (T[..., 1] - T[..., 1].min()) * .45     # the flat cap on the closed collar
-        elif M == 'Vat_T2' and rear(T): T[..., 2] += BACK
+        elif M == 'Vat_T2' and n == 230: T = bend(T + np.array([0, 0, BACK]), (0, -.70, REAR + 2.256 - BACK + .10))
+        elif M == 'Vat_T2' and rear(T):
+            if tanky(M, 'body', T): continue                                    # its own back tank out, T1's in (below)
+            T[..., 2] += REAR + 2.256
         elif k == 'plate' and n == 76 and abs(c[0]) < .1 or k == 'plate' and n == 28: T[..., 2] += SILO - z0
         out.append(dict(x, T=T))
+    if M == 'Vat_T2': l = [x for x in L if x['M'] == 'Vat_T1' and x['node'] == 'body' and tanky('Vat_T1', 'body', x['T']) and of('T1', 1, x['T'])]; assert len(l) == 6, len(l); out += [dict(x, M=M, T=put(M, 'T1', 1, 0, REAR, x['T'])) for x in l]
     for x in L:
         if x['M'] != 'Vat_T3' or x['node'] != 'body': continue
         T, n = x['T'], len(x['T']); k = kind('Vat_T3', 'body', T)
@@ -127,10 +132,16 @@ def body(L):
         if M == 'Juicer': out.append(dict(x, T=juice(T))); continue
         if n != 'body' or M not in (*PLAN, 'Laser'): out.append(x); continue
         if (M == 'Vat_T4' and len(T) == 172) or (M in ('Vat_T4', 'Rocket_T3') and len(T) == 28 and kind(M, n, T) == 'rubber' and abs(mid(T)[0]) > 1): continue   # short hoses and links between tanks that no longer stand side by side
+        if M == 'Vat_T3' and kind(M, n, T) == 'plate': continue                 # its one big base out (Daniele 2026-12-28), T1's small plates in (below)
         if M in PLAN and tanky(M, n, T):
             if M == 'Vat_T4' and middle(T): out.append(dict(x, T=grow(T)))
             continue
         out.append(dict(x, T=ahead(M, other(M, T), kind(M, n, T))))
+    flat = [x for x in L if x['M'] == 'Vat_T1' and x['node'] == 'body' and len(x['T']) == 76 and kind('Vat_T1', 'body', x['T']) == 'plate']; assert len(flat) == 3, len(flat)
+    for x in flat:
+        c = mid(x['T']); s = np.sign(c[0])
+        if abs(c[0]) < .1: out.append(dict(x, M='Vat_T3', T=x['T'] + np.array([0, 0, SILO + 1.69 + SCREEN])))       # under the silo, as silo() has it on T1
+        else: out += [dict(x, M='Vat_T3', T=put('Vat_T3', 'T1', s, px, pz, x['T'])) for _, px, pz in PLAN['Vat_T3']]
     for M, P in PLAN.items():
         for src, px, pz in P:
             for s in (-1, 1):
@@ -141,8 +152,9 @@ def model(M, m, read):
     """a famlib.Model: its glass, goo, light rings, mouths, emitter"""
     if M == 'Laser': m.nodes['emitter']['world'][:3, 3] = [0, GEM_Y + .42 * GEM_H, -1.02]
     if M == 'Vat_T2':
-        for n in NODES: T = m.nodes[n]['tri'].copy(); S = shells(T); k = np.array([rear(T[S == i]) for i in range(S.max() + 1)]); assert k.sum() == 1, (n, k); T[k[S], :, 2] += BACK; m.nodes[n]['tri'] = T
-        w = m.nodes['mouth_3']['world'] = m.nodes['mouth_3']['world'].copy(); w[2, 3] += BACK
+        t1 = read('Vat_T1')
+        for n in NODES: T = m.nodes[n]['tri'].copy(); S = shells(T); k = np.array([rear(T[S == i]) for i in range(S.max() + 1)]); assert k.sum() == 1, (n, k); t = t1.nodes[n]['tri']; Q = shells(t); l = [t[Q == i] for i in range(Q.max() + 1) if of('T1', 1, t[Q == i])]; assert len(l) == 1; m.nodes[n]['tri'] = np.concatenate([T[~k[S]], put(M, 'T1', 1, 0, REAR, l[0])])
+        w = next(d['world'] for n, d in t1.nodes.items() if n.startswith('mouth_') and d['world'][0, 3] > 0).copy(); w[0, 3], w[2, 3] = 0, REAR; m.nodes['mouth_3']['world'] = w
     m.nodes['screen_face']['tri'] = m.nodes['screen_face']['tri'] + np.array([0, 0, SCREEN])
     if M not in ('Vat_T4', 'Juicer'):                                             # the whole machine with it
         for n, d in m.nodes.items():

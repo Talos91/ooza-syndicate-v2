@@ -1,6 +1,6 @@
 extends SceneTree
 ## VATS T1-T4 one after the other on the same platforms, at the match's own camera and size. Windowed, only through hd.ps1:
-##   --fixed-fps 30 -s res://tests/vat_tiers_shot.gd -- --no-telemetry --no-account --mobile --pt-height=390 map=Y-07 shots=<dir> tag=<name> tiers=1,2,3 [factions=1]
+##   --fixed-fps 30 -s res://tests/vat_tiers_shot.gd -- --no-telemetry --no-account --mobile --pt-height=390 map=Y-07 shots=<dir> tag=<name> tiers=1,2,3 [factions=1] [asis=1]
 ## <tag>-n<tier>.png = all neutral but the homes, <tag>-o<tier>.png = yours and the rival's, <tag>-mix.png = a whole match with every tier, <tag>-f-<faction>.png = T3 per faction
 var m: Node
 func _arg(name: String, def: String) -> String:
@@ -43,6 +43,12 @@ func _run() -> void:
 	root.size = Vector2i(2532, 1170)
 	await _frames(3)
 	await _match("ember", "vex")
+	if _arg("asis", "") != "":                                # the map as it starts, nothing changed
+		RenderingServer.force_draw(false)
+		root.get_texture().get_image().save_png("%s/%s-asis.png" % [_arg("shots", ""), _arg("tag", "x")])
+		print("ASIS ", _vats().map(func(n): return [n["id"], n["tier"], n["owner"], (m.cam as Camera3D).unproject_position(n["pos"]).round()]))
+		quit()
+		return
 	for t in _arg("tiers", "1,2,3").split(","):
 		await _shoot("n" + t, func(_i): return int(t), false)
 		await _shoot("o" + t, func(_i): return int(t), true)

@@ -1,7 +1,7 @@
 """python build.py <models dir> <work dir> <game root>: game copies -> assets/family/*.glb (shared sheet, irises in the body, goo that knows its tank, screen face with its picture layout) and scripts/family_data.gd."""
 import sys, os, json, numpy as np; from famlib import *; import layout, emblem, resize
 D, W, G = sys.argv[1:4]; ANGLE = float(os.environ.get('IRIS_ANGLE', '80')); SHRINK = .16; O = f'{G}/assets/family'
-FILE = dict(Vat_T3='Vat_T3_v2')                                                 # a changed machine goes into a new file, the old one stays (scripts/family.gd FILE says the same)
+FILE = dict(Vat_T2='Vat_T2_v2', Vat_T3='Vat_T3_v2')                                                 # a changed machine goes into a new file, the old one stays (scripts/family.gd FILE says the same)
 MATS = [dict(name=n, pbrMetallicRoughness=dict(baseColorFactor=c, metallicFactor=0, roughnessFactor=.5), **x) for n, c, x in (('RP_BODY_family', [.3, .32, .35, 1], {}), ('VAT_Glass_family', [.6, .75, .8, .08], dict(alphaMode='BLEND')), ('VAT_Goo_family', [1, .01, .407, 1], dict(emissiveFactor=[.8, .008, .326])), ('VAT_Neon_family', [1, .01, .407, 1], dict(emissiveFactor=[.8, .008, .326])), ('Face_num_family', [0, 0, 0, 1], {}))]
 SLOT = dict(vat_glass=1, vat_goo=2, vat_neon=3, screen_face=4)
 d = np.load(f'{W}/parts.npz', allow_pickle=True); z = np.load(f'{W}/uv.npz'); CN = np.load(f'{W}/cn.npy'); UV = np.zeros((len(d['T']), 3, 2)); UV[:] = np.array([.001, .999]); UV[z['tri']] = z['uv']; UV[..., 1] = 1 - UV[..., 1]; UV[~d['see']] = .001; start = np.searchsorted(d['own'], np.arange(d['own'].max() + 2))
