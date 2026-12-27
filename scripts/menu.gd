@@ -3754,11 +3754,12 @@ func show_setup() -> void:
 	if not mode in modes:
 		mode = modes[0]
 	bare_open("OOZE / PLAY VS AI", "setup", _lobby_back)
-	LobbyPage.draw(self, true, false, "Press START when you are. Your picks are saved.", "solo")
+	LobbyPage.draw(self, true, false, "Press START when you are ready. Your picks are saved.", "solo")
 	if _bg_sheet and _lobby_sheet == "":
 		_lobby_sheet = "setting"
 	if _lobby_sheet != "" and _lobby_sheet != "choose":
 		_setup_sheet_draw()
+	MenuBits.tap44(self)
 
 
 # --- menu44: the shared page frame and pieces (Daniele "Yes, lock and build" 2026-12-03; BUILD-HANDOFF.md) ---
@@ -4573,6 +4574,7 @@ func _draw_opening() -> void:
 	_chat_btn = null
 	_chat_seen = -1
 	LobbyPage.draw(self, true, false, hint, "opening", o)
+	MenuBits.tap44(self)
 
 
 func show_lobby() -> void:
@@ -4600,7 +4602,7 @@ func show_lobby() -> void:
 	map_path = Net.map_path                           # the seats' skills read the room's map (relays)
 	var host := Net.can_control()                     # the browser host, or a server room's owner (Alpha 20)
 	var locked := Net.ready_locked() or Net.active
-	var hint := "Press START when you are." if host else "The host starts the match."
+	var hint := "Press START when you are ready." if host else "The host starts the match."
 	var waiting := Net.present_ids().filter(func(id): return not Net.is_ready(int(id))).size()
 	if _lobby_note != "":                              # READY: the host's last notice (e.g. "Settings changed - press READY again")
 		hint = _lobby_note
@@ -4615,6 +4617,7 @@ func show_lobby() -> void:
 	LobbyPage.draw(self, host, locked, hint)
 	if _lobby_sheet != "" and _lobby_sheet != "choose":
 		_lobby_sheet_draw(host)
+	MenuBits.tap44(self)
 
 
 var _chat_seen := -1                               # ROUND 4: the last chat line the room's chat panel shows
@@ -5427,6 +5430,6 @@ const GUIDE := {
 		["ABILITIES", ["Pick an active, a map skill and the ultimate in ARMIES.", "A ready ability has a bright frame.",
 				"Tap it, then choose a valid target.", "Map skills need relays; without them a fallback skill plays."]]],
 	"maps": [
-		["RELAYS", ["Relays move bridges: retract, switch, ferry, conveyor, launcher.", "A laser relay is a laser tower anyone can take.",
+		["RELAYS", ["Relays move bridges: switch, ferry, conveyor, launcher.", "A laser relay is a laser tower anyone can take.",
 				"Neutral relay buildings fire only when attacked.", "MAP PICKER shows each map's relays and node count."]]],
 }

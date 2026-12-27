@@ -27,6 +27,7 @@ func _frames(n: int) -> void:
 func _snap(n: String) -> void:
 	if not only.is_empty() and not n in only:
 		return
+	Kit45.audit.clear()
 	await _frames(45)
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s-%s.png" % [out, n, size_name])
@@ -48,6 +49,12 @@ func _keys(n: String) -> void:
 		if minf(r.size.x, r.size.y) * ppt < 32.9:
 			bad += 1
 			print("FAIL  %s %s: %s is %.0f x %.0f pt" % [size_name, n, what, r.size.x * ppt, r.size.y * ppt])
+		var tr := r                                    # the touch area (MenuBits.tap44 grows it past the picture)
+		if b is Kit45.Btn:
+			var sc: Vector2 = (b as Control).get_global_transform().get_scale()
+			tr = r.grow_individual(b.tap_more.x * sc.x, b.tap_more.y * sc.y, b.tap_more.z * sc.x, b.tap_more.w * sc.y)
+		if minf(tr.size.x, tr.size.y) * ppt < 43.9:       # (a note, not a failure: the 44 pt aim)
+			print("small %s %s: %s takes touches on %.1f x %.1f pt" % [size_name, n, what, tr.size.x * ppt, tr.size.y * ppt])
 		for o in seen:
 			var i: Rect2 = r.intersection(o[1])
 			if i.size.x * ppt > 2.0 and i.size.y * ppt > 2.0 and m._lobby_sheet == "" and not m._online_open:
@@ -55,6 +62,35 @@ func _keys(n: String) -> void:
 				print("FAIL  %s %s: %s over %s by %.0f x %.0f pt" % [size_name, n, what, o[0], i.size.x * ppt, i.size.y * ppt])
 		seen.append([what, r])
 	print("keys  %s %s: %d" % [size_name, n, seen.size()])
+	var said := {}                                     # every word the kit drew: under 12.5 pt or cut by an ellipsis (notes)
+	var least := 99.0
+	for t in Kit45.audit:
+		least = minf(least, t[1])
+		if (t[1] < 12.4 or t[2]) and not said.has(t[0]):
+			said[t[0]] = true
+			print("text  %s %s: \"%s\" %.1f pt%s" % [size_name, n, t[0], t[1], " CUT" if t[2] else ""])
+	print("least %s %s: %.2f pt" % [size_name, n, least])
+
+
+func _edge_tap() -> void:
+	## A real touch 2 pt above the picture of AI LEVEL opens its sheet where the key is drawn under 44 pt (MenuBits.tap44), and only there.
+	await _frames(45)
+	var b: Button = m.find_children("*", "Button", true, false).filter(func(x): return x.tooltip_text == "AI LEVEL" and x.is_visible_in_tree())[0]
+	var r := b.get_global_rect()
+	var ppt := UiKit.pt_per_px(get_viewport().get_visible_rect().size)
+	var short := r.size.y * ppt < 40.0
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = Vector2(r.get_center().x, r.position.y - 2.0 / ppt)
+		e.global_position = e.position
+		get_viewport().push_input(e, true)
+		await _frames(3)
+	var opened: bool = str(m._lobby_sheet).begins_with("seat:")
+	if opened != short:
+		bad += 1
+	print("%s  %s edge touch on AI LEVEL (%.1f pt drawn): sheet %s" % ["edge" if opened == short else "FAIL", size_name, r.size.y * ppt, "opened" if opened else "closed"])
 
 
 func _room(n: int, owner: bool, ready := false) -> void:
@@ -76,6 +112,7 @@ func _room(n: int, owner: bool, ready := false) -> void:
 
 
 func _ready() -> void:
+	Kit45.audit_on = true
 	var sizes := SIZES
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
@@ -124,6 +161,9 @@ func _ready() -> void:
 			m._lobby_sheet = a[2]
 			m.show_setup()
 			await _snap(a[0])
+		m._lobby_sheet = ""
+		m.show_setup()
+		await _edge_tap()
 		m._lobby_sheet = ""
 		_room(2, false)
 		m._lobby_sheet = ""

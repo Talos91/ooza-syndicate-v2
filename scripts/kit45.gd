@@ -474,6 +474,11 @@ class Btn extends Button:
 	var chev44 := false                               # menu44 selector: the dim ">" at the right
 	var label_box44 := Rect2()                        # menu44: the word's box in pt inside the art (the nav tabs: centred at +78)
 
+	var tap_more := Vector4.ZERO                      # the touch area past the drawn key: left, top, right, bottom (MenuBits.tap44)
+
+	func _has_point(p: Vector2) -> bool:
+		return Rect2(Vector2.ZERO, size).grow_individual(tap_more.x, tap_more.y, tap_more.z, tap_more.w).has_point(p)
+
 	func slot(a: Array) -> Rect2:
 		## A native-pt rect of the part (a slot, the glyph) inside the drawn art: scaled with it, caps3 across a grown key.
 		var v := Kit45.variant(fam, key, a6)

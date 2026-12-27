@@ -127,6 +127,43 @@ static func tap_out(st: Kit45.Stage, page: Control, call: Callable) -> void:
 	st.add_child(c)
 
 
+static func tap44(m) -> void:
+	## Keys drawn under 44 pt (short phones, a notch, a sheet) take touches on 44 pt: the area grows past the picture, at most
+	## to the middle of the gap to the next key beside it. Nothing is drawn differently. Call it when the page is built.
+	var pt: float = UiKit.pt_per_px(m.get_viewport().get_visible_rect().size)
+	for b in m.find_children("*", "Button", true, false):
+		if not b is Kit45.Btn or b.is_queued_for_deletion():
+			continue
+		var per: Vector2 = b.get_parent().get_global_transform().get_scale() * pt
+		var need := Vector2(44.2 / maxf(per.x, 0.001), 44.2 / maxf(per.y, 0.001))
+		var r := Rect2(b.position, b.size)
+		var free := [1e6, 1e6, 1e6, 1e6]                   # left, top, right, bottom
+		for o in b.get_parent().get_children():
+			if o == b or not o is BaseButton or o.is_queued_for_deletion() or not o.visible or o.mouse_filter == Control.MOUSE_FILTER_IGNORE:
+				continue
+			var q := Rect2(o.position, o.size)
+			if q.intersects(r):
+				continue
+			if q.position.x < r.end.x and q.end.x > r.position.x:
+				if q.end.y <= r.position.y:
+					free[1] = minf(free[1], (r.position.y - q.end.y) / 2.0)
+				else:
+					free[3] = minf(free[3], (q.position.y - r.end.y) / 2.0)
+			elif q.position.y < r.end.y and q.end.y > r.position.y:
+				if q.end.x <= r.position.x:
+					free[0] = minf(free[0], (r.position.x - q.end.x) / 2.0)
+				else:
+					free[2] = minf(free[2], (q.position.x - r.end.x) / 2.0)
+		var grow := [0.0, 0.0, 0.0, 0.0]
+		for ax in range(2):
+			var miss: float = maxf(need[ax] - r.size[ax], 0.0)
+			var a: float = minf(miss / 2.0, free[ax])
+			var c: float = minf(miss - a, free[ax + 2])
+			grow[ax] = minf(miss - c, free[ax])
+			grow[ax + 2] = c
+		b.tap_more = Vector4(grow[0], grow[1], grow[2], grow[3])
+
+
 static func icon(st: Kit45.Stage, t: Texture2D, cx: float, cy: float, h: float, col := Kit45.INK44) -> void:
 	if t != null:
 		st.pic(Kit45.white(t), cx - h / 2.0, cy - h / 2.0, h, h, false, col).texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
