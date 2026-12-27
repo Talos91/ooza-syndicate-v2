@@ -255,6 +255,10 @@ func _ready() -> void:
 		elif arg == "--locks=on":                        # PROGRESSION screenshot helper: the locks as players will see them
 			Progression.unlock_all = false
 	for arg in OS.get_cmdline_user_args():
+		if arg == "--tap-probe":                      # dev: marks on every node / key, prints what a press picks (tests/web_tap_check.py)
+			var tp: Node = load("res://scripts/tap_probe.gd").new()
+			tp.main = self
+			add_child(tp)
 		if arg.begins_with("--map="):
 			map_path = arg.substr(6)
 			map_explicit = true
