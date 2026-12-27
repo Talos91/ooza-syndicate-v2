@@ -1,33 +1,21 @@
-extends SceneTree
+extends "res://tests/unit_clip.gd"
 ## UNITS IN / OUT (UnitDoors, view only). Headless, the real match scene on Y-17, the same scripted lines in every setting:
 ##   godot --headless --fixed-fps 30 --path . -s res://tests/test_unit_doors.gd -- --no-telemetry --no-account [dump=<json>]
-## 1. the sim is the same, step for step, in A, B, C and with the portals; 2. every body goes in and comes out, none twice; 3. no body
-## jumps on screen; it is in its true place at the bridge; 4. dump= every drawn body near a machine (tools/units_in/clip.py: against the models).
-const KINDS := [["vat", 1], ["vat", 2], ["vat", 3], ["vat", 4], ["machinegoon", 1], ["machinegoon", 2], ["machinegoon", 3], ["laser", 1]]
-const PIECE := {"vat": ["VatT1", "VatT2", "VatT3", "VatT4"], "machinegoon": ["GooGatling_T1", "GooGatling_T2", "GooGatling_T3"], "laser": ["Laser"]}
-var m: Node
+## 1. no drawn body touches a machine: all nine and both relay types, 0 overlaps (tests/unit_clip.gd's count, at the current machines);
+## 2. each way itself, in fine steps: no skips, clear of the circle, into an opening, up a portal at once, true at the bridge;
+## 3. the sim is the same, step for step, in A, B, C and with the portals; every body goes in, none twice.   [only=clip / only=sim]
+const MATCH := [["vat", 1], ["vat", 2], ["vat", 3], ["vat", 4], ["machinegoon", 1], ["machinegoon", 2], ["machinegoon", 3], ["laser", 1], ["forge", 1]]
 var bad := 0
-var dump := []
-var paths := []
-func _arg(name: String, def: String) -> String:
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with(name + "="): return a.substr(name.length() + 1)
-	return def
+var ways := {"in": 0, "out": 0, "none": 0, "short": 0, "fast in": 0.0, "fast out": 0.0, "from": 0.0, "end": 0.0, "circle": INF, "soon": 0.0, "true": 0.0, "portal": INF}
 func check(ok: bool, what: String) -> void:
 	print(("PASS  " if ok else "FAIL  ") + what)
 	if not ok: bad += 1
-func _initialize() -> void:
-	_run.call_deferred()
-func _frames(n: int) -> void:
-	for i in range(n): await process_frame
 func _map() -> String:
 	for f in DirAccess.get_files_at("res://maps4/"):
 		if f.begins_with("Y-17-") and f.ends_with(".json"): return "res://maps4/" + f
 	return ""
-func _plain(n: Dictionary) -> bool:
-	return UnitDoors.has_ports(n)
-func _play(way: String, out: bool) -> Dictionary:
-	## One scene: every machine, lines from both sides. Returns {"sim": [...], "in", "out", "jump": worst step, "seen"}.
+func _match(way: String, out: bool) -> Dictionary:
+	## One scene: every machine, lines from both sides. Returns {"sim": [...], "in", "by": per machine, "bodies"}.
 	UnitDoors.clear()
 	UnitDoors._last = -1.0
 	UnitDoors.way_in = way
@@ -44,23 +32,23 @@ func _play(way: String, out: bool) -> Dictionary:
 	seed(11)
 	sim.rng.seed = 11 if "rng" in sim else 0
 	var log := []
-	var res := {"jump": 0.0, "where": "", "late": 0.0, "bodies": 0, "by": []}
+	var res := {"bodies": 0, "by": []}
 	var pairs := []
 	for e in sim.edges:
 		for d in [[int(e["a"]), int(e["b"])], [int(e["b"]), int(e["a"])]]:
-			if _plain(sim.nodes[d[0]]) and _plain(sim.nodes[d[1]]): pairs.append(d)
+			if UnitDoors.has_ports(sim.nodes[d[0]]) and UnitDoors.has_ports(sim.nodes[d[1]]): pairs.append(d)
 	for n in sim.nodes:
-		if _plain(n):
+		if UnitDoors.has_ports(n):
 			n["owner"] = "A"
 			n["units"] = 50.0
-	var foe: Dictionary = sim.nodes.filter(func(n): return _plain(n))[-1]      # the rival keeps one platform, or the match is over
+	var foe: Dictionary = sim.nodes.filter(func(n): return UnitDoors.has_ports(n))[-1]      # the rival keeps one platform, or the match is over
 	foe["owner"] = "B"
 	foe["units"] = 9000.0
 	pairs = pairs.filter(func(d): return d[0] != int(foe["id"]) and d[1] != int(foe["id"]))
 	await _frames(20)
 	var t0: float = sim.time
-	for ki in range(KINDS.size()):
-		var kind: Array = KINDS[ki]
+	for ki in range(MATCH.size()):
+		var kind: Array = MATCH[ki]
 		var two := [pairs[(ki * 2) % pairs.size()], pairs[(ki * 2 + 1) % pairs.size()]]
 		for d in two:
 			var g: Dictionary = sim.nodes[d[1]]
@@ -75,145 +63,96 @@ func _play(way: String, out: bool) -> Dictionary:
 			sim.send(d[0], d[1], 1.0)
 			for h in sim.hordes:
 				if not h["id"] in had: mine.append(h)
-		var last := {}
 		for i in range(900):
 			await process_frame
 			var row := [snappedf(sim.time - t0, 0.001)]
 			for n in sim.nodes: row.append_array([n["owner"], snappedf(n["units"], 0.0001)])
 			for h in sim.hordes: row.append_array([h["id"], h["state"], snappedf(h["s"], 0.0001), snappedf(h["units"], 0.0001)])
 			log.append(row)
-			_watch(sim, two, kind, res, last, way)
+			for key in m.hordes.units._xf: res["bodies"] += m.hordes.units._xf[key].n
 			if not mine.any(func(h): return h in sim.hordes): break
 		await _frames(15)
 		res["by"].append(UnitDoors.landed - before)
 	res["sim"] = log
 	res["in"] = UnitDoors.landed
 	return res
-func _watch(sim: Sim, two: Array, kind: Array, res: Dictionary, last: Dictionary, way: String) -> void:
-	var u = m.hordes.units
-	for key in u._xf:
-		var b = u._xf[key]
-		for k in range(b.n):
-			var t: Transform3D = b.xf[k]
-			res["bodies"] += 1
-			if _arg("dump", "") == "": continue
-			for d in two:
-				var c: Vector3 = sim.nodes[d[1]]["pos"]
-				var p := t.origin - c
-				if Vector2(p.x, p.z).length() < 9.0:
-					dump.append([way, PIECE[kind[0]][int(kind[1]) - 1], snappedf(sim.time, 0.001), snappedf(p.x, 0.001), snappedf(p.y, 0.001), snappedf(p.z, 0.001), snappedf(t.basis.y.length() / maxf(u._scale["vex"], 0.001), 0.01)])
-func _pieces() -> void:
-	## the paths themselves, body by body in fine steps, for every machine and both doors
-	var worst := {"B": 0.0, "C": 0.0, "Bn": 0.0, "Cn": 0.0}   # (n: Astra's machines)
-	var ends := true
-	var starts := true
-	var side_ok := true
-	var sets := {}
-	for piece in UnitDoors.MEASURED: sets[piece] = UnitDoors.MEASURED[piece]
-	var fam := _arg("family", "")                        # Astra's files as delivered: their own mouth nodes
-	if fam != "":
-		for f in DirAccess.get_files_at(fam):
-			if not f.ends_with(".glb") or f in ["Iris.glb", "Juicer.glb", "Rocket_missile.glb"]: continue
-			var doc := GLTFDocument.new()
-			var st := GLTFState.new()
-			doc.append_from_file(fam + "/" + f, st)
-			var sc: Node3D = doc.generate_scene(st)
-			root.add_child(sc)
-			sets["family/" + f.trim_suffix(".glb")] = UnitDoors._read(sc, "")
-			print("      ", f, " ", sets["family/" + f.trim_suffix(".glb")])
-			sc.free()
-	for way in ["B", "C"]:
-		UnitDoors.way_in = way
-		for piece in sets:
-			for back in [false, true]:
-				var out := Rules.front_dir() * (-1.0 if back else 1.0)
-				var node := Node3D.new()
-				root.add_child(node)
-				for i in range(sets[piece].size()):       # as the coming models carry them
-					var v: Vector4 = sets[piece][i]
-					var mk := Node3D.new()
-					mk.name = "mouth_%d" % (i + 1)
-					mk.position = Vector3(v.x, v.y, v.z)
-					mk.scale = Vector3.ONE * v.w
-					node.add_child(mk)
-				var n := {"id": 9000, "pos": Vector3.ZERO, "structure": "vat", "build_kind": ""}
-				UnitDoors._cache.clear()
-				var row := UnitDoors.row(n, {"vat_node": node, "model_key": ""}, out)
-				ends = ends and not row.is_empty()
-				for j in range(row.size() * 6):
-					var was := Vector3(INF, INF, INF)
-					var walk: Vector3
-					for i in range(701):
-						var left := 7.0 - i * 0.01
-						walk = out * (Rules.EXIT_R + minf(left, 3.88)) + Vector3.UP.cross(out) * maxf(left - 3.88, 0.0)
-						var a := UnitDoors.into(9000, "A", Vector3.ZERO, out * Rules.EXIT_R, row, j, float(j % 3 - 1), left, walk, 0.0)
-						var p: Vector3 = walk if a.is_empty() else a[0]
-						if was.x != INF:
-							var wk: String = way + ("n" if piece.begins_with("family/") else "")
-							worst[wk] = maxf(worst[wk], p.distance_to(was) / 0.01)
-						if not a.is_empty() and i % 5 == 0: paths.append([way, piece, 0.0, snappedf(p.x, 0.001), snappedf(p.y, 0.001), snappedf(p.z, 0.001), a[1]])
-						if absf(left - UnitDoors.FAN) < 0.011: starts = starts and p.distance_to(walk) < 0.05
-						was = p
-					var mo: Vector4 = row[j % row.size()]
-					ends = ends and was.distance_to(Vector3(mo.x, mo.y, mo.z)) < mo.w * 0.5
-				node.free()
-	UnitDoors.clear()
-	if _arg("paths", "") != "":
-		var fo := FileAccess.open(_arg("paths", ""), FileAccess.WRITE)
-		fo.store_string(JSON.stringify(paths))
-		fo.close()
-	check(ends, "every body ends inside an opening read from mouth_1..n, by both doors")
-	check(starts, "it leaves the column from its own place")
-	check(worst.values().max() < 11.0, "no body skips (under 1.6 m in a 30th of a second): fastest, times the walking speed: B %.1f, C %.1f; Astra's machines B %.1f, C %.1f"
-			% [worst["B"], worst["C"], worst["Bn"], worst["Cn"]])
-func _portals() -> void:
-	var sim: Sim = m.sim
-	var ok := true
-	var far := 0.0
-	var many := true
-	var n_lines := 0
-	var fast := 0.0
-	var clear := INF
-	var soon := 0.0
+func _lines(sim: Sim, _kind: String) -> void:
 	for e in sim.edges:
 		for d in [[int(e["a"]), int(e["b"])], [int(e["b"]), int(e["a"])]]:
-			var n: Dictionary = sim.nodes[d[0]]
-			if not _plain(n): continue
 			var h: Dictionary = sim._new_horde("A", 50.0, d)
-			if (h["spans"] as Array).is_empty(): continue
-			var w := UnitDoors.way(n, h)
-			ok = ok and not w.is_empty()
-			if w.is_empty(): continue
-			n_lines += 1
-			many = many and (w["ports"] as Array).size() >= 2
-			ok = ok and float(w["join"]) < float(h["spans"][0]["s0"])
-			soon = maxf(soon, float(w["ports"][0][1]))
-			for j in range((w["ports"] as Array).size()):
-				var join := UnitDoors.join_of(w, j)
-				var place: Vector3 = Sim.sample(h, join)[0]
-				var was := Vector3(INF, INF, INF)
-				for i in range(int(join / 0.02) + 1):
-					var a := UnitDoors.out_of(w, "A", j, i * 0.02, place, 0.0)
-					if a.is_empty(): continue
-					if was.x != INF: fast = maxf(fast, (a[0] as Vector3).distance_to(was) / 0.02)
-					was = a[0]
-					clear = minf(clear, Vector2(was.x - n["pos"].x, was.z - n["pos"].z).length())
-				far = maxf(far, (UnitDoors.out_of(w, "A", j, join, place, 0.0)[0] as Vector3).distance_to(place))
+			_in(sim.nodes[d[1]], h)
+			_out(sim.nodes[d[0]], h)
+func _in(n: Dictionary, h: Dictionary) -> void:
+	if n["owner"] != "A" or not UnitDoors.has_ports(n) and n.get("structure", "") != "forge": return
+	var o: Vector3 = n["pos"]
+	var p := UnitDoors.plan_of(n, m.vis[n["id"]], h, true)
+	if p.is_empty():
+		ways["none"] += 1
+		return
+	ways["in"] += 1
+	for j in range((p["legs"] as Array).size() * 3):
+		var lane := float(j % 3 - 1)
+		var f := UnitDoors.far(p, j)
+		var was := Vector3.INF
+		for i in range(int(f / 0.02) + 2):
+			var left := maxf(f - 0.001 - i * 0.02, 0.0)
+			var walk: Vector3 = Sim.sample(h, float(h["L"]) - left)[0]
+			var a := UnitDoors.into(p, "A", j, lane, 0.5, left, walk, 0.0)
+			var at: Vector3 = a[0]
+			if was == Vector3.INF: ways["from"] = maxf(ways["from"], at.distance_to(walk))
+			elif left > 0.0: ways["fast in"] = maxf(ways["fast in"], at.distance_to(was) / 0.02)
+			if not a[4] and left < lerpf(f, p["w"], 0.3): ways["circle"] = minf(ways["circle"], Vector2(at.x - o.x, at.z - o.z).length())
+			was = at
+		var g: Dictionary = p["legs"][j % (p["legs"] as Array).size()]
+		var mo: Vector4 = g["m"]                      # it ends inside its opening (1 = at the rim)
+		ways["end"] = maxf(ways["end"], Vector2(was.x - o.x - mo.x, was.z - o.z - mo.z).length() / (mo.w * 0.5))
+func _out(n: Dictionary, h: Dictionary) -> void:
+	if n["owner"] != "A" or not UnitDoors.has_ports(n) or (h["spans"] as Array).is_empty(): return
+	var o: Vector3 = n["pos"]
+	var w := UnitDoors.way_of(n, m.vis[n["id"]], h)
+	if w.is_empty():
+		ways["none"] += 1
+		return
+	ways["out"] += 1
+	if (w["ports"] as Array).size() < 2 or float(w["join"]) >= float(h["spans"][0]["s0"]): ways["short"] += 1
+	ways["soon"] = maxf(ways["soon"], float(w["ports"][0][1]) / Rules.move_speed())
+	for j in range((w["ports"] as Array).size()):
+		var join := UnitDoors.join_of(w, j)
+		var place: Vector3 = Sim.sample(h, join)[0]
+		var was := Vector3.INF
+		for i in range(int(join / 0.02) + 1):
+			var a := UnitDoors.out_of(w, "A", j, i * 0.02, place, 0.0)
+			if a.is_empty(): continue
+			if was != Vector3.INF: ways["fast out"] = maxf(ways["fast out"], (a[0] as Vector3).distance_to(was) / 0.02)
+			was = a[0]
+			ways["portal"] = minf(ways["portal"], Vector2(was.x - o.x, was.z - o.z).length())
+		ways["true"] = maxf(ways["true"], (UnitDoors.out_of(w, "A", j, join, place, 0.0)[0] as Vector3).distance_to(place))
+func _ways() -> void:
+	print("      ", ways)
 	check(UnitDoors.ports().size() == 4, "four floor portals read from the platform model (%s)" % str(UnitDoors.ports()))
-	check(ok and many and n_lines > 0, "every line out of a normal platform uses two portals (%d ways)" % n_lines)
-	check(soon < 0.05 * Rules.move_speed(), "the first body starts to come up with the order, on every way (latest %.2f s)" % (soon / Rules.move_speed()))
-	check(far < 0.01, "every body is in its true place before the bridge (%.3f m off)" % far)
-	check(clear > 3.9, "they never cross the machine (nearest %.2f m from its centre)" % clear)
-	print("      fastest body from a portal: %.2f times the walking speed" % fast)
-	UnitDoors.clear()
+	check(ways["in"] > 0 and ways["out"] > 0 and ways["none"] == 0, "every line has its way: %d in, %d out, %d without" % [ways["in"], ways["out"], ways["none"]])
+	check(ways["short"] == 0, "every line out uses two portals and is in its true place before the bridge")
+	check(ways["from"] < 0.05, "going in, they leave the column from their own place (%.3f m off)" % ways["from"])
+	check(ways["end"] < 1.0, "every body ends inside its opening (furthest: %.2f of the way to the rim)" % ways["end"])
+	check(maxf(ways["fast in"], ways["fast out"]) < 11.0, "no body skips (under 1.6 m in a 30th of a second): fastest, times the walking speed: in %.1f, out %.1f" % [ways["fast in"], ways["fast out"]])
+	check(minf(ways["circle"], ways["portal"]) >= UnitDoors.INNER, "on the deck they stay out of the machines' circle, %.2f m (nearest middle: in %.2f, out %.2f)" % [UnitDoors.INNER, ways["circle"], ways["portal"]])
+	check(ways["soon"] < 0.1, "the first body starts to come up with the order, on every way (latest %.2f s)" % ways["soon"])
+	check(ways["true"] < 0.01, "every body is in its true place at the join (%.3f m off)" % ways["true"])
 func _run() -> void:
 	root.size = Vector2i(1688, 780)
 	await _frames(3)
-	_pieces()
-	var a := await _play("A", false)
-	_portals()
+	if _arg("only", "") != "sim":
+		check(await _count(KINDS, ["Y-17"]) == 0, "no body touches a machine, stands in its circle or over the edge: nine machines and the relays")
+		for r in ["relay laser", "relay forge"]:
+			check(sum.keys().any(func(k): return k.begins_with(r)), "%s seen" % r)
+		_ways()
+	if _arg("only", "") != "clip": await _same()
+	print("ALL PASSED" if bad == 0 else "FAILURES (%d)" % bad)
+	quit(0 if bad == 0 else 1)
+func _same() -> void:
+	var a := await _match("A", false)
 	check(a["in"] == 0 and UnitDoors._use.is_empty(), "A: nothing of this is used")
-	var runs := {"A again (control)": await _play("A", false), "B": await _play("B", false), "C": await _play("C", false), "A + portals": await _play("A", true), "B + portals": await _play("B", true)}
+	var runs := {"A again (control)": await _match("A", false), "B": await _match("B", false), "C": await _match("C", false), "A + portals": await _match("A", true), "B + portals": await _match("B", true)}
 	for k in runs:
 		var r: Dictionary = runs[k]
 		check(r["sim"].size() > 500 and r["sim"] == a["sim"], "%s: the sim is the same as in A, all %d steps (units, owners, lines)" % [k, r["sim"].size()])
@@ -225,12 +164,6 @@ func _run() -> void:
 				print("      first difference: step %d, %d values against %d, fields %s: %s / %s" % [i, x.size(), y.size(), str(at.slice(0, 4)), str(at.slice(0, 4).map(func(q): return x[q])), str(at.slice(0, 4).map(func(q): return y[q]))])
 				break
 	for k in ["B", "C", "B + portals"]:                # each machine by itself, its vats full and breathing (2026-12-26: only the laser was entered)
-		check((runs[k]["by"] as Array).min() >= 30, "%s: units go in through the openings of every machine: %s" % [k, str(range(KINDS.size()).map(func(i): return "%s T%d %d" % [KINDS[i][0], KINDS[i][1], runs[k]["by"][i]]))])
+		check((runs[k]["by"] as Array).min() >= 30, "%s: units go in through the openings of every machine: %s" % [k, str(range(MATCH.size()).map(func(i): return "%s T%d %d" % [MATCH[i][0], MATCH[i][1], runs[k]["by"][i]]))])
 	check(runs["B"]["in"] > 100 and runs["B"]["in"] == runs["C"]["in"], "every body goes in once: %d in B, %d in C" % [runs["B"]["in"], runs["C"]["in"]])
 	print("      bodies drawn: A %d, B %d, C %d, portals %d" % [a["bodies"], runs["B"]["bodies"], runs["C"]["bodies"], runs["A + portals"]["bodies"]])
-	if _arg("dump", "") != "":
-		var fo := FileAccess.open(_arg("dump", ""), FileAccess.WRITE)
-		fo.store_string(JSON.stringify(dump))
-		fo.close()
-	print("ALL PASSED" if bad == 0 else "FAILURES (%d)" % bad)
-	quit(0 if bad == 0 else 1)

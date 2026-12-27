@@ -1,4 +1,4 @@
-"""python tools/units_in/clip.py <dump.json> : drawn bodies (tests/test_unit_doors.gd dump=) against the machine models. A body = a 0.42 m ball at its middle;
+"""python tools/units_in/clip.py <dump.json> : drawn bodies (the dump= of tests/test_unit_doors.gd before 2026-12-27; the overlap count now runs in that test itself, no dump) against the machine models. A body = a 0.42 m ball at its middle;
 inside its last 12 % of the jump (going in through the opening) it may touch. Prints the share that touches the model, per setting and machine."""
 import sys, os, json, collections, numpy as np
 sys.path.insert(0, os.path.dirname(__file__)); import measure as M

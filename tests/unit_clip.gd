@@ -4,13 +4,13 @@ extends SceneTree
 ## Per machine and way (in / out / past, front / back door), against the machine's OWN triangles (no numbers per machine):
 ##   clip = share of bodies with a piece of the machine inside them, or standing inside a tank (a body going down into its opening is not counted)
 ##   edge = share of bodies on the platform whose middle is beyond the rim lamp; pile = share with another body's middle nearer than PILE
-## FAIL over LIMIT clip, or any edge. `before` numbers: run it on an older commit.
+## FAIL on any clip, edge or body on the deck in the circle, and if a machine or a relay type was not seen. `before` numbers: run it on an older commit.
 const KINDS := ["vat1", "vat2", "vat3", "vat4", "machinegoon1", "machinegoon2", "machinegoon3", "laser1", "forge1"]
 const BODY := 0.9                     # share of the drawn half width that counts (the feet and leaves outside it are soft)
 const HIGH := 1.0                     # m: a body's height
 const CELL := 0.4
 const PILE := 0.5
-const LIMIT := 0.5                    # %
+const LIMIT := 0                      # bodies: none (tests/test_unit_doors.gd runs this count too)
 var m: Node
 var clouds := {}                     # machine -> {cell: [points]}
 var sum := {}
@@ -26,21 +26,26 @@ func _frames(n: int) -> void:
 func _plain(n: Dictionary) -> bool:
 	return n["relay"] == "" and n["node_kind"] != "junction" and int(n["plaza"]) < 0
 func _run() -> void:
-	var kinds: Array = Array(_arg("kinds", ",".join(KINDS)).split(","))
-	for code in _arg("maps", "Y-17").split(","):
+	var bad := await _count(Array(_arg("kinds", ",".join(KINDS)).split(",")), Array(_arg("maps", "Y-17").split(",")))
+	print("unit_clip: %d failure(s)" % bad)
+	quit(mini(bad, 1))
+func _count(kinds: Array, maps: Array) -> int:
+	for code in maps:
 		for kind in kinds:                            # a match each: none runs into its Last Stand
 			await _play(code, kind)
-	var bad := int(sum.is_empty())                   # (nothing seen = nothing proven)
+	var bad := 0
 	var keys := sum.keys()
 	keys.sort()
 	for k in keys:
 		var s: Array = sum[k]
-		var clip: float = 100.0 * s[1] / s[0]
-		var edge: float = 100.0 * s[2] / s[0]
-		if clip > LIMIT or edge > 0.0 or s[4] > 0: bad += 1
-		print("%s  %-28s bodies %6d  clip %5.1f %%  edge %5.1f %%  pile %5.1f %%  in circle %5.1f %%   %s" % ["PASS" if clip <= LIMIT and edge <= 0.0 and s[4] == 0 else "FAIL", k, s[0], clip, edge, 100.0 * s[3] / s[0], 100.0 * s[4] / s[0], worst.get(k, "")])
-	print("unit_clip: %d failure(s)" % bad)
-	quit(mini(bad, 1))
+		var ok: bool = s[1] <= LIMIT and s[2] == 0 and s[4] == 0
+		if not ok: bad += 1
+		print("%s  %-28s bodies %6d  clip %d  edge %d  in circle %d  pile %5.1f %%   %s" % ["PASS" if ok else "FAIL", k, s[0], s[1], s[2], s[4], 100.0 * s[3] / s[0], worst.get(k, "")])
+	for kind in kinds:                                # nothing seen = nothing proven
+		if not keys.any(func(k): return k.begins_with(kind + " in ")) or not keys.any(func(k): return k.begins_with(kind + " out ")):
+			bad += 1
+			print("FAIL  %s: no bodies seen going in and coming out" % kind)
+	return bad
 func _play(code: String, kind: String) -> void:
 	seed(7)
 	var path := ""
@@ -57,6 +62,7 @@ func _play(code: String, kind: String) -> void:
 	for i in range(50):
 		_hold(sim, foe, kind)
 		await process_frame
+	_lines(sim, kind)
 	var routes := []
 	for e in sim.edges:
 		for d in [[int(e["a"]), int(e["b"])], [int(e["b"]), int(e["a"])]]:
@@ -80,6 +86,8 @@ func _play(code: String, kind: String) -> void:
 			_hold(sim, foe, kind)
 			if i % 3 == 0: _look(sim, kind)
 			if not wave.any(func(h): return h in sim.hordes): break
+func _lines(_sim: Sim, _kind: String) -> void:
+	pass                                              # (test_unit_doors: the ways themselves, in this same scene)
 func _hold(sim: Sim, foe: int, kind: String) -> void:
 	for n in sim.nodes:
 		if int(n["id"]) == foe: continue
