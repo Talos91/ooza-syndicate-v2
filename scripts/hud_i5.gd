@@ -1,7 +1,7 @@
 class_name HudI5
 extends RefCounted
-## THE MATCH INTERFACE "B5-1" FROM ASTRA'S FLAT SHAPES (interface round 5; Daniele on B5-1: "the ingame seems perfect") - A TEST,
-## behind `--hud-i5`, default OFF. Shapes copied 1:1 from References/Art direction 2026-12 - menus units first/interface-5/shapes into
+## THE MATCH INTERFACE FROM ASTRA'S FLAT SHAPES (interface round 6, one tube, chat; Daniele on B5-1: "the ingame seems perfect"),
+## behind `--hud-i5`, default OFF. Shapes copied 1:1 from References/Art direction 2026-12 - menus units first/interface-6/shapes into
 ## assets/ui/hud_i5 (3 px per pt, 16 px clear border); every place below is parts.json's, in ITS px (screen 2532 x 1170 = 844 x 390 pt).
 ## Hud12 / HudP1 keep the plumbing (zones, pit, faces, dock, send gesture); HudP1's and SendRing12's drawing hands over to this file.
 ## Anchors: bar + portraits + their tubes = the screen's middle; keys, rail and their tubes = the safe right edge; menu = the machine.
@@ -36,9 +36,12 @@ const HINT := Rect2(621, 1050, 1290, 93)
 const KEY_SZ := Vector2(234, 201)
 const RED := Color("ff7a6b")
 const MARGIN := {"tube-straight": [1, 0, 1, 0], "tube-collar": [3, 4, 3, 4], "machine-card": [127, 34, 144, 34], "hint-bar": [23, 22, 23, 22],
-		"top-bar": [160, 30, 160, 30], "share-tube": [54, 20, 54, 20], "progress": [12, 10, 12, 10]}
+		"top-bar": [160, 30, 160, 30], "share-tube": [54, 20, 54, 20], "progress": [12, 10, 12, 10],
+		"menu-tube-straight": [1, 0, 1, 0], "panel": [38, 38, 38, 38], "panel-tab": [516, 128, 40, 38], "header": [36, 36, 36, 36],
+		"key-oval": [63, 64, 63, 64], "key-map": [159, 65, 65, 65], "key-bottom": [63, 64, 63, 64], "housing-middle": [1, 9, 1, 9]}
 const METAL := Color("915334")
 const INNER := Color("10263b")
+const GLASS := Color("79cdf1")
 
 static var _tex := {}
 static var _flag := "--hud-i5" in OS.get_cmdline_user_args()
@@ -56,6 +59,26 @@ static func tex(n: String) -> Texture2D:
 		img.generate_mipmaps()
 		_tex[n] = ImageTexture.create_from_image(img)
 	return _tex[n]
+
+
+static func tinted(n: String, from: Color, to: Color) -> Texture2D:
+	## Shape n with one of the flat palette's colours changed (parts.json "tint").
+	var key := "%s/%s" % [n, to.to_html()]
+	if not _tex.has(key):
+		var img := (tex(n) as ImageTexture).get_image()
+		img.clear_mipmaps()
+		for y in img.get_height():
+			for x in img.get_width():
+				var px := img.get_pixel(x, y)
+				if absf(px.r - from.r) + absf(px.g - from.g) + absf(px.b - from.b) < 0.06:
+					img.set_pixel(x, y, Color(to, px.a))
+		img.generate_mipmaps()
+		_tex[key] = ImageTexture.create_from_image(img)
+	return _tex[key]
+
+
+static func dx_small(sx: Array, w: float, u: float) -> bool:
+	return w / u < sx[3] - 1.0
 
 
 static func smooth(ci: CanvasItem) -> void:
@@ -81,13 +104,17 @@ static func piece(ci: CanvasItem, n: String, r: Rect2, u: float, mod := Color.WH
 		var m: Array = MARGIN[n]
 		var sx := [0.0, float(m[0]), ts.x - m[2], ts.x]
 		var sy := [0.0, float(m[1]), ts.y - m[3], ts.y]
+		if dx_small(sx, sz.x, u):                         # a part drawn shorter than it is: a middle strip of its size (never squeezed = blurred)
+			var c: float = (sx[1] + sx[2]) / 2.0
+			var hw := maxf((sz.x / u - m[0] - m[2]) / 2.0, 0.5)
+			sx = [0.0, sx[1], sx[2], sx[3], c - hw, c + hw]
 		var dx := [0.0, m[0] * u, sz.x - m[2] * u, sz.x]
 		var dy := [0.0, m[1] * u, sz.y - m[3] * u, sz.y]
 		for a in range(3):
 			for b in range(3):
 				if sx[a + 1] > sx[a] and sy[b + 1] > sy[b] and dx[a + 1] > dx[a] and dy[b + 1] > dy[b]:
 					ci.draw_texture_rect_region(t, Rect2(dx[a], dy[b], dx[a + 1] - dx[a], dy[b + 1] - dy[b]),
-							Rect2(sx[a], sy[b], sx[a + 1] - sx[a], sy[b + 1] - sy[b]), mod)
+							Rect2(sx[4], sy[b], sx[5] - sx[4], sy[b + 1] - sy[b]) if a == 1 and sx.size() > 4 else Rect2(sx[a], sy[b], sx[a + 1] - sx[a], sy[b + 1] - sy[b]), mod)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -235,17 +262,7 @@ static func chat_dot(dot: Control, key: Button) -> void:
 	## The unread count: Astra's counter on the chat key's upper right edge (hud.gd shows it and writes the number).
 	var u := key.size.x / 132.0
 	var sb := StyleBoxTexture.new()
-	if not _tex.has("chat-counter-red"):                   # parts.json: the inside is tinted "unread red"
-		var img := (tex("chat-counter") as ImageTexture).get_image()
-		img.clear_mipmaps()
-		for y in img.get_height():
-			for x in img.get_width():
-				var px := img.get_pixel(x, y)
-				if px.a > 0.0 and px.b > px.r:
-					img.set_pixel(x, y, Color("d3252f", px.a))
-		img.generate_mipmaps()
-		_tex["chat-counter-red"] = ImageTexture.create_from_image(img)
-	sb.texture = _tex["chat-counter-red"]
+	sb.texture = tinted("chat-counter", INNER, Color("d3252f"))   # parts.json: "unread red"
 	dot.add_theme_stylebox_override("panel", sb)
 	dot.size = Vector2(60, 60) * u
 	dot.position = Vector2(81, -18) * u
@@ -623,3 +640,32 @@ static func draw_send(sr, c: Vector2, accent: Color, goo: Color, units: float) -
 		sr.draw_arc(c, 76.0 * u, 0.0, TAU, 48, accent, 7.0 * u, true)
 	sr._text(cp + slot(34, 44, 126, 55, u).get_center(), "-%d" % sr.leaving(), 16.0, accent.lerp(Color.WHITE, 0.45))
 	sr._text(cp + slot(49, 105, 96, 39, u).get_center(), sr._share_name(SendRing12.last_fraction), 12.5, Color.WHITE)
+
+
+# ------------------------------------------------------------------------------------------------ the chat window (online)
+
+const CHAT := Rect2(1404, 216, 852, 534)
+
+static func chat_skin(vp: Vector2, sim, roster: Dictionary, me: int) -> String:
+	## Everything web/chat-ui.js needs to draw the window in Astra's shapes: its place in shares of the screen, the size of a shape px, the
+	## shapes and fonts themselves, each player's word and colour. The typing stays the page's (a phone's keyboard needs a real field).
+	var u := Hud12.px(vp) / 3.0
+	var right := vp.x - UiKit.safe_insets(vp).z - SCREEN.x * u
+	var img := {}
+	for n in ["panel-tab", "key-round", "key-oval", "chat-field"]:
+		img[n] = "data:image/png;base64," + Marshalls.raw_to_base64((tex(n) as ImageTexture).get_image().save_png_to_buffer())
+	var who := {}
+	var seen := []
+	for id in roster:
+		var f := str(roster[id]["faction"])
+		seen.append(f)
+		who[str(id)] = {"name": f.to_upper(), "color": "#" + Hud12.goo_of(str(_seat(roster, id)), sim).lightened(0.15).to_html(false)}
+	if seen.size() > 1 and seen.count(seen[0]) > 1:      # the same goo twice: say who
+		for id in roster:
+			who[str(id)]["name"] = "YOU" if int(id) == me else "RIVAL"
+	return JSON.stringify({"x": (right + CHAT.position.x * u) / vp.x, "y": CHAT.position.y * u / vp.y, "u": u / vp.y, "w": CHAT.size.x, "h": CHAT.size.y,
+			"img": img, "who": who, "head": Marshalls.raw_to_base64((HudP1.RUSSO as FontFile).data), "body": Marshalls.raw_to_base64((HudP1.RAJ as FontFile).data)})
+
+
+static func _seat(roster: Dictionary, id) -> String:
+	return ["A", "B", "C", "D"][clampi(int(roster[id]["slot"]), 0, 3)]

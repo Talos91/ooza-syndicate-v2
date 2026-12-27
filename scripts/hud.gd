@@ -3346,7 +3346,7 @@ func _build_debug() -> void:
 	debug_button.visible = not main.online and (Rules.debug_tools or Rules.proto_debug or "--debug-key" in OS.get_cmdline_user_args())   # online: the rules are the host's,
 	                                                               # not live-tunable; offline only when DEBUG TOOLS is on in
 	                                                               # OPTIONS (0.18.7) or in a proto build (PROTO DEBUG)
-	chat_button = button("", func(): Net.open_chat(), sq, sq, 20)   # online: the room chat (78: >= 44 pt)
+	chat_button = button("", func(): Net.open_chat(HudI5.chat_skin(get_viewport().get_visible_rect().size, sim, Net.roster, Net.local_id()) if HudI5.on() else ""), sq, sq, 20)   # online: the room chat (78: >= 44 pt)
 	chat_button.tooltip_text = "CHAT"
 	_icon_button(chat_button, "chat")
 	_chat_dot = Panel.new()

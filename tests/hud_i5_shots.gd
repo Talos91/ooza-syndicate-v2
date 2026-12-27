@@ -241,6 +241,9 @@ func _run() -> void:
 		(hud._chat_dot.get_child(0) as Label).text = "2"
 		await _wait(0.3)
 		await _shot("8-chat-key")
+		var skin := FileAccess.open(out.path_join("chat-skin-%s.json" % tag), FileAccess.WRITE)   # the window itself is the page's: tests/chat_i5_check.py
+		skin.store_string(HudI5.chat_skin(vp, m.sim, {1: {"faction": m.sim.factions["A"], "slot": 0}, 2: {"faction": m.sim.factions["B"], "slot": 1}}, 1))
+		skin.close()
 		hud.chat_button.visible = false
 		hud._h12_layout(vp)
 	if want.is_empty() or "act" in want:                # last: a real press on an action key builds

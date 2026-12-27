@@ -6,6 +6,9 @@ extends RefCounted
 
 
 static func draw(m) -> void:
+	if HudI5.on():                                     # interface round 6 (--hud-i5)
+		HomeI5.draw(m)
+		return
 	var st := MenuBits.stage(m, m.content, m.content.size)
 	st.name = "HomeStage"
 	m._stage = st
