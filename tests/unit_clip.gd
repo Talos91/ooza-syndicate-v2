@@ -1,6 +1,6 @@
 extends SceneTree
 ## UNITS AND MACHINES (Daniele 2026-12-26: "units walk and jump through the tanks"): the real match scene, every drawn body near a machine.
-##   godot --headless --fixed-fps 30 --path . -s res://tests/unit_clip.gd -- --no-telemetry --no-account [maps=Y-17] [kinds=vat3,laser1] [log=1]
+##   godot --headless --fixed-fps 30 --path . -s res://tests/unit_clip.gd -- --no-telemetry --no-account [maps=Y-17] [kinds=vat3,laser1] [units=18,80]
 ## Per machine and way (in / out / past, front / back door), against the machine's OWN triangles (no numbers per machine):
 ##   clip = share of bodies with a piece of the machine inside them, or standing inside a tank (a body going down into its opening is not counted)
 ##   edge = share of bodies on the platform whose middle is beyond the rim lamp; pile = share with another body's middle nearer than PILE
@@ -32,7 +32,8 @@ func _run() -> void:
 func _count(kinds: Array, maps: Array) -> int:
 	for code in maps:
 		for kind in kinds:                            # a match each: none runs into its Last Stand
-			await _play(code, kind)
+			for units in _arg("units", "18,80").split(","):   # a column by one opening, and by all of them
+				await _play(code, kind, float(units))
 	var bad := 0
 	var keys := sum.keys()
 	keys.sort()
@@ -46,7 +47,7 @@ func _count(kinds: Array, maps: Array) -> int:
 			bad += 1
 			print("FAIL  %s: no bodies seen going in and coming out" % kind)
 	return bad
-func _play(code: String, kind: String) -> void:
+func _play(code: String, kind: String, units: float) -> void:
 	seed(7)
 	var path := ""
 	for f in DirAccess.get_files_at("res://maps4/"):
@@ -76,15 +77,15 @@ func _play(code: String, kind: String) -> void:
 				later.append(r)
 				continue
 			used.append(r[0])
-			sim.nodes[r[0]]["units"] = 18.0 * Rules.SCALE
+			sim.nodes[r[0]]["units"] = units * Rules.SCALE
 			var had: Array = sim.hordes.map(func(h): return h["id"])
 			sim.send(r[0], r[1], 1.0)
 			wave.append_array(sim.hordes.filter(func(h): return not h["id"] in had))
 		routes = later
-		for i in range(450):
+		for i in range(450 + int(units * 4.0)):
 			await process_frame
 			_hold(sim, foe, kind)
-			if i % 3 == 0: _look(sim, kind)
+			if i % (3 if units < 50.0 else 7) == 0: _look(sim, kind)
 			if not wave.any(func(h): return h in sim.hordes): break
 func _lines(_sim: Sim, _kind: String) -> void:
 	pass                                              # (test_unit_doors: the ways themselves, in this same scene)

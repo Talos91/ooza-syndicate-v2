@@ -5,8 +5,10 @@ extends "res://tests/unit_clip.gd"
 ## 2. each way itself, in fine steps: no skips, clear of the circle, into an opening, up a portal at once, true at the bridge;
 ## 3. the sim is the same, step for step, in A, B, C and with the portals; every body goes in, none twice.   [only=clip / only=sim]
 const MATCH := [["vat", 1], ["vat", 2], ["vat", 3], ["vat", 4], ["machinegoon", 1], ["machinegoon", 2], ["machinegoon", 3], ["laser", 1], ["forge", 1]]
+const SIZES := {19: 1, 20: 2, 39: 2, 40: 3, 69: 3, 70: 99}    # column (units as shown): openings at most (Daniele 2026-12-27)
 var bad := 0
 var ways := {"in": 0, "out": 0, "none": 0, "short": 0, "fast in": 0.0, "fast out": 0.0, "from": 0.0, "end": 0.0, "circle": INF, "soon": 0.0, "true": 0.0, "portal": INF}
+var opens := {}                       # machine -> {openings a line of each size uses: lines}, and what it costs
 func check(ok: bool, what: String) -> void:
 	print(("PASS  " if ok else "FAIL  ") + what)
 	if not ok: bad += 1
@@ -76,13 +78,19 @@ func _match(way: String, out: bool) -> Dictionary:
 	res["sim"] = log
 	res["in"] = UnitDoors.landed
 	return res
-func _lines(sim: Sim, _kind: String) -> void:
+func _lines(sim: Sim, kind: String) -> void:
+	if opens.keys().any(func(k): return k.begins_with(kind + " ")): return    # (once per machine)
 	for e in sim.edges:
 		for d in [[int(e["a"]), int(e["b"])], [int(e["b"]), int(e["a"])]]:
 			var h: Dictionary = sim._new_horde("A", 50.0, d)
-			_in(sim.nodes[d[1]], h)
+			h["s"] = h["L"]                              # (arriving)
+			for units in SIZES:
+				var k: Dictionary = h.duplicate()
+				k["id"] = int(h["id"]) * 100 + units
+				k["ordered"] = units * Rules.SCALE
+				_in(sim.nodes[d[1]], k, kind, units)
 			_out(sim.nodes[d[0]], h)
-func _in(n: Dictionary, h: Dictionary) -> void:
+func _in(n: Dictionary, h: Dictionary, kind: String, units: int) -> void:
 	if n["owner"] != "A" or not UnitDoors.has_ports(n) and n.get("structure", "") != "forge": return
 	var o: Vector3 = n["pos"]
 	var p := UnitDoors.plan_of(n, m.vis[n["id"]], h, true)
@@ -90,6 +98,17 @@ func _in(n: Dictionary, h: Dictionary) -> void:
 		ways["none"] += 1
 		return
 	ways["in"] += 1
+	var used := {}
+	for g in p["legs"]: used[g["k"]] = true
+	var want := mini(SIZES[units], UnitDoors.mouths(n, m.vis[n["id"]]).size())
+	if used.size() > want or (want == 1 and used.size() != 1): ways["many"] = int(ways.get("many", 0)) + 1
+	var side := "front" if ((h["pts"] as PackedVector3Array)[-1] - o).dot(Rules.front_dir()) > 0.0 else "back"
+	var row: Dictionary = opens.get_or_add("%s %d %s" % [kind, units, side], {"openings": {}, "want": want, "over the number": 0, "pace": 0.0})
+	row["openings"][used.size()] = int(row["openings"].get(used.size(), 0)) + 1
+	for g in p["legs"]:
+		row["pace"] = maxf(row["pace"], snappedf(g["pace"], 0.01))
+		if UnitDoors._hides(g["m"], g["a"], g["r"]): row["over the number"] += 1
+	if not units in [19, 70]: return                 # (the ways in fine steps: with one opening and with all)
 	for j in range((p["legs"] as Array).size() * 3):
 		var lane := float(j % 3 - 1)
 		var f := UnitDoors.far(p, j)
@@ -128,6 +147,8 @@ func _out(n: Dictionary, h: Dictionary) -> void:
 			ways["portal"] = minf(ways["portal"], Vector2(was.x - o.x, was.z - o.z).length())
 		ways["true"] = maxf(ways["true"], (UnitDoors.out_of(w, "A", j, join, place, 0.0)[0] as Vector3).distance_to(place))
 func _ways() -> void:
+	for k in opens: print("      openings  ", k, "  ", opens[k])
+	check(not ways.has("many"), "a column under 20 goes in by one opening, none uses more than its size allows (%d do)" % int(ways.get("many", 0)))
 	print("      ", ways)
 	check(UnitDoors.ports().size() == 4, "four floor portals read from the platform model (%s)" % str(UnitDoors.ports()))
 	check(ways["in"] > 0 and ways["out"] > 0 and ways["none"] == 0, "every line has its way: %d in, %d out, %d without" % [ways["in"], ways["out"], ways["none"]])

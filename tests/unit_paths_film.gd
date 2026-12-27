@@ -51,6 +51,7 @@ func _run() -> void:
 			if int(n["id"]) == int(sim.homes["B"]) and int(n["id"]) != 3: hold.append([n, "vat1", "B", 60.0])
 			else: hold.append([n, _arg("kind", "vat3") if int(n["id"]) == 3 else "vat1", "A", 60.0])
 		sends = [[0.0, 1, 3], [0.0, 5, 3], [11.0, 3, 1], [11.0, 3, 5]]
+		if _arg("way", "") != "": sends = [[0.0, 1 if _arg("way", "") == "front" else 5, 3]]   # one column in, units=
 		sends = sends.filter(func(s): return hold[s[1]][2] == "A" and hold[s[2]][2] == "A")
 	for x in hold: _put(sim, x[0], x[1], x[2], x[3])
 	await _frames(110)
@@ -64,7 +65,7 @@ func _run() -> void:
 		own.fov = 14.0
 		own.near = 1.0
 		own.far = 400.0
-		own.global_position = (sim.nodes[3]["pos"] as Vector3) + Vector3(0, 1.2, 0) + cam.global_basis.z * 52.0
+		own.global_position = (sim.nodes[3]["pos"] as Vector3) + Vector3(0, 2.3, 0) + cam.global_basis.z * 60.0
 		own.make_current()
 		for c in m.find_children("*", "CanvasLayer", true, false): c.visible = false
 	var t0 := sim.time
@@ -74,12 +75,12 @@ func _run() -> void:
 	while sim.time - t0 < len:
 		for s in sends.duplicate():
 			if sim.time - t0 >= s[0]:
-				sim.nodes[s[1]]["units"] = (18.0 if not game else 26.0) * Rules.SCALE
+				sim.nodes[s[1]]["units"] = (float(_arg("units", "18")) if not game else 26.0) * Rules.SCALE
 				sim.send(s[1], s[2], 1.0)
 				sends.erase(s)
 		for x in hold: x[0]["owner"] = x[2]
 		if own: own.make_current()
-		if not game and sim.time - t0 < 4.0:
+		if not game and sim.time - t0 < float(_arg("from", "4")):
 			await process_frame
 			continue
 		await RenderingServer.frame_post_draw
