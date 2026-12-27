@@ -203,7 +203,8 @@ static func _level(m, st: Kit45.Stage, x: float, y: float, w: float) -> void:
 
 
 static func _screen(m, st: Kit45.Stage, kind := "room") -> void:
-	## The hanging screen: the map at the left, the room's code at the right (PLAY VS AI: CHANGE MAP).
+	## The hanging screen: the map at the left = a key that opens the map picker (2026-12-28, Daniele: it was "hidden" one page further; a guest
+	## sees map and rules, the host decides), at the right the room's code (PLAY VS AI: RULES; the room's RULES are in the picker).
 	var b := MenuBits.pt_box(st, m.content, m.scene.box(MenuRoom.SCREEN))
 	b.position.y = maxf(b.position.y, 2.0)
 	var x := b.position.x
@@ -213,28 +214,43 @@ static func _screen(m, st: Kit45.Stage, kind := "room") -> void:
 	var mw := (w - 14.0) * 0.55
 	var sel: Dictionary = m._selected_map()
 	var name_t := str(sel.get("name", "")).replace("*", "").to_upper()
-	Life44.inset(st, UiKit.map_thumb(MapPool.thumb(str(sel.get("code", "")))), x + 5, y + 5, mw, h - 10, 4.0)
-	MenuBits.plate(st, x + 5, y + h - 39, mw, 34, Color(0, 0, 0, 0), 0.80)
+	var can: bool = kind == "solo" or (Net.can_control() and not Net.active)
+	var fr: Kit45.Btn = null
+	if can:                                            # the picture sits in a key's frame
+		fr = st.key("KEY44", x + 4, y + 4, mw + 2, h - 8, "", Callable())
+		fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pic := Life44.inset(st, UiKit.map_thumb(MapPool.thumb(str(sel.get("code", "")))), x + 6, y + 6, mw - 2, h - 12, 4.0)
+	MenuBits.plate(st, x + 6, y + h - 40, mw - 2, 34, Color(0, 0, 0, 0), 0.80)
 	var def := (Rules.last_stand and Rules.abilities_on and not Rules.hide_enemy_counts) if kind == "solo" else (Net.last_stand and Net.abilities)
 	var np := minf(14.0, 14.0 * (mw - 12.0) / MenuBits.width(name_t, 14.0))
 	st.txt(name_t, x + 11, y + h - 39, mw - 12, 20, np, Kit45.INK44, true)
-	st.txt(("RULES: " if mw > 105.0 else "") + ("DEFAULT" if def else "CUSTOM"), x + 11, y + h - 23, mw - 12, 18, 12.5, Kit45.TEAL44, false)
-	var t := st.tap(x, y, mw + 7, h, func(): m._open_setup_sheet("rules") if kind == "solo" else m._open_lobby_sheet("rules"))
-	t.name = "MapAndRules"
-	t.tooltip_text = "RULES" if kind == "solo" else "MAP AND RULES"
+	var t: BaseButton
+	if can:
+		st.txt("CHANGE MAP" if mw > 95.0 else "CHANGE", x + 11, y + h - 24, mw - 24, 18, 13.5 if mw > 105.0 else 12.5, Kit45.TEAL44, false)
+		st.txt(">", x + mw - 12, y + h - 25, 13, 18, 15.0, Kit45.TEAL44, true, 1)
+		t = st.tap(x, y, mw + 7, h, m._open_maps)
+		t.name = "ChangeMapTap"
+		t.tooltip_text = "CHANGE MAP"
+		t.button_down.connect(func(): pic.modulate = Color(0.75, 0.75, 0.75))
+		t.button_up.connect(func(): pic.modulate = Color.WHITE)
+	else:
+		st.txt(("RULES: " if mw > 105.0 else "") + ("DEFAULT" if def else "CUSTOM"), x + 11, y + h - 24, mw - 12, 18, 12.5, Kit45.TEAL44, false)
+		t = st.tap(x, y, mw + 7, h, func(): m._open_lobby_sheet("rules"))
+		t.name = "MapAndRules"
+		t.tooltip_text = "MAP AND RULES"
 	var cx := x + mw + 9.0
 	var cw := w - mw - 14.0
 	if kind == "solo":
 		if h >= 75.0:
-			st.txt("BRAWL", cx, y + 2, cw, 18, 12.5, Kit45.MUTED44, false, 1)
-		st.txt(str(m.MODE_NAMES.get(m.mode, m.mode)), cx, y + (17.0 if h >= 75.0 else 5.0), cw, 26, 18.0, Kit45.INK44, true, 1)
+			st.txt("RULES", cx, y + 2, cw, 18, 12.5, Kit45.MUTED44, false, 1)
+		var rt := "DEFAULT" if def else "CUSTOM"
+		st.txt(rt, cx, y + (17.0 if h >= 75.0 else 5.0), cw, 26, minf(18.0, 18.0 * (cw - 4.0) / MenuBits.width(rt, 18.0)), Kit45.INK44, true, 1)
 		var ck := st.key("KEY44", cx + 2, y + h - 34, cw - 4, 29, "", Callable())
 		ck.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var cl := "CHANGE MAP" if MenuBits.width("CHANGE MAP", 12.5) <= cw - 12.0 else "MAPS"   # (never under the text floor, never cut)
-		st.txt(cl, cx + 4, y + h - 34, cw - 8, 29, minf(13.0, 13.0 * (cw - 12.0) / MenuBits.width(cl, 13.0)), Kit45.INK44, true, 1)
-		var ct := st.tap(x + mw + 7, y, w - mw - 7, h, m._open_maps)
-		ct.name = "ChangeMapTap"
-		ct.tooltip_text = "CHANGE MAP"
+		st.txt("EDIT" if h >= 75.0 else "RULES", cx + 4, y + h - 34, cw - 8, 29, 13.0, Kit45.INK44, true, 1)
+		var ct := st.tap(x + mw + 7, y, w - mw - 7, h, func(): m._open_setup_sheet("rules"))
+		ct.name = "RulesTap"
+		ct.tooltip_text = "RULES"
 		ct.button_down.connect(func(): ck.modulate = Color(0.8, 0.8, 0.8))
 		ct.button_up.connect(func(): ck.modulate = Color.WHITE)
 		return

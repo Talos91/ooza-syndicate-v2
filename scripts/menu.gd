@@ -662,6 +662,7 @@ func _pick(page: Callable) -> void:
 
 func _open_maps() -> void:
 	## MATCH SETUP's map -> the MAP PICKER, filtered to the chosen mode (board 04).
+	_rules_from = ""
 	_pick(func():
 		map_filter_mode = "all" if Net.in_room() else mode
 		_map_list = ""
@@ -3535,8 +3536,11 @@ func show_maps() -> void:
 			_t44(st, x + cw - 12.0, y + 14.0, 40, "FAV", 9.0, UiKit.STAR, true, 2, true)
 	st.key("KEY44", 22, by, 90, 44, "CANCEL", _cancel_pick)
 	var keys := []
-	for md in _pool_modes():
-		keys.append(["mode", md])
+	if Net.in_room():                                  # a room keeps its mode; its RULES are here (the lobby's screen holds map and code)
+		keys.append(["rules", ""])
+	else:
+		for md in _pool_modes():
+			keys.append(["mode", md])
 	keys += [["list", "recent"], ["list", "favourites"], ["random", ""]]
 	var kx := 120.0
 	for kk in keys:
@@ -3564,6 +3568,12 @@ func show_maps() -> void:
 					_map_list = "" if _map_list == val else val
 					_map_page = 0
 					show_maps()
+			"rules":
+				label = "RULES"
+				lit = not (Net.last_stand and Net.abilities)
+				call = func():
+					_rules_from = map_path
+					_open_lobby_sheet("rules")
 			"random":
 				label = "RANDOM"
 				call = func():
@@ -4749,6 +4759,7 @@ func _open_lobby_sheet(which: String) -> void:
 		show_setup()
 
 
+var _rules_from := ""                              # the picker's picked map while the room's RULES sheet is open over it ("" = not from there)
 var _choose_info := ""                             # the lobby's choose panel: the skill tapped last (its line is shown)
 
 
@@ -4791,6 +4802,12 @@ func _choose_reset() -> void:
 
 func _close_lobby_sheet() -> void:
 	_lobby_sheet = ""
+	if _rules_from != "":                              # the room's RULES were opened in the map picker: back to it, its map still picked
+		map_path = _rules_from
+		_rules_from = ""
+		if Net.in_room() and Net.can_control() and not Net.active:
+			show_maps()
+			return
 	if Net.in_room():
 		show_lobby()
 	else:
@@ -4855,10 +4872,6 @@ func _lobby_sheet_draw(host: bool) -> void:
 				Net.set_ai_fill(("Standard" if Net.ai_fill == "" else Net.ai_fill) if on else "")
 				show_lobby(), en]]
 		_s44_rules("THIS ROOM · EVERYONE SEES IT · READY RESETS" if host else "THE HOST SETS THE MAP AND THE RULES", rows, back, back)
-		if host and not Net.active:                    # (the hanging screen's map half opens this: the map is one tap further)
-			_stage.key("KEY44", 120, _stage.H - 110.0, 170, 44, "CHANGE MAP", func():
-				_lobby_sheet = ""
-				_open_maps()).size_pt = 14.0
 	elif which == "setting":
 		_s44_setting("THE ROOM BEHIND THE MAP · LOOKS ONLY" if host else "THE HOST PICKS THE SETTING",
 				LookTheme.of_room_value(Net.room_backdrop), func(id):

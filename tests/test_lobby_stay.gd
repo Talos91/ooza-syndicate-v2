@@ -196,11 +196,25 @@ func _flow(owner: bool) -> void:
 		await _frames(8)
 		_back_to_lobby(who, fb, "the %s sheet" % sheet)
 	if owner:
-		m._open_lobby_sheet("rules")
-		await _frames(8)
-		await _press(_key("CHANGE MAP"))
-		check(m._page != "lobby" and Net.bridge == fb and not fb.closed, "creator: CHANGE MAP opens the map list, still in the room")
+		await _press(_tip("CHANGE MAP"))
+		check(m._page != "lobby" and m._lobby_sheet == "" and Net.bridge == fb and not fb.closed, "creator: one tap on the map opens the map list, still in the room")
 		_no_way_out(who, "the map list")
+		var other := ""                                 # RULES from the list and back: the map tapped there is still the picked one
+		for e in m._filtered_maps():
+			if e["path"] != Net.map_path:
+				other = e["path"]
+		m.map_path = other
+		m.show_maps()
+		await _frames(8)
+		for how in ["DONE", "back"]:
+			await _press(_key("RULES"))
+			check(m._lobby_sheet == "rules", "creator: the map list's RULES opens the room's rules")
+			if how == "DONE":
+				await _press(_key("DONE"))
+			else:
+				m.bar_back()
+				await _frames(8)
+			check(m._page != "lobby" and m.map_path == other and other != "", "creator: RULES > %s goes back to the map list, the pick kept" % how)
 		m.bar_back()
 		await _frames(8)
 		_back_to_lobby(who, fb, "the map list's BACK")
@@ -280,6 +294,14 @@ func _solo() -> void:
 	m._cancel_pick()
 	await _frames(8)
 	check(m._page == "setup", "PLAY VS AI: the map list's BACK lands on it again")
+	await _press(_tip("CHANGE MAP"))
+	var was: String = m.map_path
+	for e in m._filtered_maps():
+		if e["path"] != was:
+			await _press(_key(str(e["data"]["name"]).replace("*", "").to_upper()))
+			break
+	await _press(_key("CHOOSE"))
+	check(m._page == "setup" and m.map_path != was, "PLAY VS AI: CHOOSE comes back to the lobby with the new map")
 	await _press(_key("BACK"))
 	check(m._page == "home" and not Net.in_room(), "PLAY VS AI: BACK goes to HOME")
 

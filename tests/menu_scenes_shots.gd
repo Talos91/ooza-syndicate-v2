@@ -183,6 +183,9 @@ func _ready() -> void:
 		m._lobby_sheet = ""
 		m.show_lobby()
 		await _snap("lobby-host")
+		m._open_maps()
+		await _snap("maps-room")
+		m._cancel_pick()
 		_room(2, true)
 		Net.roster.erase(3)
 		m.show_lobby()
