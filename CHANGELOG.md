@@ -2,12 +2,14 @@
 
 ## 0.35.0 "rockets" - 2026-12-26 (for STAGING and LAB; live stays 0.31.21)
 
-- Release = 0.34.0 4c741025 + gat-rockets-035 01af8df4 + arena-bright 4ed0dcf7 + family-fix. The rules changed, so the room pack is re-keyed to 0.35.0.
+- Release = 0.34.0 4c741025 + gat-rockets-035 31ff61a8 + arena-bright 4ed0dcf7 + family-fix 55315fd0 + loading-pour 86503b7f. The rules changed, so the room pack is re-keyed to 0.35.0.
   - The Gooket Launcher (goo rockets) replaces the Googatling, on by default; units jump into every machine.
   - Units come out with the order (first one seen after 0.07-0.10 s, was about 2 s).
   - Armour lowered and given to the Gooket Launcher, shown as 1-3 small shields.
   - A desktop browser draws the same brightness as a phone.
-  - Machines: tanks moved inward, smaller emblem, one silo for vat T1-T3, lighter copper.
+  - Machines: tanks moved inward, smaller emblem, one silo for vat T1-T3, polished bronze.
+  - Units go round the machines, jump in over their rims through the closest openings, never through a tank.
+  - New splash and loading screen (the pour): the goo in the glass is the loading progress; a broken download says so and offers TRY AGAIN.
 
 ## 0.34.0 "the machine family" - 2026-12-26 (for STAGING and LAB; live stays 0.31.21)
 
