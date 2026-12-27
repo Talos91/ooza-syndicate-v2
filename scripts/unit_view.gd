@@ -367,13 +367,8 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 				mask |= 1 << k
 				if gone == 0 and absorb and juicer_in != LowStructures.NONE and plan_in.is_empty() and travel - L < 1.0:
 					_juiced(h, lanes, j, time)
-				elif gone == 0 and absorb and not plan_in.is_empty() and travel - L < 1.0 \
-						and (fog.is_empty() or not fogged(fog, in_centre)):
-					if juicer_in != LowStructures.NONE:
-						LowStructures.fed(int(h["route"][-1]), owner, juicer_in, UnitDoors.landing(plan_in, j, _lane(col, lanes)), time, Juice.reduced())
-						UnitDoors.landed += 1
-					else:
-						UnitDoors.in_now(owner, plan_in, j, _lane(col, lanes), time)
+				elif gone == 0 and absorb and not plan_in.is_empty() and travel - L < 1.0:
+					_went_in(h, j, _lane(col, lanes), time)
 				if gone > 0:
 					_spawn(h, gone, j, travel if gone == 1 else lip, dist - lip, time, tr)
 			continue
@@ -421,6 +416,9 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 		var goes_in: bool = not plan_in.is_empty() and h["state"] != "fight" and L - travel < UnitDoors.far(plan_in, j)
 		if goes_in or (not plan_out.is_empty() and travel < UnitDoors.far(plan_out, j)):   # UNITS IN: up into the machine's openings (or out of a juicer)
 			var ip := UnitDoors.into(plan_in if goes_in else plan_out, owner, j, _lane(col, lanes), spread, L - travel if goes_in else travel, body, time)
+			if goes_in and not ip.is_empty() and ip[1] <= 0.0:   # in already, a little before the sim counts it
+				_went_in(h, j, _lane(col, lanes), time)
+				continue
 			if not ip.is_empty():
 				var iw := 0.0 if ip[4] else maxf(0.0, sin(time * WAVE + fmod(j * 0.618 + float(id) * 0.137, 1.0) * TAU)) * HOP
 				_put_unit(batch, model_scale, owner, ip[0], face_yaw(((ip[3] as Vector3) * Vector3(1, 0, 1)).normalized(), to_cam, screen_right), iw, 0.0, -float(ip[2]), ip[1])
@@ -595,6 +593,20 @@ var _fl_next := 0
 var falls_drawn := 0                 # bodies sent off a lip so far, spray included (probes read these)
 var falls_real := 0
 var pops := 0
+
+
+func _went_in(h: Dictionary, j: int, lane: float, time: float) -> void:
+	## Body j has gone into an opening (UnitDoors): its splash, once.
+	if plan_in["done"].has(j):
+		return
+	plan_in["done"][j] = true
+	if not fog.is_empty() and fogged(fog, in_centre):
+		return
+	if juicer_in != LowStructures.NONE:
+		LowStructures.fed(int(h["route"][-1]), h["owner"], juicer_in, UnitDoors.landing(plan_in, j, lane), time, Juice.reduced())
+		UnitDoors.landed += 1
+	else:
+		UnitDoors.in_now(h["owner"], plan_in, j, lane, time)
 
 
 func _spawn(h: Dictionary, mode: int, j: int, at: float, over: float, time: float, tr: Dictionary) -> void:

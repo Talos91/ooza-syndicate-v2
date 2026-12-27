@@ -102,16 +102,26 @@ func _in(n: Dictionary, h: Dictionary, kind: String, units: int) -> void:
 	for g in p["legs"]: used[g["k"]] = true
 	var want := mini(SIZES[units], UnitDoors.mouths(n, m.vis[n["id"]]).size())
 	if used.size() > want or (want == 1 and used.size() != 1): ways["many"] = int(ways.get("many", 0)) + 1
+	var all := UnitDoors.mouths(n, m.vis[n["id"]])     # the closest ones to where the line comes onto the platform, none left out
+	var on: Vector3 = Sim.sample(h, float(h["L"]) * 0.5 if (h["spans"] as Array).is_empty() else float(h["spans"][-1]["s1"]))[0]
+	var off := func(k: int) -> float: return Vector2(all[k].x - on.x, all[k].z - on.z).length()
+	for k in range(all.size()):
+		if not used.has(k) and used.keys().any(func(u): return off.call(k) < off.call(u) - 0.3):
+			ways["not closest"] = int(ways.get("not closest", 0)) + 1
+			print("      not the closest: ", [kind, units, h["route"], "path left", snappedf(float(h["L"]) - float(h["spans"][-1]["s1"]), 0.1), "opening", k, "off", snappedf(off.call(k), 0.1), "used", used.keys().map(func(u): return [u, snappedf(off.call(u), 0.1)])])
+	for g in p["legs"]: ways["gap"] = maxf(ways.get("gap", 0.0), float(g["e"]) / Rules.move_speed())
 	var side := "front" if ((h["pts"] as PackedVector3Array)[-1] - o).dot(Rules.front_dir()) > 0.0 else "back"
-	var row: Dictionary = opens.get_or_add("%s %d %s" % [kind, units, side], {"openings": {}, "want": want, "over the number": 0, "pace": 0.0})
+	var row: Dictionary = opens.get_or_add("%s %d %s" % [kind, units, side], {"openings": {}, "want": want, "gap": 0.0, "over the number": 0, "pace": 0.0})
 	row["openings"][used.size()] = int(row["openings"].get(used.size(), 0)) + 1
 	for g in p["legs"]:
+		row["gap"] = maxf(row["gap"], snappedf(float(g["e"]) / Rules.move_speed(), 0.01))
 		row["pace"] = maxf(row["pace"], snappedf(g["pace"], 0.01))
 		if UnitDoors._hides(g["m"], g["a"], g["r"]): row["over the number"] += 1
 	if not units in [19, 70]: return                 # (the ways in fine steps: with one opening and with all)
 	for j in range((p["legs"] as Array).size() * 3):
 		var lane := float(j % 3 - 1)
 		var f := UnitDoors.far(p, j)
+		var e: float = p["legs"][j % (p["legs"] as Array).size()]["e"]
 		var was := Vector3.INF
 		for i in range(int(f / 0.02) + 2):
 			var left := maxf(f - 0.001 - i * 0.02, 0.0)
@@ -120,7 +130,7 @@ func _in(n: Dictionary, h: Dictionary, kind: String, units: int) -> void:
 			var at: Vector3 = a[0]
 			if was == Vector3.INF: ways["from"] = maxf(ways["from"], at.distance_to(walk))
 			elif left > 0.0: ways["fast in"] = maxf(ways["fast in"], at.distance_to(was) / 0.02)
-			if not a[4] and left < lerpf(f, p["w"], 0.3): ways["circle"] = minf(ways["circle"], Vector2(at.x - o.x, at.z - o.z).length())
+			if not a[4] and left - e < lerpf(f - e, p["w"], 0.3): ways["circle"] = minf(ways["circle"], Vector2(at.x - o.x, at.z - o.z).length())
 			was = at
 		var g: Dictionary = p["legs"][j % (p["legs"] as Array).size()]
 		var mo: Vector4 = g["m"]                      # it ends inside its opening (1 = at the rim)
@@ -152,6 +162,7 @@ func _ways() -> void:
 	print("      ", ways)
 	check(UnitDoors.ports().size() == 4, "four floor portals read from the platform model (%s)" % str(UnitDoors.ports()))
 	check(ways["in"] > 0 and ways["out"] > 0 and ways["none"] == 0, "every line has its way: %d in, %d out, %d without" % [ways["in"], ways["out"], ways["none"]])
+	check(not ways.has("not closest"), "they go in by the openings closest to where they come onto the platform (%d do not); in before the sim counts them by up to %.2f s" % [int(ways.get("not closest", 0)), ways.get("gap", 0.0)])
 	check(ways["short"] == 0, "every line out uses two portals and is in its true place before the bridge")
 	check(ways["from"] < 0.05, "going in, they leave the column from their own place (%.3f m off)" % ways["from"])
 	check(ways["end"] < 1.0, "every body ends inside its opening (furthest: %.2f of the way to the rim)" % ways["end"])
