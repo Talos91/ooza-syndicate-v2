@@ -3,7 +3,8 @@ Vat T3: back tanks = T1's tanks, front as they were. Vat T4: back = T1's, front 
 Laser: the tower 10 % taller, a cut diamond on top (gem())."""
 import numpy as np; from famlib import *; import classes
 SRC = dict(T1=('Vat_T1', 2.18, -.865), T3=('Vat_T3', 2.383, -.59), R2=('Rocket_T2', 2.522, -1.19))          # machine, middle of its right tank
-PLAN = dict(Vat_T3=[('T3', 2.70, 1.20), ('T1', 2.30, -1.66)], Vat_T4=[('T3', 2.74, 1.58), ('T1', 2.30, -1.66)], Rocket_T3=[('R2', 2.88, 1.05), ('R2', 2.66, -1.66)])   # pairs, in the order of the mouths
+PLAN = dict(Vat_T3=[('T3', 1.92, 1.20), ('T1', 1.35, -.92)], Vat_T4=[('T3', 2.74, 1.58), ('T1', 2.30, -1.66)], Rocket_T3=[('R2', 2.88, 1.05), ('R2', 2.66, -1.66)])   # pairs, in the order of the mouths
+# Vat T3, Daniele 2026-12-28 ("the central silo is much more apart from the vats than T2 and T1"): its four tanks stand round the silo as closely as on T1 and T2, .22 to .26 m clear (before: 1.03 front, 1.41 back)
 TURN = {}                                                                      # degrees a pair of tanks is turned on its own axis
 MID = (0, -1.49, 5.92, 1.15, 0, .42, 6.55)                                   # T4's middle vat: old x, z, ring bottom; growth; new x, z, ring bottom
 # Daniele 2026-12-26: every base stands inside the platform's inner circle (4.37 m) and off the floor portals. Vat T4 after his drawing daniele-T4-FINAL-drawing.png: the whole machine forward,
@@ -12,6 +13,7 @@ SCREEN = 1.50; LEG = (.30, 3.90)                                               #
 OUT = dict(Rocket_T2=.26)                                                      # tanks further out, from under the launcher
 PLATE = dict(Vat_T4=(3.2, -2.30, 2.45))   # PLATE = base plate: half width, back, front
 JUICE = (3.423, -2.55, -1.017, 2.80, -1.61, 1.64)                              # juicer: its right tank's old x, z, the bowl's old z, the tank's new x, z (no longer on the back portals), how far the bowl goes forward
+LINK = (.80, .96)                                                              # vat T3: how far from the middle of the front and the back tank their link starts
 LOW = dict(Rocket_T3=.05)                                                      # a thinner base plate: the feet reach down to it
 SILO = -.845                                                                   # vat T1 and T2 get T3's centre silo, collar, coupling and side pipes, standing where T3's stand (Daniele 2026-12-26)
 BACK = -.46                                                                    # vat T2's back tank makes room for it
@@ -34,6 +36,31 @@ def put(M, src, s, x, z, T):
     if M in LOW: T[..., 1] = np.where(T[..., 1] < .12, LOW[M], T[..., 1])
     return T
 def ramp(v, a, b): return np.clip((v - a) / (b - a), 0, 1)
+def bend(T, D, a=0., b=1.):
+    """a hose (rings of seven or eight corners, a flat cap at both ends): every ring moves as a whole, from nothing at the end nearest the machine's middle axis to D at its other end; a, b = the share of its length on which it bends"""
+    q, F = np.unique(T.reshape(-1, 3).round(4), axis=0, return_inverse=True); F = F.reshape(-1, 3); near = [set() for _ in q]
+    for f in F: [near[i].update(f) for i in f]
+    def rings(first):
+        R = [set(first)]; seen = set(first)
+        while len(seen) < len(q):
+            nx = set().union(*[near[i] for i in R[-1]]) - seen
+            if len(nx) != len(first): return None
+            R.append(nx); seen |= nx
+        return R
+    N = fnormal(q[F]); caps = {tuple(sorted(set(F[(N @ m > w) & (np.abs((q[F] - q[f[0]]) @ m).max(1) < .002)].ravel()))) for m, f in zip(N, F) for w in (.999, .9999)}; ends = [r for r in (rings(c) for c in caps if len(c) in (7, 8)) if r]; assert ends, 'no end cap'
+    R = min(ends, key=lambda r: abs(q[list(r[0]), 0].mean()))
+    c = np.array([q[list(r)].mean(0) for r in R]); l = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]); k = ramp(l / l[-1], a, b); k = k * k * (3 - 2 * k); o = q.copy()
+    for r, w in zip(R, k): o[list(r)] += np.array(D) * w
+    return o[F]
+def t3_hose(T, n, s, fx, fz, bx, bz):
+    """vat T3: the hoses to the four tanks and the links between them, in Astra's places before ahead(); front tank from (2.383, -.59), back tank from Astra's smaller one at (1.675, -2.51)"""
+    V = T * [s, 1, 1]
+    if n == 136: V = bend(V, (fx - 2.383 + .05, 0, fz + .59))
+    elif n == 220: V = bend(V, (bx - 1.675 - .13, .30, bz + 2.51 + .09), .25, 1)
+    elif n == 28:                                                               # the link: from glass to glass, along the line between the two tanks
+        lo, hi = V.reshape(-1, 3).min(0), V.reshape(-1, 3).max(0); d = np.array([bx - fx, bz - fz]); l = np.hypot(*d); d /= l; t = LINK[0] + (hi[2] - V[..., 2]) / (hi[2] - lo[2]) * (l - LINK[1] - LINK[0]); w = V[..., 0] - (lo[0] + hi[0]) / 2
+        V = np.stack([fx + d[0] * t - d[1] * w, V[..., 1], fz + d[1] * t + d[0] * w], -1)
+    return V * [s, 1, 1]
 def other(M, T):
     """hoses, links and the laser's tower"""
     n = len(T); s = np.sign(mid(T)[0]) or 1; o = T.copy(); x = np.abs(T[..., 0]); y, z = T[..., 1], T[..., 2]
@@ -43,9 +70,7 @@ def other(M, T):
         return o
     if kind(M, 'body', T) != 'rubber' or (n == 28 and abs(mid(T)[0]) < 1): return T
     (fx, fz), (bx, bz) = [(q[1], q[2] - SCREEN) for q in PLAN[M]] if M in ('Vat_T3', 'Rocket_T3') else ((0, 0), (0, 0))   # ahead() adds SCREEN
-    if M == 'Vat_T3' and n == 220: k = ramp(-z, .80, 1.94); x = x + (bx - .80 - .92) * k; o[..., 2] = z + (bz + .78 + 1.90) * k; o[..., 1] = y + .30 * k
-    if M == 'Vat_T3' and n == 136: k = ramp(x, .61, 1.41); x = x + (fx - 2.383) * k; o[..., 2] = z + (fz + .59) * k
-    if M == 'Vat_T3' and n == 28: k = ramp(z, z.min(), z.max()); x = x + (fx + bx) / 2 - 2.03; o[..., 2] = (bz + .86) * (1 - k) + (fz - .66) * k
+    if M == 'Vat_T3': return t3_hose(T, n, s, fx, fz, bx, bz)
     if M == 'Vat_T4' and n == 136: k = ramp(x, .61, 1.76); x = x + (PLAN[M][0][1] - 2.65) * k; o[..., 2] = z + SCREEN * (1 - k) + (PLAN[M][0][2] + .38) * k
     if M == 'Rocket_T3' and n == 94: k = ramp(x, .61, 1.94); x = x + (fx - 2.76) * k; o[..., 2] = z + (fz + .54) * k
     o[..., 0] = s * x; return o

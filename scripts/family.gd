@@ -9,6 +9,7 @@ class_name Family
 const DIR := "res://assets/family/"
 const PIECE := {"VatT1": "Vat_T1", "VatT2": "Vat_T2", "VatT3": "Vat_T3", "VatT4": "Vat_T4", "Laser": "Laser", "Juicer": "Juicer",
 		"GooGatling_T1": "Rocket_T1", "GooGatling_T2": "Rocket_T2", "GooGatling_T3": "Rocket_T3"}
+const FILE := {"Vat_T3": "Vat_T3_v2"}     # a changed machine stands in a new file, the old one stays (tools/family/build.py FILE); v2 = tanks close round the silo (Daniele 2026-12-28)
 static var on := ArenaA.all() and not "--machines=old" in OS.get_cmdline_user_args() and not "--grey-machines" in OS.get_cmdline_user_args()
 static var _mat := {}
 
@@ -29,7 +30,11 @@ static func rockets() -> bool:
 
 static func piece(kit3: String) -> String:
 	var n := name_of(kit3)
-	return DIR + n + ".glb" if n != "" and ResourceLoader.exists(DIR + n + ".glb") else ""
+	return file(n) if n != "" and ResourceLoader.exists(file(n)) else ""
+
+
+static func file(machine_name: String) -> String:
+	return DIR + str(FILE.get(machine_name, machine_name)) + ".glb"
 
 
 static func missile() -> String:

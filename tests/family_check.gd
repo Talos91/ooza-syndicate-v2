@@ -53,7 +53,7 @@ func _stands(machine: String) -> Array:
 	## The master layout (Daniele 2026-12-26): a structure's bases stay inside the inner circle and off the four floor portals. -> [farthest reach, nearest edge to a portal's middle, the screen's middle]
 	var far := 0.0
 	var near := 99.0
-	var root3 := (load(Family.DIR + machine + ".glb") as PackedScene).instantiate() as Node3D
+	var root3 := (load(Family.file(machine)) as PackedScene).instantiate() as Node3D
 	for mi in root3.find_children("*", "MeshInstance3D", true, false):
 		var x := Transform3D.IDENTITY
 		var up: Node = mi
