@@ -42,6 +42,8 @@ const FAR := 14.0                    # m of path before the end they may leave t
 const SCREEN := 3.0                  # m: half the number screen and some: no jump crosses in front of it
 const ABREAST := 0.5                # m between the lanes at the take-off, side by side as they walk
 const OPENINGS := {20: 2, 40: 3, 70: 99}    # column size (units as shown) from which it goes in by so many openings at once; below = 1, 99 = all it has (Daniele 2026-12-27: "under 20 1, 20 - 40 2, 40 - 70 3, 70 + all")
+const STROLL := 0.85                  # how slow they may walk to a near opening, times the column's speed; time still left over: they jump in early
+const ASIDE := 2.0                   # m of way a jump clear of the screen is worth
 const WAYS := 2                      # places a line takes off from at once, at least (two into the same opening if it uses one)
 const HASTE := 1.6                   # the fastest they may walk to the take-off, times the column's speed
 const OPEN_LEAD := 1.6               # m of path before the first body lands: the opening starts to open
@@ -341,13 +343,16 @@ static func plan_of(n: Dictionary, entry: Dictionary, h: Dictionary, inward: boo
 	var key := "%d:%s" % [int(h["id"]), "in" if inward else "out"]
 	var c: Array = _plans.get(key, [])
 	if c.is_empty() or c[0] != h["pts"] or not is_same(c[1], _cache[int(n["id"])]):
-		if inward and float(h["L"]) - float(h["s"]) > FAR + 4.0:
+		if inward and float(h["L"]) - float(h["s"]) > _comes_on(h) + 4.0:
 			return {}                                 # (not there yet: it may still grow or shrink)
 		if _plans.size() > 256:
 			_plans.erase(_plans.keys()[0])
 		# how many openings: from its size as it arrives, kept to its last body
 		var many: int = c[3] if not c.is_empty() and c[0] == h["pts"] else (openings(h) if inward else 1)
-		c = [h["pts"], _cache[int(n["id"])], plan(n, all, h, inward, many), many]
+		var in_already: Dictionary = c[2].get("done", {}) if not c.is_empty() and c[0] == h["pts"] else {}
+		c = [h["pts"], _cache[int(n["id"])], near(n, all, h, many) if inward else plan(n, all, h), many]
+		if inward and not c[2].is_empty():
+			c[2]["done"] = in_already                 # (bodies that are in)
 		_plans[key] = c
 	return c[2]
 
@@ -361,20 +366,79 @@ static func openings(h: Dictionary) -> int:
 	return many
 
 
-static func plan(n: Dictionary, all: Array, h: Dictionary, inward: bool, many := 1) -> Dictionary:
+static func _comes_on(h: Dictionary) -> float:
+	## Metres before its end at which a line comes onto its last platform.
+	var spans: Array = h["spans"]
+	return (float(h["L"]) * 0.5 if spans.is_empty() else float(h["L"]) - float(spans[-1]["s1"])) + 0.6
+
+
+static func near(n: Dictionary, all: Array, h: Dictionary, many: int) -> Dictionary:
 	## How a line goes in: {"node", "c", "b", "w": metres of path in the air, "legs": [{"m": opening, "f": metres before the end they leave the column at,
-	## "a0", "r0": where that is, "da", "r": how far round and where they take off, "rise", "dir"}]}: body j takes leg j % legs. The openings and take-offs
-	## are those the line reaches at about its own walking speed, going on the way it already goes. inward false: out of the machine, backwards.
-	## many = how many openings at once, if the machine has them and they are reached without running.
+	## "a0", "r0": where that is, "da", "r": how far round and where they take off, "rise", "e": metres before the end they are in}]}: body j takes
+	## leg j % legs. The `many` openings closest to where the line comes onto the platform (Daniele 2026-12-27: "they should always enter from the
+	## closest one"), nearest first, each from the nearest free side of its rim.
+	var o: Vector3 = n["pos"]
+	var L: float = h["L"]
+	var b := half_width(h["faction"])
+	var sh: Dictionary = _cache[int(n["id"])]["shape"]
+	var w: float = JUMP[way_in][0]
+	var f := _comes_on(h)
+	var p3: Vector3 = Sim.sample(h, L - f)[0]
+	var p := Vector2(p3.x - o.x, p3.z - o.z)
+	var a0 := p.angle()
+	var local := all.map(func(m): return Vector4(m.x - o.x, m.y - o.y, m.z - o.z, m.w))
+	var ways := _arcs(sh, local, b)
+	var order := range(all.size())
+	order.sort_custom(func(x, y): return _off(p, local[x]) < _off(p, local[y]))
+	many = mini(many, all.size())
+	var legs := []
+	var used := 0
+	for k: int in order + order.slice(0, 1):         # (last: a second place to jump from, if it uses one opening only)
+		var again: bool = legs.any(func(g): return g["k"] == k)
+		if used >= many and not again or again and legs.size() >= WAYS:
+			continue
+		var pick := {}
+		for x in ways:
+			if x[0] != k:
+				continue
+			var da := wrapf(float(x[1]) - a0, -PI, PI)
+			var m: Vector4 = local[k]
+			var d := Vector2(da * 6.0, p.length() - float(x[2])).length()     # the way on the deck
+			var pace := d / maxf(f - w, 0.3)
+			var cost := d + Vector2(cos(x[1]) * x[2] - m.x, sin(x[1]) * x[2] - m.z).length() + (10.0 + pace if pace > HASTE else 0.0) \
+					+ (ASIDE if _hides(m, float(x[1]), float(x[2])) else 0.0)
+			for g in legs:                               # (not where others jump already)
+				cost += 1.5 * maxf(0.0, 1.0 - absf(wrapf(float(x[1]) - float(g["a"]), -PI, PI)) / 0.5)
+			if pick.is_empty() or cost < pick["cost"]:
+				pick = {"k": k, "a": float(x[1]), "cost": cost, "pace": pace, "m": m, "f": f, "a0": a0, "r0": p.length(), "da": da, "r": float(x[2]),
+						"rise": float(x[3]), "e": maxf(0.0, f - w - maxf(d, 0.6) / STROLL)}
+		if pick.is_empty() or (not legs.is_empty() and pick["pace"] > HASTE) or (again and pick["cost"] > legs[0]["cost"] + 2.0):
+			many = used                               # (it cannot be reached in time: no farther one instead of it)
+			continue
+		legs.append(pick)
+		if not again:
+			used += 1
+	if legs.is_empty():
+		return {}
+	return {"node": int(n["id"]), "c": Vector3(o.x, 0.0, o.z), "b": b, "w": w, "legs": legs, "walk": _walk(sh, b), "in": true,
+			"y": (h["pts"] as PackedVector3Array)[-1].y, "from": p}
+
+
+static func _off(p: Vector2, m: Vector4) -> float:
+	return p.distance_to(Vector2(m.x, m.z))
+
+
+static func plan(n: Dictionary, all: Array, h: Dictionary) -> Dictionary:
+	## How a line leaves the juicer: near()'s way backwards, from the openings and take-offs it leaves at about its own walking speed.
 	var o: Vector3 = n["pos"]
 	var L: float = h["L"]
 	var spans: Array = h["spans"]
 	var b := half_width(h["faction"])
 	var sh: Dictionary = _cache[int(n["id"])]["shape"]
 	var w: float = JUMP[way_in][0]
-	var last := minf(FAR, L * 0.5 if spans.is_empty() else (L - float(spans[-1]["s1"]) if inward else float(spans[0]["s0"])) + 0.6)
+	var last := minf(FAR, L * 0.5 if spans.is_empty() else float(spans[0]["s0"]) + 0.6)
 	var at := func(left: float) -> Vector2:
-		var p: Vector3 = Sim.sample(h, L - left if inward else left)[0]
+		var p: Vector3 = Sim.sample(h, left)[0]
 		return Vector2(p.x - o.x, p.z - o.z)
 	var local := all.map(func(m): return Vector4(m.x - o.x, m.y - o.y, m.z - o.z, m.w))
 	var ways := _arcs(sh, local, b)
@@ -394,24 +458,18 @@ static func plan(n: Dictionary, all: Array, h: Dictionary, inward: bool, many :=
 					+ Vector2(cos(x[1]) * x[2] - m.x, sin(x[1]) * x[2] - m.z).length() * 0.08 + f * 0.02 + (3.0 if _hides(m, float(x[1]), float(x[2])) else 0.0)
 			var id := Vector2i(x[0], roundi(float(x[1]) * 100.0))
 			if not best.has(id) or cost < best[id]["cost"]:
-				best[id] = {"k": x[0], "a": float(x[1]), "cost": cost, "pace": pace, "m": m, "f": f, "a0": a0, "r0": p.length(), "da": da, "r": float(x[2]), "rise": float(x[3]), "dir": dir}
+				best[id] = {"k": x[0], "a": float(x[1]), "cost": cost, "m": m, "e": 0.0, "f": f, "a0": a0, "r0": p.length(), "da": da, "r": float(x[2]), "rise": float(x[3])}
 		f -= 0.5
 	if best.is_empty():
 		return {}
-	# `many` openings, and WAYS places at least, each from a place of its own, so that they do not stand on each other: the best, then the next
-	# best far enough from it
+	# WAYS at once, each from a place of its own, so that they do not stand on each other: the best, then the next best far enough from it
 	var rest := best.values()
 	var legs := []
-	var used := {}
 	var first := INF
-	many = mini(many, all.size())
-	while used.size() < many or legs.size() < WAYS:
-		var fresh := used.size() < many
+	while legs.size() < WAYS:
 		var pick := {}
 		var least := INF
 		for x in rest:
-			if used.has(x["k"]) == fresh and not legs.is_empty() or (fresh and not legs.is_empty() and x["pace"] > HASTE):
-				continue
 			var cost: float = x["cost"]
 			for y in legs:
 				cost += 1.5 * maxf(0.0, 1.0 - absf(wrapf(x["a"] - y["a"], -PI, PI)) / 0.5)
@@ -421,16 +479,12 @@ static func plan(n: Dictionary, all: Array, h: Dictionary, inward: bool, many :=
 				least = cost
 				pick = x
 		first = minf(first, least)
-		if pick.is_empty() and fresh:
-			many = used.size()                        # (the others cannot be reached in time)
-			continue
-		if pick.is_empty() or (not fresh and least > first + 1.0):
+		if pick.is_empty() or least > first + 1.0:
 			break
 		legs.append(pick)
-		used[pick["k"]] = true
 		rest.erase(pick)
-	return {"node": int(n["id"]), "c": Vector3(o.x, 0.0, o.z), "b": b, "w": w, "legs": legs, "walk": _walk(sh, b), "in": inward,
-			"y": (h["pts"] as PackedVector3Array)[-1 if inward else 0].y}
+	return {"node": int(n["id"]), "c": Vector3(o.x, 0.0, o.z), "b": b, "w": w, "legs": legs, "walk": _walk(sh, b), "in": false,
+			"y": (h["pts"] as PackedVector3Array)[0].y}
 
 
 static func _hides(m: Vector4, a: float, r: float) -> bool:
@@ -451,20 +505,25 @@ static func far(p: Dictionary, j: int) -> float:
 
 
 static func into(p: Dictionary, seat: String, j: int, lane: float, lane_w: float, left: float, walk: Vector3, time: float) -> Array:
-	## Body j with `left` metres of path to go (out: come): [feet, size, stretch, heading, in the air], [] = it still walks in the column at `walk`.
+	## Body j with `left` metres of path to go (out: come): [feet, size (0 = it is in), stretch, heading, in the air], [] = it still walks in the
+	## column at `walk`.
 	var g: Dictionary = p["legs"][j % (p["legs"] as Array).size()]
 	if left >= float(g["f"]):
 		return []
+	var f: float = float(g["f"]) - float(g["e"])
+	left -= float(g["e"])                               # (they are in that much before the line's end)
 	var w: float = p["w"]
 	var c: Vector3 = p["c"] + Vector3.UP * float(p["y"])
 	var m: Vector4 = g["m"]
+	if left < 0.0:
+		return [c + _land(m, float(g["a0"]) + float(g["da"]), lane), 0.0, 0.0, Vector3.FORWARD, true]
 	if left - w < OPEN_LEAD and m.w < 3.0:
 		_want(_key(p["node"], c.x + m.x, c.z + m.z), Vector3(c.x + m.x, m.y + c.y, c.z + m.z), m.w * 0.5, seat, time, true)
 	var way := 1.0 if p["in"] else -1.0
 	if left >= w:                                       # on the deck: round the circle to the take-off, the lanes side by side
 		var q := _to(p, g, lane, lane_w, left)
 		var on := (_to(p, g, lane, lane_w, maxf(left - 0.2, w)) - _to(p, g, lane, lane_w, left + 0.2)) * way
-		return [walk.lerp(c + q, smoothstep(g["f"], lerpf(g["f"], w, 0.3), left)), 1.0, 0.0, on, false]
+		return [walk.lerp(c + q, smoothstep(f, lerpf(f, w, 0.3), left)), 1.0, 0.0, on, false]
 	var u := clampf(1.0 - left / w, 0.0, 1.0)
 	var from := _to(p, g, lane, lane_w, w)
 	var to := _land(m, float(g["a0"]) + float(g["da"]), lane)
@@ -472,7 +531,7 @@ static func into(p: Dictionary, seat: String, j: int, lane: float, lane_w: float
 
 
 static func _to(p: Dictionary, g: Dictionary, lane: float, lane_w: float, left: float) -> Vector3:
-	var k := clampf((float(g["f"]) - left) / (float(g["f"]) - float(p["w"])), 0.0, 1.0)
+	var k := clampf((float(g["f"]) - float(g["e"]) - left) / maxf(float(g["f"]) - float(g["e"]) - float(p["w"]), 0.01), 0.0, 1.0)
 	var a: float = float(g["a0"]) + float(g["da"]) * k
 	var turn: float = signf(g["da"]) * (1.0 if p["in"] else -1.0)
 	var r := lerpf(g["r0"], g["r"], smoothstep(0.0, 1.0, k)) - turn * lane * lerpf(lane_w, ABREAST, k)
