@@ -148,6 +148,8 @@ func _ready() -> void:
 		m._online_open = false
 		m.show_main()
 		await _snap("home")
+		await get_tree().create_timer(3.0).timeout
+		await _snap("home-3s")                         # (the same page 3 s on: what moves in the room)
 		m._online_open = true
 		m.show_main()
 		await _snap("home-online")
