@@ -130,6 +130,8 @@ func _ready() -> void:
 	await _frames(40)
 	m = main.menu_layer
 	m.mobile = true
+	Sfx.set_on(true)                                   # (the pages as a player sees them; the run itself has no sound)
+	Music.set_on(true)
 	for z in sizes.split(","):
 		var q := z.trim_suffix("n").split("@")
 		var wh := q[0].split("x")
@@ -193,7 +195,7 @@ func _ready() -> void:
 			await _snap("lobby-choose-" + f)
 		m._lobby_sheet = ""
 		Net.leave()
-		for p in [["armies", func(): m.show_armies("vex", m.show_main)], ["armies-aegis", func(): m.show_armies("solar", m.show_main)], ["army-pick", m.show_factions], ["profile", m.show_profile], ["guide", m.show_help], ["maps", m._open_maps], ["challenges", m.show_challenges]]:
+		for p in [["armies", func(): m.show_armies("vex", m.show_main)], ["armies-aegis", func(): m.show_armies("solar", m.show_main)], ["army-pick", m.show_factions], ["profile", m.show_profile], ["guide", m.show_help], ["settings", m.show_settings], ["maps", m._open_maps], ["challenges", m.show_challenges]]:
 			p[1].call()
 			await _snap(p[0])
 	print("menu_scenes_shots: ", "PASS" if bad == 0 else "%d FAILED" % bad)

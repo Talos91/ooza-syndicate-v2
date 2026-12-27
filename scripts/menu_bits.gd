@@ -58,14 +58,13 @@ static func shade(st: Kit45.Stage, r: Rect2, from: Vector2, to: Vector2, a: floa
 
 
 static func sound_and_gear(m, st: Kit45.Stage) -> float:
-	## Top right, as in the pages' bar: SETTINGS (coming soon) and SOUND with its cross when off. Returns the group's left edge.
+	## Top right, as in the pages' bar: SETTINGS and SOUND with its cross when off. Returns the group's left edge.
 	var x := st.W - 10.0 - 44.0
-	var gear := st.key("KEY44", x, 5, 44, 44, "", Callable(), false, true)
-	gear.name = "SettingsSoon"
-	gear.tooltip_text = "SETTINGS · COMING SOON"
+	var gear := st.key("KEY44", x, 5, 44, 44, "", m.show_settings)
+	gear.name = "SettingsGear"
+	gear.tooltip_text = "SETTINGS"
 	gear.glyph = Kit45.art("ICON-SETTINGS")
-	gear.glyph_rect = Rect2(15, 6, 14, 14)
-	Life44.t44(st, x + 22.0, 33.0, 44, "SOON", 12.5, Kit45.INK44_OFF, true, 1, true)
+	gear.glyph_rect = Rect2(12, 12, 20, 20)
 	x -= 50.0
 	var snd := st.key("KEY44", x, 5, 44, 44, "", Callable())
 	snd.tooltip_text = "SOUND"

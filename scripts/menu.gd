@@ -895,6 +895,47 @@ func _pager44(st: Kit45.Stage, page: String, n_pages: int, redraw: Callable, x: 
 	return p
 
 
+func show_settings() -> void:
+	## SETTINGS (the header's gear): the same list as PAUSE > SETTINGS (SettingsRows), every value a 44 pt key, applied and saved at once.
+	_last_show = show_settings
+	_meta_open("settings", show_main)
+	var st := _page44("OOZE / SETTINGS", "home", "SETTINGS", "APPLY AT ONCE", func(): _meta_back("settings", show_main), faction)
+	_page = "settings"
+	var R := st.W - 22.0
+	var y0 := 66.0
+	_panel44(st, 22, y0, R - 22.0, st.H - 62.0 - y0)
+	st.piece("DIVIDER-V44", 406, y0 + 10.0, 1, st.H - 72.0 - y0 - 10.0)
+	var rows := SettingsRows.rows()
+	var L := [34.0, y0 + 10.0]
+	var RC := [418.0, y0 + 10.0]
+	var ty: float = L[1]                               # (rows 54.5 pt apart: 44 pt touches on a short phone too, tap44)
+	_opt44(st, L, "Sound", rows["sound"]["opts"])
+	L[1] += 2.5
+	st.key("KEY44", 310, ty, 74, 44, "TEST", rows["test"]["act"], false, not Sfx.sound_on()).size_pt = 13.0
+	_set_steps(st, L, "Volume", rows["volume"], not Sfx.sound_on())
+	L[1] += 2.5
+	_opt44(st, L, "Music", rows["music"]["opts"])
+	L[1] += 2.5
+	_set_steps(st, L, "Match music", rows["match_music"], not Music.music_on())
+	_opt44(st, RC, "Graphics", rows["graphics"]["opts"])
+	RC[1] += 2.5
+	_opt44(st, RC, "Frame rate", rows["fps"]["opts"], PerfProfile.level() == "low")
+	RC[1] += 2.5
+	_opt44(st, RC, "Detail", rows["detail"]["opts"])
+	RC[1] += 2.5
+	if rows.has("fullscreen"):
+		_opt44(st, RC, "Screen", [["FULLSCREEN", false, rows["fullscreen"]["act"]]], false, false)
+	_t44(st, 418, st.H - 84.0, R - 430.0, "Graphics now: %s · Frame rate: %s" % [rows["graphics"]["now"], rows["fps"]["now"]], 12.5, Kit45.INK44_OFF)
+	shell_raise()
+	MenuBits.tap44(self)
+
+
+func _set_steps(st: Kit45.Stage, at: Array, label: String, row: Dictionary, off: bool) -> void:
+	var i := SettingsRows.picked(row)
+	var o: Array = row["opts"]
+	_step44(st, at, label, row["now"], i > 0, i < o.size() - 1, func(): o[i - 1][2].call(), func(): o[i + 1][2].call(), off)
+
+
 static var _opt_tab := "display"                   # SETTINGS: the open tab (kept while the game runs)
 static var _opt_arg_read := false
 const OPT_TABS := [["display", "GAME"], ["audio", "AUDIO"], ["privacy", "PRIVACY"], ["debug", "TESTING"]]   # 45B: tabs, never a scroll
@@ -1025,7 +1066,7 @@ func _opt44(st: Kit45.Stage, at: Array, label: String, opts: Array, off := false
 		var b := st.key("KEY44", x + 116.0 + j * 80.0, y, kw, 44, str(o[0]), func():
 			apply.call()
 			if redraw:
-				show_options(), bool(o[1]), off)
+				_last_show.call(), bool(o[1]), off)
 		b.size_pt = 13.0
 		if bool(o[1]):
 			Juice.value_tick(b, "opt:%s@%d,%d" % [label, int(x), int(y)], str(o[0]))   # J4 slice 4: the newly picked key ticks
@@ -1039,14 +1080,14 @@ func _step44(st: Kit45.Stage, at: Array, label: String, shown: String, can_dec: 
 	_t44(st, x, y + 22.0, 112, label, 15.0, Kit45.INK44, false, 0, true)
 	var mb := st.key("KEY44", x + 116.0, y, 74, 44, "-", func():
 		dec.call()
-		show_options(), false, off or not can_dec)
+		_last_show.call(), false, off or not can_dec)
 	mb.name = "Step- " + label
 	st.piece("KEY44", x + 196.0, y, 74, 44, "NORMAL")
 	var vt := _t44(st, x + 233.0, y + 22.0, 70, shown, 13.0, Kit45.INK44 if not off else Kit45.INK44_OFF, true, 1, true)
 	Juice.value_tick(vt, "step:" + label, shown)       # J4 slice 4: a changed value ticks
 	var pb := st.key("KEY44", x + 276.0, y, 74, 44, "+", func():
 		inc.call()
-		show_options(), false, off or not can_inc)
+		_last_show.call(), false, off or not can_inc)
 	pb.name = "Step+ " + label
 	at[1] = y + 52.0
 

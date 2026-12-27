@@ -3253,29 +3253,21 @@ func _reconnect_watch() -> void:
 
 func _pause_settings() -> void:
 	## PAUSE > SETTINGS (Daniele 2026-09-28: yes): the DISPLAY settings that make sense mid-match - GRAPHICS (its 3D side
-	## from the next match), FRAME RATE and DETAIL - one tap cycles each (PerfProfile / Rules, saved as in SETTINGS); SOUND /
+	## from the next match), FRAME RATE and DETAIL - one tap cycles each (SettingsRows: the list, the values and the saving are the menu page's too); SOUND /
 	## VOLUME and MUSIC / MUSIC VOL (Music) are two rows of toggles under BACK.
 	var s := MatchScreens.open(pause_panel, mobile, _my_faction())
-	var fps_now := "AUTO (%d)" % int(PerfProfile.PROFILES[PerfProfile.level()]["fps"]) if PerfProfile.fps_mode() == "auto" 			else PerfProfile.fps_mode()
-	var gfx_now := "AUTO (%s)" % ("PHONE" if PerfProfile.is_phone() else "FULL") if PerfProfile.mode() == "auto" 			else str(PerfProfile.MODE_NAMES[PerfProfile.mode()])
+	var rows := SettingsRows.rows()                    # the one list, shared with the menu's SETTINGS page
+	var key := func(id: String) -> Array: return SettingsRows.pause_key(rows[id], _pause_settings)
 	s.card({"kicker": "PAUSED", "headline": "SETTINGS.",
 			"body": "Tap a setting to change it. GRAPHICS changes the 3D from the next match; the rest right away.",
 			# 0.22.4 playtest (Daniele's cousins): 6 rows (4 actions + 2 toggle rows) at the default row_gap
 			# overflowed a 1266x585 phone viewport by ~8 px. Tighter row_gap/pad here only - MatchScreens.card()
 			# defaults are unchanged for every other card (PAUSE, YOU'RE OUT, VICTORY/DEFEAT, ...).
 			"row_gap": 6.0, "pad": 24.0,
-			"pairs": [["SOUND: " + ("ON" if Sfx.sound_on() else "OFF"), func(): Sfx.set_on(not Sfx.sound_on()); _pause_settings()],   # SOUND
-				["VOLUME: " + Sfx.volume_label(), func(): Sfx.set_volume(Sfx.next_volume()); _pause_settings()],
-				["TEST SOUND", func(): AudioDiag.run_test()]],   # AUDIO DIAG (audio_diag.gd): in the SOUND row, the card no taller
-			"pairs2": [["MUSIC: " + ("ON" if Music.music_on() else "OFF"), func(): Music.set_on(not Music.music_on()); _pause_settings()],   # MUSIC
-				["MATCH MUSIC: " + Music.volume_label(-1, "match"), func(): Music.set_volume(Music.next_volume("match"), "match"); _pause_settings()]]
-				+ ([["FULLSCREEN", FullscreenGate.request]] if FullscreenGate.available() else []),   # 0.22.3: the emergency way back
-																									# to fullscreen (web phones), same action as the menu's;
-																									# in the MUSIC row so the card grows no taller
-			"actions": [["BACK  →", pause_menu],
-				["GRAPHICS: " + gfx_now, func(): PerfProfile.set_mode(PerfProfile.next_mode()); _pause_settings()],
-				["FRAME RATE: " + fps_now, func(): PerfProfile.set_fps(PerfProfile.next_fps()); _pause_settings()],
-				["DETAIL: " + ("LOW" if Rules.low_detail else "FULL"), func(): Rules.low_detail = not Rules.low_detail; _pause_settings()]]})
+			"pairs": [key.call("sound"), key.call("volume"), key.call("test")],
+			"pairs2": [key.call("music"), key.call("match_music")] + ([key.call("fullscreen")] if rows.has("fullscreen") else []),   # 0.22.3: the way back to
+																									# fullscreen (web phones), in the MUSIC row: no taller
+			"actions": [["BACK  →", pause_menu], key.call("graphics"), key.call("fps"), key.call("detail")]})
 	_show_screen(pause_panel)
 
 

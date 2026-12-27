@@ -11,7 +11,7 @@ const TAB_PAGE := {"home": "home", "play": "play", "armies": "armies", "campaign
 # Round 04 (old-screens): setup_advanced (RULES) is a modal sheet over MATCH SETUP now - its dim covers the tab bar
 # (OLD-03), so the tabs are not tapped from it.
 const FROM := ["main", "play", "armies", "chapters", "factions", "maps", "setup", "seats", "profile", "challenges",
-		"leaderboard", "history", "account", "options", "help", "online"]
+		"leaderboard", "history", "account", "options", "settings", "help", "online"]
 var m
 var failures := 0
 
@@ -80,7 +80,7 @@ func _ready() -> void:
 	# BACK: a page opened from another goes back where it came from (Daniele's 0.22.0 test). 45B: the remake keeps a BACK key
 	# on MATCH SETUP and JOIN only (sizes.json); LEADERBOARD / ACCOUNT / CHALLENGES / SETTINGS go back through the page's
 	# own way back (shell_back: Android back / Esc), and their PROFILE sub-tabs / the nav (checked above).
-	for path in [["main", "setup"], ["main", "options"], ["profile", "leaderboard"], ["profile", "account"], ["armies", "challenges"]]:
+	for path in [["main", "setup"], ["main", "options"], ["main", "settings"], ["profile", "leaderboard"], ["profile", "account"], ["armies", "challenges"]]:
 		for p in path:
 			m.call("show_" + p)
 			await _settle()
@@ -102,14 +102,7 @@ func _ready() -> void:
 			want = "home"
 		check(m._page == want, "%s: %s lands on %s (got %s)" % [" > ".join(path), "one tap on BACK" if back != null else "back", want, m._page])
 	await _count_size_stepper()
-	# SETTINGS COMING SOON (Daniele 2026-12-04): the top bar's gear is a disabled SOON key; a tap leaves HOME where it is
-	m.show_main()
-	await _settle()
-	var gear := _key("SettingsSoon") as Button
-	check(gear != null and gear.disabled and gear.tooltip_text.contains("COMING SOON"), "HOME: the SETTINGS gear is a disabled COMING SOON key")
-	if gear != null:
-		await _tap(gear)
-		check(m._page != "options", "HOME: a tap on the SETTINGS gear opens nothing (page %s)" % m._page)
+	await _settings_gear()
 	# OOZE 3.0 (WP4): BRAWL 1v1 only, no LAB screen
 	check(m.MODES_OFFERED == ["1v1"], "3.0: the menu offers 1v1 only (%s)" % [m.MODES_OFFERED])
 	check(m._pool_modes() == ["1v1"], "3.0: the map picker's mode chips = 1v1 only (%s)" % [m._pool_modes()])
@@ -124,6 +117,64 @@ func _key(label_prefix: String) -> Control:
 	for c in m.content.find_children("*", "Control", true, false):
 		if str(c.name).begins_with(label_prefix):
 			return c
+	return null
+
+
+func _settings_gear() -> void:
+	## SETTINGS (Daniele 2026-12-28): the gear on HOME and in a page's bar opens the page; every key changes the value PAUSE > SETTINGS shows
+	## too (SettingsRows), and every value is read back from the file as after a reload.
+	for from in ["main", "armies"]:
+		m.call("show_" + from)
+		await _settle()
+		var gear: Control = _key("SettingsGear")
+		if gear == null and is_instance_valid(m.top_bar):
+			gear = m.top_bar.find_child("SettingsGear", true, false)
+		check(gear != null, "%s: the bar has the SETTINGS gear" % from)
+		if gear != null:
+			await _tap(gear)
+			check(m._page == "settings", "%s: one tap on the gear opens SETTINGS (page %s)" % [from, m._page])
+	m.show_settings()
+	await _settle()
+	Sfx.set_on(true)
+	Music.set_on(true)
+	PerfProfile.set_mode("auto")
+	for id in ["fps", "detail", "graphics", "volume", "match_music", "music", "sound"]:      # (sound and music OFF grey their volume, LOW RES the frame rate)
+		var row: Dictionary = SettingsRows.rows()[id]
+		var was: int = SettingsRows.picked(row)
+		var want: int = (was + 1) % row["opts"].size()
+		m.show_settings()
+		await _settle()
+		var key := _setting_key({"fps": "Frame rate", "detail": "Detail", "graphics": "Graphics", "volume": "Volume", "match_music": "Match music", "music": "Music", "sound": "Sound"}[id], str(row["opts"][want][0]))
+		check(key != null, "SETTINGS has a key for %s %s" % [row["name"], row["opts"][want][0]])
+		if key != null:
+			await _tap(key)
+		Sfx._volume = -1                                   # (as after a reload: read from the file again)
+		Music._volume = -1
+		PerfProfile._mode = ""
+		PerfProfile._level = ""
+		if id == "detail":
+			Rules.low_detail = false
+		var now: Dictionary = SettingsRows.rows()[id]
+		check(SettingsRows.picked(now) == want, "%s: %s -> %s, kept across a reload (got %s)" % [row["name"], row["now"], row["opts"][want][0], now["now"]])
+		check(SettingsRows.pause_key(now, func(): pass)[0].begins_with(str(row["name"]) + ": "), "%s: PAUSE shows the same (%s)" % [row["name"], SettingsRows.pause_key(now, func(): pass)[0]])
+	PerfProfile.set_mode("auto")
+	PerfProfile.set_fps("auto")
+	PerfProfile.set_detail(false)
+
+
+func _setting_key(label: String, value: String) -> Control:
+	## The key of a settings row: "Step+ <label>", else the key with this value on the label's own line.
+	var plus := _key("Step+ " + label)
+	if plus != null:
+		return plus
+	for l in m.content.find_children("*", "Control", true, false):
+		if l.get("text") != label or l is BaseButton:
+			continue
+		var y: float = l.get_global_rect().get_center().y
+		for b in m.content.find_children("*", "BaseButton", true, false):
+			var r: Rect2 = b.get_global_rect()
+			if str(b.get("text")) == value and y > r.position.y and y < r.end.y and r.position.x > l.get_global_rect().position.x and r.position.x - l.get_global_rect().position.x < 420.0 * m.content.size.y / 390.0:
+				return b
 	return null
 
 
