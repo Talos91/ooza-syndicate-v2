@@ -1,5 +1,5 @@
 """python build.py <models dir> <work dir> <game root>: game copies -> assets/family/*.glb (shared sheet, irises in the body, goo that knows its tank, screen face with its picture layout) and scripts/family_data.gd."""
-import sys, os, json, numpy as np; from famlib import *; import layout, emblem
+import sys, os, json, numpy as np; from famlib import *; import layout, emblem, resize
 D, W, G = sys.argv[1:4]; ANGLE = float(os.environ.get('IRIS_ANGLE', '80')); SHRINK = .16; O = f'{G}/assets/family'
 MATS = [dict(name=n, pbrMetallicRoughness=dict(baseColorFactor=c, metallicFactor=0, roughnessFactor=.5), **x) for n, c, x in (('RP_BODY_family', [.3, .32, .35, 1], {}), ('VAT_Glass_family', [.6, .75, .8, .08], dict(alphaMode='BLEND')), ('VAT_Goo_family', [1, .01, .407, 1], dict(emissiveFactor=[.8, .008, .326])), ('VAT_Neon_family', [1, .01, .407, 1], dict(emissiveFactor=[.8, .008, .326])), ('Face_num_family', [0, 0, 0, 1], {}))]
 SLOT = dict(vat_glass=1, vat_goo=2, vat_neon=3, screen_face=4)
@@ -16,6 +16,7 @@ if os.environ.get('ASTRA'):                                                   # 
     import astra; P = os.environ['ASTRA']; A = {M: astra.uvs(f'{P}/{M}.glb') for M in MACHINES + ['Iris']}
     for x in L:
         x['uv'] = A[x['M']][x['node']][x['w']]
+L = resize.body(L)
 def slice_goo(T, uv, step=.9):
     """cuts the goo along level planes, so its surface can sink inside a tank of any shape"""
     out, u2 = [], []
@@ -41,13 +42,14 @@ def screen(T):
     n = fnormal(T); f = n[np.argmax(np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) * (n[:, 2] > 0))]; k = n @ f > .95; T, h = T[k], T[k].reshape(-1, 3) @ f; q = T.mean(1) @ f > h.max() - .02; T = T[q]; up = np.cross(f, [1, 0, 0]); up *= np.sign(up[1]); x, y = T[..., 0], T @ up
     return T, np.repeat(f[None, None], len(T), 0).repeat(3, 1), np.stack([(x - x.min()) / np.ptp(x), (y.max() - y) / np.ptp(y)], -1)
 for M in MACHINES:
-    m = Model(f'{D}/{M}.glb'); w = Writer(MATS); r = w.node('Family_' + M); mouths = [(m.at(f'mouth_{i}'), np.linalg.norm(m.nodes[f'mouth_{i}']['world'][:3, 0])) for i in range(1, TANKS[M] + 1)]; tanks = []; ids = {}
+    m = Model(f'{D}/{M}.glb'); resize.model(M, m, lambda n: Model(f'{D}/{n}.glb')); w = Writer(MATS); r = w.node('Family_' + M); mouths = [(m.at(f'mouth_{i}'), np.linalg.norm(m.nodes[f'mouth_{i}']['world'][:3, 0])) for i in range(1, TANKS[M] + 1)]; tanks = []; ids = {}
     order = [k for k in ('body', 'vat_glass', 'vat_goo', 'vat_neon', 'screen_face', 'turret_yaw', 'rack', 'rotor') if k in m.nodes]
     for nm in order:
         nd = m.nodes[nm]; T = nd['tri']; mv = nm in layout.TURN; X = nd['world']; inv = np.linalg.inv(X) if mv else np.eye(4); loc = lambda P: P @ inv[:3, :3].T + inv[:3, 3]; dr = lambda N: N @ X[:3, :3] if mv else N
         if nm in layout.PAINT:
             P = [x for x in L if x['M'] == M and x['node'] == nm and not (M == 'Laser' and len(x['T']) == 52)]
-            if nm == 'body': fan = [x for x in P if emblem.old(x['T'], M)]; assert len(fan) == 6, (M, len(fan)); P = [x for x in P if not any(x is y for y in fan)]; emblem.trim(P, M); ft = next(x['T'] for x in fan if len(x['T']) == 28).reshape(-1, 3); near = np.concatenate([x['T'] for x in P if emblem.shell_rule(x['T'], M) == 'coupling']).reshape(-1, 3); EM = emblem.mesh((ft.min(0) + ft.max(0)) / 2, (near @ emblem.F).max())
+            if nm == 'body': fan = [x for x in P if emblem.old(x['T'], M)]; assert len(fan) == 6, (M, len(fan)); P = [x for x in P if not any(x is y for y in fan)]; emblem.trim(P, M); ft = next(x['T'] for x in fan if len(x['T']) == 28).reshape(-1, 3); near = np.concatenate([x['T'] for x in P if emblem.shell_rule(x['T'], M) == 'coupling']).reshape(-1, 3); fo = (ft.min(0) + ft.max(0)) / 2; top = max((x['T'].reshape(-1, 3) @ emblem.U).max() for x in P if emblem.shell_rule(x['T'], M) == 'frame'); fo = fo + emblem.U * (top - .01 - (fo @ emblem.U - .085)); q = np.concatenate([x['T'].reshape(-1, 3) for x in P if emblem.shell_rule(x['T'], M) not in ('frame', 'ring', 'foot', 'rib')]); u = (q - fo) @ emblem.U; k = (np.abs(q[:, 0]) < .8) & (u > .2) & (u < 1.7); EM = emblem.mesh(fo, max((near @ emblem.F).max(), (q[k] @ emblem.F).max() if k.any() else -9),   # in front of whatever stands behind it
+                (.80 if M == 'Rocket_T3' else 1) * emblem.SIZE)
             T = np.concatenate([x['T'] for x in P]); N = np.concatenate([x['cn'] for x in P]); uv = np.concatenate([x['uv'] for x in P]); u2 = np.zeros((len(T), 3, 2))
             if nm == 'body': T = np.concatenate([T, EM[0]]); N = np.concatenate([N, np.repeat(fnormal(EM[0])[:, None], 3, 1)]); uv = np.concatenate([uv, EM[1]]); u2 = np.zeros((len(T), 3, 2))
             if nm == 'body' and mouths:
@@ -61,10 +63,9 @@ for M in MACHINES:
             S = shells(T); uv = np.zeros((len(T), 3, 2))
             for s in range(S.max() + 1): k = S == s; q = T[k].reshape(-1, 3); lo, hi = q.min(0), q.max(0); uv[k] = (lo[1], hi[1]); tanks.append([round(float(v), 3) for v in ((lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2, min(hi[0] - lo[0], hi[2] - lo[2]) / 2, lo[1], hi[1])])
             T, uv = slice_goo(T, uv); from paint import corner_normals; 
-            for x in L:                                                          # the laser's crystal glows in the player's colour, the bowl's goo never sinks: UV lowest = highest
-                if x['M'] == M == 'Laser' and x['node'] == 'body' and len(x['T']) == 52: T = np.concatenate([T, x['T']]); uv = np.concatenate([uv, np.full((52, 3, 2), 7.2)])
+            if M == 'Laser': GT, GU = resize.gem(); T = np.concatenate([T, GT]); uv = np.concatenate([uv, GU])     # the diamond glows in the player's colour
             if M == 'Juicer': c = m.at('bowl'); k = np.hypot(T.mean(1)[:, 0] - c[0], T.mean(1)[:, 2] - c[2]) < 2.3; uv[k] = uv[k][..., 1:]
-            N = corner_normals(T, 50); q = np.arange(len(T)) >= len(T) - 52 if M == 'Laser' else np.zeros(len(T), bool); N[q] = fnormal(T[q])[:, None]; me = w.mesh(T, N, uv, None, 2)
+            N = corner_normals(T, 50); q = np.arange(len(T)) >= len(T) - len(GT) if M == 'Laser' else np.zeros(len(T), bool); N[q] = fnormal(T[q])[:, None]; me = w.mesh(T, N, uv, None, 2)
         else: from paint import corner_normals; me = w.mesh(T, corner_normals(T, 50), np.zeros((len(T), 3, 2)), None, SLOT[nm])
         if nm == 'rack': Y = np.linalg.inv(m.nodes['turret_yaw']['world']) @ X; q = Y[:3, :3]; a = np.arctan2(q[2, 1], q[1, 1]); ids[nm] = w.node(nm, ids['turret_yaw'], mesh=me, translation=Y[:3, 3], rotation=[np.sin(a / 2), 0, 0, np.cos(a / 2)])
         else: ids[nm] = w.node(nm, r, mesh=me, translation=X[:3, 3] if mv else None)

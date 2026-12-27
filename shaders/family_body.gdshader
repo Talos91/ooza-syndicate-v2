@@ -9,8 +9,18 @@ uniform vec3 hinge[6];                                    // of an iris 1 m wide
 uniform float open[5];                                    // 0 closed .. 1 open
 uniform float angle = 1.3963;
 uniform float shrink = 0.16;
+uniform float shine = 0.0;                                // POLISHED METAL (Daniele 2026-12-26): a fixed highlight on the warm paint only, no light and no reflection; 0 = the paint alone
+uniform vec4 rings[5];                                    // xyz, inner diameter: the big rings, brushed round (two glints across from each other)
+varying vec3 nrm;
+varying vec3 rim;                                         // from the ring's middle outwards; z = 1 on a ring's top
 vec3 to_scene(vec3 c) { c = clamp(c, 0.0, 1.0); vec3 q = c * c; return tone.x + tone.y * c + tone.z * q + tone.w * q * q * q; }
 void vertex() {
+	nrm = NORMAL;
+	rim = vec3(0.0);
+	for (int i = 0; i < 5; i++) {
+		vec2 d = VERTEX.xz - rings[i].xz;
+		if (rings[i].w > 1.01 && abs(VERTEX.y - rings[i].y) < 0.45 && length(d) < rings[i].w * 0.72) { rim = vec3(d / rings[i].w, 1.0); }
+	}
 	int t = int(UV2.x + 0.5) - 1;
 	if (t >= 0 && t < 5) {
 		vec4 m = mouths[t];
@@ -21,5 +31,15 @@ void vertex() {
 	}
 }
 void fragment() {
-	ALBEDO = to_scene(texture(paint, UV).rgb * gain);
+	vec3 c = texture(paint, UV).rgb * gain;
+	float metal = shine * smoothstep(0.05, 0.20, (c.r - c.b) / max(c.r, 0.05)) * smoothstep(0.22, 0.50, c.r);
+	vec3 n = normalize(nrm);
+	float a = max(dot(n, vec3(-0.288, 0.835, 0.470)), 0.0);                         // half way between the light (front left, high) and the camera
+	float g = abs(dot(normalize(rim.xy + vec2(0.0001)), vec2(-0.64, -0.77)));
+	float flat_ring = rim.z * smoothstep(0.45, 0.8, n.y);
+	float soft = mix(pow(a, 7.0), pow(g, 5.0), flat_ring);
+	float hot = mix(smoothstep(0.90, 0.985, a), smoothstep(0.90, 0.985, g), flat_ring);
+	c *= 1.0 + metal * (0.34 * soft - 0.04);
+	c += metal * hot * vec3(0.24, 0.29, 0.31);
+	ALBEDO = to_scene(c);
 }

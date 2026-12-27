@@ -37,11 +37,16 @@ static func missile() -> String:
 	return DIR + "Rocket_missile.glb" if on and ResourceLoader.exists(DIR + "Rocket_missile.glb") else ""
 
 
+static func metal() -> String:
+	## The machines' metal: "" = polished light bronze with a shine (Daniele 2026-12-26); --fam-metal=b2 = the statue bronze before it, no shine.
+	return "_b2" if "--fam-metal=b2" in OS.get_cmdline_user_args() else ""
+
+
 static func _body(name: String) -> ShaderMaterial:
 	if not _mat.has(name):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/family_body.gdshader")
-		m.set_shader_parameter("paint", load(DIR + "family_paint.png"))
+		m.set_shader_parameter("paint", load(DIR + "family_paint%s.png" % metal()))
 		m.set_shader_parameter("gain", PaintedTrial.knob("--fam-gain=", 1.0))
 		m.set_shader_parameter("angle", FamilyData.IRIS_ANGLE)
 		m.set_shader_parameter("shrink", FamilyData.IRIS_SHRINK)
@@ -51,6 +56,9 @@ static func _body(name: String) -> ShaderMaterial:
 			var l: Array = FamilyData.M[name]["mouths"]
 			mo.append(Vector4(l[i][0], l[i][1], l[i][2], l[i][3]) if i < l.size() else Vector4(0, 0, 0, 1))
 		m.set_shader_parameter("mouths", mo)
+		var bowl = FamilyData.M[name]["bowl"]
+		m.set_shader_parameter("rings", mo if bowl == null else [Vector4(bowl[0], bowl[4], bowl[2], bowl[3])])
+		m.set_shader_parameter("shine", 0.0 if metal() != "" else PaintedTrial.knob("--fam-shine=", 1.0))
 		var shut := clampf(PaintedTrial.knob("--iris=", 0.0), 0.0, 1.0)      # pictures: every iris at this share
 		m.set_shader_parameter("open", PackedFloat32Array([shut, shut, shut, shut, shut]))
 		ArenaA.tone(m)
@@ -230,9 +238,9 @@ static func row(view: Node3D) -> void:
 	var cam := Camera3D.new()                                         # flat, at the game's 45 degrees: nothing leans
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.keep_aspect = Camera3D.KEEP_WIDTH
-	cam.size = names.size() * 9.6 + 1.0 if names.size() > 1 else 19.0
+	cam.size = names.size() * 9.6 + 1.0 if names.size() > 1 else 21.0
 	_row.add_child(cam)
 	cam.rotation_degrees.x = -45.0
-	cam.position = Vector3(0, 41.5, 40)
+	cam.position = Vector3(0, 41.5 if names.size() > 1 else 43.5, 40)
 	cam.far = 200.0
 	cam.make_current()
