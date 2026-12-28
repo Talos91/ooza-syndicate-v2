@@ -57,11 +57,38 @@ func _run() -> void:
 		if (i - _log_from) % 9 == 0:
 			print("STATE burst %.2f recharge %.2f -> light, flash, pool %s" % [n["cannon_burst"], n["cannon_cd"], mi.get_meta("charge")])
 		if i - _log_from == 8: _whole("firing")
+		for id in ids:                                    # both players' lasers, each from the match camera's own place: the flash must stand on the crystal
+			var own: String = m.sim.nodes[id]["owner"]
+			if float(m.sim.nodes[id]["cannon_burst"]) > 0.0 and not _shot.has(own):
+				_shot[own] = int(_shot.get(own, 0)) + 1
+				var fx := [m.combat]
+				var at: Vector3 = Family.crystal(m.vis[id]["vat_node"]).global_position
+				if not fx.is_empty(): print("BEAM ", own, " laser ", id, " starts ", (fx[0]._emitter(m.sim.nodes[id]) as Vector3).distance_to(at), " m from the crystal's middle, on the screen ", (m.cam as Camera3D).unproject_position(fx[0]._emitter(m.sim.nodes[id])).distance_to((m.cam as Camera3D).unproject_position(at)), " px")
+				for k in range(8): await process_frame
+				await _from_match(at, "firing-match-" + own)
 		if i - _log_from == 12: await _near(m.vis[hot]["vat_node"], "firing-near-A", 45.0, 13.0, 3.2, 0.0)
 		if i - _log_from > 170: break
 	print("SHOTS DONE")
 	quit()
 var _log_from := 0
+var _shot := {}
+func _from_match(at: Vector3, name: String) -> void:
+	var vp := SubViewport.new()
+	vp.world_3d = root.find_world_3d()
+	vp.size = Vector2i(1500, 1500)
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(vp)
+	var cam := Camera3D.new()
+	vp.add_child(cam)
+	cam.global_position = (m.cam as Camera3D).global_position
+	cam.look_at(at - Vector3(0, 1.5, 0))
+	cam.fov = rad_to_deg(2.0 * atan(6.5 / cam.global_position.distance_to(at)))
+	cam.make_current()
+	await process_frame
+	RenderingServer.force_draw(false)
+	vp.get_texture().get_image().save_png("%s/%s-%s.png" % [_arg("shots", ""), _arg("tag", "x"), name])
+	vp.queue_free()
 func _whole(name: String) -> void:
 	RenderingServer.force_draw(false)
 	root.get_texture().get_image().save_png("%s/%s-%s.png" % [_arg("shots", ""), _arg("tag", "x"), name])

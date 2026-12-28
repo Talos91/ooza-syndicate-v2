@@ -495,6 +495,9 @@ func _new_cannon() -> Dictionary:
 func _emitter(n: Dictionary) -> Vector3:
 	## Where the laser beam starts: the look's focal orb (Cosmetics.points "emitter", socket lift added).
 	var entry: Dictionary = vis.get(n["id"], {})
+	var gem := Family.crystal(entry.get("vat_node"))        # the Dynamo laser: the middle of its crystal, as the machine stands and turns
+	if gem != null and gem.is_inside_tree():
+		return gem.global_position
 	var key := str(entry.get("model_key", "Laser"))
 	var pt: Dictionary = Cosmetics.points(key)
 	var base: Vector3 = entry.get("centre", n["pos"])

@@ -424,7 +424,7 @@ func _v3_platforms() -> void:
 	if not _kit("Platform_Relay_v3"):
 		return
 	for n in sim.nodes:
-		if str(n["relay"]) == "":
+		if str(n["relay"]) == "" or RelayLook.handles(n):      # (a Dynamo relay stands on the normal platform)
 			continue
 		var plat = vis[n["id"]].get("platform")
 		if not plat is Node3D or not is_instance_valid(plat):
@@ -584,7 +584,25 @@ func _ferry_deck(ei: int) -> Dictionary:
 	for l in CONV_LENGTHS:                         # sizes"): Deck_Ferry_v4_<L>, every length 2..20 m, stretched the rest
 		if absf(d - l) < absf(d - L4):
 			L4 = l
-	if Slots3.kit3_on:                             # KIT3 (0.30.4): the painted r1 barge (hull + lit lips) moves as the ferry deck did
+	if RelayLook.on:                               # THE HOVER BRIDGE (Dynamo style): no rails, no posts, an outline where it is missing
+		var w := Node3D.new()
+		w.name = "Hover"
+		add_child(w)
+		w.position = a
+		w.rotation.y = yaw
+		var hv := RelayHover.make(d)
+		w.add_child(hv)
+		parts["v3"] = w
+		parts["v3_at"] = a
+		parts["hover"] = hv
+		_fall_watch.append({"node": w, "edge": ei, "done": false})
+		for x in parts["rails"] + parts["lamps"]:
+			(x as Node3D).queue_free()
+		parts["rails"] = []
+		parts["lamps"] = []
+		(hole as MeshInstance3D).mesh = null
+		RelayLook.outline(hole, d)
+	elif Slots3.kit3_on:                             # KIT3 (0.30.4): the painted r1 barge (hull + lit lips) moves as the ferry deck did
 		parts["v3"] = _k3_piece("Barge", a, u, d, K3_BARGE_L)
 		parts["v3_at"] = a
 		_fall_watch.append({"node": parts["v3"], "edge": ei, "done": false})
@@ -596,7 +614,7 @@ func _ferry_deck(ei: int) -> Dictionary:
 	elif _kit("Deck_Ferry_v3_%d" % L):
 		parts["v3"] = _v3_piece("Deck_Ferry_v3_%d" % L, a, u)
 		parts["v3_at"] = a
-	if _kit("Relay_Ferry_Rail_v3"):
+	if _kit("Relay_Ferry_Rail_v3") and not RelayLook.on:
 		for rail in parts["rails"]:
 			(rail as Node3D).queue_free()
 		for lamp in parts["lamps"]:
@@ -1080,6 +1098,8 @@ func _ferry_deck_sync(parts: Dictionary, fp: Dictionary, gone: bool) -> Color:
 			var d: Node3D = decks[k]
 			d.visible = not down
 			d.transform = (vis["edge_base"][ei][k] as Transform3D).translated((parts["perp"] as Vector3) * off)
+	if parts.has("hover"):
+		(parts["hover"] as RelayHover).sync(open, soon, blink_fast, float(fp["off"]), sim.time)
 	var pulse := 0.5 + 0.5 * sin(sim.time * 7.0)
 	for rail in parts["rails"]:
 		(rail as Node3D).visible = not down
@@ -1093,7 +1113,7 @@ func _ferry_deck_sync(parts: Dictionary, fp: Dictionary, gone: bool) -> Color:
 		((lamp as MeshInstance3D).material_override as StandardMaterial3D).emission_energy_multiplier = 5.0 if held > 0.0 else 3.0
 		(lamp as Node3D).visible = not down
 	var hole: MeshInstance3D = parts["hole"]
-	hole.visible = not down and not open
+	hole.visible = not down and not open and (not parts.has("hover") or absf(float(fp["off"])) > 0.9)
 	(hole.material_override as StandardMaterial3D).albedo_color.a = 0.18 + (0.14 if blink_fast else 0.0)
 	var hl: Label3D = parts["held"]
 	hl.visible = not down and held > 0.0

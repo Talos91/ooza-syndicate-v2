@@ -1,0 +1,11 @@
+"""relay_build.py <game root> <family work dir> <relay work dir>: assets/dynamo/Dynamo_Relay.glb, one node per set (relay_shape.py), each with its lamps ("<set>_lamps", UV2.x = place in the row) and the button's ring that fills ("button_ring", UV2.x = 0..1 clockwise from the top)."""
+import sys, os, numpy as np; G, FW, W = sys.argv[1:4]; import relay_shape as R; from famlib import *; from paint import corner_normals
+MATS = [dict(name=n, pbrMetallicRoughness=dict(baseColorFactor=c, metallicFactor=0, roughnessFactor=.5)) for n, c in (('RP_BODY_relay', [.3, .32, .35, 1]), ('RELAY_LAMP', [.2, .9, .4, 1]))]
+d = np.load(f'{W}/shape.npz'); UV = np.load(f'{W}/bake.npz')['uv'].copy(); UV[..., 1] = 1 - UV[..., 1]; w = Writer(MATS); r = w.node('Dynamo_Relay'); nz = lambda T: np.zeros((len(T), 3, 2)); N = np.load(f'{W}/normals.npy').reshape(-1, 3, 3)
+for i, s in enumerate(d['sets']):
+    k = d['group'] == i; w.node(str(s), r, mesh=w.mesh(d['T'][k], N[k], UV[k], np.repeat(d['move'][k][:, None], 3, 1), 0)); L = R.LAMPS.get(str(s))
+    if L: T = np.concatenate([t for t, _ in L]); c = np.concatenate([np.repeat((t.reshape(-1, 3).mean(0))[None], len(t), 0) for t, _ in L]); w.node(f'{s}_lamps', r, mesh=w.mesh(T, corner_normals(T, 60), nz(T), np.concatenate([np.full((len(t), 3, 2), float(m)) for t, m in L]), 1))
+n = 64; a = np.linspace(0, 2 * np.pi, n + 1); P = lambda q, x: np.array([q * np.sin(x), .062, -q * np.cos(x)]); T, U = [], []                    # y up, the top of the pad = -z
+for i in range(n): p = [P(1.52, a[i]), P(1.735, a[i]), P(1.735, a[i + 1]), P(1.52, a[i + 1])]; u = [i / n, i / n, (i + 1) / n, (i + 1) / n]; T += [[p[0], p[2], p[1]], [p[0], p[3], p[2]]]; U += [[u[0], u[2], u[1]], [u[0], u[3], u[2]]]
+T = np.array(T); T = T if fnormal(T)[0][1] > 0 else T[:, ::-1]; U = np.array(U) if fnormal(np.array(T))[0][1] > 0 and (T[0][1] == P(1.735, a[1])).all() else np.array(U)[:, ::-1]; U = np.array([[(np.arctan2(p[0], -p[2]) / (2 * np.pi)) % 1 for p in t] for t in T]); U = np.where((U.max(1, keepdims=True) - U.min(1, keepdims=True) > .5) & (U < .5), U + 1, U)
+w.node('button_ring', r, mesh=w.mesh(T, corner_normals(T, 50), nz(T), np.repeat(U[..., None], 2, 2), 1)); p = f'{G}/assets/dynamo/Dynamo_Relay.glb'; w.save(p); print('BUILT', p, os.path.getsize(p) // 1024, 'KB')

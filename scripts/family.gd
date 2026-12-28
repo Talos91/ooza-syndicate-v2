@@ -122,6 +122,15 @@ static func is_dynamo(n: String) -> bool:
 	return n.begins_with("Dynamo_")
 
 
+static func crystal(vat_node: Node) -> Node3D:
+	## The Dynamo laser's `emitter` node, the middle of its crystal (null on every other machine).
+	if vat_node == null or not is_instance_valid(vat_node) or not machine(vat_node).begins_with("Dynamo_Laser"):
+		return null
+	if not vat_node.has_meta("crystal") or not is_instance_valid(vat_node.get_meta("crystal")):
+		vat_node.set_meta("crystal", Slots3._find(Slots3.art(vat_node), "emitter"))
+	return vat_node.get_meta("crystal")
+
+
 static func is_juicer(vat_node: Node) -> bool:
 	return machine(vat_node).ends_with("Juicer")
 

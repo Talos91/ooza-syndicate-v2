@@ -575,6 +575,8 @@ static func in_now(seat: String, p: Dictionary, j: int, lane: float, time: float
 
 # ------------------------------------------------------------------ out
 static func has_ports(n: Dictionary) -> bool:
+	if RelayLook.handles(n) and int(n["plaza"]) < 0:       # (a Dynamo relay stands on the normal platform: its units use the portals, its juicer's too)
+		return true
 	return n["relay"] == "" and n["node_kind"] != "junction" and int(n["plaza"]) < 0 and n.get("structure", "") != "forge"
 
 

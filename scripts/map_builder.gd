@@ -210,7 +210,7 @@ static func platform_piece(n: Dictionary) -> String:
 	## nodes that can build all structure) need to have the pillar we created on blender"). A rotation relay
 	## keeps its turning platform (its machinery is the relay).
 	## Structures 2.1 (0.19.0): the special nodes (strategic / final / map-placed T4) keep their pillar.
-	if n["relay"] == "rotation":
+	if n["relay"] == "rotation" and not RelayLook.on:      # (the Dynamo rotor: the normal platform, only what is under it turns)
 		return "Platform_Rotation"
 	var b: Array = n.get("buildable", [])
 	if n["relay"] != "" or n.get("node_kind", "") == "special" or ("cannon" in b and "forge" in b and "vat" in b):
@@ -976,6 +976,8 @@ static func build3_paced(parent: Node3D, sim: Sim, map: Dictionary, pace: Callab
 		parent.add_child(rot)
 		(vis[ctrl]["state_hosts"] as Array).append(rot)
 		(vis[ctrl]["parts"] as Array).append(rot)
+	if RelayLook.on:                                  # RELAYS IN THE DYNAMO STYLE (sample)
+		RelayLook.build(parent, sim, vis, kit3_swings)
 	for n in sim.nodes:                               # relay symbols (OS_State) on the housings and gates
 		for hs in vis[n["id"]]["state_hosts"]:
 			for mi in (hs as Node3D).find_children("*", "MeshInstance3D", true, false):

@@ -126,7 +126,7 @@ func _run() -> void:
 			_make(relays[0], k[0], 3, o)
 			await _frames(90)
 			var v: Node = m.vis[relays[0]]["vat_node"]
-			_ok("%s of %s" % [k[1], o], Family.machine(v) == ("Dynamo_" if Family.dynamo else "") + k[1] and _bare(relays[0]) == "", Family.machine(v) + _bare(relays[0]))
+			_ok("%s of %s" % [k[1], o], Family.machine(v) == ("Dynamo_" if Family.dynamo else "") + ("Laser_Vat" if Family.dynamo and k[0] == "laser" else k[1]) and _bare(relays[0]) == "", Family.machine(v) + _bare(relays[0]))
 			_ok("  goo is the owner's", not _goo(relays[0]).is_empty() and _goo(relays[0]).all(func(c): return _near(c, GooTone.liquid(o, Rules.seat_color(o)))), _goo(relays[0]))
 		if k[0] == "laser":
 			var e: Vector3 = m.combat._emitter(m.sim.nodes[relays[0]]) - (m.sim.nodes[relays[0]]["pos"] as Vector3)

@@ -235,7 +235,7 @@ func _relay(n: Dictionary, entry: Dictionary) -> void:
 		arc_col = Rules.state_color("warn")
 	elif n["relay_cd"] > 0.0:
 		frac = 1.0 - n["relay_cd"] / Rules.relay_cooldown(str(n["relay"]))
-	arc.visible = n["owner"] != "" and not sim.collapsed.get(id, false)
+	arc.visible = n["owner"] != "" and not sim.collapsed.get(id, false) and not RelayLook.handles(n)   # (its lamps tell)
 	if arc.visible:
 		arc.position = n["pos"] + Vector3(0, 0.3, 0)
 		frac = roundf(frac * Rules.RELAY_ARC_STEPS) / Rules.RELAY_ARC_STEPS   # perf pass (audit B9): a rebuild per step, not per frame
@@ -466,6 +466,8 @@ func _relay_finish(n: Dictionary) -> void:
 	var id: int = n["id"]
 	var mv: Dictionary = _moves[id]
 	_moves.erase(id)
+	if vis[id].has("relay_look"):
+		vis[id]["relay_look"].hex_done()
 	if not sim.collapsed.get(id, false) and not Juice.reduced() and float(mv["p"]) > 0.5:   # J4 slice 3: the landing settle
 		_settles[id] = {"t0": sim.time, "kind": str(mv["kind"]), "opening": (mv["closing"] if mv["full"] else mv["opening"] as Array).duplicate(),
 				"delta": float(mv["delta"]), "hold": -1.0}
@@ -540,6 +542,10 @@ func _relay_motion(n: Dictionary, entry: Dictionary) -> void:
 	var anim := {"closing": mv["closing"], "opening": mv["opening"]}
 	if mv["full"]:
 		_full_turn(n, entry, mv, eased)
+		return
+	if n["relay"] == "switch" and entry.has("relay_look"):   # RELAYS IN THE DYNAMO STYLE: to pieces, and built up again
+		for i in anim["closing"] + anim["opening"]:
+			entry["relay_look"].hex(i, eased, i in anim["opening"])
 		return
 	match n["relay"]:
 		"rotation":
@@ -1596,9 +1602,11 @@ func _neon() -> void:
 			if mi == null or sim.collapsed.get(nid, false):
 				continue
 			var key: String = sim.nodes[nid]["owner"]
-			if _pier_key.get(i * 2 + end, "?") == key + ("|goo" if goo else ""):
+			var bare: bool = RelayLook.bare(sim, i) and not bool((_trim_state.get(i, [true]) as Array)[0])   # (Dynamo relays: no stripes where no bridge lies)
+			var mark := key + ("|goo" if goo else "") + ("|bare" if bare else "")
+			if _pier_key.get(i * 2 + end, "?") == mark:
 				continue
-			_pier_key[i * 2 + end] = key + ("|goo" if goo else "")
+			_pier_key[i * 2 + end] = mark
 			_neon_merge.dirty = true
-			(mi as MeshInstance3D).visible = not goo
+			(mi as MeshInstance3D).visible = not goo and not bare
 			(mi as MeshInstance3D).material_override = Mats.light_color(_deck_color(key))

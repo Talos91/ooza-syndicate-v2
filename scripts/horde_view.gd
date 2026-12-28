@@ -84,6 +84,10 @@ func sync(sim: Sim, viewer: String) -> void:
 		if UnitDoors.way_out and float(h["s"]) - Sim.chain_length(h) < 20.0:
 			units.way_out = UnitDoors.way_of(sim.nodes[int(h["route"][0])], vis.get(int(h["route"][0]), {}), h)
 			units.out_early = UnitDoors.early(sim.nodes[int(h["route"][0])], vis.get(int(h["route"][0]), {}), h)
+			if not units.way_out.is_empty():             # up the portals: neither from beside the machine nor over the juicer's rim
+				units.out_early = Vector2.ZERO
+				units.juicer_out = LowStructures.NONE
+				units.plan_out = {}
 		_draw(h, viewer, sim.time, dt, _drop_for(sim, h))
 		_draw_speed(h, sim.time)
 	units.fog = _no_fog

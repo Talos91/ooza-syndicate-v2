@@ -165,7 +165,7 @@ def drum(name, M, wings):
     def band(y0, y1, mid, w, r, n=5):
         x = np.radians(np.linspace(mid - w, mid + w, n)); rows = [[at + pol(q, v, y) for v in x] for q, y in ((r + .008, y0), (r + .06, y0 + .02), (r + .06, y1 - .02), (r + .008, y1))]; T = np.array([t for A, B in zip(rows, rows[1:]) for t in quads(A, B)]); q = T.mean(1) - at; return T if (fnormal(T)[:, [0, 2]] * q[:, [0, 2]]).sum() > 0 else T[:, ::-1]
     NEON_DRUM[M] = np.concatenate([band(4.72 + d, 4.92 + d, m, 15, r) for m in (45, 135)] + [band(.30, .52, m, 12, 2.62 + a) for m in (60, 120)])
-drum('drum', 'Dynamo_Juicer', (3.70, 2.95, 2.20)); drum('basin', 'Dynamo_Laser_Vat', (2.24, 1.80, 1.36))
+drum('drum', 'Dynamo_Juicer', (2.97, 2.38, 1.78)); drum('basin', 'Dynamo_Laser_Vat', (2.24, 1.80, 1.36))
 NEON_DRUM['Dynamo_Laser_Vat'] = np.concatenate([NEON_DRUM['Dynamo_Laser_Vat']] + [to_vat(q) for q in LSTRIP])
 add('mast', 'steel', lathe([(1.40, .65), (1.40, 3.42), (1.33, 3.52), (1.08, 3.535), (.70, 3.60)], 24, (sx, sz)))
 for a in range(6):                                                            # its foot stands out of the goo, braced up to the first coil
@@ -180,7 +180,13 @@ def today(set_, file, node, pick=lambda n, lo, hi: True, off=0):
         w = [np.array([i + .33, j + .33, 7 - i - j + .34]) / 8. for i in range(8) for j in range(8 - i)]; c = np.array([FP[tuple((np.einsum('c,tcx->tx', a, uv[k])[:, ::-1] * FP.shape[0]).astype(int).clip(0, FP.shape[0] - 1).T)] for a in w]); warm = ((c[..., 0] - c[..., 2]) / np.maximum(c[..., 0], 8) > .28).mean(0) > .3      # (the rims' painted bolts do not make them steel)
         add(set_, None, (T[k], np.where(warm, PAINT.index('copper'), PAINT.index('dark'))), old=uv[k])
 for t in (1, 2, 3): today(f'yaw{t}', f'Rocket_T{t}', 'turret_yaw'); today(f'rack{t}', f'Rocket_T{t}', 'rack')
-today('rotor', 'Juicer', 'rotor')
+today('rotor', 'Juicer', 'rotor', lambda n, lo, hi: n == 92)                    # today's hub; its three blades are new: each one dark piece out of the hub itself, long, its tip along the pool's rim (Daniele 2026-12-28)
+FAN = ((.527, 100, 178), (.72, 107, 175), (.95, 122, 173), (1.20, 137, 176), (1.45, 149, 181), (1.70, 160, 188), (1.92, 170, 196), (2.08, 177, 202), (2.15, 181, 205))      # radius, the blade's two edges in degrees
+for m in (0, 120, 240):
+    row = lambda y: [[pol(r, np.radians(m + a + (b - a) * j / 3), 4.212 + .087 * max(0, r - .7) + y) + [0, 0, .623] for j in range(4)] for r, a, b in FAN]; lo, hi = row(0), row(.163); T = []
+    Y = np.array([0, 1., 0]); face = lambda q, to: [t if np.cross(np.subtract(t[1], t[0]), np.subtract(t[2], t[0])) @ to > 0 else t[::-1] for t in q]; mid = [np.mean(r, 0) for r in lo]
+    for A, B in zip(range(len(FAN) - 1), range(1, len(FAN))): T += face(quads(hi[A], hi[B]), Y) + face(quads(lo[A], lo[B]), -Y) + [t for j, k in ((0, 3), (3, 0)) for t in face(quads([lo[A][j], lo[B][j]], [hi[A][j], hi[B][j]]), lo[A][j] - lo[A][k] + lo[B][j] - lo[B][k])]
+    add('rotor', 'dark', np.array(T + face(quads(lo[0], hi[0]), mid[0] - mid[1]) + face(quads(lo[-1], hi[-1]), mid[-1] - mid[-2])))
 # the big launcher with six barrels, two wide and three high (Daniele 2026-12-28): the block of four is cut between its rows and a third row stands between the halves.
 # The lower row stays at the pivot, the rest moves up the block (its own -z), away from the tanks and the number
 CELL, ROW = .88, -.1816                                                       # half a barrel's cell; the plane between the two rows, in the block's own space

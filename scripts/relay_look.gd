@@ -1,0 +1,441 @@
+class_name RelayLook
+extends Node3D
+## RELAYS IN THE DYNAMO STYLE (sample, Daniele 2026-12-28 "Yes, build the sample"; the plan: PLAN-relay-bridges-look). VIEW ONLY: it reads the relay's
+## state every frame and never drives it, so an online guest sees the same. Off unless --relays=new (other maps wait for Daniele's yes).
+##  - BASE: a skirt in dark metal and bronze under the platform's edge, eleven lamps in its front half: green = ready, red blinking = the bridges
+##    are about to move or moving, yellow one by one = recharging. A lamp beside every bridge it moves says the same.
+##  - SWITCH: the going bridge breaks into hexagons from the relay outwards, the coming one is built the same way. The real deck stands until
+##    the very moment its units fall (Fx calls hex() in place of the drawbridge).
+##  - ROTOR: a bronze gear ring turns with the platform, clamps at the bridges' roots open in the warning and snap shut after, a few sparks.
+##  - BUTTON: a bronze gauge on a tube; its ring fills with the recharge in the player's colour. The tap target stays Relay_Button's own.
+const FILE := "res://assets/dynamo/Dynamo_Relay.glb"
+const KINDS := ["switch", "rotation"]
+const HEX_R := 0.62                  # a hexagon, middle to corner
+const HEX_W := 1.0739                # and across its flats
+const SPARKS := 26
+const CLAMP_X := 8.34                # where a clamp's foot begins
+const ARM_R := 7.77                  # and where its arms end, just outside the platform
+static var on := "--relays=new" in OS.get_cmdline_user_args() and Family.dynamo
+static var _paint: ShaderMaterial
+static var _hexes := {}              # "tile" / "outline" -> ArrayMesh
+
+var sim: Sim
+var vis: Dictionary
+var id := -1
+var lamp: ShaderMaterial             # its lamps
+var ring: ShaderMaterial             # its button's ring
+var clamp_mat: ShaderMaterial
+var gear: Node3D
+var clamps: Array = []               # [Node3D]
+var swings: Array = []               # rotor: [[decks, far_len]] (Kit3Relay's)
+var sparks: MultiMeshInstance3D
+var tiles := {}                      # switch: edge -> MultiMeshInstance3D
+var ghosts := {}                     # edge -> MultiMeshInstance3D
+var _open := 0.0
+var _phase_t := 0.0
+
+
+static func handles(relay_node: Dictionary) -> bool:
+	return on and str(relay_node["relay"]) in KINDS
+
+
+static func bare(sim_: Sim, ei: int) -> bool:
+	## Bridge ei belongs to a relay in this style: when it is away, nothing of it is left but the outline.
+	var c := int(sim_.edge_controller.get(ei, -1))
+	return on and (c >= 0 and handles(sim_.nodes[c]) or str(sim_.edges[ei].get("proto", "")) == "ferry")
+
+
+static func build(parent: Node3D, sim_: Sim, vis_: Dictionary, rotors: Dictionary) -> void:
+	for n in sim_.nodes:
+		if handles(n) and vis_[n["id"]].has("relay_button"):
+			var r := RelayLook.new()
+			r.name = "RelayLook"
+			r.sim = sim_
+			r.vis = vis_
+			r.id = int(n["id"])
+			r.swings = rotors.get(n["id"], [])
+			parent.add_child(r)
+			r._make(n)
+			vis_[n["id"]]["relay_look"] = r
+
+
+func _part(src: Node, nm: String, mat: Material, to: Node3D) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.name = nm
+	m.mesh = (src.find_child(nm, true, false) as MeshInstance3D).mesh
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	to.add_child(m)
+	return m
+
+
+func _light(ring_: bool) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/relay_lamp.gdshader")
+	m.set_shader_parameter("ring", 1.0 if ring_ else 0.0)
+	ArenaA.tone(m)
+	return m
+
+
+static func paint() -> ShaderMaterial:
+	if _paint == null:
+		_paint = ShaderMaterial.new()
+		_paint.shader = load("res://shaders/relay_body.gdshader")
+		_paint.set_shader_parameter("paint", load("res://assets/dynamo/dynamo_relay_paint.png"))
+		ArenaA.tone(_paint)
+	return _paint
+
+
+func _make(n: Dictionary) -> void:
+	position = n["pos"]
+	var src: Node = (load(FILE) as PackedScene).instantiate()
+	lamp = _light(false)
+	ring = _light(true)
+	_part(src, "base", paint(), self)
+	_part(src, "base_lamps", lamp, self)
+	# the button: the gauge in place of the pad's body and strut; its glyph and its tap target stay
+	var pad: Node3D = vis[id]["relay_button"]["node"]
+	var turn := 0.0
+	for c in pad.find_children("*", "Node3D", true, false):
+		var nm := RelayView._base(String(c.name))
+		if nm == "Glyph":
+			turn = (c as Node3D).rotation.y
+		elif nm == "Strut":
+			var tube := _part(src, "tube", paint(), pad)
+			tube.position.x = (c as Node3D).position.x
+			tube.scale.x = (c as Node3D).scale.x
+			(c as Node3D).visible = false
+		elif nm.begins_with("Relay_Button") and c is MeshInstance3D:
+			(c as MeshInstance3D).layers = 0              # (its children stay)
+	if pad is MeshInstance3D:
+		(pad as MeshInstance3D).layers = 0
+	var gauge := _part(src, "button", paint(), pad)
+	gauge.rotation.y = turn
+	_part(src, "button_ring", ring, gauge)
+	var ctrl := []
+	for ei in sim.edge_controller:
+		if int(sim.edge_controller[ei]) == id:
+			ctrl.append(int(ei))
+	if n["relay"] == "rotation":
+		clamp_mat = paint().duplicate()
+		gear = _part(src, "gear", paint(), self)
+		for k in range(2):
+			var c := Node3D.new()
+			add_child(c)
+			_part(src, "clamp", clamp_mat, c)
+			_part(src, "clamp_lamps", lamp, c)
+			c.set_meta("arms", [_part(src, "armL", paint(), c), _part(src, "armR", paint(), c)])
+			clamps.append(c)
+		for m in vis[id]["parts"]:                       # the old clamps give way
+			if m is Kit3Relay:
+				_hide(m, "")
+		for sw in swings:                                # and so do the old posts at the bridges' roots
+			for d in sw[0]:
+				if String((d as Node).name).contains("Gate"): _hide(d, "")
+				elif not (d as Node).has_meta("deck_len") and not (d as Node).has_meta("bridge_kit"): _hide(d, "")
+		_make_sparks()
+	else:
+		for m in get_parent().find_children("*", "Node3D", true, false).filter(func(x): return x is Kit3Relay and (x as Kit3Relay).kind == "switch"):      # the grey posts, their lights and the arrows on the deck
+			if (m as Kit3Relay).decks.any(func(d): return ctrl.any(func(ei): return d in vis["edge_decks"][ei])):
+				_hide(m, "RelaySwitch__")
+		_make_pods(src, ctrl)
+	for ei in ctrl:
+		var line := _line(ei)
+		if line["len"] > 1.0:
+			ghosts[ei] = _grid(ei, line, "outline")
+			if n["relay"] == "switch":
+				tiles[ei] = _grid(ei, line, "tile")
+	for g in vis["relay_view"].groups:                   # the solid coloured ghosts give way to the outlines
+		if int(g["ctrl"]) == id:
+			g["items"] = (g["items"] as Array).filter(func(it): return _drop(it))
+	src.free()
+
+
+static func _hide(root: Node, part: String) -> void:
+	## Every mesh under root whose name holds `part` draws nothing (layer 0: whoever shows and hides them goes on doing so).
+	for mi in root.find_children("*", "GeometryInstance3D", true, false) + ([root] if root is GeometryInstance3D else []):
+		if part == "" or String((mi as Node).name).contains(part): (mi as GeometryInstance3D).layers = 0
+
+
+func _drop(it: Array) -> bool:
+	if str(it[0]) == "@route":
+		(it[1] as Node3D).visible = false
+	return false
+
+
+# ------------------------------------------------------------------ bridges
+func _line(ei: int) -> Dictionary:
+	## Where relay bridge ei lies: {"len", "at": func(s) -> Transform3D in the map's space, s from the relay's end, +X along it, deck top y 0}.
+	var e: Dictionary = sim.edges[ei]
+	var from_a: bool = int(e["a"]) == id
+	var g: Dictionary = e["geo"]
+	if BridgeRoute.routed(g):
+		var l := BridgeRoute.length(g)
+		return {"len": l, "at": func(s: float) -> Transform3D: return BridgeRoute.xf(g, s if from_a else l - s, not from_a)}
+	var lo := INF
+	var hi := -INF
+	var t0 := Transform3D()
+	var decks: Array = vis["edge_decks"][ei]
+	for k in range(decks.size()):
+		if (decks[k] as Node).has_meta("deck_len"):
+			var t: Transform3D = vis["edge_base"][ei][k]
+			if lo == INF:
+				t0 = t.orthonormalized()
+			var x := (t0.affine_inverse() * t.origin).x
+			lo = minf(lo, x)
+			hi = maxf(hi, x + float((decks[k] as Node).get_meta("deck_len")))
+	if lo == INF:
+		return {"len": 0.0, "at": func(_s: float) -> Transform3D: return Transform3D()}
+	var near_lo: bool = (t0 * Vector3(lo, 0, 0)).distance_to(position) < (t0 * Vector3(hi, 0, 0)).distance_to(position)
+	var flip := Transform3D() if near_lo else Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+	return {"len": hi - lo, "at": func(s: float) -> Transform3D: return t0 * Transform3D(Basis.IDENTITY, Vector3(lo + s if near_lo else hi - s, 0, 0)) * flip}
+
+
+func _grid(ei: int, line: Dictionary, kind: String) -> MultiMeshInstance3D:
+	var l: float = line["len"]
+	var cols := maxi(2, int(floor((l - 2.0 * HEX_R) / (1.5 * HEX_R))) + 1)
+	var step := (l - 2.0 * HEX_R) / (cols - 1)
+	var xs := []
+	for c in range(cols):
+		var zs := [[-1.5, 1.0], [-0.5, 1.0], [0.5, 1.0], [1.5, 1.0]] if c % 2 == 0 else [[-1.0, 1.0], [0.0, 1.0], [1.0, 1.0]] + ([[-1.77, 0.5], [1.77, 0.5]] if kind == "tile" else [])
+		for z in zs:
+			var s: float = HEX_R + step * c
+			xs.append([(line["at"].call(s) as Transform3D) * Transform3D(Basis.from_scale(Vector3(step / (1.5 * HEX_R), 1.0, float(z[1]))), Vector3(0, 0.0 if kind == "tile" else 0.03, float(z[0]) * HEX_W)), s / l])
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = kind == "tile"
+	mm.mesh = _hex(kind)
+	mm.instance_count = xs.size()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7 + ei
+	for k in range(xs.size()):
+		mm.set_instance_transform(k, global_transform.affine_inverse() * (xs[k][0] as Transform3D))
+		if kind == "tile":
+			mm.set_instance_custom_data(k, Color(xs[k][1], rng.randf(), rng.randf(), 0))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/relay_hex.gdshader" if kind == "tile" else "res://shaders/relay_ghost.gdshader")
+	if kind == "tile":
+		ArenaA.tone(mat)
+		mi.extra_cull_margin = 4.0
+	mi.material_override = mat
+	add_child(mi)
+	return mi
+
+
+static func outline(at: Node3D, length: float) -> void:
+	## The faint outline of a missing bridge, centred on `at` (its +X along the bridge).
+	var cols := maxi(2, int(floor((length - 2.0 * HEX_R) / (1.5 * HEX_R))) + 1)
+	var step := (length - 2.0 * HEX_R) / (cols - 1)
+	var xs := []
+	for c in range(cols):
+		for z: float in ([-1.5, -0.5, 0.5, 1.5] if c % 2 == 0 else [-1.0, 0.0, 1.0]):
+			xs.append(Transform3D(Basis.from_scale(Vector3(step / (1.5 * HEX_R), 1, 1)), Vector3(HEX_R + step * c - length * 0.5, -0.2, z * HEX_W)))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _hex("outline")
+	mm.instance_count = xs.size()
+	for k in range(xs.size()):
+		mm.set_instance_transform(k, xs[k])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/relay_ghost.gdshader")
+	mat.set_shader_parameter("strength", 0.30)
+	mi.material_override = mat
+	at.add_child(mi)
+
+
+static func _hex(kind: String) -> ArrayMesh:
+	## "tile": a plate 0.34 thick, its top at y 0; "outline": a flat ring.
+	if not _hexes.has(kind):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var p := func(k: int, r: float, y: float) -> Vector3: return Vector3(cos(TAU * k / 6.0) * r, y, sin(TAU * k / 6.0) * r)
+		var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, nrm: Vector3) -> void:
+			var order := [a, b, c, a, c, d] if (b - a).cross(c - a).dot(nrm) < 0.0 else [a, c, b, a, d, c]
+			for v in order:
+				st.set_normal(nrm)
+				st.add_vertex(v)
+		for k in range(6):
+			if kind == "outline":
+				quad.call(p.call(k, HEX_R * 0.96, 0.0), p.call(k + 1, HEX_R * 0.96, 0.0), p.call(k + 1, HEX_R * 0.83, 0.0), p.call(k, HEX_R * 0.83, 0.0), Vector3.UP)
+				continue
+			var a: Vector3 = p.call(k, HEX_R * 0.985, 0.0)
+			var b: Vector3 = p.call(k + 1, HEX_R * 0.985, 0.0)
+			var low := Vector3(0, -0.34, 0)
+			quad.call(Vector3.ZERO, a, a.lerp(b, 0.5), Vector3.ZERO, Vector3.UP)
+			quad.call(Vector3.ZERO, a.lerp(b, 0.5), b, Vector3.ZERO, Vector3.UP)
+			quad.call(low, a + low, b + low, low, Vector3.DOWN)
+			quad.call(a, b, b + low, a + low, ((a + b) * 0.5).normalized())
+		_hexes[kind] = st.commit()
+	return _hexes[kind]
+
+
+func hex(ei: int, share: float, coming: bool) -> void:
+	## Fx: relay bridge ei is on its way out (or in), `share` of the move done. Its deck is hidden, its hexagons are shown.
+	for d in vis["edge_decks"][ei]:
+		(d as Node3D).visible = false
+	if not tiles.has(ei):
+		return
+	var t: MultiMeshInstance3D = tiles[ei]
+	t.visible = true
+	(t.material_override as ShaderMaterial).set_shader_parameter("share", share)
+	(t.material_override as ShaderMaterial).set_shader_parameter("coming", 1.0 if coming else 0.0)
+
+
+func hex_done() -> void:
+	for ei in tiles:
+		(tiles[ei] as Node3D).visible = false
+
+
+# ------------------------------------------------------------------ parts
+func _make_pods(src: Node, ctrl: Array) -> void:
+	var xs := []
+	for ei in ctrl:
+		var line := _line(ei)
+		if line["len"] <= 1.0:
+			continue
+		for end: Array in [[0.0, 0.0], [line["len"], PI]]:       # both ends: each pylon's foot holds on to the platform's side
+			var t := global_transform.affine_inverse() * (line["at"].call(end[0]) as Transform3D)
+			var out := Vector3(t.basis.x.x, 0, t.basis.x.z).normalized()
+			xs.append(Transform3D(Basis(Vector3.UP, Rules.heading(out) + float(end[1])), t.origin))
+	for nm in ["pod", "pod_lamps"]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = (src.find_child(nm, true, false) as MeshInstance3D).mesh
+		mm.instance_count = xs.size()
+		for k in range(xs.size()):
+			mm.set_instance_transform(k, xs[k])
+		var mi := MultiMeshInstance3D.new()
+		mi.name = nm
+		mi.multimesh = mm
+		mi.material_override = lamp if nm == "pod_lamps" else paint()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+
+
+func _make_sparks() -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var q := QuadMesh.new()
+	q.size = Vector2(0.09, 0.55)
+	mm.mesh = q
+	mm.instance_count = SPARKS
+	sparks = MultiMeshInstance3D.new()
+	sparks.multimesh = mm
+	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 0.80, 0.35)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sparks.material_override = mat
+	sparks.visible = false
+	sparks.extra_cull_margin = 6.0
+	add_child(sparks)
+
+
+func _fly_sparks(time: float) -> void:
+	## Off the gear's teeth at four places round it; each lives 0.45 s.
+	for k in range(SPARKS):
+		var life := fposmod(time / 0.45 + k * 0.618, 1.0)
+		var turn := floorf(time / 0.45 + k * 0.618)
+		var h := fposmod(sin(k * 91.7 + turn * 37.3) * 4375.5, 1.0)
+		var h2 := fposmod(sin(k * 17.1 + turn * 71.9) * 9631.2, 1.0)
+		var a := PI * 0.25 + (k % 4) * PI * 0.5 + (h - 0.5) * 0.35
+		var out := Vector3(cos(a), 0, sin(a))
+		var v := out * (2.0 + 4.0 * h2) + out.cross(Vector3.UP) * (3.0 + 5.0 * h) + Vector3.UP * (3.0 + 4.0 * h2)
+		var t := life * 0.45
+		var vel := v + Vector3.DOWN * 14.0 * t
+		var up := vel.normalized()
+		var side := up.cross(Vector3(0, 0.64, 0.77)).normalized()
+		var s := 1.0 - life * life
+		sparks.multimesh.set_instance_transform(k, Transform3D(Basis(side * s, up * s, side.cross(up)), out * 9.75 + Vector3(0, -2.9, 0) + v * t + Vector3.DOWN * 7.0 * t * t))
+
+
+# ------------------------------------------------------------------ every frame
+func _process(dt: float) -> void:
+	if sim == null or sim.collapsed.get(id, false):
+		visible = sim != null and not sim.collapsed.get(id, false)
+		return
+	var n: Dictionary = sim.nodes[id]
+	var phase: String = n["relay_phase"]
+	var mode := 1
+	var fill := 1.0
+	var blink := 1.0
+	if phase == "warning":                                # faster and faster until it moves
+		var u := clampf(1.0 - float(n["relay_t"]) / Rules.RELAY_WARNING, 0.0, 1.0)
+		mode = 2
+		blink = 1.0 if fposmod(3.0 * u + 3.0 * u * u, 1.0) < 0.55 else 0.0
+	elif phase == "moving":
+		mode = 2
+		blink = 1.0 if fposmod(sim.time * 7.0, 1.0) < 0.55 else 0.0
+	elif phase == "away":                                 # out for a moment: the time until it is back
+		mode = 3
+		fill = 1.0 - clampf(sim.relay_away_left(n) / Rules.RELAY_AWAY, 0.0, 1.0)
+	elif float(n["relay_cd"]) > 0.0:
+		mode = 3
+		fill = 1.0 - clampf(float(n["relay_cd"]) / Rules.relay_cooldown(str(n["relay"])), 0.0, 1.0)
+	elif n["owner"] == "":
+		mode = 0
+	for m in [lamp, ring]:
+		m.set_shader_parameter("mode", mode)
+		m.set_shader_parameter("fill", fill)
+		m.set_shader_parameter("blink", blink)
+	if n["owner"] != "":
+		var c := Rules.seat_color(n["owner"])
+		ring.set_shader_parameter("seat", Vector3(c.r, c.g, c.b))
+	else:
+		ring.set_shader_parameter("seat", Vector3(0.55, 0.58, 0.62))
+	for ei in ghosts:
+		var g: MultiMeshInstance3D = ghosts[ei]
+		g.visible = RelayView.ghost_wanted(sim, id, ei)
+		if g.visible:
+			var warm := phase == "warning" and RelayView.is_next(sim, id, ei)
+			(g.material_override as ShaderMaterial).set_shader_parameter("strength", 0.75 if warm else 0.26)
+	if gear != null:
+		_rotor(phase, dt)
+
+
+func _rotor(phase: String, dt: float) -> void:
+	var p = vis[id]["platform"]
+	if p is Node3D:
+		gear.rotation.y = (p as Node3D).rotation.y
+		for c in (p as Node).get_children():              # the platform itself (portals, lids, lights) stays as it is
+			if c is Node3D: (c as Node3D).rotation.y = -(p as Node3D).rotation.y
+	var want := 1.0 if phase in ["warning", "moving"] else 0.0
+	_open = move_toward(_open, want, dt / (0.45 if want > 0.0 else 0.12))      # they open in the warning, they snap shut after
+	clamp_mat.set_shader_parameter("open", _open)
+	var k := 0
+	for sw in swings:
+		for d in sw[0]:
+			if is_instance_valid(d) and (d as Node3D).visible:
+				if k < clamps.size():
+					var b := (d as Node3D).global_transform.basis.x
+					(clamps[k] as Node3D).rotation.y = Rules.heading(Vector3(b.x, 0, b.z).normalized())
+					var mid: Vector3 = (d as Node3D).global_position - position      # the deck may be modelled towards the relay
+					mid.y = 0.0
+					var dir := Vector3(b.x, 0, b.z).normalized()
+					if dir.dot(mid) < 0.0:
+						(clamps[k] as Node3D).rotation.y += PI
+					(clamps[k] as Node3D).position = mid - dir * mid.dot(dir)        # a bridge need not leave straight from the middle: beside it, wherever it lies
+					var q := (clamps[k] as Node3D).transform.affine_inverse() * Vector3.ZERO
+					for s in range(2):                       # each arm reaches back over the skirt's shoulder to the platform's edge
+						var z0 := 2.50 * (-1.0 if s == 0 else 1.0) - q.z
+						var z1 := 3.14 * (-1.0 if s == 0 else 1.0) - q.z
+						var z := 0.0 if z0 * z1 < 0.0 else minf(absf(z0), absf(z1))
+						var tip := q.x + sqrt(maxf(ARM_R * ARM_R - z * z, 0.0))
+						var arm: Node3D = clamps[k].get_meta("arms")[s]
+						arm.position.x = CLAMP_X
+						arm.scale.x = maxf(CLAMP_X - tip, 0.05)
+				k += 1
+				break
+	for j in range(clamps.size()):
+		(clamps[j] as Node3D).visible = j < k
+	sparks.visible = phase == "moving" and not Juice.reduced()
+	if sparks.visible:
+		_fly_sparks(sim.time)
