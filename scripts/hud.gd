@@ -3223,9 +3223,11 @@ func _end_scene(winner: String, won: bool, draw: bool, why: String) -> Dictionar
 	notes.append((how + " · " if how != "" else "") + "%s · %s" % [str(main.mode).to_upper(), MatchScreens.clock(sim.time)])
 	if main.online:
 		notes.append("ROOM %s" % Net.room_code)
-	notes.append("decided on Collection Day" if sim.last_stand_active else "decided before Collection Day")
+	var turn := TurningPoint.line(sim, human)          # what decided it, from counted facts; nothing stands out: when it was decided
+	if turn == "":
+		notes.append("decided on Collection Day" if sim.last_stand_active else "decided before Collection Day")
 	return {"f": mine, "col": Rules.seat_color(human), "winner": str(sim.factions.get(first, mine)), "who": ["NO WINNER" if draw else ("WINNER" if won else "BEATEN BY"), Rules.seat_color(first), who],
-			"notes": notes, "map": _end_map()}
+			"notes": notes, "turn": turn, "map": _end_map(), "main": main, "map_name": str(main.map.get("name", ""))}
 
 
 func _end_map() -> Texture2D:

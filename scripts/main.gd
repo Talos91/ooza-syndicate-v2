@@ -36,6 +36,7 @@ extends Node3D
 ##                                           the VERSUS card, then quit (with --mission=<key> --mission-start: a mission's)
 ##   --end-shot=win|lose|draw|details|knockout|towers|pause|settings|out|reconnect --out=<dir>  UI: with --map=: that in-match screen as end_<shot>.png, then quit
 ##   --end-shot=real                        UI: plays on (--ff, --demo) until the Sim ends the match by itself; also end_real-before.png, its last live moment
+##   --end-tap                              with --end-shot: taps the map's monitor, end_<shot>-map.png, taps it closed again
 ##   --end-hold=N                           with --end-shot: shoot N frames after the screen opens (J4: the result entrance mid-way)
 ##   --player-name=NAME                     HUD pass: your name for this run only (screenshots; nothing is saved)
 ##   --scenario=notices [--focus=N --zoom=N]  HUD pass: every placed message at once (callouts, an off-screen arrow
@@ -2063,7 +2064,7 @@ func _end_shot(what: String) -> void:
 	## The match ends here as `what` says (win: seat A, lose: seat B, draw: nobody), paid into a scratch progress file
 	## (never the player's own), so Progression's strip shows real lines; then the screen, saved as end_<what>.png.
 	if DisplayServer.get_name() == "headless":         # (nothing to shoot: with --ff=1200 this says when the match ends)
-		print("end-shot: %.1f s, over %s, winner '%s', %s, fallen %d of %d" % [sim.time, sim.over, sim.winner, sim.end_reason_line(), sim.collapsed.size(), sim.nodes.size()])
+		print("end-shot: %.1f s, over %s, winner '%s', %s, fallen %d of %d, line '%s'" % [sim.time, sim.over, sim.winner, sim.end_reason_line(), sim.collapsed.size(), sim.nodes.size(), TurningPoint.line(sim, HUMAN)])
 		get_tree().quit()
 		return
 	TextProbe.on = "--text-gaps" in OS.get_cmdline_user_args()
@@ -2130,6 +2131,24 @@ func _end_shot(what: String) -> void:
 	print("screenshot ", out)
 	if TextProbe.on:
 		TextProbe.dump(get_tree().root, out.replace(".png", ".json"))
+	if "--end-tap" in OS.get_cmdline_user_args():      # UI: a real tap on the map's monitor, end_<shot>-map.png, a tap to close it
+		var mk := hud.end_panel.find_child("MapKey", true, false) as Control
+		for tap in ["open", "close"]:
+			for down in [true, false]:
+				var ev := InputEventMouseButton.new()
+				ev.button_index = MOUSE_BUTTON_LEFT
+				ev.pressed = down
+				ev.position = get_viewport().get_screen_transform() * mk.get_global_transform_with_canvas() * (mk.size / 2.0)
+				ev.global_position = ev.position
+				Input.parse_input_event(ev)
+				await get_tree().process_frame
+			for i in range(30):
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			var seen := hud.end_panel.find_child("EndMapView", true, false) != null
+			print("end-tap %s: %s, the monitor is %s pt" % [tap, "PASS" if seen == (tap == "open") else "FAIL", mk.size * UiKit.pt_per_px(get_viewport().get_visible_rect().size)])
+			if tap == "open":
+				get_viewport().get_texture().get_image().save_png(out.replace(".png", "-map.png"))
 	if live != null:
 		live.save_png(out.replace(".png", "-before.png"))
 	var ep := EndPicture.of(self)
