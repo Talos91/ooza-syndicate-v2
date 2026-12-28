@@ -189,7 +189,7 @@ func _view(code: String) -> void:
 			continue
 		relays[ctrl] = true
 		var decks: Array = vis["edge_decks"][i]
-		check(decks.size() >= 2, "%s: routed relay deck %d is laid in pieces (%d)" % [code, i, decks.size()])
+		check(decks.size() >= (2 if float(g["route"]["L"]) > BridgeRoute.RELAY_PIECE else 1), "%s: routed relay deck %d is laid in pieces (%d)" % [code, i, decks.size()])   # a deck under one piece is one (Y-07 centre, 3.49 m)
 		for d in decks:
 			var o: Vector3 = (d as Node3D).position
 			check(_near_path(g["path"], Vector2(o.x, o.z)) < 0.05, "%s: relay deck %d's piece starts on the route" % [code, i])

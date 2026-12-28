@@ -83,7 +83,7 @@ static func bridge_on_path(kind_: String, g: Dictionary, from_b: bool, decks_: A
 		r.add_child(b)
 		var cache = null
 		if m.mesh and _x_extent(m, r) > BEND_MIN:
-			cache = {"src": m.mesh, "ts": Transform3D()}
+			cache = {"src": m.mesh, "ts": Transform3D(), "rest": _rel(r, m)}   # rest = the bridge down, whatever state it starts in
 		r._bent.append([m, b, m.mesh.get_aabb().get_center() if m.mesh else Vector3.ZERO, cache])
 		m.layers = 0                                  # (the straight one keeps moving and hiding; MapBatch skips layer 0)
 	return r
@@ -145,13 +145,15 @@ func _f(here_inv: Transform3D, x: float) -> Transform3D:
 
 
 func _deform(c: Dictionary, b: MeshInstance3D, ts: Transform3D, here: Transform3D, centre: Vector3) -> void:
-	## Bends straight mesh c.src along the route ONCE, at its first pose ts0 (a vertex at straight x stands at the route's frame
+	## Bends straight mesh c.src along the route ONCE, at its rest pose ts0 (a vertex at straight x stands at the route's frame
 	## at x, its lateral / height offset kept; normals and tangents turn with the frame). Later poses (the retract slide, the
 	## honeycomb dissolve) move that bent copy along the route like a car on a track: b = F(x1) . T(-x1) . ts . ts0^-1 . T(x0) .
 	## F(x0)^-1, x0 / x1 = the mesh centre's straight distance then / now (exact at rest; no per-frame vertex work on phones).
 	var inv_here := here.affine_inverse()
 	if not c.has("mesh"):
-		c["ts0"] = ts
+		var ts_now := ts
+		ts = c.get("rest", ts)                       # a bridge that STARTS away is first seen with its honeycomb at 2 % size: bent from
+		c["ts0"] = ts                                # that pose it grew back flat, straight across the curve (every switch's second way)
 		var src: Mesh = c["src"]
 		var nb := ts.basis.inverse().transposed()
 		var out := ArrayMesh.new()
@@ -195,6 +197,7 @@ func _deform(c: Dictionary, b: MeshInstance3D, ts: Transform3D, here: Transform3
 		b.mesh = out
 		c["mesh"] = out
 		_skin_bent(c, out, ts)
+		ts = ts_now
 	var ts0: Transform3D = c["ts0"]
 	var moved := not ts.is_equal_approx(ts0)
 	if moved and c.has("skin_src"):                   # SMOOTH BRIDGES (0.31.11): in motion, ONE skinned mesh on the route
@@ -424,7 +427,9 @@ func _switch() -> void:
 	## lift: 0 = the bridge is down (honeycomb assembled), 1 = raised / gone (honeycomb dissolved)
 	var d := _first_deck()
 	var lift := 1.0
-	if d != null and d.visible and not path_g.is_empty():   # ROUTED (CURVED MOTION): Fx tells how far the deck lifted (a far
+	if d != null and d.visible and d.has_meta("full"):      # A FULL TURN: Fx tells (straight or routed): gone while the deck is away
+		lift = clampf(float(d.get_meta("full")), 0.0, 1.0)
+	elif d != null and d.visible and not path_g.is_empty():   # ROUTED (CURVED MOTION): Fx tells how far the deck lifted (a far
 		lift = clampf(float(d.get_meta("lift", 0.0)), 0.0, 1.0)   # piece of a curve points another way: its angle said nothing)
 	elif d != null and d.visible and not bases.is_empty():
 		var a := (bases[0] as Transform3D).basis.x.normalized()

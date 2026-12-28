@@ -49,7 +49,7 @@ static func rest_of(sim: Sim) -> Dictionary:
 	var out := {}
 	for n in sim.nodes:
 		if n["relay"] != "" and not sim.relay_states(n).is_empty():
-			out[n["id"]] = int(n["relay_index"])
+			out[n["id"]] = int(n["relay_home"]) if int(n.get("relay_home", -1)) >= 0 else int(n["relay_index"])   # (12-28: a switch out for a moment comes back)
 	return out
 
 

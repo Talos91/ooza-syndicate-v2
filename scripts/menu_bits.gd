@@ -23,6 +23,14 @@ static func stage(m, parent: Control, area: Vector2) -> Kit45.Stage:
 static func plate(st: Kit45.Stage, x: float, y: float, w: float, h: float, rim := Color("96623a"), alpha := 0.84) -> Panel:
 	var p := Panel.new()
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if HudI5.on() and rim.a > 0.0 and alpha > 0.0:       # TEST (--hud-i5): the painted panel; a player's colour = a neon line inside its rim
+		var q := st.R(x, y, w, h)
+		p.position = q.position
+		p.size = q.size
+		p.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		p.draw.connect(func(): PageI5.plate(p, st.u, rim))
+		st.add_child(p)
+		return p
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.078, 0.063, 0.059, alpha)
 	sb.border_color = rim
@@ -35,6 +43,35 @@ static func plate(st: Kit45.Stage, x: float, y: float, w: float, h: float, rim :
 	p.size = r.size
 	st.add_child(p)
 	return p
+
+
+static func tabbed(st: Kit45.Stage, x: float, y: float, w: float, h: float, tab: float, part := "quote-box") -> void:
+	## TEST (--hud-i5): the painted plate with its tab, one frame; tab = the tab's width in points.
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var r := st.R(x, y, w, h)
+	c.position = r.position
+	c.size = r.size
+	c.draw.connect(func():
+		HudI5.smooth(c)
+		HudI5.tabbed(c, part, Rect2(Vector2.ZERO, c.size), tab * 3.0, st.u / 3.0))
+	st.add_child(c)
+
+
+static func stub(st: Kit45.Stage, x: float, y: float, left: bool, out: float) -> void:
+	## TEST (--hud-i5): the pipe that holds a plate, from the plate's edge x out through the screen's side (`out` points past the stage), a brass band on it.
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var r := st.R(-out if left else x - 6.0, y - 9.0, x + out + 6.0 if left else st.W + out - x + 6.0, 18.0)
+	c.position = r.position
+	c.size = r.size
+	c.draw.connect(func():
+		var k := st.u / 3.0
+		HudI5.smooth(c)
+		HudI5.piece(c, "menu-tube-straight", Rect2(0, 2.0 * st.u, c.size.x, 14.0 * st.u), k * 42.0 / 93.0, Color.WHITE, false, not left)
+		var w := 27.0 * k                                # (the band over the pipe as on the bars: 50 : 42)
+		HudI5.piece(c, "menu-sleeve", Rect2(c.size.x - 6.0 * st.u - w - 1.0 * k if left else 6.0 * st.u + 1.0 * k, 0.65 * st.u, w, 16.7 * st.u), k, Color.WHITE, false, not left))
+	st.add_child(c)
 
 
 static func shade(st: Kit45.Stage, r: Rect2, from: Vector2, to: Vector2, a: float) -> void:
@@ -58,14 +95,13 @@ static func shade(st: Kit45.Stage, r: Rect2, from: Vector2, to: Vector2, a: floa
 
 
 static func sound_and_gear(m, st: Kit45.Stage) -> float:
-	## Top right, as in the pages' bar: SETTINGS (coming soon) and SOUND with its cross when off. Returns the group's left edge.
+	## Top right, as in the pages' bar: SETTINGS and SOUND with its cross when off. Returns the group's left edge.
 	var x := st.W - 10.0 - 44.0
-	var gear := st.key("KEY44", x, 5, 44, 44, "", Callable(), false, true)
-	gear.name = "SettingsSoon"
-	gear.tooltip_text = "SETTINGS · COMING SOON"
+	var gear := st.key("KEY44", x, 5, 44, 44, "", m.show_settings)
+	gear.name = "SettingsGear"
+	gear.tooltip_text = "SETTINGS"
 	gear.glyph = Kit45.art("ICON-SETTINGS")
-	gear.glyph_rect = Rect2(15, 6, 14, 14)
-	Life44.t44(st, x + 22.0, 33.0, 44, "SOON", 12.5, Kit45.INK44_OFF, true, 1, true)
+	gear.glyph_rect = Rect2(12, 12, 20, 20)
 	x -= 50.0
 	var snd := st.key("KEY44", x, 5, 44, 44, "", Callable())
 	snd.tooltip_text = "SOUND"
@@ -125,6 +161,43 @@ static func tap_out(st: Kit45.Stage, page: Control, call: Callable) -> void:
 		if e is InputEventMouseButton and e.pressed:
 			call.call_deferred())
 	st.add_child(c)
+
+
+static func tap44(m) -> void:
+	## Keys drawn under 44 pt (short phones, a notch, a sheet) take touches on 44 pt: the area grows past the picture, at most
+	## to the middle of the gap to the next key beside it. Nothing is drawn differently. Call it when the page is built.
+	var pt: float = UiKit.pt_per_px(m.get_viewport().get_visible_rect().size)
+	for b in m.find_children("*", "Button", true, false):
+		if not b is Kit45.Btn or b.is_queued_for_deletion():
+			continue
+		var per: Vector2 = b.get_parent().get_global_transform().get_scale() * pt
+		var need := Vector2(44.2 / maxf(per.x, 0.001), 44.2 / maxf(per.y, 0.001))
+		var r := Rect2(b.position, b.size)
+		var free := [1e6, 1e6, 1e6, 1e6]                   # left, top, right, bottom
+		for o in b.get_parent().get_children():
+			if o == b or not o is BaseButton or o.is_queued_for_deletion() or not o.visible or o.mouse_filter == Control.MOUSE_FILTER_IGNORE:
+				continue
+			var q := Rect2(o.position, o.size)
+			if q.intersects(r):
+				continue
+			if q.position.x < r.end.x and q.end.x > r.position.x:
+				if q.end.y <= r.position.y:
+					free[1] = minf(free[1], (r.position.y - q.end.y) / 2.0)
+				else:
+					free[3] = minf(free[3], (q.position.y - r.end.y) / 2.0)
+			elif q.position.y < r.end.y and q.end.y > r.position.y:
+				if q.end.x <= r.position.x:
+					free[0] = minf(free[0], (r.position.x - q.end.x) / 2.0)
+				else:
+					free[2] = minf(free[2], (q.position.x - r.end.x) / 2.0)
+		var grow := [0.0, 0.0, 0.0, 0.0]
+		for ax in range(2):
+			var miss: float = maxf(need[ax] - r.size[ax], 0.0)
+			var a: float = minf(miss / 2.0, free[ax])
+			var c: float = minf(miss - a, free[ax + 2])
+			grow[ax] = minf(miss - c, free[ax])
+			grow[ax + 2] = c
+		b.tap_more = Vector4(grow[0], grow[1], grow[2], grow[3])
 
 
 static func icon(st: Kit45.Stage, t: Texture2D, cx: float, cy: float, h: float, col := Kit45.INK44) -> void:

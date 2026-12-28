@@ -100,6 +100,7 @@ func setup(map: Dictionary, positions: Dictionary, seats: Dictionary, seat_facti
 	match_seed = int(rng.seed)
 	factions = resolve_factions(seat_factions, seats.values() if not seats.is_empty() else seat_factions.keys(), match_seed)
 	_map_last_stand = map.get("lastStand", {})
+	Rules.rotor_wait = float(map.get("rotorWait", 0.0))   # the rotor test maps only (X-01..X-03)
 	_route_pts.clear()
 	_drawn.clear()
 	var quota_rings: Dictionary = {}
@@ -173,8 +174,9 @@ func setup(map: Dictionary, positions: Dictionary, seats: Dictionary, seat_facti
 			                        # 2026-10-28: a map may start a console / switch at another index (N-04 / N-24: the
 			                        # shortcuts start DOWN, the console raises them - as their notes always said)
 			"relay_pending": 0,     # the state a fired relay is moving to
-			"relay_phase": "",      # "" / "warning" / "moving"
+			"relay_phase": "",      # "" / "warning" / "moving" / "away" (a switch out for a moment, relay_home)
 			"relay_t": 0.0,         # seconds left in the phase
+			"relay_home": -1,       # A SWITCH AWAY FOR A MOMENT (12-28): the position it comes back to (-1: it stays where it goes)
 			"relay_cd": 0.0,        # cooldown before the next fire
 			"relay_anim": {},       # {"delta", "closing": [edge], "opening": [edge], "pairs": {c: o}}
 			"moving_edges": [],     # edges in motion this moment (closed to new routes)
@@ -929,8 +931,12 @@ static func gat_reach() -> float:
 # - TARGET GONE in flight: the rocket keeps flying to where the line last was and hits whoever is in the circle; it never picks a new line.
 # - EMPTY GARRISON: a rocket leaves only when the garrison holds its whole price; short of that the tubes wait (the regrowing garrison
 #   then pays one rocket at a time, the stream's trickle).
-# - SEVERAL ROCKETS ON ONE LINE: rockets go to the nearest line until those in the air cover its units, then to the next line; tubes with
-#   nothing left to hit stay loaded (no ammo wasted). On one line each rocket of a salvo takes the next stretch of the column.
+# - A SALVO SPLITS (Daniele 2026-12-28: "make sure they all don't land in the same spot ... missiles try when possible to split"): one rocket
+#   per line in reach, the nearest first; those left over go to the lines with the most units in reach. A line whose units are covered by the
+#   rockets in the air gets no more; tubes with nothing left to hit stay loaded (no ammo wasted). Rockets on ONE line spread over the part of
+#   it in reach: circles side by side where it is long enough, else as far apart as it allows.
+# - A HIT NEVER MOVES A LINE BACK (Daniele 2026-12-28: "the line should continue just with diminished power"): the head keeps its place and
+#   marches on, the units hit are gone and those behind close up (h["hits"], drawn by UnitView). The laser still cuts as before.
 # - RELOAD: it runs after every salvo, however few rockets left, with or without targets, through a capture and an upgrade.
 # - ECHO JAM: no launch and no reloading; rockets in the air still land. CAPTURED / SWAPPED / FALLEN battery: the same, for the seat that fired.
 # - ANCHOR: half kills on the caster's lines, checked where they stand at the landing. DECOYS draw rockets like real lines (nothing real dies).
@@ -962,8 +968,8 @@ func _fire_battery(n: Dictionary, dt: float) -> void:
 		var da := _body_dist2(a, c)
 		var db := _body_dist2(b, c)
 		return int(a["id"]) < int(b["id"]) if da == db else da < db)
-	var tubes := rocket_count(n)
-	var k := 0
+	var left := mini(rocket_count(n), int((float(n["units"]) + 0.0001) / price))
+	var lines := []                                       # nearest first: {h, need, near, got}
 	for h in targets:
 		var mult := _cannon_mult(h)
 		if mult <= 0.0:
@@ -972,35 +978,68 @@ func _fire_battery(n: Dictionary, dt: float) -> void:
 		for r in rockets:
 			if int(r["hid"]) == int(h["id"]) and str(r["seat"]) == str(n["owner"]):
 				need -= float(r["load"]) * mult
-		var slot := 0
-		while k < tubes and need > 0.0001 and float(n["units"]) + 0.0001 >= price:
-			n["units"] = maxf(0.0, float(n["units"]) - price)
-			var t0 := time + k * Rules.GAT_ROCKET_STAGGER
-			rockets.append({"id": _next_rocket, "node": n["id"], "seat": n["owner"], "tier": clampi(int(n["tier"]), 1, 3), "hid": h["id"],
-					"slot": slot, "tube": k, "load": kills, "t0": t0, "land": t0 + Rules.GAT_ROCKET_FLIGHT, "at": _rocket_aim(n, h, kills, slot)})
-			_next_rocket += 1
-			need -= kills * mult
-			slot += 1
-			k += 1
+		var part := _near_stretch(h, 0.0, INF, c, gat_reach())
+		var near: float = 0.0 if part.is_empty() else float(h["units"]) * (float(part[1]) - float(part[0])) / maxf(chain_length(h), 0.001)
+		lines.append({"h": h, "need": need, "near": near, "kill": kills * mult, "got": 0})
+	var picks := []
+	for l in lines:                                       # one each, the nearest line first
+		if left > 0 and l["need"] > 0.0001:
+			picks.append(l)
+			l["got"] = 1
+			left -= 1
+	while left > 0:                                       # the rest: where the most units in reach are still uncovered
+		var best := {}
+		for l in lines:
+			if l["need"] - l["got"] * l["kill"] > 0.0001 and (best.is_empty() \
+					or l["near"] - l["got"] * l["kill"] > best["near"] - best["got"] * best["kill"] + 0.0001):
+				best = l
+		if best.is_empty():
+			break
+		picks.append(best)
+		best["got"] += 1
+		left -= 1
+	var k := 0
+	var slots := {}
+	for l in picks:
+		var h: Dictionary = l["h"]
+		var slot: int = slots.get(h["id"], 0)
+		slots[h["id"]] = slot + 1
+		n["units"] = maxf(0.0, float(n["units"]) - price)
+		var t0 := time + k * Rules.GAT_ROCKET_STAGGER
+		rockets.append({"id": _next_rocket, "node": n["id"], "seat": n["owner"], "tier": clampi(int(n["tier"]), 1, 3), "hid": h["id"],
+				"slot": slot, "of": l["got"], "tube": k, "load": kills, "t0": t0, "land": t0 + Rules.GAT_ROCKET_FLIGHT,
+				"at": _rocket_aim(n, h, kills, slot, l["got"])})
+		_next_rocket += 1
+		k += 1
 	if k == 0:
 		return
 	n["cannon_cd"] = Rules.GAT_SALVO_S + minf(0.0, float(n["cannon_cd"]))
 	n["shot"] = {"t": time, "target_horde": int(rockets[-k]["hid"]), "kills": 0.0, "pos": rockets[-k]["at"], "trickle": false}
 
 
-func _rocket_aim(n: Dictionary, h: Dictionary, kills: float, ahead: int) -> Vector3:
-	## Where a rocket following this line would land now: the middle of the stretch it will kill, from the line's end nearest the
-	## battery, behind the stretches of the `ahead` rockets landing before it;
-	## a line only passing by is hit at its nearest point.
+func _rocket_aim(n: Dictionary, h: Dictionary, kills: float, slot: int, of: int) -> Vector3:
+	## Where rocket `slot` of the `of` a salvo sent at this line would land now. One rocket: the middle of the stretch it will kill, at the
+	## line's end nearest the battery (a line only passing by: its nearest point). Several: spread evenly over the part of the line in reach.
 	var length := chain_length(h)
 	var head := _hit_head(n, h)
 	var c: Vector3 = n["pos"]
+	var part: float = kills * length / maxf(float(h["units"]), 0.001)
+	var reach := [] if of <= 1 else _near_stretch(h, 0.0, INF, c, gat_reach())
+	if not reach.is_empty():
+		var lo: float = reach[0]
+		var hi: float = reach[1]
+		if head:                                      # a line just coming in: at least over the stretch the salvo kills, as before
+			lo = minf(lo, maxf(h["s"] - length, hi - part * of))
+		else:
+			hi = maxf(hi, minf(h["s"], lo + part * of))
+		var edge: float = minf(part, hi - lo) * 0.5
+		var off: float = edge + (hi - lo - 2.0 * edge) * slot / (of - 1)
+		return sample(h, hi - off if head else lo + off)[0]
 	var end: Vector3 = sample(h, h["s"] if head else h["s"] - length)[0]
 	if end.distance_to(c) > gat_reach():
 		return sample(h, _body_nearest_s(h, c))[0]
-	var part: float = minf(kills * length / maxf(float(h["units"]), 0.001), length)
-	var off: float = minf(part * (ahead + 0.5), length - part * 0.5)
-	return sample(h, h["s"] - off if head else h["s"] - length + off)[0]
+	part = minf(part, length)
+	return sample(h, h["s"] - part * 0.5 if head else h["s"] - length + part * 0.5)[0]
 
 
 func _step_rockets() -> void:
@@ -1010,11 +1049,7 @@ func _step_rockets() -> void:
 		if h.is_empty() or h["units"] <= 0.0:
 			r["hid"] = -1                                 # target gone: it falls where the line last was
 		else:
-			var ahead := 0                             # the salvo's earlier rockets still in the air on this line
-			for q in rockets:
-				if int(q["hid"]) == int(r["hid"]) and int(q["node"]) == int(r["node"]) and int(q["id"]) < int(r["id"]):
-					ahead += 1
-			r["at"] = _rocket_aim(nodes[int(r["node"])], h, float(r["load"]), ahead)
+			r["at"] = _rocket_aim(nodes[int(r["node"])], h, float(r["load"]), int(r["slot"]), int(r.get("of", 1)))
 		if time >= float(r["land"]) - 0.0001:
 			rockets.erase(r)
 			_rocket_land(r)
@@ -1050,19 +1085,28 @@ func _rocket_kill(r: Dictionary, h: Dictionary, want: float) -> float:
 	var rad: float = Rules.GAT_ROCKET_RADIUS
 	var length := chain_length(h)
 	var kill: float
+	var from_head := 0.0                               # metres behind the head where the hole begins
 	if length < 0.05:                                  # a line just leaving its door: all in one spot
 		if (sample(h, h["s"])[0] as Vector3).distance_to(at) > rad:
 			return 0.0
 		kill = minf(want, h["units"])
-		_cut_front(h, kill)
-		_bodies.erase(h["id"])
 	else:
 		var blast := _near_stretch(h, 0.0, INF, at, rad)
 		if blast.is_empty():
 			return 0.0
-		var head: Vector3 = sample(h, h["s"])[0]
-		var tail: Vector3 = sample(h, h["s"] - length)[0]
-		kill = _kill_stretch(h, blast, want, head.distance_squared_to(at) <= tail.distance_squared_to(at) + 0.01)[0]
+		var dense: float = float(h["units"]) / length      # units per metre
+		var lo: float = blast[0]
+		var hi: float = blast[1]
+		kill = minf(minf(want, (hi - lo) * dense), h["units"])
+		from_head = float(h["s"]) - minf(float(blast[2]) + kill / dense * 0.5, hi)
+	# the head stays where it is and marches on (its fight, its door, its lip too); the line is shorter by the units lost, from its tail
+	h["units"] = maxf(0.0, float(h["units"]) - kill)
+	var hits := [[time, maxf(0.0, from_head), kill]]       # (a new array: the online base snapshot holds the old one)
+	for x in h.get("hits", []):
+		if time - float(x[0]) < Rules.GAT_HIT_SEEN:
+			hits.append(x)
+	h["hits"] = hits
+	_bodies.erase(h["id"])
 	if not h.get("decoy", false):
 		combat_losses[h["owner"]] = combat_losses.get(h["owner"], 0.0) + kill
 		_credit(r["seat"], h["owner"], kill)
@@ -1480,7 +1524,9 @@ func _fire_relay_by(n: Dictionary, seat: String) -> bool:
 		return false
 	if relay_states(n).is_empty() or relay_fixed(n["id"]):   # RELAYS 3.0: a ferry without a hold / a conveyor without a
 		return false                                  # switch runs on its own
-	if relay_cut(n["id"]):                            # NO NODE IS EVER CUT OFF (12-17): whoever fires it
+	var cut := relay_cut(n["id"])                     # (12-28) it would split the map: a rotor makes A FULL TURN and ends where
+	var full: bool = cut and n["relay"] in Rules.RELAY_FULL_TURN   # it is, a switch goes FOR A MOMENT and comes back by itself
+	if cut and relay_cut_kind(n) == "":               # NO NODE IS EVER CUT OFF (12-17): whoever fires it
 		relay_refused[seat] = int(relay_refused.get(seat, 0)) + 1
 		return false
 	if n["relay"] == "ferry":                         # RELAYS 3.0 round 3: the fire HOLDS the bridge in line (no warning)
@@ -1489,7 +1535,8 @@ func _fire_relay_by(n: Dictionary, seat: String) -> bool:
 		n["proto"]["target"] = launcher_aim(n["id"])
 		if _launcher_hostile(n, seat):                # round 3: a rival's Relay Hack / Rewire scrambles it - a MISFIRE
 			n["misfire_next"] = seat
-	n["relay_pending"] = relay_next_index(n)
+	n["relay_pending"] = int(n["relay_index"]) if full else relay_next_index(n)
+	n["relay_home"] = int(n["relay_index"]) if cut and not full else -1
 	n["relay_phase"] = "warning"
 	n["relay_t"] = Rules.RELAY_WARNING
 	if n["relay"] == "launcher" and not n.has("misfire_next"):
@@ -1511,6 +1558,10 @@ func _step_relays(dt: float) -> void:
 				n["relay_t"] -= dt
 				if n["relay_t"] <= 0.0:
 					_relay_begin_move(n)
+			"away":
+				n["relay_t"] -= dt
+				if n["relay_t"] <= 0.0:
+					_relay_back(n)
 			"moving":
 				n["relay_t"] -= dt
 				n["relay_anim"]["progress"] = clampf(1.0 - n["relay_t"] / float(n["relay_move"]), 0.0, 1.0)   # the view's deck motion
@@ -1537,13 +1588,16 @@ func _relay_begin_move(n: Dictionary) -> void:
 	if Rules.is_proto(n["relay"]) and n["relay"] != "lift":
 		_proto_begin_move(n, old_index, new_index)    # RELAYS 3.0: ferry / conveyor / launcher / tilt (a lift is a switch below)
 		return
+	var full: bool = old_index == new_index and n["relay"] in Rules.RELAY_FULL_TURN   # A FULL TURN: the present decks go and come back
+	if full:
+		n["relay_move"] = Rules.RELAY_FULL_MOVE
 	var closing := []
 	var opening := []
 	for i in controlled_edges(n["id"]):
 		if anchor_state(i) != null or is_bypassed(n["id"]):
 			continue                                      # Anchor / Aegis lock the deck; Bypass keeps both states
 		var was := _edge_open_at(i, old_index)
-		var now := _edge_open_at(i, new_index)
+		var now: bool = _edge_open_at(i, new_index) and not full
 		if was and not now:
 			closing.append(i)
 		elif now and not was:
@@ -1553,7 +1607,9 @@ func _relay_begin_move(n: Dictionary) -> void:
 	var turn := rotation_turn(n["id"], closing, opening) if n["relay"] == "rotation" else [0.0, {}]
 	var delta: float = turn[0]
 	var pairs: Dictionary = turn[1]
-	n["relay_anim"] = {"delta": delta, "closing": closing, "opening": opening, "pairs": pairs, "progress": 0.0}
+	if full:
+		delta = TAU
+	n["relay_anim"] = {"delta": delta, "closing": closing, "opening": opening, "pairs": pairs, "progress": 0.0, "full": full}
 	_relay_drop(n, closing, delta)
 	if n["relay"] == "lift":
 		n["relay_move"] = float(Rules.RELAYS_PROTO["lift"]["move"])
@@ -1622,13 +1678,51 @@ func _relay_drop(n: Dictionary, closing: Array, delta: float) -> void:
 			_cut_range(h, r[0], r[1], false, acc)
 		if acc["units"] <= 0.0:
 			continue
-		if n["relay"] == "rotation":
+		if n["relay"] == "rotation" or n["relay_anim"].get("full", false):
 			fx_events.append({"type": "fling", "node": n["id"], "seat": seat, "units": Rules.shown(acc["units"]),
 					"faction": faction, "pts": acc["pts"], "centre": n["pos"], "turn": turn, "by": acc["by"]})
 		else:
 			fx_events.append({"type": "fall", "seat": seat, "faction": faction, "pts": acc["pts"], "units": acc["units"],
 					"hid": h["id"], "pour": false, "relay": n["id"], "edge": ranges[0][2], "shown": Rules.shown(acc["units"]),
 					"by": acc["by"]})
+
+
+func _relay_back(n: Dictionary) -> void:
+	## A SWITCH AWAY FOR A MOMENT (Daniele 2026-12-28) goes back: the usual warning, then the usual move. If platforms fell
+	## meanwhile it ends on the position that joins more of the standing map (the same: its own).
+	var movers := _relay_movers()
+	var k: int = movers.find(n["id"])
+	var at: Array = _rests(collapsed, true)[0]
+	var away := at.duplicate()
+	at[k] = int(n["relay_home"])
+	away[k] = int(n["relay_index"])
+	if _loose(collapsed, away).size() < _loose(collapsed, at).size():
+		n["relay_home"] = -1
+		n["relay_phase"] = ""
+		n["relay_cd"] = Rules.relay_cooldown(str(n["relay"])) + maxf(n["relay_cd"], 0.0)
+		fx_events.append({"type": "relay_done", "node": n["id"]})
+		return
+	n["relay_pending"] = int(n["relay_home"])
+	n["relay_phase"] = "warning"
+	n["relay_t"] += Rules.RELAY_WARNING
+	fx_events.append({"type": "relay_warning", "node": n["id"]})
+
+
+func relay_is_away(n: Dictionary) -> bool:
+	## A switch out for a moment: from the start of its move out to the start of its move back.
+	return int(n.get("relay_home", -1)) >= 0 and int(n["relay_index"]) != int(n["relay_home"])
+
+
+func relay_away_left(n: Dictionary) -> float:
+	## Seconds until a switch that is away starts back (-1: it is not away).
+	if not relay_is_away(n):
+		return -1.0
+	match n["relay_phase"]:
+		"moving":
+			return float(n["relay_t"]) + Rules.RELAY_AWAY
+		"away":
+			return float(n["relay_t"]) + Rules.RELAY_WARNING
+	return maxf(float(n["relay_t"]), 0.0)
 
 
 func _relay_apply(n: Dictionary) -> void:
@@ -1641,6 +1735,11 @@ func _relay_apply(n: Dictionary) -> void:
 		_tilt_release(n)
 	if n["relay"] == "ferry":
 		_ferry_unhold(n)
+	if relay_is_away(n):                              # out for a moment: its last second is the warning of the way back
+		n["relay_phase"] = "away"
+		n["relay_t"] = Rules.RELAY_AWAY - Rules.RELAY_WARNING
+		return
+	n["relay_home"] = -1
 	n["relay_phase"] = ""
 	n["relay_cd"] = Rules.relay_cooldown(str(n["relay"])) + maxf(n["relay_cd"], 0.0)   # (0 unless Relay Hack jammed it meanwhile)
 	fx_events.append({"type": "relay_done", "node": n["id"]})
@@ -1796,6 +1895,7 @@ func _split_front(h: Dictionary, units_front: float) -> void:
 	f["start_units"] = maxf(units_front, 1.0)
 	f["streaming"] = false
 	f["fcut"] = 0.0
+	f["hits"] = []
 	f["pour"] = false
 	f["pour_lip"] = -1.0
 	f["pour_k"] = 0.0
@@ -2794,7 +2894,8 @@ func _land_classic(n: Dictionary, seat: String, x: float) -> void:
 func _capture(n: Dictionary, seat: String, garrison: float) -> void:
 	if not n["streaming"].is_empty():
 		_end_streaming(n, "lost")
-	if n["relay_phase"] == "warning":                  # capturing a relay during its warning cancels
+	if n["relay_phase"] == "warning" and not relay_is_away(n):   # capturing a relay during its warning cancels
+		n["relay_home"] = -1                           # (never the way back of a switch that is away)
 		n["relay_phase"] = ""                          # the pending switch (GAME-RULES sec8)
 		n["relay_t"] = 0.0
 	n["build_kind"] = ""                               # construction is cancelled by capture
@@ -3077,7 +3178,9 @@ func _hub_edges() -> Dictionary:
 # need to never remain unaccessible (except temporarily if bridges collapse)"). The standing map - relays included - is one
 # piece over the decks that are open with the relays at rest, at every moment. It replaces 0.30.7's looser rule, where a relay
 # held the map as long as it was no dead end itself. Three places keep it true:
-#   relay_cut()     a relay is not fired into a state that would cut a node off (now, or after the launches already warned);
+#   relay_cut()     a relay is not fired into a state that would cut a node off (now, or after the launches already warned):
+#                   a rotor makes a full turn instead, a switch goes for RELAY_AWAY s and comes back (relay_cut_kind,
+#                   2026-12-28), the other kinds are refused;
 #   _launch_cost()  the Last Stand launches only platforms whose loss leaves the map whole and every relay free to fire; with
 #                   none left, the Very Last Stand takes one that leaves it whole as the relays stand (they are then held
 #                   there), and only if there is none either does a relay left without a bridge go up with the platform
@@ -3181,7 +3284,9 @@ func _rests(gone: Dictionary, live: bool, fire := -1) -> Array:
 	for c in _relay_movers():
 		var n: Dictionary = nodes[c]
 		var opts := [int(n["relay_index"])]
-		if not gone.get(c, false):
+		if live and not gone.get(c, false) and int(n.get("relay_home", -1)) >= 0:
+			opts = [int(n["relay_home"])]                 # (a switch out for a moment rests where it comes back to)
+		elif not gone.get(c, false):
 			if c == fire:
 				opts = [relay_next_index(n)]
 			elif not live:
@@ -3219,9 +3324,66 @@ func relay_cut(id: int) -> bool:
 	return false
 
 
+func relay_cut_kind(n: Dictionary) -> String:
+	## What this kind of relay does when its next position would split the standing map (Daniele 2026-12-28): "full" = one full
+	## turn, "away" = it goes and comes back by itself after RELAY_AWAY s, "" = it is refused (the kinds not in play).
+	return "full" if n["relay"] in Rules.RELAY_FULL_TURN else ("away" if n["relay"] in Rules.RELAY_BRIEF else "")
+
+
+func relay_full(id: int) -> bool:
+	## A FULL TURN: fired now, this rotor goes all the way round and ends where it is. Its bridges throw off what is on them
+	## and come back.
+	return relay_cut_kind(nodes[id]) == "full" and relay_cut(id)
+
+
+func relay_brief(id: int) -> bool:
+	## Fired now, this switch goes only for a moment.
+	return relay_cut_kind(nodes[id]) == "away" and relay_cut(id)
+
+
+func relay_refused_why(id: int) -> String:
+	## Why a relay that would split the map is not fired at all (the other kinds); "" = it may be.
+	return RELAY_CUT_WHY if relay_cut_kind(nodes[id]) == "" and relay_cut(id) else ""
+
+
+func relay_sign(n: Dictionary) -> String:
+	## What the relay's button shows: "full" (a tap turns it all the way round, or it is doing it), "away" (a tap takes its
+	## bridge only for a moment, or it is out), "" (its usual sign).
+	if int(n.get("relay_home", -1)) >= 0:
+		return "away"
+	if n["relay_phase"] == "moving":
+		return "full" if n["relay_anim"].get("full", false) else ""
+	if n["relay_phase"] == "warning":
+		return "full" if int(n["relay_pending"]) == int(n["relay_index"]) and n["relay"] in Rules.RELAY_FULL_TURN else ""
+	return relay_cut_kind(n) if relay_cut_kind(n) != "" and _cut_seen(n["id"]) else ""
+
+
+func relay_heading(n: Dictionary) -> int:
+	## The position this relay goes to next: where a running warning takes it, else where a tap now would (its present one: a full turn).
+	if n["relay_phase"] == "warning":
+		return int(n["relay_pending"])
+	return int(n["relay_index"]) if relay_full_shown(n["id"]) else relay_next_index(n)
+
+
+func relay_takes(n: Dictionary, ei: int) -> bool:
+	## Does this relay's running warning take the open deck `ei` away (for good, or for its full turn)?
+	return not _edge_open_at(ei, n["relay_pending"]) \
+			or (int(n["relay_pending"]) == int(n["relay_index"]) and n["relay"] in Rules.RELAY_FULL_TURN)
+
+
+func relay_full_shown(id: int) -> bool:
+	## relay_full for the readouts and the AI's routes, once per sim moment (_cut_seen).
+	return nodes[id]["relay"] in Rules.RELAY_FULL_TURN and _cut_seen(id)
+
+
 func relay_held(id: int) -> bool:
-	## relay_cut for the readouts (button, card, ready cues): worked out once per sim moment. Online a guest works it out from
-	## the snapshot's own fields (relay states, launched and warned platforms).
+	## relay_cut of a relay that is refused, for the readouts (button, card, ready cues).
+	return relay_cut_kind(nodes[id]) == "" and _cut_seen(id)
+
+
+func _cut_seen(id: int) -> bool:
+	## relay_cut worked out once per sim moment. Online a guest works it out from the snapshot's own fields (relay states,
+	## launched and warned platforms).
 	var c: Array = _held_cache.get(id, [])
 	if c.is_empty() or float(c[0]) != time or int(c[1]) != int(nodes[id]["relay_index"]):
 		c = [time, int(nodes[id]["relay_index"]), relay_cut(id)]
@@ -3925,6 +4087,7 @@ func _drop_node(id: int) -> void:
 	n["build_kind"] = ""
 	n["build_target"] = {}
 	n["relay_phase"] = ""
+	n["relay_home"] = -1
 	n["moving_edges"] = []
 	for h in hordes.duplicate():
 		if not (h in hordes):
@@ -5173,7 +5336,7 @@ func _target_check(seat: String, id: String, target) -> String:
 					return "That relay is already switching"
 				if nodes[i]["relay_cd"] > 0.0:
 					return "That relay is on cooldown - jam it instead"
-				if relay_cut(i):
+				if relay_refused_why(i) != "":
 					return RELAY_CUT_WHY
 			elif rt[1] != "jam":
 				return "Fire or jam"
@@ -5220,9 +5383,7 @@ func _check_overdrive_fire(seat: String, target) -> String:
 		return "That relay is already switching"
 	if nodes[i]["relay_cd"] > 0.0:
 		return "That relay is on cooldown"
-	if relay_cut(i):
-		return RELAY_CUT_WHY
-	return ""
+	return relay_refused_why(i)
 
 
 func cast(seat: String, slot: String, target = null) -> bool:
@@ -5364,7 +5525,7 @@ func targets_for(seat: String, slot: String) -> Array:
 			for n in nodes:
 				if n["relay"] != "":
 					cands.append(n["id"])
-		"platform", "enemy_structure", "point", "enemy_node":   # POWERS
+		"own_platform", "enemy_structure", "point", "enemy_node":   # POWERS
 			for n in nodes:
 				cands.append(n["id"])
 		"node_pair":                                   # POWERS (Portal): the entrances; then portal_exits(entrance)
@@ -5719,10 +5880,11 @@ func _target_pos(kind: String, target, seat: String) -> Vector3:
 # Daniele, 2026-09-28: "we need more powers like demolish as its very fun and very op". Spec and first numbers:
 # Docs/Game Design/Ooze Syndicate 2.0/01 Rules/NEW-POWERS-2026-09-28.md (numbers in Rules.SKILLS). Every power
 # is an ordinary skill: cast_check -> cast -> effects / fx events, streamed in snapshots like the others.
-#   quake     map     platform (not a home): every deck touching it gets a Demolish-style warning, then drops
+#   quake     map     one of the caster's OWN platforms, home included (2026-12-27; it was any platform but a home):
+#                     every deck touching it (never a joint) gets a Demolish-style warning, then drops
 #                     (riders fall) for SKILLS.quake.down s. Effects: "quake" on each "edge" (phase warning /
 #                     down, "center"), plus one on the "node" (phase "", "edges") for the view's shake.
-#   sever     map     any deck, relay decks too: warning, then down for SKILLS.sever.down s ("sever" on "edge").
+#   sever     map     any deck, relay decks too: a short warning, then down for SKILLS.sever.down s ("sever" on "edge").
 #   backwash  map     a deck: every hostile line whose head is on it is shoved back to the lip it came from
 #                     (its order stands; nothing lost). fx {"type": "backwash", "edge", "seat", "hids"}.
 #   sinkhole  active  an enemy structure: a vat / Machinegoon drops a tier, a T1 or single-tier one is destroyed
@@ -5732,6 +5894,7 @@ func _target_pos(kind: String, target, seat: String) -> Vector3:
 #                     viewer may not see (views only: the Sim and the data online are unchanged for now).
 #   portal    map     [entrance, exit] within SKILLS.portal.reach bridges: "portal" on the entrance "node"
 #                     {"exit"}; TWO-WAY (Daniele, 2026-09-29): either end leads to the other. A route into an end ends there (h["portal"] = {"node", "exit", "dest"});
+#                     (2026-12-28: a line already pouring into an end at the cast goes through too, _portal_catch; pours_at(h))
 #                     what pours in comes out of the exit as a carry line (h["carry_src"], "no_portal") walking
 #                     on to "dest" - or lands at the exit when that was the goal. fx "portal_pass" {"hid",
 #                     "node", "exit", "seat"} once per line. When it ends, lines still on the way walk on.
@@ -5834,21 +5997,21 @@ func _power_check(seat: String, id: String, target) -> String:
 		"quake":
 			var i := _as_int(target)
 			if not _node_ok(i):
-				return "Pick a platform"
-			if i in homes.values():
-				return "Pick a platform that is not a home"
+				return "Pick one of your platforms"
+			if nodes[i]["owner"] != seat:                  # THREE MOMENTS (2026-12-27): your own door only, home included
+				return "%s only guards your own platforms" % sk["name"]
 			if _quake_decks(i).is_empty():
-				return "No deck there can drop"
+				return "No bridge there can drop now"
 		"sever":
 			var ei := _as_int(target)
 			if not _deck_ok(ei):
-				return "Pick a deck"
+				return "Pick a bridge"
 			if deck_going(ei):
-				return "That deck is already coming down"
+				return "That bridge is already coming down"
 			if anchor_state(ei) != null:
-				return "That deck is anchored"
+				return "That bridge is anchored"
 			if _deck_moving(ei) or not is_edge_open(ei):
-				return "That deck is not there now"
+				return "That bridge is not there now"
 		"backwash":
 			var ei := _as_int(target)
 			if not _deck_ok(ei):
@@ -5998,6 +6161,9 @@ func _power_cast(seat: String, id: String, target, ev: Dictionary) -> void:
 			ev["exit"] = b
 			ev["affects"] = _hostile_list(seat, [nodes[a]["owner"], nodes[b]["owner"]])
 			for h in hordes:                                 # lines already on their way through the entrance
+				if h["state"] == "absorb":                 # TUNNEL 2026-12-28 (Daniele): already pouring into an end, enemy or own:
+					_portal_catch(h, a, b)                 # what is left of it goes through too
+					continue
 				if h.get("no_portal", false) or h.has("portal") or h["state"] == "absorb" or h.get("retreat", false):
 					continue
 				var ahead := false                         # an end still ahead of its head (either end: two-way)
@@ -6129,6 +6295,28 @@ func _step_armed() -> void:
 
 
 # ---- Portal
+func _portal_catch(h: Dictionary, a: int, b: int) -> void:
+	## A Tunnel opens on the node this line is pouring into: from now on its units land at the other end (_portal_carry), as an attack or a
+	## reinforcement there. What has landed stays landed. A retreating line goes on as it is, and so does one an older, closed Tunnel
+	## still carries on to a goal further away.
+	var at: int = h["target"]
+	if h.get("retreat", false) or not at in [a, b] or (h.has("portal") and not int(h["portal"]["dest"]) in [at, int(h["portal"]["exit"])]):
+		return
+	h["portal"] = {"node": at, "exit": b if at == a else a, "dest": at}
+	h.erase("carry_id")
+	h["thru"] = 0.0
+
+
+func pours_at(h: Dictionary) -> int:
+	## Where a pouring line's units land now: its target, or a Tunnel's exit (-1 = they walk on from there as a new line).
+	var at: int = h["target"]
+	if not h.has("portal") or at != int(h["portal"]["node"]) or collapsed.get(int(h["portal"]["exit"]), false):
+		return at
+	if h.has("carry_id"):
+		return -1
+	return int(h["portal"]["exit"])
+
+
 func _portal_cut(h: Dictionary, route: Array) -> Array:
 	## A route into a Portal's entrance ends there; h["portal"] remembers the exit and where the line is going.
 	var dest: int = route[-1]
@@ -6167,6 +6355,7 @@ func _portal_carry(n: Dictionary, h: Dictionary, x: float) -> void:
 		h.erase("portal")                                   # the exit is gone: they land at the entrance
 		_arrive(n, h, x)
 		return
+	h["thru"] = float(h.get("thru", 0.0)) + x             # (the view's bodies at the exit: TunnelOut)
 	if not p.get("passed", false):
 		p["passed"] = true
 		fx_events.append({"type": "portal_pass", "hid": h["id"], "node": n["id"], "exit": ex, "seat": h["owner"]})

@@ -613,7 +613,10 @@ static func draw_slice_words(w, lit: bool, k: float) -> void:
 	if w.kind != "SWITCH":
 		w._icon(gc, 9.0 * u, Color(INK, a * (1.0 if lit else 0.6)))
 	else:
-		text_c(w._words, w.glyph, gc, int(round(18.0 * u)), Color(INK, a), w.symbol_font)
+		if RelaySign.WORDS.has(w.glyph):
+			RelaySign.draw(w._words, gc, 11.0 * u, Color(INK, a), w.font, w.glyph)
+		else:
+			text_c(w._words, w.glyph, gc, int(round(18.0 * u)), Color(INK, a), w.symbol_font)
 	var room: float = (w.a1 - w.a0) * 84.0 * u * 0.9
 	var name: String = Rules.GAT_SHORT if str(w.title) == Rules.GAT_CAPS else str(w.title)
 	var fnt := bold()

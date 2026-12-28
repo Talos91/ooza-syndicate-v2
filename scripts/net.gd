@@ -1709,6 +1709,9 @@ func _report_round() -> void:
 	var url := OS.get_environment("OOZE_SUPABASE_URL")
 	if secret == "" or url == "" or sim == null:
 		return
+	if MapPool.is_test(str(match_info.get("map", ""))):
+		print("round %d: a test map - not reported" % match_round)
+		return
 	var users := {}
 	var left := {}
 	for id in roster:
@@ -2413,12 +2416,12 @@ func _poll_chat_ui(dt: float) -> void:
 		_chat_connected = connected
 
 
-func open_chat() -> void:
-	## The game's CHAT buttons open the native panel (typing happens in the DOM, phone keyboards).
+func open_chat(skin := "") -> void:
+	## The game's CHAT buttons open the native panel (typing happens in the DOM, phone keyboards). skin = HudI5.chat_skin (the match, --hud-i5).
 	if OS.has_feature("web"):
 		var ui = JavaScriptBridge.get_interface("OozeChat")
 		if ui != null:
-			ui.show()
+			ui.show(skin)
 
 
 func chat_unread() -> int:

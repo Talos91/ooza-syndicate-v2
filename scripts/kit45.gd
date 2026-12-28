@@ -167,6 +167,8 @@ static func draw_part(ci: CanvasItem, fam: String, key: String, st: String, r: R
 	## One part into r (canvas units; u = canvas units per pt). tints: mask channel -> colour (seat defaults to the
 	## viewer's seat colour, edge / letter to the seat too); fill: 0..1 of the "fill" mask shown (left to right in its slot).
 	## a6: the A6 HOME master for its nine families. A key bigger than its native size: caps3.
+	if HudI5.on() and is44(fam) and PageI5.skin(ci, fam, st, r, u, tints, fill, masks_only):   # TEST (--hud-i5): the painted parts
+		return
 	var a := use_a6(fam, a6)
 	var v := variant(fam, key, a)
 	if v.is_empty():
@@ -460,6 +462,8 @@ class Btn extends Button:
 	var u := 1.0
 	var art := Rect2()
 	var ink := Color(0, 0, 0, 0)
+	var thin := false                                  # the narrow letters (PageI5.letters: a row has one kind)
+	var tints := {}                                    # "lit": the colour of its light, else your army's (PageI5.lit)
 	var glyph: Texture2D
 	var glyph_rect := Rect2()                         # pt, inside the art (0 size = no glyph)
 	var size_pt := 0.0                                # label size (0 = from the slot / art height)
@@ -473,6 +477,11 @@ class Btn extends Button:
 	var sub44 := ""                                   # menu44 selector: a teal kicker over the value (the label)
 	var chev44 := false                               # menu44 selector: the dim ">" at the right
 	var label_box44 := Rect2()                        # menu44: the word's box in pt inside the art (the nav tabs: centred at +78)
+
+	var tap_more := Vector4.ZERO                      # the touch area past the drawn key: left, top, right, bottom (MenuBits.tap44)
+
+	func _has_point(p: Vector2) -> bool:
+		return Rect2(Vector2.ZERO, size).grow_individual(tap_more.x, tap_more.y, tap_more.z, tap_more.w).has_point(p)
 
 	func slot(a: Array) -> Rect2:
 		## A native-pt rect of the part (a slot, the glyph) inside the drawn art: scaled with it, caps3 across a grown key.
@@ -516,7 +525,7 @@ class Btn extends Button:
 
 	func _draw() -> void:
 		var st := state()
-		Kit45.draw_part(self, fam, key, st, art, u, {}, -1.0, a6)
+		Kit45.draw_part(self, fam, key, st, art, u, tints, -1.0, a6)
 		var v := Kit45.variant(fam, key, a6)
 		var sl: Array = v.get("slots", {}).get("label", [])
 		if value != "":                                # a selector: kicker over value, the accessory at the right
@@ -580,7 +589,7 @@ class Btn extends Button:
 				lr44 = Rect2(art.position.x + 12.0 * u, art.position.y + 18.0 * u, art.size.x - (48.0 if acc_col.a > 0.0 else 32.0) * u, 21.0 * u)
 				Kit45.draw_text(self, m, label, lr44, 14.0 * u, col, true, 0, 1)
 			else:
-				Kit45.draw_text(self, m, label, lr44, fs44, col, true, 0 if left44 else 1, 1)
+				Kit45.draw_text(self, m, label, lr44, fs44, col, not thin, 0 if left44 else 1, 1)
 			if chev44:
 				Kit45.draw_text(self, m, ">", Rect2(art.end.x - 22.0 * u, art.position.y, 16.0 * u, art.size.y), 14.0 * u, INK44_OFF, true, 1, 1)
 			if acc_col.a > 0.0 and sub44 != "":            # the swatch: an 18 pt rounded square (r 3)
@@ -620,6 +629,8 @@ static func draw_text(ci: CanvasItem, m, t: String, r: Rect2, size_cu: float, co
 		return
 	var f: Font = UiKit.HEAD if head else UiKit.BODY
 	var lo := maxf(floor_px(m) * lo_frac, 1.0)
+	if head and max_lines == 1 and HudI5.on() and not t.contains("\n") and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(round(lo))).x > r.size.x:
+		f = UiKit.BODY                                 # TEST (--hud-i5): too long at the smallest size = the narrow letters, never cut
 	if max_lines > 1:                                  # round 04: a box of several lines wraps before it shrinks (never tiny)
 		lo = maxf(lo, size_cu * 0.85)
 	var fs := maxf(size_cu, lo)

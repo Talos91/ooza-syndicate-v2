@@ -230,6 +230,9 @@ func _relay(n: Dictionary, entry: Dictionary) -> void:
 	elif phase == "moving":
 		frac = 1.0
 		arc_col = Rules.state_color(sim.relay_state_key(n, n["relay_index"]))
+	elif phase == "away":                                 # a switch out for a moment: the time left until it is back
+		frac = clampf(sim.relay_away_left(n) / Rules.RELAY_AWAY, 0.0, 1.0)
+		arc_col = Rules.state_color("warn")
 	elif n["relay_cd"] > 0.0:
 		frac = 1.0 - n["relay_cd"] / Rules.relay_cooldown(str(n["relay"]))
 	arc.visible = n["owner"] != "" and not sim.collapsed.get(id, false)
@@ -249,6 +252,7 @@ func _relay(n: Dictionary, entry: Dictionary) -> void:
 			ghost_on = sim._edge_open_at(i, n["relay_pending"]) and not sim._edge_open_at(i, n["relay_index"])
 		for g in _ghosts.get(i, []):
 			(g as Node3D).visible = ghost_on and not _collapsed.has(i)
+	_pad_sign(n, entry)
 	_ready_tick(n, arc, phase)
 	if phase == "moving":
 		if _settles.has(id):
@@ -379,18 +383,22 @@ func _relay_move_of(n: Dictionary) -> Dictionary:
 		var sp: float = anim.get("progress", 0.0)
 		var mv := {"key": key, "kind": n["relay"], "closing": closing.map(func(x): return int(x)),
 				"opening": opening.map(func(x): return int(x)), "delta": 0.0, "p": sp, "sim_p": sp, "time": sim.time, "fit": {}}
-		if n["relay"] == "rotation":
+		mv["full"] = bool(anim.get("full", false))        # A FULL TURN (12-28): all the way round, home again
+		if mv["full"]:
+			mv["delta"] = TAU
+		elif n["relay"] == "rotation":
 			mv["delta"] = float(sim.rotation_turn(id, mv["closing"], mv["opening"])[0])
 			mv["fit"] = _swing_fit(n["pos"], mv["closing"], mv["opening"], float(mv["delta"]))
 		_moves[id] = mv
 	var mv: Dictionary = _moves[id]
 	var sp: float = anim.get("progress", 0.0)
+	var dur: float = Rules.RELAY_FULL_MOVE if mv["full"] else Rules.RELAY_MOVE
 	if sp != float(mv["sim_p"]):                          # fresh progress (every frame offline): show it, or stay a
 		mv["sim_p"] = sp                                  # little ahead of it (a guest's extrapolation)
-		mv["p"] = clampf(float(mv["p"]), sp, minf(sp + RELAY_VIEW_LEAD / Rules.RELAY_MOVE, 1.0))
+		mv["p"] = clampf(float(mv["p"]), sp, minf(sp + RELAY_VIEW_LEAD / dur, 1.0))
 	elif sim.time > float(mv["time"]):                    # a guest between snapshots (its clock runs: Net.predict)
-		mv["p"] = minf(float(mv["p"]) + (sim.time - float(mv["time"])) / Rules.RELAY_MOVE,
-				minf(sp + RELAY_VIEW_LEAD / Rules.RELAY_MOVE, 1.0))
+		mv["p"] = minf(float(mv["p"]) + (sim.time - float(mv["time"])) / dur,
+				minf(sp + RELAY_VIEW_LEAD / dur, 1.0))
 	mv["time"] = sim.time
 	return mv
 
@@ -459,13 +467,13 @@ func _relay_finish(n: Dictionary) -> void:
 	var mv: Dictionary = _moves[id]
 	_moves.erase(id)
 	if not sim.collapsed.get(id, false) and not Juice.reduced() and float(mv["p"]) > 0.5:   # J4 slice 3: the landing settle
-		_settles[id] = {"t0": sim.time, "kind": str(mv["kind"]), "opening": (mv["opening"] as Array).duplicate(),
+		_settles[id] = {"t0": sim.time, "kind": str(mv["kind"]), "opening": (mv["closing"] if mv["full"] else mv["opening"] as Array).duplicate(),
 				"delta": float(mv["delta"]), "hold": -1.0}
 		if juice:
 			juice.settles += 1
 			if str(mv["kind"]) == "retract":          # J4 slice 5: a dust puff where each retracted deck docks in its gate
 				juice.dock_puff(id, mv["closing"])
-	if str(mv["kind"]) == "rotation":
+	if str(mv["kind"]) == "rotation" and not mv["full"]:
 		_plat_angle[id] = _plat_angle.get(id, 0.0) + float(mv["delta"])
 	if sim.collapsed.get(id, false):
 		return
@@ -477,10 +485,51 @@ func _relay_finish(n: Dictionary) -> void:
 		var decks: Array = vis["edge_decks"][i]
 		for k in range(decks.size()):
 			(decks[k] as Node3D).transform = vis["edge_base"][i][k]
+			if (decks[k] as Node3D).has_meta("full"):
+				(decks[k] as Node3D).remove_meta("full")
 			if (decks[k] as Node3D).has_meta("route_s0"):      # CURVED MOTION: the whole piece again, at rest
 				BridgeRoute.rest(decks[k])
 				(decks[k] as Node3D).set_meta("slide", 0.0)
 				(decks[k] as Node3D).set_meta("lift", 0.0)
+
+
+func _full_turn(n: Dictionary, entry: Dictionary, mv: Dictionary, eased: float) -> void:
+	## A FULL TURN (Daniele 2026-12-28), rotors and switches alike: the bridges go once round the relay, lifted over the
+	## platforms and bridges they pass, and land in their own places.
+	var angle := TAU * eased
+	var up := Vector3(0, Rules.RELAY_FULL_RISE * smoothstep(0.0, 0.15, eased) * (1.0 - smoothstep(0.85, 1.0, eased)), 0)
+	if n["relay"] == "rotation" and entry["platform"] != null:
+		(entry["platform"] as Node3D).rotation.y = -(_plat_angle.get(n["id"], 0.0) + angle)
+	for i in mv["closing"]:
+		if _collapsed.has(i):
+			continue
+		var decks: Array = vis["edge_decks"][i]
+		for k in range(decks.size()):
+			var t := _swing(vis["edge_base"][i][k], n["pos"], angle)
+			t.origin += up
+			(decks[k] as Node3D).visible = true
+			(decks[k] as Node3D).transform = t
+			(decks[k] as Node3D).set_meta("full", smoothstep(0.0, 0.08, eased) * (1.0 - smoothstep(0.92, 1.0, eased)))   # (Kit3Relay: the honeycomb dissolves)
+
+
+var _full_signs := {}                # relay id -> [its pad's own Glyph, the full-turn sign] (made the first time it is needed)
+
+
+func _pad_sign(n: Dictionary, entry: Dictionary) -> void:
+	## The relay's pad shows another sign while a tap would be a full turn or take its bridge only for a moment (RelaySign).
+	var id: int = n["id"]
+	if sim.relay_cut_kind(n) == "" or not entry.get("relay_button") is Dictionary or sim.collapsed.get(id, false):
+		return
+	var sign := sim.relay_sign(n)
+	if not _full_signs.has(id):
+		if sign == "":
+			return
+		var g := RelayView._child(entry["relay_button"]["node"], "Glyph")
+		if g == null:
+			return
+		_full_signs[id] = [g, RelaySign.on_pad(g, sign)]
+	(_full_signs[id][0] as Node3D).visible = sign == ""
+	(_full_signs[id][1] as Node3D).visible = sign != ""
 
 
 func _relay_motion(n: Dictionary, entry: Dictionary) -> void:
@@ -489,6 +538,9 @@ func _relay_motion(n: Dictionary, entry: Dictionary) -> void:
 	var eased := smoothstep(0.0, 1.0, progress)
 	var c: Vector3 = n["pos"]
 	var anim := {"closing": mv["closing"], "opening": mv["opening"]}
+	if mv["full"]:
+		_full_turn(n, entry, mv, eased)
+		return
 	match n["relay"]:
 		"rotation":
 			var delta: float = mv["delta"]
@@ -1514,6 +1566,8 @@ func _half_trims() -> void:
 	for i in _trims:
 		var e: Dictionary = sim.edges[i]
 		var show: bool = on and not _collapsed.has(i) and sim.is_edge_open(i)
+		if show and str(e.get("proto", "")) == "ferry" and sim.ferry_edge_out(i):   # the moving bridge took its lights along
+			show = false
 		var oa: String = sim.nodes[e["a"]]["owner"]
 		var ob: String = sim.nodes[e["b"]]["owner"]
 		var last: Array = _trim_state.get(i, [])

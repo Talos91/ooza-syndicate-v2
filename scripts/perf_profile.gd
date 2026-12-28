@@ -58,6 +58,7 @@ const PROFILES := {
 static var path := "user://settings.cfg"   # tests point this elsewhere
 static var _mode := ""                  # the saved GRAPHICS setting ("" until read)
 static var _fps := ""                   # the saved FPS setting
+static var _detail_low := false         # the saved DETAIL pick (LOW); Rules.low_detail is what counts (LOW RES forces it)
 static var _level := ""                 # level(), cached until the setting changes
 static var _live: PerfProfile = null
 static var _scale_arg := -1.0           # --scale3d=<f>: a test run's 3D scale on every profile (never saved)
@@ -115,6 +116,9 @@ static func _load() -> void:
 		_mode = m if m in MODES else "auto"
 		var f := str(cf.get_value("graphics", "fps", "auto"))
 		_fps = f if f in FPS_MODES else "auto"
+		if bool(cf.get_value("graphics", "low_detail", false)):   # DETAIL (SettingsRows): kept like the others since 2026-12-28
+			_detail_low = true
+			Rules.low_detail = true
 	for a in OS.get_cmdline_user_args():             # --graphics=low / --fps=30: a test run's choice, never saved
 		if a.begins_with("--graphics=") and a.substr(11) in MODES:
 			_mode = a.substr(11)
@@ -129,6 +133,7 @@ static func _save() -> void:
 	cf.load(path)
 	cf.set_value("graphics", "mode", _mode)
 	cf.set_value("graphics", "fps", _fps)
+	cf.set_value("graphics", "low_detail", _detail_low)
 	cf.save(path)
 
 
@@ -156,6 +161,15 @@ static func set_mode(m: String) -> void:
 static func set_fps(f: String) -> void:
 	_load()
 	_fps = f if f in FPS_MODES else "auto"
+	_save()
+
+
+static func set_detail(low: bool) -> void:
+	## SETTINGS > DETAIL: the player's own pick, saved; right away.
+	_load()
+	_detail_low = low
+	Rules.low_detail = low
+	_forced_low_detail = false
 	_save()
 
 

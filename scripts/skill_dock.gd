@@ -506,7 +506,7 @@ func setup(m, s: Sim, seat: String, scale_ui: float, is_mobile: bool, h = null, 
 			var ps := Hud12.plate_size(lvp)
 			slot_w = ps.x * pk / ui_scale
 			plate_h = ps.y * pk
-			add_theme_constant_override("separation", int(round((HudP1.RAIL_GAP if HudP1.on() else Hud12.RAIL_GAP) * pk)))   # P1: 82 x 86, 8 apart
+			add_theme_constant_override("separation", int(round((HudI5.RAIL_GAP if HudI5.on() else HudP1.RAIL_GAP if HudP1.on() else Hud12.RAIL_GAP) * pk)))   # P1: 82 x 86, 8 apart
 		elif Hud43.on():                          # hud-43: 66 x 58 pt keys, pitch 72, in the 84 pt rail
 			slot_w = Hud43.SLOT_PT.x * lab_u / ui_scale
 			plate_h = Hud43.SLOT_PT.y * lab_u
@@ -714,7 +714,7 @@ func sync(dt: float) -> void:
 		else:
 			b.squeeze = move_toward(b.squeeze, 1.0 if b.held else 0.0, dt / (Juice.PRESS_IN if b.held else Juice.PRESS_OUT))
 		b.pivot_offset = b.size / 2.0
-		b.scale = Vector2.ONE * (1.0 + 0.07 * b.pulse + 0.05 * b.burst) * (1.0 - (1.0 - Juice.PRESS_DOWN) * b.squeeze)
+		b.scale = Vector2.ONE * (1.0 if HudI5.on() else 1.0 + 0.07 * b.pulse + 0.05 * b.burst) * (1.0 - (1.0 - Juice.PRESS_DOWN) * b.squeeze)
 		b.state(id, cd, frac, ready, fires)
 	if armed >= 0:
 		var slot: String = SLOTS[armed]
@@ -854,6 +854,9 @@ func _place_hint() -> void:
 	if not is_inside_tree():
 		return
 	var vp := get_viewport_rect().size
+	if HudI5.on():
+		HudI5.place_hint(self)
+		return
 	var floor_y := vp.y - 40.0 * ui_scale                 # Alpha 24: bottom centre, over the map title's line (the dock is a column)
 	hint_panel.position = Vector2(clampf((vp.x - hint_panel.size.x) / 2.0, 0.0, maxf(position.x - hint_panel.size.x - 8.0 * ui_scale, 0.0)),
 			floor_y - hint_panel.size.y)
@@ -1059,6 +1062,17 @@ func drop_span() -> bool:
 	return armed >= 0 and sim.skill_id(human, SLOTS[armed]) in Rules.DROP_SPAN_SKILLS
 
 
+func _foes_on(ei: int) -> bool:
+	## Is an enemy line you can see on this bridge now? (A line inside a rival's Fog stays dark: no hint of it.)
+	for h in sim.hordes:
+		if sim.allied(h["owner"], human):
+			continue
+		for sp in h["spans"]:
+			if sp["edge"] == ei and sim._overlap(h, sp["s0"], sp["s1"]) > 0.0 and not sim.fog_hides(Sim.sample(h, h["s"])[0], human):
+				return true
+	return false
+
+
 func span_px(ei: int, cam: Camera3D, reach: float) -> Array:
 	## The A + X + B span on screen: [centre points, half-widths (px)], along Sim.span_line (piers or pass curves).
 	var pts := PackedVector2Array()
@@ -1229,9 +1243,11 @@ func _draw_targets(ci: CanvasItem) -> void:
 					if d < best_f:
 						best_f = d
 						focus = int(ei)
-				for ei in cands:
+				var trap: bool = sim.skill_id(human, SLOTS[armed]) == "sever"   # THREE MOMENTS: Snip's bridges with enemies on
+				for ei in cands:                              # them now are lit full, the empty ones stay faint
 					if int(ei) != focus:
-						_draw_span(ci, span_px(int(ei), cam, 0.0), seat_col, a, s, false)
+						var full: bool = trap and _foes_on(int(ei))
+						_draw_span(ci, span_px(int(ei), cam, 0.0), seat_col if full or not trap else seat_col.darkened(0.45), a, s, full)
 				if focus >= 0:
 					_draw_span(ci, span_px(focus, cam, 0.0), seat_col, a, s, true)
 				return
@@ -1248,6 +1264,13 @@ func _draw_targets(ci: CanvasItem) -> void:
 			var ss := []
 			if src >= 0 and sim._node_ok(src):
 				ss = _node_screen(src, cam)
+			if kind == "own_platform":                 # THREE MOMENTS (Tremor): each platform of yours and the bridges that fall
+				var marked := {}
+				for c in cands:
+					for ei in sim._quake_decks(int(c)):
+						if not marked.has(ei):
+							marked[ei] = true
+							_draw_span(ci, span_px(int(ei), cam, 0.0), col, a, s, false)
 			for c in cands:
 				var jam: bool = c is Array
 				var id: int = c[0] if jam else int(c)
@@ -1323,8 +1346,8 @@ func on_event(ev: Dictionary) -> void:
 		"echo_split": what = "decoy lines on the move"
 		"core_meltdown": what = "an armed line is coming"   # POWERS (0.22.2): armed from the start of its trip
 		# POWERS (0.22.2): the new powers
-		"quake": what = "decks around a platform drop"
-		"sever": what = "a deck is cut"
+		"quake": what = "the bridges to a platform fall"
+		"sever": what = "a bridge is cut"
 		"backwash": what = "your lines are shoved back"
 		"sinkhole": what = "your structure sinks"
 		"fog": what = "a fog hides their moves"

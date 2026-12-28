@@ -149,14 +149,18 @@ func _gather_fights(dt: float) -> void:
 	for h in sim.hordes:
 		if h["state"] != "absorb" or h["units"] <= 0.0:
 			continue
-		var n: Dictionary = sim.nodes[h["target"]]
+		var at := sim.pours_at(h)                     # TUNNEL: the fight is at the exit, where they land
+		if at < 0:
+			continue
+		var n: Dictionary = sim.nodes[at]
 		if sim.collapsed.get(n["id"], false) or sim.allied(n["owner"], h["owner"]):
 			continue
 		var route: Array = h["route"]
-		var came: Vector3 = (sim.nodes[route[-2]]["pos"] - n["pos"]) if route.size() >= 2 else front
+		var thru := at != int(h["target"])
+		var came: Vector3 = (sim.nodes[route[-2]]["pos"] - n["pos"]) if route.size() >= 2 and not thru else front
 		var rate: float = maxf(Rules.move_speed() * h["units"] / maxf(Sim.chain_length(h), 0.5), 4.0)
 		var share: float = h["units"] / maxf(h["units"] + n["units"], 0.001)
-		var door_d: Vector3 = sim.entry_door_dir(h) if Rules.TWO_DOORS else front   # TWO DOORS: the door it entered by
+		var door_d: Vector3 = sim.entry_door_dir(h) if Rules.TWO_DOORS and not thru else front   # TWO DOORS: the door it entered by
 		var door: Vector3 = n["pos"] + door_d * (Rules.EXIT_R + 0.35) + Vector3(0, 0.9, 0)
 		if not sim.node_hidden(n["id"], viewer):      # POWERS: inside a rival's fog the fight (and its ring) is not seen
 			_contest(n, h["owner"], came, rate, share, door)
@@ -261,7 +265,7 @@ func _progress(n: Dictionary, seat: String) -> float:
 	for h in sim.hordes:
 		# POWERS (0.22.2, Daniele's playtest: "NULL decoys visible to all"): only a decoy's OWNER sees it as a decoy - for
 		# everyone else it pushes the ring exactly like a real line (Sim.is_ghost_for)
-		if int(h["target"]) != int(n["id"]) or float(h["units"]) <= 0.0 or Sim.is_ghost_for(h, viewer):
+		if (sim.pours_at(h) if h["state"] == "absorb" else int(h["target"])) != int(n["id"]) or float(h["units"]) <= 0.0 or Sim.is_ghost_for(h, viewer):
 			continue
 		if not sim.allied(str(h["owner"]), seat) or sim.allied(str(n["owner"]), str(h["owner"])):
 			continue

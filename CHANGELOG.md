@@ -1,5 +1,16 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.36.0 "new interface" - 2026-12-28 (for STAGING and LAB; live stays 0.31.21)
+
+- Release = 0.35.1 d58bd24c + maps-switch 1f0d5ff4 + skills-bridges a4b1a6bf + ui-parts 81d740e5 (with ui-lobby 70fd8bd5) + vat-t3 5d55b927 + relay rule 9c9160d1 + Gooket 346ae271 + rotor-medium a64b4cb5. The rules changed, so the room pack is re-keyed to 0.36.0 (protocol unchanged).
+  - New interface in the match and in every menu page (`--hud-old` = the old one). The lobby is the same page for PLAY VS AI, HOST and RECONNECT; one tap on the map preview opens the map picker.
+  - Relays never leave an orphan bridge: a rotor turns all the way round, a switch goes away for 5 s and comes back; the button and the pad say so (360, 5s).
+  - A Gooket hit no longer pushes a line back: it marches on with fewer units. Its rockets split over the lines that attack.
+  - Snip is a quick trap (65 s), Tremor defends your own platform (70 s), Tunnel also takes lines already pouring in.
+  - 13 maps: retract bridges are switch bridges, five of them redrawn; new map pictures.
+  - TEST map X-02 MILL at the end of the picker (never random, unranked). `MapPool.TEST_MAPS_ON` = false before a live promote.
+  - New vats T2 and T3; HOME with the new arena; SETTINGS gear works again; a Fold opened and closed keeps its size.
+
 ## 0.35.1 "no stop" - 2026-12-27 (for STAGING and LAB; live stays 0.31.21)
 
 - 0.35.0 + arrival-freeze d910b1dd.

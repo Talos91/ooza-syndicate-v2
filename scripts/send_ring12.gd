@@ -122,12 +122,26 @@ static func _arc_margin(c: Vector2, r: float, a0: float, span: float, b: Rect2) 
 	return worst
 
 
-static func layout(c: Vector2, r_in: float, r_out: float, b: Rect2, prefer: float) -> Dictionary:
+static func layout(c: Vector2, r_in: float, r_out: float, b: Rect2, prefer: float, avoid: Array = [], near := 0.0) -> Dictionary:
 	## The ring round screen point c: a full ring when it fits inside b, else a 3/4 ring, else a half-ring fan, else a 135 deg
 	## fan (a pit corner); a partial ring turns to the fitting direction closest to `prefer` (radians; onward = away from the
-	## source). Nothing fits: the 135 deg fan with the most room.
+	## source). Nothing fits: the 135 deg fan with the most room. avoid (interface round 8) = other machines' middles: a direction whose
+	## segments' middles all stay `near` px clear of them wins, or a drag into that segment would jump to the machine below it.
+	if not avoid.is_empty():
+		for clear in [true, false]:
+			var got := _layout_in(c, r_in, r_out, b, prefer, avoid if clear else [], near)
+			if not clear or bool(got.get("fits", false)):
+				got.erase("fits")
+				return got
+	var out := _layout_in(c, r_in, r_out, b, prefer, [], 0.0)
+	out.erase("fits")
+	return out
+
+
+static func _layout_in(c: Vector2, r_in: float, r_out: float, b: Rect2, prefer: float, avoid: Array, near: float) -> Dictionary:
 	var l := {"c": c, "r_in": r_in, "r_out": r_out, "a0": -PI, "span": TAU}
 	if _arc_margin(c, r_out, -PI, TAU, b) >= 0.0:
+		l["fits"] = true
 		return l
 	var best_span := PI * 0.75
 	var best_a0 := prefer - PI / 2.0
@@ -140,6 +154,13 @@ static func layout(c: Vector2, r_in: float, r_out: float, b: Rect2, prefer: floa
 			var a0 := d - span / 2.0
 			var mg := _arc_margin(c, r_out, a0, span, b)
 			if mg >= 0.0:
+				var blocked := false
+				for i in range(4 if not avoid.is_empty() else 0):
+					var m := c + Vector2.from_angle(a0 + span * (i + 0.5) / 4.0) * (r_in + r_out) / 2.0
+					for q: Vector2 in avoid:
+						blocked = blocked or m.distance_to(q) < near
+				if blocked:
+					continue
 				var off := absf(angle_difference(d, prefer))
 				if off < best_off:
 					best_off = off
@@ -150,6 +171,7 @@ static func layout(c: Vector2, r_in: float, r_out: float, b: Rect2, prefer: floa
 				best_m = mg
 				best_a0 = a0
 		if found:
+			l["fits"] = true
 			return l
 	l["a0"] = best_a0
 	l["span"] = best_span
@@ -269,10 +291,17 @@ func _open(under: int, f: int, screen: Vector2) -> void:
 	var c: Vector2 = main.cam.unproject_position(main.sim.nodes[under]["pos"])
 	var rr := radii(_tap_r_px(under), ppx)
 	var o: Vector2 = main.cam.unproject_position(main.sim.nodes[f]["pos"])
-	if art_on() and _arc_margin(c, rr.y, -PI, TAU, screen_bounds) >= 0.0:
+	var fit := maxf(rr.y, 116.0 * ppx) if HudI5.on() else rr.y   # Astra's ring is 120 pt: whole on the screen (EDGE_PT is 4)
+	if art_on() and _arc_margin(c, fit, -PI, TAU, screen_bounds) >= 0.0:
 		lay = {"c": c, "r_in": rr.x, "r_out": rr.y, "a0": -PI, "span": TAU}   # the painted full ring: the safe screen is enough
 	else:
-		lay = layout(c, rr.x, rr.y, bounds, (c - o).angle())
+		var others := []
+		if HudI5.on():
+			for n in main.sim.nodes:
+				if int(n["id"]) != under and int(n["id"]) != f and not main.sim.collapsed.get(n["id"], false):
+					others.append(main.cam.unproject_position(n["pos"]))
+		lay = layout(c, rr.x, fit, bounds, (c - o).angle(), others, (TAKEOVER_PT + 2.0) * ppx)
+		lay["r_out"] = rr.y
 	target = under
 	pending = -1
 	pick = hit(lay, screen, SLACK_PT * ppx)
@@ -506,6 +535,9 @@ func _draw() -> void:
 
 func _draw_art(c: Vector2, accent: Color, goo: Color, units: float) -> void:
 	## The painted ring (style r01): frame + empty sockets, the picked state's own piece, then the goo, the neon, the words.
+	if HudI5.on():                                   # TEST (--hud-i5): Astra's flat shapes
+		HudI5.draw_send(self, c, accent, goo, units)
+		return
 	var sz := ART_PT * ppx
 	var r := Rect2(c - Vector2(sz, sz) / 2.0, Vector2(sz, sz))
 	var n: String = ("ring-pick-" + str(ART_KEYS[pick - 1])) if pick >= 1 and pick <= 4 else "ring-idle"
@@ -537,6 +569,9 @@ func _draw_art(c: Vector2, accent: Color, goo: Color, units: float) -> void:
 
 func _draw_fan(c: Vector2, ri: float, ro: float, accent: Color, goo: Color, units: float) -> void:
 	## No room for the full ring (a pit edge / corner): the lab's code-drawn 3/4 / half / 135 deg fan, same sizes, same goo and words.
+	if HudI5.on():                                   # TEST (--hud-i5): Astra's narrow sectors
+		HudI5.draw_send_fan(self, c, accent, goo, units)
+		return
 	var gap := GAP_PT * ppx / ((ri + ro) / 2.0)        # the seam, radians at the middle radius
 	for i in range(4):
 		var a := seg_angles(lay, i)
@@ -602,6 +637,8 @@ func bubble_rect() -> Rect2:
 			c + Vector2(-ro - 8.0 * ppx - sz.x, -sz.y / 2.0), c + Vector2(-sz.x / 2.0, ro + 8.0 * ppx)]
 	for b: Rect2 in [bounds, screen_bounds]:          # the pit first; the safe screen when the painted ring opened over the band
 		for p in tries:
+			if HudI5.on() and HudI5.on_number(main, Rect2(p, sz)):
+				continue
 			if b.encloses(Rect2(p, sz)):
 				return Rect2(p, sz)
 	var r := Rect2(tries[0], sz)
@@ -611,6 +648,10 @@ func bubble_rect() -> Rect2:
 
 func _bubble(accent: Color) -> void:
 	var r := bubble_rect()
+	if HudI5.on():
+		HudI5.piece(self, "hint-bar", r, ppx / 3.0)
+		_text(r.get_center(), "SEND %d · %s" % [leaving(), _share_name(fraction_now())], BUBBLE_PT, HudP1.INK)
+		return
 	var pts := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
 	NodeNoir.glass(self, pts, 0.92, Color(accent, 0.18))
 	var loop := pts.duplicate()

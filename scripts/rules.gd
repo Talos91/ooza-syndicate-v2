@@ -12,7 +12,7 @@ extends RefCounted
 
 # Bump this with every published playtest build (Daniele, 2026-09-25: "start versioning and have
 # it in the interface and a changelog") - shown in the HUD; see CHANGELOG.md for what changed.
-const VERSION := "0.35.1"   # 0.35.1 = no stop on the first big column at a machine (unit shapes worked out beforehand, view only); 0.35.0 = the Gooket Launcher (rockets) on by default, lower armour shown as shields, units come out with the order, desktop as bright as a phone, machine tanks inward; 0.34.0 = the machine family (nine new machines with irises); units go in and out through openings and floor portals; goo rockets trial (off by default); 0.33.0 = new menus: units first and alive, lobby choose panel, painted VERSUS room, VICTORY / DEFEAT screens; a laser burst starts only on a line its beam can hit; 0.32.2 = calmer copper on the machines (version B) + a laser burst stays on the one bridge its beam is on; 0.32.1 = match bar: no AI screens, bigger unit portraits that react to the match and wear the player's colour (presentation only); 0.32.0 = the new look: painted arena, cartoon rock, repainted machines and units, low VatT4 / Laser / Juicer, hovering platforms with goo currents; relays wait +50 % (7.5 s, rotation 21 s), laser reload 2.6 s (Daniele 12-25); Y-06 has a new layout (the room server must match); 0.31.21 = lobby: in a room only LEAVE ROOM leaves (HOME / ARMIES tabs no longer drop you out); the old arena SETTING selector is gone; 0.31.20 = online: a phone that missed the round start no longer waits for ever (re-asks every 2 s, starts on the first snapshot, RECONNECT after 120 s); 0.31.19 = no node is ever cut off (relay guard, Last Stand picks, fixed bridges Y-03/Y-04/Y-05/Z-06); 0.31.18 = Rush speed 2.0x -> 1.8x (VEX speed passive x Rush stacked too strong, Daniele 12-16); 0.31.17 = balance pass (VEX speed 1.10, BLOOM speed 0.95, EMBER attack 1.07, AEGIS production 0.94; Burnout 8 kills per unit, Blitz charge 90 / 75 s, Echoes 12 s, Demote 110 s, Overtime 40 s, Rush x2.0, Evict 26 s / 75 %) + match telemetry records ability casts, loadout and opponent faction; 0.31.16 = HOME shows the version again + animation pass slice 5 idle life (vat breathing, head-of-line hop, retract dock dust, forge embers; presentation only); 0.31.15 = animation pass slice 4 (menu page fade + rise, sheet rise, stepper ticks; off under reduced motion; presentation only); 0.31.14 = animation pass slice 3 (juice.gd, fx.gd, HUD; presentation only); 0.31.13 = animation polish: capture burst, VICTORY entrance, result keys (presentation only); 0.31.12 = smooth curved switch bridges on every map (one continuous routed curve for the relay pieces; presentation only); 0.31.11 = no unbuilt relay at match start: Y-07 Ferry / Z-03 Relay Gap / Z-06 Relay Clusters relays start with a neutral Juicer (maps data + test_map_pool check); 0.31.10 = animation pass slice 2 (J4): capture sparks back (they draw on Web), tier-up pop, build thunk, laser squat, hit knock + flashes, Googatling recoil, skill-plate squeeze, status slide, result entrance, hex-chip tween (presentation only); 0.31.9 = animation pass slice 1 (J4): small responsive taps, capture squash, launch / arrival, HUD ticks (presentation only, scripts/juice.gd); 0.31.8 = foldable phones: one viewport scaling rule for HUD + map (Fold6/7 inner + cover, Flip6/7); 0.31.7 = curved bridges + switch animations (relay pieces follow the routed curve; test_crooked 2953 checks); 0.31.6 = end rules 12-11: a wiped-out player loses at once (knockout, Last Stand included); a player with only laser towers loses when the rival quota reaches 3; 0.31.5 = online: a room refused for a different build now says so and the older tab reloads itself (room-full fix); 0.31.4 = decks and bridges darker slate so the map no longer reads pale on phones (option B, scene light unchanged); 0.31.3 = crooked platforms fixed (relay honeycomb bent along routed bridges, mirror-exact bridges on Y-07 / Y-11 / Y-14); 0.31.2 = approved skill names + COLLECTION DAY / FINAL NOTICE (names-apply); 0.31.1 = constant bridge speed (4.27 m/s after the trial ended), balance 12-04 (Last Stand 5:00 / 7:00 / 8:00), pck 62.5 MB (lossy WebP colour maps), vat screens 10 states, 20 old screens on the 44 pt kit, one in-game HUD (P1) + slim bezels, SETTINGS coming soon; 0.31.0 = painted pit background, light + ONE MAIN COLOUR + rims, send ring, Last Stand rule A, routed bridges, 44 pt menu + life pass, skins out; 0.30.6 = vat-screen safe margins, FACTION default colour, player zoom off, lighting + r8 material fix (UV1 paint on vats/drill, metal cap 0.3), neutral vat goo grey; 0.30.5 = conveyor curves, bridge kit r2 + mid-deck fix, skill goo fix, AI vat screens on the model glass; 0.30.4 = painted structures (export r8 + relays r1 as kit3, 512 px) + Web pack cleanup; 0.30.3 = send ring art (style r01) on the target vat; 0.30.2 = hotfix: the send ring opens on the TARGET vat (the lab's gesture); 0.30.1 = Ooze 3.0 staging round 2 (branch ooze3): no-left-HUD UI round 12 + maps re-baked and centred; history in CHANGELOG.md
+const VERSION := "0.36.0"   # 0.36.0 = the new interface in match and menus, no orphan bridges (rotor full turn, switch away 5 s), Gooket hits thin a line and its rockets split, Snip / Tremor / Tunnel new, vats T2 and T3, 13 maps with switch bridges, test map MILL; 0.35.1 = no stop on the first big column at a machine (unit shapes worked out beforehand, view only); 0.35.0 = the Gooket Launcher (rockets) on by default, lower armour shown as shields, units come out with the order, desktop as bright as a phone, machine tanks inward; 0.34.0 = the machine family (nine new machines with irises); units go in and out through openings and floor portals; goo rockets trial (off by default); 0.33.0 = new menus: units first and alive, lobby choose panel, painted VERSUS room, VICTORY / DEFEAT screens; a laser burst starts only on a line its beam can hit; 0.32.2 = calmer copper on the machines (version B) + a laser burst stays on the one bridge its beam is on; 0.32.1 = match bar: no AI screens, bigger unit portraits that react to the match and wear the player's colour (presentation only); 0.32.0 = the new look: painted arena, cartoon rock, repainted machines and units, low VatT4 / Laser / Juicer, hovering platforms with goo currents; relays wait +50 % (7.5 s, rotation 21 s), laser reload 2.6 s (Daniele 12-25); Y-06 has a new layout (the room server must match); 0.31.21 = lobby: in a room only LEAVE ROOM leaves (HOME / ARMIES tabs no longer drop you out); the old arena SETTING selector is gone; 0.31.20 = online: a phone that missed the round start no longer waits for ever (re-asks every 2 s, starts on the first snapshot, RECONNECT after 120 s); 0.31.19 = no node is ever cut off (relay guard, Last Stand picks, fixed bridges Y-03/Y-04/Y-05/Z-06); 0.31.18 = Rush speed 2.0x -> 1.8x (VEX speed passive x Rush stacked too strong, Daniele 12-16); 0.31.17 = balance pass (VEX speed 1.10, BLOOM speed 0.95, EMBER attack 1.07, AEGIS production 0.94; Burnout 8 kills per unit, Blitz charge 90 / 75 s, Echoes 12 s, Demote 110 s, Overtime 40 s, Rush x2.0, Evict 26 s / 75 %) + match telemetry records ability casts, loadout and opponent faction; 0.31.16 = HOME shows the version again + animation pass slice 5 idle life (vat breathing, head-of-line hop, retract dock dust, forge embers; presentation only); 0.31.15 = animation pass slice 4 (menu page fade + rise, sheet rise, stepper ticks; off under reduced motion; presentation only); 0.31.14 = animation pass slice 3 (juice.gd, fx.gd, HUD; presentation only); 0.31.13 = animation polish: capture burst, VICTORY entrance, result keys (presentation only); 0.31.12 = smooth curved switch bridges on every map (one continuous routed curve for the relay pieces; presentation only); 0.31.11 = no unbuilt relay at match start: Y-07 Ferry / Z-03 Relay Gap / Z-06 Relay Clusters relays start with a neutral Juicer (maps data + test_map_pool check); 0.31.10 = animation pass slice 2 (J4): capture sparks back (they draw on Web), tier-up pop, build thunk, laser squat, hit knock + flashes, Googatling recoil, skill-plate squeeze, status slide, result entrance, hex-chip tween (presentation only); 0.31.9 = animation pass slice 1 (J4): small responsive taps, capture squash, launch / arrival, HUD ticks (presentation only, scripts/juice.gd); 0.31.8 = foldable phones: one viewport scaling rule for HUD + map (Fold6/7 inner + cover, Flip6/7); 0.31.7 = curved bridges + switch animations (relay pieces follow the routed curve; test_crooked 2953 checks); 0.31.6 = end rules 12-11: a wiped-out player loses at once (knockout, Last Stand included); a player with only laser towers loses when the rival quota reaches 3; 0.31.5 = online: a room refused for a different build now says so and the older tab reloads itself (room-full fix); 0.31.4 = decks and bridges darker slate so the map no longer reads pale on phones (option B, scene light unchanged); 0.31.3 = crooked platforms fixed (relay honeycomb bent along routed bridges, mirror-exact bridges on Y-07 / Y-11 / Y-14); 0.31.2 = approved skill names + COLLECTION DAY / FINAL NOTICE (names-apply); 0.31.1 = constant bridge speed (4.27 m/s after the trial ended), balance 12-04 (Last Stand 5:00 / 7:00 / 8:00), pck 62.5 MB (lossy WebP colour maps), vat screens 10 states, 20 old screens on the 44 pt kit, one in-game HUD (P1) + slim bezels, SETTINGS coming soon; 0.31.0 = painted pit background, light + ONE MAIN COLOUR + rims, send ring, Last Stand rule A, routed bridges, 44 pt menu + life pass, skins out; 0.30.6 = vat-screen safe margins, FACTION default colour, player zoom off, lighting + r8 material fix (UV1 paint on vats/drill, metal cap 0.3), neutral vat goo grey; 0.30.5 = conveyor curves, bridge kit r2 + mid-deck fix, skill goo fix, AI vat screens on the model glass; 0.30.4 = painted structures (export r8 + relays r1 as kit3, 512 px) + Web pack cleanup; 0.30.3 = send ring art (style r01) on the target vat; 0.30.2 = hotfix: the send ring opens on the TARGET vat (the lab's gesture); 0.30.1 = Ooze 3.0 staging round 2 (branch ooze3): no-left-HUD UI round 12 + maps re-baked and centred; history in CHANGELOG.md
 const WORLD_PIC_FLOOR := true   # the demo's lab5 floor on every map (the fog / tube work was tuned on it); was Rules.demo only
 const LOOK_LAB2 := true   # the lab2 world look (cream decks, owner rim band, lab floor + surround) is the default (Daniele 2026-11-12: "the new status quo"); dev --look-old = the 0.24.1 look, --look=lab = test v1
 const HUD_LAB := true    # hud-lab (2026-11-13): the round-29/30 lab HUD pack (HudLab) is THE in-match HUD (false = the pre-lab HUD)
@@ -208,6 +208,7 @@ static var GAT_LOAD_S := _gat_arg("--gat-load=", GAT_LOAD)   # s of the stream's
 static var GAT_ROCKET_FLIGHT := 1.2                       # s from launch to landing, whatever the distance
 static var GAT_ROCKET_RADIUS := 3.0                       # m: the circle a landing rocket hits (6 m of column in it = 50 sim units, over any load here)
 static var GAT_ROCKET_STAGGER := 0.12                     # s between the rockets of one salvo
+const GAT_HIT_SEEN := 1.5                               # s a line remembers where a rocket hit it (for the view: UnitView closes the gap)
 static func _gat_arg(key: String, def: float) -> float:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with(key):
@@ -292,9 +293,13 @@ const RELAY_COOLDOWN := 7.5        # Daniele 2026-12-25: +50 % ("increase relays
 # Daniele (2026-11-03): rotor cooldown up by 7/5 ("5 -> 7" quoted on the base; rotors were at 10).
 # Daniele (2026-12-25): +50 % here too, 14 -> 21.
 const RELAY_COOLDOWN_BY_KIND := {"rotation": 21.0}
+# ROTOR TEST MAPS X-01..X-03 (Daniele 2026-12-28): the running map's own rotor wait ("rotorWait": 11), 0 = the rule above. Set by Sim.setup.
+static var rotor_wait := 0.0
 
 
 static func relay_cooldown(kind: String) -> float:
+	if kind == "rotation" and rotor_wait > 0.0:
+		return rotor_wait
 	if RELAYS_PROTO.has(kind):
 		return float(RELAYS_PROTO[kind]["cooldown"])
 	return float(RELAY_COOLDOWN_BY_KIND.get(kind, RELAY_COOLDOWN))
@@ -418,6 +423,14 @@ static func proto_tag(kind: String, state: String, phase: String) -> String:
 			return "ARMED" if phase == "moving" else ("LOCK" if phase == "warning" else "AIM")
 	return state
 
+# A FULL TURN (Daniele 2026-12-28: "the rotator instead of turning 90/180 like it usually does it turns 360 so, no bridge
+# remains orphan but rotator retain a function of metatgrinder"): a relay of these kinds whose next position would split the
+# standing map goes all the way round and ends where it was (Sim.relay_full); the other kinds are still refused (relay_held).
+const RELAY_FULL_TURN := ["rotation"]
+const RELAY_BRIEF := ["switch"]      # a switch cuts the way only for a moment instead: it goes, and comes back by itself after
+const RELAY_AWAY := 5.0              # this many s (Daniele 2026-12-28); its usual wait starts when it is back
+const RELAY_FULL_MOVE := 1.4         # s it takes (its bridges are gone that long); a normal turn is RELAY_MOVE
+const RELAY_FULL_RISE := 3.0         # m its bridges lift over the platforms they pass on the way round (view only)
 const RELAY_MOVE := 1.4              # seconds the deck visibly moves/dissolves (its troops fell when it started)
 # RELAY V2 (the relay redo, Alpha 22 - Daniele 2026-09-28 "they good"; Models/2.0/structures_2_1/relay_v2.json +
 # build_relay_v2.py): one standard BUTTON PLATFORM per relay off the rim (Relay_Button_<Kind>_v2, the tap target),
@@ -618,7 +631,9 @@ const JUICER := "Juicer"              # the forge's shown name in 3.0 (Sim.STRUC
 # while it holds one (it keeps and can be reinforced its garrison). Build 15, upgrades 20 / 30 shown.
 static var MACHINEGOON_COST := {1: 75, 2: 100, 3: 150}     # build (T1), then upgrade to T2, T3
 static var VAT_RESTORE_COST := 75         # machinegoon -> vat, 15 shown (Daniele, 2026-09-27: "cost price of a tier 1 vat ... maybe 15")
-static var MACHINEGOON_RATE := {1: 8.0, 2: 14.0, 3: 20.0} # kills/s (shown 1.6 / 2.8 / 4; -20 %, Daniele 2026-09-28)
+# 2026-12-28 (Daniele: "goket seems weak, i d push all number up a bit"): +25 / 19 / 25 %, so a salvo (GAT_LOAD 3 s of it) kills 6 / 10 / 15 shown
+# on one long line. It was 8 / 14 / 20 (salvos of 4.8 / 8.4 / 12). Only the Gooket reads it (the laser has LASER_KILL).
+static var MACHINEGOON_RATE := {1: 10.0, 2: 50.0 / 3.0, 3: 25.0} # kills/s, sim units (shown 2 / 3.3 / 5)
 static var MACHINEGOON_RANGE := 10.0
 # GOOGAT / GOOGATLING (Daniele, 2026-11-06: "machinegoon should be called googatling should produce units till its cap at 0.5
 # speed per tier and shoots goo until it finish it and then each time its produced"; Desk dec-googatling answered 2026-11-06:
@@ -975,7 +990,7 @@ const FACTION_ULTIMATE := {"vex": ["Blitz", "every line 2x speed, fire any 3 rel
 #   enemy_relay an enemy or neutral relay (node id)     vat_to_node [source node id, destination node id]
 #   none        no target (cast at once)
 # POWERS (0.22.2, NEW-POWERS-2026-09-28.md):
-#   platform    any platform but a home (node id)       enemy_structure  an enemy node with a structure (node id)
+#   own_platform  a platform of yours, home too (node id) enemy_structure  an enemy node with a structure (node id)
 #   point       the node at the centre of the circle    node_pair  [entrance node id, exit node id]
 #   enemy_node  a rival's node (node id; Emergency Evac, offensive since 2026-10-07)
 # 0.23.14 balance pass (proposal, 2026-10-27; tests/balance_study.gd, Expert 1v1 1400 + power swap 4760). Was: ember attack 1.10; bloom production 1.10; null {} (no stats); solar production 0.90;
@@ -1022,12 +1037,16 @@ const SKILLS := {
 	# spec + first numbers: 01 Rules/NEW-POWERS-2026-09-28.md, all to tune by play). "warn": the Demolish-style
 	# warning before a deck goes (the spec is silent; 1.5 s like Demolish, so a deck never vanishes unannounced).
 	# 0.23.21 (set R1): cd 90 -> 105 (lift +17 -> +14); Sever cd 70 -> 90 (+21 -> +12)
-	"quake": {"name": "Tremor", "slot": "map", "cd": 105.0, "target": "platform",
-			"desc": "A platform shakes: every deck touching it drops after 1.5 s, riders fall; back after 6 s.",
-			"warn": 1.5, "down": 6.0},
-	"sever": {"name": "Snip", "slot": "map", "cd": 90.0, "target": "deck",
-			"desc": "Cut any bridge and its connectors after 1.5 s, relay bridges too: riders fall; back after 6 s.",
-			"warn": 1.5, "down": 6.0},
+	# THREE MOMENTS (Daniele 2026-12-27, "Yes, build it"; 01 Rules/PROPOSAL-bridge-skills-2026-12.md): Wreck is the wall (unchanged),
+	# Tremor the moat of your OWN platform, home included (was: any platform but a home, down 6, cd 105), Snip the quick trap
+	# (was: warn 1.5, down 6, cd 90).
+	# 2026-12-28 (Daniele: "Yes, change both"): Snip cd 45 -> 65 (lift +21.5), Tremor cd 90 -> 70 (lift +4.6); target +8 to +16
+	"quake": {"name": "Tremor", "slot": "map", "cd": 70.0, "target": "own_platform",
+			"desc": "Defend one of your platforms, home too: every bridge to it falls after 1.5 s with all on it, yours too. Back after 8 s.",
+			"warn": 1.5, "down": 8.0},
+	"sever": {"name": "Snip", "slot": "map", "cd": 65.0, "target": "deck",
+			"desc": "A quick trap: any bridge, relay bridges too, drops after 0.5 s with all on it. Back after 1 s, so wait for a full bridge.",
+			"warn": 0.5, "down": 1.0},
 	"backwash": {"name": "Bounce", "slot": "map", "cd": 32.0, "target": "deck",
 			"desc": "A wave shoves every enemy line on a deck back to the end it came from. No losses."},
 	# a vat / Machinegoon drops one tier; a T1 or single-tier structure (Laser, Forge, Monster hub) is destroyed.
@@ -1043,7 +1062,7 @@ const SKILLS := {
 	# any player's line that enters one end comes out of the other and walks on to its target - both ways (Daniele,
 	# 2026-09-29, Decisions page: "twoway")
 	"portal": {"name": "Tunnel", "slot": "map", "cd": 55.0, "target": "node_pair",
-			"desc": "Link two nodes up to 3 bridges apart for 12 s: every line entering one comes out of the other.",
+			"desc": "Link two nodes up to 3 bridges apart for 12 s: every line entering one comes out of the other, also one already landing.",
 			"dur": 12.0, "reach": 3},
 	# share of the garrison leaves at once (door rate x burst) for the nearest own node not under attack, by route.
 	# No immunity (Daniele, 2026-09-29: "no immunity at all, just let's make sure it's not OP"): towers, Scorch,

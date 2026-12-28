@@ -196,11 +196,25 @@ func _flow(owner: bool) -> void:
 		await _frames(8)
 		_back_to_lobby(who, fb, "the %s sheet" % sheet)
 	if owner:
-		m._open_lobby_sheet("rules")
-		await _frames(8)
-		await _press(_key("CHANGE MAP"))
-		check(m._page != "lobby" and Net.bridge == fb and not fb.closed, "creator: CHANGE MAP opens the map list, still in the room")
+		await _press(_tip("CHANGE MAP"))
+		check(m._page != "lobby" and m._lobby_sheet == "" and Net.bridge == fb and not fb.closed, "creator: one tap on the map opens the map list, still in the room")
 		_no_way_out(who, "the map list")
+		var other := ""                                 # RULES from the list and back: the map tapped there is still the picked one
+		for e in m._filtered_maps():
+			if e["path"] != Net.map_path:
+				other = e["path"]
+		m.map_path = other
+		m.show_maps()
+		await _frames(8)
+		for how in ["DONE", "back"]:
+			await _press(_key("RULES"))
+			check(m._lobby_sheet == "rules", "creator: the map list's RULES opens the room's rules")
+			if how == "DONE":
+				await _press(_key("DONE"))
+			else:
+				m.bar_back()
+				await _frames(8)
+			check(m._page != "lobby" and m.map_path == other and other != "", "creator: RULES > %s goes back to the map list, the pick kept" % how)
 		m.bar_back()
 		await _frames(8)
 		_back_to_lobby(who, fb, "the map list's BACK")
@@ -233,6 +247,65 @@ func _flow(owner: bool) -> void:
 	check(not Net.in_room() and fb.closed and m._page != "lobby", "%s: LEAVE ROOM leaves the room" % who)
 
 
+func _tip(t: String) -> BaseButton:
+	for c in _keys():
+		if str(c.tooltip_text) == t and (c as Control).mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			return c
+	return null
+
+
+func _solo() -> void:
+	## PLAY VS AI is the lobby too (2026-12-27): every option the old MATCH SETUP had is reachable, and nothing touches a room.
+	check(_key("SEAT A YOU") != null and _key("SEAT B AI") != null and _key("START") != null and _key("BACK") != null, "PLAY VS AI: the lobby's seats, START and BACK")
+	for w in ["CHAT", "LEAVE ROOM", "HOST", "JOIN"]:
+		check(_key(w, true) == null, "PLAY VS AI: no %s" % w)
+	await _press(_key("SEAT A YOU"))
+	check(m._lobby_sheet == "choose", "PLAY VS AI: a tap on your unit opens the choose panel")
+	for f in UiKit.ORDER:
+		check(_key("ARMY " + str(UiKit.NAMES[f])) != null, "PLAY VS AI: army %s" % f)
+	for k in m.COLOUR_NAMES:
+		await _press(_key("COLOUR " + str(m.COLOUR_NAMES[k])))
+		check(m.colour == k and m._page == "setup" and m._lobby_sheet == "choose", "PLAY VS AI: colour %s, the panel stays" % k)
+	await _press(_key("ARMY BLOOM"))
+	check(m.faction == "bloom" and m._lobby_sheet == "choose", "PLAY VS AI: the army changes in the panel")
+	var id := str(Rules.ACTIVE_SKILLS[1])
+	await _press(_key(ArmyPresets.skill_name(id).to_upper()))
+	check(ArmyPresets.loadout_for("bloom")["active"] == id, "PLAY VS AI: a skill is picked in the panel (%s)" % id)
+	await _press(_key("DONE"))
+	check(m._lobby_sheet == "" and m._page == "setup", "PLAY VS AI: DONE closes the panel")
+	for how in ["AI LEVEL", "SEAT B AI"]:
+		await _press(_key(how))
+		for lv in Rules.AI_LEVELS.keys():
+			await _press(_key(str(lv).to_upper()))
+			check(m.ai_level == lv, "PLAY VS AI: %s > %s" % [how, lv])
+		for f in ["ember", "random"]:
+			await _press(_key("RANDOM" if f == "random" else str(UiKit.NAMES[f])))
+			check(str(m.rival_picks["B"]) == f, "PLAY VS AI: %s > army %s" % [how, f])
+		await _press(_key("DONE"))
+	await _press(_tip("RULES"))
+	await _press(_tip("ABILITIES OFF"))
+	await _press(_tip("HIDDEN COUNTS ON"))
+	check(not Rules.abilities_on and Rules.hide_enemy_counts, "PLAY VS AI: RULES has ABILITIES and HIDDEN COUNTS")
+	await _press(_key("DEFAULTS"))
+	check(Rules.abilities_on and not Rules.hide_enemy_counts, "PLAY VS AI: RULES has DEFAULTS")
+	await _press(_key("DONE"))
+	await _press(_tip("CHANGE MAP"))
+	check(m._page != "setup", "PLAY VS AI: CHANGE MAP opens the map list")
+	m._cancel_pick()
+	await _frames(8)
+	check(m._page == "setup", "PLAY VS AI: the map list's BACK lands on it again")
+	await _press(_tip("CHANGE MAP"))
+	var was: String = m.map_path
+	for e in m._filtered_maps():
+		if e["path"] != was:
+			await _press(_key(str(e["data"]["name"]).replace("*", "").to_upper()))
+			break
+	await _press(_key("CHOOSE"))
+	check(m._page == "setup" and m.map_path != was, "PLAY VS AI: CHOOSE comes back to the lobby with the new map")
+	await _press(_key("BACK"))
+	check(m._page == "home" and not Net.in_room(), "PLAY VS AI: BACK goes to HOME")
+
+
 func _ready() -> void:
 	var keep_presets: String = ArmyPresets.path
 	ArmyPresets.path = "user://test_lobby_stay_armies.cfg"
@@ -248,7 +321,7 @@ func _ready() -> void:
 	m.show_setup()
 	await _frames(8)
 	check(_key("SETTING") == null, "PLAY VS AI: no SETTING key")
-	check(_key("RULES") != null and _key("COLOUR") != null and _key("AI LEVEL") != null, "PLAY VS AI: AI LEVEL / RULES / COLOUR stay")
+	await _solo()
 	check(LookTheme.pick("Y-07") == str(MapPool.THEMES.get("Y-07", LookTheme.LAB)), "an old saved SETTING pick does not change a match's look")
 	UiKit.save_setting_choice(LookTheme.LAB)
 	ArmyPresets.path = keep_presets

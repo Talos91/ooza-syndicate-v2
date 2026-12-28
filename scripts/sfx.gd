@@ -289,7 +289,10 @@ func _process(_delta: float) -> void:
 	var now := {}
 	for h in sim.hordes:
 		var id := int(h["id"])
-		var tn: Dictionary = sim.nodes[int(h["target"])] if int(h.get("target", -1)) >= 0 else {}
+		var to := int(h.get("target", -1))
+		if to >= 0 and str(h.get("state", "")) == "absorb":
+			to = sim.pours_at(h)                      # TUNNEL: they land at the exit
+		var tn: Dictionary = sim.nodes[to] if to >= 0 else {}
 		var hostile: bool = str(h.get("state", "")) == "absorb" and float(h.get("units", 0.0)) > 0.0 \
 				and not tn.is_empty() and not sim.collapsed.get(tn["id"], false) and not sim.allied(str(tn["owner"]), str(h["owner"]))
 		var st := str(h.get("state", ""))

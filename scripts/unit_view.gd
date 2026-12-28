@@ -264,6 +264,9 @@ static func _pos(cum: PackedFloat32Array, pts: PackedVector3Array, s: float, lo:
 	return pts[lo].lerp(pts[lo + 1], (s - cum[lo]) / seg)
 
 
+const CLOSE_S := 0.9                 # s the bodies behind a rocket's hole take to close up (Rules.GAT_HIT_SEEN is longer)
+
+
 func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost := false) -> void:
 	## Alpha 11's column (simulation.gd formation_sample): one body every 12 px (0.93 m); body j's lane is
 	## j % 3; lanes open from single file over the first and last 85 px (6.6 m) of the route, so a
@@ -291,7 +294,7 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 	_now = time
 	var tr: Dictionary = _front.get(id, {})
 	if tr.is_empty() or tr["L"] != L or fcut < float(tr["fc"]) - 1.0:   # a new path (re-route, recall)
-		tr = {"P": 0, "mask": 0, "L": L, "fc": fcut}
+		tr = {"P": 0, "mask": 0, "L": L, "fc": fcut, "hit_t": time if not tr.is_empty() else -1.0}
 		_front[id] = tr
 	tr["fc"] = fcut
 	var absorb: bool = h["state"] == "absorb"
@@ -316,6 +319,7 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 		count = w["count"]
 	else:
 		_pour.erase(id)
+	var holes := _holes(h, tr, head, front, count, time)
 	var pour: bool = h.get("pour", false) and not absorb
 	var lip: float = h.get("pour_lip", -1.0)
 	var fall_from: float = float(h.get("pour_k", 0.0)) - 0.5 * gap
@@ -348,6 +352,9 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 		if k < 31 and (mask >> k) & 1:
 			continue                                  # already gone
 		var dist := head - j * gap
+		for o in holes:                               # ROCKET HIT: behind the hole they are still closing up
+			if j >= int(o[0]):
+				dist -= float(o[1])
 		if dist < 0.0:
 			break                                     # still in the vat
 		var col := j % lanes
@@ -607,6 +614,50 @@ func _went_in(h: Dictionary, j: int, lane: float, time: float) -> void:
 		UnitDoors.landed += 1
 	else:
 		UnitDoors.in_now(h["owner"], plan_in, j, lane, time)
+
+
+func _holes(h: Dictionary, tr: Dictionary, head: float, front: int, count: int, time: float) -> Array:
+	## ROCKET HITS (Daniele 2026-12-28: "the line should continue just with diminished power"): the bodies hit pop where they stand, the
+	## front row marches on and those behind run up to close the gap over CLOSE_S. Whole rows go, so nobody changes lane; what is over a
+	## row waits for the next hit (the count itself thins from the tail). Returns [[first body behind the hole, metres still open], ...].
+	var hits: Array = h.get("hits", [])
+	if hits.is_empty() and not tr.has("holes"):
+		return []
+	var gap := Rules.BRAWL_SPACING
+	var lanes := Rules.look_across(h["faction"])
+	var open: Array = tr.get("holes", [])                     # [first body behind it, bodies gone, when]
+	var seen: float = tr.get("hit_t", -1.0)
+	var newest := seen
+	for i in range(hits.size() - 1, -1, -1):                  # oldest first
+		var x: Array = hits[i]
+		if float(x[0]) <= seen + 0.0001:
+			continue
+		newest = maxf(newest, float(x[0]))
+		var due: float = Rules.shown_f(float(x[2])) + float(tr.get("hit_rest", 0.0))
+		var at := maxi(int((head - float(h["s"]) + float(x[1])) / gap / lanes + 0.5) * lanes, (int(ceil(float(front) / lanes)) + 1) * lanes)
+		var k := mini(int(due / lanes + 0.34), maxi(0, int(ceil(float(count - at) / lanes)))) * lanes
+		tr["hit_rest"] = clampf(due - k, -float(lanes), float(lanes))
+		if k <= 0:
+			continue
+		if time - float(x[0]) < 0.5:
+			for j in range(at, at + k):
+				var travel := head - j * gap + (j % lanes) * gap
+				if travel > 0.0 and travel < float(h["L"]):
+					_spawn(h, 1, j, travel, 0.0, time, tr)
+		for o in open:
+			if int(o[0]) > at:
+				o[0] = maxi(at, int(o[0]) - k)
+		open.append([at, k, float(x[0])])
+	tr["hit_t"] = newest
+	var out := []
+	var still := []
+	for o in open:
+		var u := clampf((time - float(o[2])) / CLOSE_S, 0.0, 1.0)
+		if u < 1.0:
+			still.append(o)
+			out.append([o[0], float(o[1]) * gap * (1.0 - smoothstep(0.0, 1.0, u))])
+	tr["holes"] = still
+	return out
 
 
 func _spawn(h: Dictionary, mode: int, j: int, at: float, over: float, time: float, tr: Dictionary) -> void:

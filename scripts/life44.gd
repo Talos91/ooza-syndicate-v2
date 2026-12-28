@@ -197,14 +197,18 @@ static func card(b: Kit45.Btn, t: Texture2D, shade := true, focus := Vector2(0.5
 	## follow its press. The key's SELECTED lamp + glow are drawn again on top (rule 6: the selected state unchanged).
 	var u := b.u
 	var inner := Rect2(b.art.position + Vector2(3, 3) * u, b.art.size - Vector2(6, 6) * u)
-	if lift:                                          # round 04: a selected card leaves its bottom 7 pt so the lamp shows
+	var kc := PageI5.card_k(b.art.size, u) if HudI5.on() else 0.0   # TEST (--hud-i5): one copper rim, the picture cut to its inside
+	if kc > 0.0:
+		inner = b.art.grow(-(PageI5.CARD_RIM - 1.0) * kc)
+	elif lift:                                          # round 04: a selected card leaves its bottom 7 pt so the lamp shows
 		inner.size.y -= 7.0 * u
 	var tr := TextureRect.new()
 	tr.position = inner.position
 	tr.size = inner.size
-	_cover(tr, t, inner.size, 4.5 * u, shade, focus)
+	_cover(tr, t, inner.size, (PageI5.CARD_R - PageI5.CARD_RIM + 1.0) * kc if kc > 0.0 else 4.5 * u, shade, focus)
 	b.add_child(tr)
-	ring(b, Rect2(b.art.position, b.art.size - Vector2(0, 7.0 * u if lift else 0.0)), u)
+	if kc <= 0.0:
+		ring(b, Rect2(b.art.position, b.art.size - Vector2(0, 7.0 * u if lift else 0.0)), u)
 	var lamp := Lamp.new()
 	lamp.b = b
 	lamp.position = Vector2.ZERO
@@ -259,8 +263,9 @@ static func chosen_frame(st: Kit45.Stage, x: float, y: float, w: float, h: float
 static func avatar(st: Kit45.Stage, f: String, x: float, y: float, d: float) -> void:
 	## A faction avatar (d pt square) with its ring in the faction colour (lifepass.py life_profile()).
 	var col: Color = UiKit.accent(f)
-	inset(st, avatar_tex(f), x, y, d, d, 6.0)
-	ring(st, st.R(x, y, d, d), st.u, Color(col, 0.92), Color(col.darkened(0.5), 0.92))
+	var rad := d / 2.0 if HudI5.on() else 6.0            # TEST (--hud-i5): round, as in ARMIES
+	inset(st, avatar_tex(f), x, y, d, d, rad)
+	ring(st, st.R(x, y, d, d), st.u, Color(col, 0.92), Color(col.darkened(0.5), 0.92), rad)
 
 
 static func glow_dot(st: Kit45.Stage, cx: float, cy: float, r: float, col: Color) -> void:
@@ -310,7 +315,7 @@ static func gold(b: Kit45.Btn, phase := -1.0) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = _shim_shader()
 	mat.set_shader_parameter("box_px", b.art.size)
-	mat.set_shader_parameter("radius_px", 6.0 * b.u)
+	mat.set_shader_parameter("radius_px", 80.0 * minf(b.u / 3.0, b.art.size.y / 204.0) if HudI5.on() else 6.0 * b.u)   # (the painted key is rounder)
 	mat.set_shader_parameter("pt_px", b.u)
 	mat.set_shader_parameter("phase_override", phase)
 	c.material = mat
@@ -388,10 +393,12 @@ class Lamp extends Control:
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if b != null:
+			b.draw.connect(queue_redraw)                 # pressed / let go
 
 	func _draw() -> void:
-		if b != null and b.state() == "SELECTED":
-			Kit45.draw_part(self, b.fam, b.key, "SELECTED", b.art, b.u, {}, -1.0, b.a6, true)
+		if b != null and (b.state() == "SELECTED" or (HudI5.on() and PageI5.card_k(b.art.size, b.u) > 0.0)):   # (a card's one rim, lit or not)
+			Kit45.draw_part(self, b.fam, b.key, b.state(), b.art, b.u, {}, -1.0, b.a6, true)
 
 
 class GlowDot extends Control:

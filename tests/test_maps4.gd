@@ -246,7 +246,7 @@ func _ooze3(m: Dictionary, path: String) -> void:
 	## inside Board3's box at the baked position; (3) edge kinds and node categories are known; (4) joints are exactly two
 	## touching platforms apart and no two platforms' owner bands overlap.
 	var code: String = m["code"]
-	if not code in MapPool.POOL3:
+	if not code in MapPool.POOL3 and not code in MapPool.TEST_MAPS:
 		return
 	var fr: Dictionary = m.get("frame", {})
 	check(absf(float(fr.get("nodeRadius", -1.0)) - Rules.R) < 0.001, "%s: frame.nodeRadius %s == Rules.R %.2f (else re-bake)" % [code, str(fr.get("nodeRadius")), Rules.R])
@@ -880,15 +880,20 @@ func _run() -> void:
 	Rules.quota = false
 	var full := (MapPool.POOL3.is_empty() and not Rules.proto_debug and not "scope=pool" in OS.get_cmdline_user_args()) or "scope=all" in OS.get_cmdline_user_args()
 	var pool := MapPool.all()
+	var only := []
 	if not full:
 		pool = pool.filter(func(p): return str(p).get_file().substr(0, 4) in MapPool.test_scope())
+		for a in OS.get_cmdline_user_args():           # maps=X-02: these of them only
+			if a.begins_with("maps="):
+				only = Array(a.substr(5).split(","))
+				pool = pool.filter(func(p): return str(p).get_file().substr(0, 4) in only)
 		print("SCOPE pool: %d maps (MapPool.test_scope() = %s); -- scope=all for every baked map" % [pool.size(), "POOL3, the Z maps" if not MapPool.POOL3.is_empty() else "the G maps"])
 	_pool = pool
 	var baked := Array(DirAccess.get_files_at(MapPool.DIR)).filter(func(f): return f.trim_suffix(".remap").ends_with(".json")).size()
 	if full:
 		check(pool.size() == baked - MapPool.WITHHELD.size() and pool.size() > 0, "every baked map is in the pool except the withheld (%d of %d)" % [pool.size(), baked])
 	else:
-		check(pool.size() == MapPool.test_scope().size(), "proto + keep scope: every MapPool.PROTO / KEEP_OLD map is baked (%d of %d)" % [pool.size(), MapPool.test_scope().size()])
+		check(pool.size() == (MapPool.test_scope().size() if only.is_empty() else only.size()), "proto + keep scope: every MapPool.PROTO / KEEP_OLD map is baked (%d of %d)" % [pool.size(), MapPool.test_scope().size()])
 	for code in (MapPool.WITHHELD_MODES if full else {}):                # a per-mode withhold names a baked map and modes it really seats
 		var hit := pool.filter(func(p): return str(p).get_file().begins_with(code))
 		check(hit.size() == 1 and (MapPool.WITHHELD_MODES[code] as Array).all(func(md): return MapBuilder.load_map(hit[0])["seats"].has(md)),

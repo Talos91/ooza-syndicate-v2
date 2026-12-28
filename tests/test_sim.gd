@@ -1593,7 +1593,7 @@ func _rules_0_18_10() -> void:
 		check(n["owner"] == "A" and n["tier"] == c[3] and n["structure"] == c[1],
 				"conquest: a %s T%d becomes T%d (a T4 keeps its tier, min 1)" % [c[1], c[2], c[3]])
 	# ---------------------------------------------------------------- machinegoon: 1.6 / 2.8 / 4 kills a second, one line at a time
-	check(Rules.MACHINEGOON_RATE == {1: 8.0, 2: 14.0, 3: 20.0} and Rules.MACHINEGOON_RANGE == 10.0, "machinegoon numbers: 1.6 / 2.8 / 4 kills/s shown (-20 %, Daniele 2026-09-28), 10 m")
+	check(Rules.MACHINEGOON_RATE == {1: 10.0, 2: 50.0 / 3.0, 3: 25.0} and Rules.MACHINEGOON_RANGE == 10.0, "machinegoon numbers: 6 / 10 / 15 kills a salvo shown (Daniele 2026-12-28), 10 m")
 	for tier in [1, 3]:
 		s = _tp()
 		var gn: Dictionary = s.nodes[1]
@@ -2871,7 +2871,9 @@ func _powers_tests() -> void:
 			"POWERS: the new powers can be picked in a loadout")
 	# ---------------------------------------------------------------- Quake
 	var s := _mk(tp, "null", "ember", {"B": {"map": "quake"}})
-	check("not a home" in s.cast_check("B", "map", 3), "Quake: refused on a home")
+	check("only guards your own" in s.cast_check("B", "map", 3) and "only guards your own" in s.cast_check("B", "map", 1) and s.cast_check("B", "map", 4) == "",
+			"Quake (2026-12-27): refused on an enemy home and a neutral platform, taken on its own home")
+	s.nodes[1]["owner"] = "B"
 	var e10 := s._edge_index(1, 0)
 	var e13 := s._edge_index(1, 3)
 	s.nodes[3]["units"] = 300.0
@@ -2883,8 +2885,8 @@ func _powers_tests() -> void:
 	check(not s.is_edge_open(e10) and not s.is_edge_open(e13) and s.find_route(3, 4).is_empty(), "Quake: then every deck touching the platform is gone")
 	_steps(s, 3.0)
 	check(s.fall_losses.get("A", 0.0) > 0.0, "Quake: riders fall (%.0f)" % s.fall_losses.get("A", 0.0))
-	_steps(s, 3.2)
-	check(s.is_edge_open(e10) and s.is_edge_open(e13) and s.demolished.is_empty(), "Quake: the decks are back after 6 s")
+	_steps(s, 5.2)
+	check(s.is_edge_open(e10) and s.is_edge_open(e13) and s.demolished.is_empty(), "Quake: the decks are back after 8 s")
 	# ---------------------------------------------------------------- Sever (a relay deck too)
 	s = _mk(sw, "null", "ember", {"B": {"map": "sever"}})
 	var rd := -1
@@ -2893,10 +2895,10 @@ func _powers_tests() -> void:
 			rd = i
 			break
 	check(rd >= 0 and s.cast("B", "map", rd), "Sever: cast on a relay deck")
-	_steps(s, 1.6)
-	check(not s.is_edge_open(rd) and s.demolished.has(rd), "Sever: the relay deck is cut after the warning")
-	_steps(s, 10.0)
-	check(s.is_edge_open(rd) and not s.demolished.has(rd), "Sever: back after 10 s")
+	_steps(s, 0.6)
+	check(not s.is_edge_open(rd) and s.demolished.has(rd), "Sever: the relay deck is cut after its 0.5 s warning")
+	_steps(s, 1.0)
+	check(s.is_edge_open(rd) and not s.demolished.has(rd), "Sever: back after 1 s")
 	s = _mk(tp, "null", "ember", {"A": {"map": "anchor"}, "B": {"map": "sever"}})
 	s.cast("A", "map", e10)
 	check("anchored" in s.cast_check("B", "map", e10), "Sever: an anchored deck holds")
@@ -3076,8 +3078,8 @@ func _relays_proto() -> void:
 	elif not ((load("res://scripts/map_pool.gd") as Script).get_script_constant_map().get("POOL3", []) as Array).is_empty():   # OOZE 3.0 (WP2): the Z maps only
 		var pool3: Array = (load("res://scripts/map_pool.gd") as Script).get_script_constant_map()["POOL3"]
 		var bf3: Array = MapPool.battlefield().map(func(p): return p.get_file().substr(0, 4))
-		check(not bf3.is_empty() and bf3.all(func(c): return c in pool3),
-				"OOZE 3.0: the battlefield pool is the Z maps only (POOL3), no kept P maps (%s)" % str(bf3))
+		check(not bf3.is_empty() and bf3.all(func(c): return c in pool3 or c in MapPool.test_maps()),
+				"OOZE 3.0: the battlefield pool is the Z maps only (POOL3) and the test maps switched on, no kept P maps (%s)" % str(bf3))
 	else:
 		check(MapPool.battlefield().any(func(p): return MapBuilder.load_map(p).get("was", "").begins_with("P-")), "RELAYS 3.0: the kept P maps (G-07 / G-08 / G-09) are in the battlefield pool")
 

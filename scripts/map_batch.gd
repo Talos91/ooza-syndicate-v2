@@ -170,7 +170,14 @@ static func build(main: Node3D) -> MapBatch:
 				b._track_polled(d)
 			else:
 				b._track_static(d)
+	b._flush()                                           # now, not on the next frame: the first drawn frame had no roads
 	return b
+
+
+func _flush() -> void:
+	for mg in _dirty:
+		(mg as Merged).rebuild()
+	_dirty.clear()
 
 
 func _exit_tree() -> void:
@@ -444,9 +451,7 @@ func _process(_dt: float) -> void:
 			if _surface_mat(p.mi, sf) != p.dyn[sf]:
 				_recolour(p)
 				break
-	for mg in _dirty:
-		(mg as Merged).rebuild()
-	_dirty.clear()
+	_flush()
 	PerfProfile.lap("map_batch", _pt)
 
 
