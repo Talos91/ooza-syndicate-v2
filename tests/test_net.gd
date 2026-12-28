@@ -1065,6 +1065,7 @@ func _test_test_map() -> void:
 		var b := _build_sim(g.match_info)
 		var rot: int = a.nodes.filter(func(n): return n["relay"] == "rotation")[0]["id"]
 		a.nodes[rot]["owner"] = "A"
+		a.step(0.037)                                  # (never on the very tick a moving bridge starts: the wire rounds the clock)
 		var same := true
 		var turns := 0
 		var out := 0
@@ -1076,7 +1077,9 @@ func _test_test_map() -> void:
 			load("res://scripts/net.gd").apply_snapshot(b, w)
 			for i in range(a.edges.size()):
 				same = same and a.is_edge_open(i) == b.is_edge_open(i)
-				out += 1 if str(a.edges[i].get("proto", "")) == "ferry" and not a.is_edge_open(i) else 0
+				if str(a.edges[i].get("proto", "")) == "ferry":
+					same = same and a.ferry_edge_out(i) == b.ferry_edge_out(i)
+					out += 1 if a.ferry_edge_out(i) else 0
 			same = same and a.nodes[rot]["relay_phase"] == b.nodes[rot]["relay_phase"] and int(a.nodes[rot]["relay_index"]) == int(b.nodes[rot]["relay_index"])
 		check(same and turns >= 5 and out > 0, "%s: host and guest agree on every bridge for 100 s (%d turns, moving bridges out in %d samples)" % [code, turns, out])
 	Rules.rotor_wait = wait0
