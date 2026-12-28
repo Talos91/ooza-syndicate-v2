@@ -3109,6 +3109,7 @@ func _rematch_texts() -> void:
 func show_end(winner: String) -> void:
 	_end_winner = winner
 	main.paused = true
+	EndPicture.take(main)                              # the map as it stands now, for the result's monitor
 	out_panel.visible = false                          # the match ending wins over YOU'RE OUT lingering on top
 	pause_panel.visible = false
 	_end_page = "result"
@@ -3211,7 +3212,13 @@ func _end_scene(winner: String, won: bool, draw: bool, why: String) -> Dictionar
 		notes.append("ROOM %s" % Net.room_code)
 	notes.append("decided on Collection Day" if sim.last_stand_active else "decided before Collection Day")
 	return {"f": mine, "col": Rules.seat_color(human), "winner": str(sim.factions.get(first, mine)), "who": ["NO WINNER" if draw else ("WINNER" if won else "BEATEN BY"), Rules.seat_color(first), who],
-			"notes": notes, "map": UiKit.map_thumb(MapPool.thumb(str(main.map.get("code", ""))))}
+			"notes": notes, "map": _end_map()}
+
+
+func _end_map() -> Texture2D:
+	## The monitor: the map as it stood at the end (EndPicture), else its stock picture.
+	var t := EndPicture.texture(main)
+	return t if t != null else UiKit.map_thumb(MapPool.thumb(str(main.map.get("code", ""))))
 
 
 func _reward_strip(scale := 1.0) -> Control:

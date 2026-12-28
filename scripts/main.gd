@@ -40,6 +40,7 @@ extends Node3D
 ##   --versus-shot=<png>                    UI: DEPLOY with the menu's saved picks (--menu-mode=, --ui-cfg=...), screenshot
 ##                                           the VERSUS card, then quit (with --mission=<key> --mission-start: a mission's)
 ##   --end-shot=win|lose|draw|details|knockout|towers|pause|settings|out|reconnect --out=<dir>  UI: with --map=: that in-match screen as end_<shot>.png, then quit
+##   --end-shot=real                        UI: plays on (--ff, --demo) until the Sim ends the match by itself; also end_real-before.png, its last live moment
 ##   --end-hold=N                           with --end-shot: shoot N frames after the screen opens (J4: the result entrance mid-way)
 ##   --player-name=NAME                     HUD pass: your name for this run only (screenshots; nothing is saved)
 ##   --scenario=notices [--focus=N --zoom=N]  HUD pass: every placed message at once (callouts, an off-screen arrow
@@ -604,6 +605,8 @@ func _start_map(path: String) -> void:
 				ai.think(sim, ff_dt)
 			sim.step(ff_dt)
 		sim.fx_events.clear()                           # the fast-forwarded bursts are stale by now
+		for id in sim.collapsed:                        # (but the platforms that fell go, as for a guest who joins late)
+			sim.fx_events.append({"type": "collapse", "node": id})
 		print("fast-forwarded to t=%.1f%s" % [sim.time, " (match already over)" if sim.over else ""])
 		if Rules.quota:                                 # QUOTA (lab dev helper): the score and the next launch
 			print("%s; next launch: node %d" % [sim.quota_readout(), sim.last_stand_warn_node])
@@ -2156,9 +2159,29 @@ func _take_shot(t: float, last: bool) -> void:
 func _end_shot(what: String) -> void:
 	## The match ends here as `what` says (win: seat A, lose: seat B, draw: nobody), paid into a scratch progress file
 	## (never the player's own), so Progression's strip shows real lines; then the screen, saved as end_<what>.png.
+	if DisplayServer.get_name() == "headless":         # (nothing to shoot: with --ff=1200 this says when the match ends)
+		print("end-shot: %.1f s, over %s, winner '%s', %s, fallen %d of %d" % [sim.time, sim.over, sim.winner, sim.end_reason_line(), sim.collapsed.size(), sim.nodes.size()])
+		get_tree().quit()
+		return
 	for i in range(60):                                # the board settles (and --ff's end state renders)
 		await get_tree().process_frame
+	var live: Image = null
+	if what not in ["pause", "out", "reconnect", "settings", "real"]:
+		await RenderingServer.frame_post_draw
+		live = get_viewport().get_texture().get_image()
 	match what:
+		"real":
+			var n := 0
+			while not sim.over:
+				if n % 12 == 0:                         # (reading the screen back each frame would crawl)
+					await RenderingServer.frame_post_draw
+					if not hud.end_panel.visible:
+						live = get_viewport().get_texture().get_image()
+				n += 1
+				await get_tree().process_frame
+			print("end-shot real: %.1f s, winner '%s', %s, fallen %d of %d" % [sim.time, sim.winner, sim.end_reason_line(), sim.collapsed.size(), sim.nodes.size()])
+			if not hud.end_panel.visible:
+				hud.show_end(sim.winner)
 		"pause":
 			hud.pause_menu()
 		"out":
@@ -2193,12 +2216,31 @@ func _end_shot(what: String) -> void:
 			hold = int(arg.substr(11))
 	for i in range(hold):
 		await get_tree().process_frame
+		if not is_inside_tree():                       # (left by hand: a rematch, HOME)
+			return
 	if hold < 100:
 		Engine.time_scale = 0.0
 	await RenderingServer.frame_post_draw
 	var out := "%s/end_%s.png" % [shot_dir if shot_dir != "" else OS.get_user_data_dir(), what]
 	get_viewport().get_texture().get_image().save_png(out)
 	print("screenshot ", out)
+	if live != null:
+		live.save_png(out.replace(".png", "-before.png"))
+	var ep := EndPicture.of(self)
+	if ep != null:
+		ep.sub.get_texture().get_image().save_png(out.replace(".png", "-monitor.png"))
+		var ms := [0.0, 0.0]                           # one drawn frame without / with the picture (the best of ten, the card waited for)
+		for k in range(20):
+			if k % 2 == 1:
+				ep.sub.render_target_update_mode = SubViewport.UPDATE_ONCE
+			await RenderingServer.frame_pre_draw
+			var t0 := Time.get_ticks_usec()
+			await RenderingServer.frame_post_draw
+			ep.sub.get_texture().get_image()
+			var took := (Time.get_ticks_usec() - t0) / 1000.0
+			ms[k % 2] = took if ms[k % 2] == 0.0 else minf(ms[k % 2], took)
+		var drawn: float = ms[1] - ms[0]
+		print("end picture %s, set up in %.2f ms, drawn in %.2f ms" % [ep.sub.size, ep.cost_ms, drawn])
 	get_tree().quit()
 
 

@@ -29,7 +29,8 @@ const OVERLORD := Rect2(1046, 318, 767, 328)       # the results' screens
 const AI := Rect2(817, 649, 213, 199)
 const AI_SRC := Rect2(62, 80, 260, 246)
 const SHARES := [Vector2(1911, 601), Vector2(2116, 556), Vector2(2116, 693), Vector2(1908, 720)]
-const MAP := Rect2(1733, 738, 346, 182)
+const MAP := Rect2(1725, 734, 366, 194)               # the map's monitor; its slanted glass (the corners measured in result_screens.webp):
+const MAP_GLASS := [Vector2(1751, 740), Vector2(2084, 740), Vector2(2049, 921), Vector2(1731, 895)]
 const FEET := Vector2(1440, 1131)
 const UNIT := 0.72                                 # canvas px per art px, every unit: AEGIS (the tallest with VEX) just reaches the screens
 
@@ -303,11 +304,13 @@ func result(d: Dictionary) -> void:
 	sh.way = -1 if lost else (1 if won else 0)
 	add_child(sh)
 	_bits.append([sh, Rect2(1905, 553, 214, 170)])
-	var mp := _pic(d["map"], MAP.grow(3.0))
-	mp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	mp.clip_contents = true
-	mp.modulate = Color(0.55, 0.8, 0.8) * (0.6 if lost else 0.95)
-	mp.modulate.a = 1.0
+	var mp := MapGlass.new()
+	mp.mouse_filter = MOUSE_FILTER_IGNORE
+	mp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	mp.pic = d["map"]
+	mp.tint = Color(1.05, 1.08, 1.10) if lost else Color(1.45, 1.5, 1.5)
+	add_child(mp)
+	_bits.append([mp, MAP])
 	_piece("result_screens").modulate = Color(low, low, low, 1.0)
 	_piece("result_stand").modulate = Color(low, low, low, 1.0)
 	_glows.append([_piece("result_ring"), col.lerp(Color.WHITE, 0.12), 0.28 if lost else 0.9, 0.34 if lost else 1.0])
@@ -349,6 +352,45 @@ func _tick(dt: float) -> void:
 				a.region = Rect2((JARS[i] as Rect2).position - (RECTS["main_jars"] as Rect2).position, (JARS[i] as Rect2).size)
 				_bits.filter(func(b): return b[0] == _jar)[0][1] = JARS[i]
 				_put(_jar, box(JARS[i]))
+
+
+class MapGlass extends Control:
+	## The map on its slanted glass: the whole picture inside the four corners, a little under the frame, the glass's shine over it.
+	const UNDER := 0.018                               # how far it reaches under the frame, a share of the glass
+	const COLS := 6
+	var pic: Texture2D
+	var tint := Color.WHITE
+
+	func _q(u: float, v: float) -> Vector2:
+		var c := []
+		for p in MAP_GLASS:
+			c.append((p - MAP.position) * size / MAP.size)
+		return (c[0] as Vector2).lerp(c[1], u).lerp((c[3] as Vector2).lerp(c[2], u), v)
+
+	func _quad(a: Vector2, b: Vector2) -> PackedVector2Array:
+		return PackedVector2Array([_q(a.x, a.y), _q(b.x, a.y), _q(b.x, b.y), _q(a.x, b.y)])
+
+	func _draw() -> void:
+		var o := Vector2(-UNDER, -UNDER * 2.0)
+		var e := Vector2.ONE - o
+		draw_colored_polygon(_quad(o, e), Color("060b0c"))
+		if pic != null:
+			var wide := (MAP_GLASS[0] as Vector2).distance_to(MAP_GLASS[1]) / (MAP_GLASS[0] as Vector2).distance_to(MAP_GLASS[3])
+			var s := Vector2(1.0, wide / pic.get_size().aspect()) if pic.get_size().aspect() > wide else Vector2(pic.get_size().aspect() / wide, 1.0)
+			if s.x > 0.86 and s.y > 0.86:                  # nearly the glass's shape: fill it; else (a stock picture) whole, on dark
+				s = Vector2.ONE
+			var a := Vector2(0.5, 0.5) - s / 2.0
+			for i in range(COLS):                          # (in columns: two triangles alone would bend the picture along their edge)
+				var u0 := float(i) / COLS
+				var u1 := float(i + 1) / COLS
+				draw_polygon(_quad(Vector2(a.x + s.x * u0, a.y), Vector2(a.x + s.x * u1, a.y + s.y)), PackedColorArray([tint]),
+						PackedVector2Array([Vector2(u0, 0), Vector2(u1, 0), Vector2(u1, 1), Vector2(u0, 1)]), pic)
+		var hi := Color(0.85, 1.0, 1.0, 0.17 * minf(tint.b, 1.2))     # the shine: a slanted band from the upper left, a thin one beside it
+		var no := Color(hi, 0.0)
+		draw_polygon(PackedVector2Array([_q(o.x, o.y), _q(0.34, o.y), _q(0.12, e.y), _q(o.x, e.y)]), PackedColorArray([hi, Color(hi, hi.a * 0.55), no, no]))
+		draw_polygon(PackedVector2Array([_q(0.39, o.y), _q(0.44, o.y), _q(0.22, e.y), _q(0.17, e.y)]), PackedColorArray([Color(hi, hi.a * 0.6), Color(hi, hi.a * 0.6), no, no]))
+		var dark := Color(0.0, 0.02, 0.03, 0.45)           # the glass darkens towards the foot
+		draw_polygon(_quad(Vector2(o.x, 0.8), e), PackedColorArray([Color(dark, 0.0), Color(dark, 0.0), dark, dark]))
 
 
 class Shares extends Control:
