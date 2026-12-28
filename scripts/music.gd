@@ -86,7 +86,8 @@ static func _load() -> void:
 		_volume_menu = clampi(int(cf.get_value("audio", "music_volume_menu", _volume)), 1, 100)   # (before the split: the one volume)
 		# HOTFIX 0.22.2 (Daniele: "audio is super laggy and the mute doesn't work, unplayable"): the key is new, so every device starts
 		# OFF again whatever 0.22.1 saved; music plays only for who switches it ON.
-		_on = bool(cf.get_value("audio", "music_on_v3", Rules.MUSIC_ON_DEFAULT))
+		_chosen = cf.has_section_key("audio", "music_on_v3")
+		_on = bool(cf.get_value("audio", "music_on_v3", Rules.MUSIC_ON_DEFAULT and bool(cf.get_value("audio", "on_v3", true))))   # (effects switched off by hand: no music either)
 
 
 static func _save() -> void:
@@ -94,7 +95,8 @@ static func _save() -> void:
 	cf.load(Sfx.path)                                  # keep the other keys and sections (SOUND's, [graphics], ...)
 	cf.set_value("audio", "music_volume_v2", _volume)
 	cf.set_value("audio", "music_volume_menu", _volume_menu)
-	cf.set_value("audio", "music_on_v3", _on)
+	if _chosen:                                        # (a new volume alone is no choice of ON or OFF)
+		cf.set_value("audio", "music_on_v3", _on)
 	cf.save(Sfx.path)
 
 
@@ -134,10 +136,14 @@ static func toggle_on() -> bool:
 	return music_on()
 
 
+static var _chosen := false                        # ON / OFF was picked by hand
+
+
 static func set_on(on: bool) -> void:
 	## SETTINGS > MUSIC ON / OFF: OFF mutes the Music bus and stops the players (the VOLUME is kept for ON).
 	_load()
 	_on = on
+	_chosen = true
 	_save()
 	apply_settings()
 	if _node != null and is_instance_valid(_node):

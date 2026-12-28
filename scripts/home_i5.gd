@@ -101,11 +101,11 @@ static func draw(m) -> void:
 	pic.call(Kit45.art("ICON-SETTINGS"), Rect2(2376, 46.5, 66, 66), R, 0.0)
 	var cross: Rect2 = at.call(Rect2(2250, 62.5, 33, 34), R, 0.0)
 	art.calls.append(func(ci):
-		if not Music.music_on():
+		if not Sfx.heard():
 			ci.draw_line(cross.position, cross.end, RED, 6.0 * u, true)
 			ci.draw_line(Vector2(cross.end.x, cross.position.y), Vector2(cross.position.x, cross.end.y), RED, 6.0 * u, true))
 	hit.call(Rect2(2175, 14.5, 150, 132), R, 0.0, "", func():
-		Music.toggle_on()
+		Sfx.toggle_all()
 		Sfx.play_ui("tap")
 		art.queue_redraw()).tooltip_text = "SOUND"
 	var gear: Button = hit.call(Rect2(2334, 14.5, 150, 132), R, 0.0, "", m.show_settings)

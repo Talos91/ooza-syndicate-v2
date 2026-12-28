@@ -488,7 +488,7 @@ func bar(sel: String) -> void:
 func top(title: String, sub: String, back := Callable(), back_word := "") -> void:
 	var f: MenuFrame = m.frame_i5()
 	Progression.level()
-	var sig := "%s|%s|%s|%s|%s|%s|%s" % [title, sub, back, back_word, Progression.balance("soft"), Progression.balance("premium"), Progression.xp]
+	var sig := "%s|%s|%s|%s|%s|%s|%s|%s" % [Sfx.heard(), title, sub, back, back_word, Progression.balance("soft"), Progression.balance("premium"), Progression.xp]
 	f.part("top", self, sig, func(p): p.top(title, sub, back, back_word))
 	var q := f.page_of("top")
 	if q != null:
@@ -589,11 +589,11 @@ func _top(title: String, sub: String, back := Callable(), back_word := "") -> vo
 	pic(Kit45.art("ICON-SETTINGS"), Rect2(2274, 43, 66, 66))
 	var cross := at(Rect2(sx + 54, 58, 36, 36))
 	art.calls.append(func(ci):
-		if not Music.music_on():
+		if not Sfx.heard():
 			ci.draw_line(cross.position, cross.end, HomeI5.RED, 7.0 * u, true))
 	var a := art
 	hit(Rect2(sx, 13, 144, 132), "", func():
-		Music.toggle_on()
+		Sfx.toggle_all()
 		Sfx.play_ui("tap")
 		a.queue_redraw()).tooltip_text = "SOUND"
 	var gear := hit(Rect2(2235, 13, 144, 132), "", m.show_settings)

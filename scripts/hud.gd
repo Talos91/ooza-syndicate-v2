@@ -346,7 +346,7 @@ func setup(m: Node3D) -> void:
 	_icon_button(music_button, "")
 	music_button.tooltip_text = "MUSIC"
 	music_button.pressed.connect(func():
-		Music.toggle_on()                            # OFF at once, everywhere
+		Sfx.toggle_all()                             # OFF at once, everywhere
 		_music_glyph.queue_redraw())
 	root.add_child(music_button)
 	_music_glyph = Control.new()
@@ -508,7 +508,7 @@ func _lab_setup() -> void:
 		b.custom_minimum_size = Vector2.ONE * HudLab.BUTTON_HIT * u
 		b.size = b.custom_minimum_size
 		var g: String = pair[1]
-		b.draw.connect(func(): HudLab.button_face(b, g, HudLab.u_of(self), g == "music-glyph" and not Music.music_on()))
+		b.draw.connect(func(): HudLab.button_face(b, g, HudLab.u_of(self), g == "music-glyph" and not Sfx.heard()))
 	_lab_banner(u)
 
 
@@ -531,11 +531,11 @@ func _h40_key(b: Button, nm: String) -> void:
 	if Hud12.on():                                    # round 12: the 44 pt shells (SOUND's shell for DEBUG / CHAT)
 		b.custom_minimum_size = Vector2.ONE * Hud12.KEY * Hud12.px(root.get_viewport_rect().size)
 		b.size = b.custom_minimum_size
-		b.draw.connect(func(): Hud12.topkey_face(b, str(b.get_meta("h40")), nm == "MUTE" and not Music.music_on()))
+		b.draw.connect(func(): Hud12.topkey_face(b, str(b.get_meta("h40")), nm == "MUTE" and not Sfx.heard()))
 		Juice.wire(b)                                 # J4: the key squeezes on its press
 		return
 	b.draw.connect(func(): Hud40.topkey_face(b, str(b.get_meta("h40")), HudLab.u_of(self),
-			nm == "MUTE" and not Music.music_on()))
+			nm == "MUTE" and not Sfx.heard()))
 
 
 func _lab_banner(u: float) -> void:
@@ -858,7 +858,7 @@ func _draw_status_secs() -> void:
 
 func _draw_music_note(c: Control) -> void:
 	## MUSIC (0.22.x): the note - Alpha 24: the D music / music_off icons, dimmed when OFF.
-	var on := Music.music_on()
+	var on := Sfx.heard()
 	var ic := UiTheme.icon("music" if on else "music_off")
 	if ic != null:
 		var side := c.size.y * 0.46

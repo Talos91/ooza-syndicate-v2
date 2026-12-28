@@ -90,7 +90,7 @@ func _build44() -> void:
 	cross.position = snd.art.position
 	cross.size = snd.art.size
 	cross.draw.connect(func():
-		if Music.music_on():
+		if Sfx.heard():
 			return
 		var q := cross.size
 		var lw := maxf(1.5, 1.8 * u)
@@ -98,7 +98,7 @@ func _build44() -> void:
 		cross.draw_line(q * Vector2(0.80, 0.36), q * Vector2(0.62, 0.64), Color("e0485c"), lw))
 	snd.add_child(cross)
 	snd.pressed.connect(func():
-		Music.toggle_on()                            # OFF at once, everywhere (Music.set_on stops the players itself)
+		Sfx.toggle_all()                             # OFF at once, everywhere (Music.set_on stops the players itself)
 		Sfx.play_ui("tap")
 		cross.queue_redraw())
 	var gear := _key44(_L(ux + 50, 5, 44, 44), menu.show_settings)

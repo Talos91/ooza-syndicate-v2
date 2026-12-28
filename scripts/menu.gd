@@ -649,6 +649,8 @@ func _warm_step(dt: float) -> void:
 	_warm_done = true
 
 
+var _sound_seen := false
+var _sound_t := 0.0
 var _warming := false
 var _warm_done := false
 var _warmed := {}
@@ -5635,7 +5637,16 @@ func _process(dt: float) -> void:
 	_speed_step()
 	if _fade >= 0.0:
 		_page_step(minf(dt, 0.034))                    # (the long frame a page is built in does not eat the move)
-	elif not _warm_done and HudI5.on():
+	if not _sound_seen:                                # the first tap woke the sound: the speaker shows it
+		_sound_t -= dt
+		if _sound_t <= 0.0:
+			_sound_t = 0.25
+			_sound_seen = Sfx.awake()
+			if _sound_seen:
+				for a in find_children("*", "Control", true, false):
+					if a is HomeI5.Art:
+						a.queue_redraw()
+	if _fade < 0.0 and not _warm_done and HudI5.on():
 		_warm_step(dt)
 	if _page == "lobby" and _room_try != "" and not Net.connected and Net.bridge != null and (Net._elapsed > OPEN_SLOW) != _open_slow:
 		show_lobby()                                   # (the server is slow: say so)

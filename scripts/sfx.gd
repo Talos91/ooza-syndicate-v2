@@ -90,14 +90,17 @@ static func _load() -> void:
 		_volume = clampi(int(cf.get_value("audio", "volume", _volume)), 1, 100)
 		# 0.23.5: a new key again, so SOUND starts OFF on every device (Rules.SOUND_ON_DEFAULT; Daniele: default muted even now
 		# that it works) - SETTINGS / MUTE turn it on and that choice is saved.
-		_on = bool(cf.get_value("audio", "on_v3", Rules.SOUND_ON_DEFAULT))
+		# 2026-12-28: ON for who never chose. A saved OFF stays; who only knows the speaker key switched the music off with it: silent stays silent.
+		_chosen = cf.has_section_key("audio", "on_v3")
+		_on = bool(cf.get_value("audio", "on_v3", Rules.SOUND_ON_DEFAULT and bool(cf.get_value("audio", "music_on_v3", true))))
 
 
 static func _save() -> void:
 	var cf := ConfigFile.new()
 	cf.load(path)                                      # keep the other sections ([graphics], ...)
 	cf.set_value("audio", "volume", _volume)
-	cf.set_value("audio", "on_v3", _on)
+	if _chosen:                                        # (a new VOLUME alone is no choice of ON or OFF)
+		cf.set_value("audio", "on_v3", _on)
 	cf.save(path)
 
 
@@ -124,8 +127,45 @@ static func set_on(on: bool) -> void:
 	## VOLUME for ON.
 	_load()
 	_on = on
+	_chosen = true
 	_save()
 	apply_settings()
+
+
+# ------------------------------------------------------------------ the speaker key (menus, match)
+static var _chosen := false
+static var _was := [true, true]                    # what the speaker key switched off: effects, music
+static var _awake := false
+
+
+static func heard() -> bool:
+	## What the speaker shows: something is on, and the browser lets it be heard (it waits for the first tap).
+	return (sound_on() or Music.music_on()) and awake()
+
+
+static func awake(for_ms := 0) -> bool:
+	## The browser plays sound since `for_ms` or longer.
+	if not _awake:
+		var ms := 1e9 if not OS.has_feature("web") else float(JavaScriptBridge.eval("window.OozeMusic&&OozeMusic.awake?OozeMusic.awake():-1", true))
+		_awake = ms >= 1000.0
+		return ms >= 0.0 and ms >= for_ms
+	return true
+
+
+static func toggle_all() -> void:
+	## The speaker key: everything off, or back on as it was.
+	if not awake(600):                                 # (this very tap wakes the sound: it is not a wish for silence)
+		if not (sound_on() or Music.music_on()):
+			set_on(true)
+			Music.set_on(true)
+		return
+	if sound_on() or Music.music_on():
+		_was = [sound_on(), Music.music_on()]
+		set_on(false)
+		Music.set_on(false)
+	else:
+		set_on(_was[0])
+		Music.set_on(_was[1])
 
 
 static func next_volume() -> int:

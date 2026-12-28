@@ -1634,7 +1634,7 @@ const SOUND_MUSIC_BUS_DB := 0.0
 # Match feel: 30 % (-10.5 dB on the Sfx bus; the demo played at 50 %). A level the player already saved is kept.
 const SOUND_VOLUME_STEPS := [15, 30, 60, 100]
 const SOUND_VOLUME_DEFAULT := 30
-const SOUND_ON_DEFAULT := false           # Daniele (2026-09-30, 0.23.5): "default audio to muted even now that it works, both in game and music"
+const SOUND_ON_DEFAULT := true            # ON for everyone who never chose (Daniele 2026-12-28); before: Daniele (2026-09-30, 0.23.5): "default audio to muted even now that it works, both in game and music"
 # AUDIO DIAG (branch audio-diag; audio_diag.gd, web/audio-diag.js): SETTINGS > TEST SOUND plays the game's capture chime
 # through Sfx, then a raw beep on Godot's own AudioContext, then one on a fresh context, "gap_s" apart; the AUDIO readout
 # rides in the telemetry once per session "telemetry_after_s" into it (and once after the first TEST).
@@ -1704,7 +1704,7 @@ const MUSIC_DUCK_OUT := 0.8
 # [audio] music_on_v3 / music_volume_v2. First run: ON (0.23.0; OFF 0.22.2-0.22.4), 30 % (0.22.4, Daniele: "default volume needs to be toned down"; was 60).
 const MUSIC_VOLUME_STEPS := [15, 30, 60, 100]
 const MUSIC_VOLUME_DEFAULT := 30
-const MUSIC_ON_DEFAULT := false           # Daniele (2026-09-30): "for 23 put default audio as OFF (I'm remaking all music; we know it's plugged)" - MUTE / SETTINGS turn it on
+const MUSIC_ON_DEFAULT := true            # ON for everyone who never chose (Daniele 2026-12-28); before: Daniele (2026-09-30): "for 23 put default audio as OFF (I'm remaking all music; we know it's plugged)" - MUTE / SETTINGS turn it on
 const MUSIC_CREDIT := "Music: Cyberpunk Music Pack by SmellyCatCafe (smellycatcafe.itch.io)"
 # --- end MUSIC ---
 

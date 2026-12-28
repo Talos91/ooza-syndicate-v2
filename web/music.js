@@ -11,7 +11,7 @@
   var AC = window.AudioContext || window.webkitAudioContext;
   var M = window.OozeMusic = {
     ctx: null, master: null, els: [null, null], gains: [null, null], wanted: [false, false], failed: [false, false],
-    hidden: false
+    hidden: false, want: 0
   };
   // 0.23.0 (Daniele: sound effects silent on his phone while the music played): the music has its OWN AudioContext,
   // made on the first tap (a user gesture - iOS / Android allow it then) and resumed on every tap; it no longer shares
@@ -21,8 +21,21 @@
     try {
       if (!M.ctx) { if (!AC) return false; M.ctx = new AC(); }   // our own context (see above)
       M.master = M.ctx.createGain();
-      M.master.gain.value = 0;
-      M.master.connect(M.ctx.destination);
+      M.master.gain.value = M.want;             // (the level the game asked for before the mixer was there)
+      M.open = M.ctx.createGain();               // the first sound after the first tap rises softly, it does not jump in
+      M.open.gain.value = 0;
+      M.master.connect(M.open);
+      M.open.connect(M.ctx.destination);
+      var rise = function () {
+        if (M.ctx.state !== "running" || M.risen) return;
+        M.risen = true;
+        M.awake();
+        var t = M.ctx.currentTime;
+        M.open.gain.setValueAtTime(0, t);
+        M.open.gain.linearRampToValueAtTime(1, t + 1.5);
+      };
+      M.ctx.addEventListener("statechange", rise);
+      rise();
       for (var i = 0; i < 2; i++) {
         var a = new Audio();
         a.preload = "auto";
@@ -70,6 +83,11 @@
   });
 
   // ---- what music.gd calls (JavaScriptBridge.get_interface("OozeMusic")) ----
+  M.awake = function () {                        // ms since the browser lets us be heard (the first tap), -1 before
+    if (!M.ctx || M.ctx.state !== "running") return -1;
+    if (!M.since) M.since = performance.now();
+    return performance.now() - M.since;
+  };
   M.available = function () { return !!AC; };
   M.start = function (i, url, at, beat) {        // element i plays url from `at` s (the battle chain; its gain set by the caller)
     if (!build()) return false;
@@ -96,7 +114,7 @@
     try { a.pause(); a.removeAttribute("src"); a.load(); } catch (e) {}
   };
   M.gain = function (i, v) { if (M.gains[i]) M.gains[i].gain.value = v; };
-  M.level = function (v) { if (M.master) M.master.gain.value = v; };
+  M.level = function (v) { M.want = v; if (M.master) M.master.gain.value = v; };
   M.playing = function (i) {                     // wanted and not finished (a pending start counts as playing)
     var a = M.els[i];
     return !!a && M.wanted[i] && !M.failed[i] && !a.ended;
