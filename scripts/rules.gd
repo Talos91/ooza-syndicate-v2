@@ -631,7 +631,9 @@ const JUICER := "Juicer"              # the forge's shown name in 3.0 (Sim.STRUC
 # while it holds one (it keeps and can be reinforced its garrison). Build 15, upgrades 20 / 30 shown.
 static var MACHINEGOON_COST := {1: 75, 2: 100, 3: 150}     # build (T1), then upgrade to T2, T3
 static var VAT_RESTORE_COST := 75         # machinegoon -> vat, 15 shown (Daniele, 2026-09-27: "cost price of a tier 1 vat ... maybe 15")
-static var MACHINEGOON_RATE := {1: 8.0, 2: 14.0, 3: 20.0} # kills/s (shown 1.6 / 2.8 / 4; -20 %, Daniele 2026-09-28)
+# 2026-12-28 (Daniele: "goket seems weak, i d push all number up a bit"): +25 / 19 / 25 %, so a salvo (GAT_LOAD 3 s of it) kills 6 / 10 / 15 shown
+# on one long line. It was 8 / 14 / 20 (salvos of 4.8 / 8.4 / 12). Only the Gooket reads it (the laser has LASER_KILL).
+static var MACHINEGOON_RATE := {1: 10.0, 2: 50.0 / 3.0, 3: 25.0} # kills/s, sim units (shown 2 / 3.3 / 5)
 static var MACHINEGOON_RANGE := 10.0
 # GOOGAT / GOOGATLING (Daniele, 2026-11-06: "machinegoon should be called googatling should produce units till its cap at 0.5
 # speed per tier and shoots goo until it finish it and then each time its produced"; Desk dec-googatling answered 2026-11-06:
