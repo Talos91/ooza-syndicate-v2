@@ -2092,6 +2092,7 @@ func _process(delta: float) -> void:
 			_take_shot(shots.pop_front(), shots.is_empty())
 	if world_layer:
 		fx.depart.floor_y = world_layer.floor_y
+		fx.depart.world_layer = world_layer
 	fx.depart.sync(dt)
 	fx.sync(dt)
 	if world_layer:

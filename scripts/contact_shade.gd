@@ -20,6 +20,13 @@ const SHADE := Color(0.02, 0.03, 0.05)
 const DECK_PIECE := "Deck_S"
 
 static var _deck_w := -1.0
+var _of := {}                         # node id -> its quads (its own and its bridges')
+
+
+func gone(id: int) -> void:
+	## The platform left (DepartFx): nothing casts a shadow there any more.
+	for q in _of.get(id, []):
+		(q as Node3D).visible = false
 
 
 static func wanted() -> bool:
@@ -95,10 +102,10 @@ func setup(sim: Sim, vis: Dictionary, floor_y: float) -> void:
 		if not _platformed(vis, n):
 			continue
 		var p: Vector3 = n["pos"]
-		_quad(Vector2.ONE * Rules.R * RING_K, ring, Transform3D(Basis.IDENTITY, p + Vector3.UP * 0.07))
+		_of[int(n["id"])] = [_quad(Vector2.ONE * Rules.R * RING_K, ring, Transform3D(Basis.IDENTITY, p + Vector3.UP * 0.07))]
 		var h := p.y - floor_y
 		if has_floor and h >= MIN_H:
-			_quad(Vector2.ONE * Rules.R * DROP_K, drop, Transform3D(Basis.IDENTITY, Vector3(p.x + SUN.x * h, floor_y + 0.06, p.z + SUN.y * h)))
+			_of[int(n["id"])].append(_quad(Vector2.ONE * Rules.R * DROP_K, drop, Transform3D(Basis.IDENTITY, Vector3(p.x + SUN.x * h, floor_y + 0.06, p.z + SUN.y * h))))
 	if not has_floor:
 		return
 	var w := deck_width() * BAND_K
@@ -113,5 +120,8 @@ func setup(sim: Sim, vis: Dictionary, floor_y: float) -> void:
 		if L < 0.1 or h < MIN_H:
 			continue
 		var c := (a + b) / 2.0
-		_quad(Vector2(L, w), band, Transform3D(Basis(Vector3.UP, atan2(d.x, d.z) + PI / 2.0),
+		var q := _quad(Vector2(L, w), band, Transform3D(Basis(Vector3.UP, atan2(d.x, d.z) + PI / 2.0),
 				Vector3(c.x + SUN.x * h, floor_y + 0.05, c.z + SUN.y * h)))
+		for id in [int(e["a"]), int(e["b"])]:
+			if _of.has(id):
+				_of[id].append(q)

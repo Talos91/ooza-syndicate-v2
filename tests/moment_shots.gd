@@ -38,6 +38,8 @@ func _film(secs: float, out: String) -> void:
 
 func _capture() -> void:
 	var kinds := [["vat", 4], ["machinegoon", 3], ["laser", 1], ["vat", 3], ["vat", 2]]
+	if _arg("set", "") == "2":
+		kinds = [["vat", 1], ["machinegoon", 1], ["machinegoon", 3]]
 	var ids := []
 	for n in sim.nodes:
 		if n["node_kind"] == "common" and str(n["relay"]) == "" and not n["id"] in sim.homes.values() and ids.size() < kinds.size():
@@ -71,6 +73,9 @@ func _depart() -> void:
 			_own(n["id"], "A" if n["pos"].x < 0.0 else "B", 40.0)
 	sim.time = Rules.LAST_STAND_TIME - 0.5
 	while sim.last_stand_queue.is_empty(): await process_frame
+	if _arg("side", "") == "right" and sim.nodes[sim.last_stand_queue[0]]["pos"].x < 0.0 and sim.last_stand_queue.size() > 1:   # which one leaves first is drawn: ask for the side
+		sim.last_stand_queue.reverse()
+		sim.last_stand_warn_node = sim.last_stand_queue[0]
 	var id: int = sim.last_stand_queue[0]
 	printerr("CAST warned ", sim.last_stand_queue, " drop in ", sim.last_stand_queue.map(func(i): return sim.drop_in(i)), " gap ", sim._queue_gap())
 	if _arg("film", "") != "":
@@ -81,6 +86,6 @@ func _depart() -> void:
 		await _shot(x[1])
 	while not sim.collapsed.get(id, false): await process_frame
 	var t0 := sim.time
-	for x in [[0.35, "5-lift-off"], [0.75, "6-climbs"], [1.2, "7-wave"], [2.2, "8-gone"]]:
+	for x in [[0.35, "5-lift-off"], [0.75, "6-climbs"], [1.2, "7-wave"], [2.2, "8-gone"], [5.0, "9-clean"]]:
 		await _until(t0 + x[0])
 		await _shot(x[1])

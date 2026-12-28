@@ -701,6 +701,7 @@ static func _build_routed(parent: Node3D, sim: Sim, vis: Dictionary, rv, i: int,
 			parent.add_child(mech)
 			(vis[ctrl]["state_hosts"] as Array).append(mech)
 			(vis[ctrl]["parts"] as Array).append(mech)
+			vis["edge_mech"][i] = mech
 	vis["edge_decks"][i] = decks
 	vis["edge_base"][i] = decks.map(func(x): return (x as Node3D).transform)
 	if mech != null:
@@ -717,7 +718,7 @@ static func build3_paced(parent: Node3D, sim: Sim, map: Dictionary, pace: Callab
 	## STAGED LOAD (0.23.5): pace is called before each node and each edge; main._pace draws a frame once a budget of work
 	## has piled up (the await only suspends when pace does).
 	var lay: Dictionary = map["layout"]
-	var vis := {"stretched": [], "edge_decks": {}, "edge_base": {}, "edge_piers": {}, "edge_conn": {}, "conduits": {}, "plazas": {}}
+	var vis := {"stretched": [], "edge_decks": {}, "edge_base": {}, "edge_piers": {}, "edge_conn": {}, "edge_mech": {}, "conduits": {}, "plazas": {}}
 	var glb_nodes := {}
 	if str(lay.get("glb", "")) != "" and ResourceLoader.exists(lay["glb"]):
 		var inst: Node3D = (load(lay["glb"]) as PackedScene).instantiate()
@@ -940,6 +941,7 @@ static func build3_paced(parent: Node3D, sim: Sim, map: Dictionary, pace: Callab
 				parent.add_child(mech)
 				(vis[ctrl]["state_hosts"] as Array).append(mech)
 				(vis[ctrl]["parts"] as Array).append(mech)
+				vis["edge_mech"][i] = mech
 		if true:                                       # round R levels: piers flat at their platform's height, a non-lift deck
 			for pr in piers:                           # sheared into its ramp (a lift's decks: ProtoRelayView._ramp, live)
 				if pr is Node3D and not pr in swing:

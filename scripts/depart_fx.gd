@@ -7,7 +7,7 @@ extends Node3D
 ##  - ENGINES: their glow on the goo under it, growing over the whole warning (the seat's neon, as the flight)
 ## Nothing is added to the model (Daniele, 2026-12-28: "make the platform neon blink, not adding new lights not on the model").
 ##  - SHAKE of the platform and what stands on it over the last SHAKE_S s
-## launched(): a wave runs over the goo where it stood. Reduced motion: no shake, no blinking (the neon stays lit).
+## launched(): dust and drops, a thin ripple where there is goo; _tidy(): nothing of it stays behind. Reduced motion: no shake, no blinking (the neon stays lit).
 
 const NEON := "Platform__vat_goo"          # the lights on the platform's side (Platform_slot); the ring is SlotPlatform.blink
 const SHAKE_S := 3.0
@@ -19,6 +19,8 @@ var sim: Sim
 var vis: Dictionary
 var floor_y := -16.0                      # the goo's surface (WorldLayer), set by main
 var _on := {}                             # node id -> its set (see _make)
+var world_layer: Node3D                   # set by main: the lake's level now
+var _tidied := {}
 var _waves := []
 static var _mesh := {}
 
@@ -56,6 +58,9 @@ func sync(dt: float) -> void:
 			continue
 		if show:
 			_step(_on[id], n, left)
+	for id in sim.collapsed:
+		if sim.collapsed[id] and not _tidied.has(id):
+			_tidy(id)
 	for w in _waves.duplicate():
 		w["t"] += dt
 		var u: float = float(w["t"]) / WAVE_S
@@ -64,7 +69,7 @@ func sync(dt: float) -> void:
 			_waves.erase(w)
 			continue
 		var r := Rules.R * lerpf(0.9, WAVE_R, 1.0 - (1.0 - u) * (1.0 - u))
-		(w["mi"] as Node3D).scale = Vector3(r, 1.6 * (1.0 - u) + 0.05, r)
+		(w["mi"] as Node3D).scale = Vector3(r, 1.0, r)
 		(w["mat"] as StandardMaterial3D).albedo_color.a = minf(1.0, (1.0 - u) * 1.6) * float(w["a"])
 
 
@@ -173,50 +178,146 @@ func launched(id: int, seat: String) -> void:
 		tw.tween_callback((d["glow"] as Node).queue_free)
 		_on.erase(id)
 	var goo := Color(0.40, 0.50, 0.05)                  # the arena's goo
-	var low := Vector3(pos.x, maxf(floor_y + 0.3, pos.y - 7.0), pos.z)
+	var goo_y := _goo_y(pos)
+	if not is_nan(goo_y):                                    # a thin ripple ON the goo's surface: the rock hides it wherever the arena is dry
+		var mi := MeshInstance3D.new()
+		mi.mesh = _shape("wave")
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.vertex_color_use_as_albedo = true
+		m.albedo_color = goo.lerp(Color.WHITE, 0.15)
+		mi.material_override = m
+		add_child(mi)
+		mi.position = Vector3(pos.x, goo_y + 0.12, pos.z)
+		mi.scale = Vector3(Rules.R * 0.9, 1.0, Rules.R * 0.9)
+		_waves.append({"mi": mi, "mat": m, "t": 0.0, "a": 0.55})
+	if Juice.reduced():
+		return
+	var at := pos + Vector3(0, -2.6, 0)
+	var dust := puffs(34, 1.3, Color(0.50, 0.52, 0.54), 0.22)   # blown out all round from under it
+	_burst(dust, at, Vector3.ZERO)
+	dust.radial_accel_min = 22.0
+	dust.radial_accel_max = 34.0
+	dust.damping_min = 9.0
+	dust.damping_max = 12.0
+	dust.emitting = true
+	var sp := CPUParticles3D.new()                      # and a few drops of goo
+	var ball := SphereMesh.new()
+	ball.radius = 0.2
+	ball.height = 0.4
+	ball.radial_segments = 10
+	ball.rings = 5
+	ball.material = Mats.glow(goo * 1.1, 1.0)
+	sp.mesh = ball
+	sp.amount = 10 if Rules.low_detail else 20
+	sp.lifetime = 1.1
+	_burst(sp, at, Vector3(0, -18, 0))
+	sp.direction = Vector3.UP
+	sp.spread = 38.0
+	sp.initial_velocity_min = 5.0
+	sp.initial_velocity_max = 10.0
+	sp.scale_amount_min = 0.5
+	sp.scale_amount_max = 1.4
+	sp.emitting = true
+
+
+func _burst(p: CPUParticles3D, at: Vector3, fall: Vector3) -> void:
+	p.one_shot = true
+	p.explosiveness = 0.92
+	p.gravity = fall
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	p.emission_ring_axis = Vector3.UP
+	p.emission_ring_radius = Rules.R * 0.95
+	p.emission_ring_inner_radius = Rules.R * 0.6
+	p.emission_ring_height = 0.3
+	add_child(p)
+	p.position = at
+	get_tree().create_timer(p.lifetime + 0.8).timeout.connect(p.queue_free)
+
+
+func _goo_y(pos: Vector3) -> float:
+	## The goo's surface under `pos` now: the lake while it stands over them, then the last pools in its bed. NAN = dry.
+	var pit = world_layer.pit3d if is_instance_valid(world_layer) else null
+	if not is_instance_valid(pit):
+		return NAN
+	var best := 0.0                                       # the pool with the most open goo inside the ripple's reach
+	var y := NAN
+	for p in pit.pools:
+		var mi := p as MeshInstance3D
+		if mi == null or mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		var at := mi.global_transform
+		var f := mi.mesh.get_faces()
+		var area := 0.0
+		for k in range(0, f.size(), 3):
+			var a := at * f[k]
+			var b := at * f[k + 1]
+			var c := at * f[k + 2]
+			var m := (a + b + c) / 3.0
+			if Vector2(m.x - pos.x, m.z - pos.z).length() < WAVE_R * Rules.R:
+				area += (b - a).cross(c - a).length()
+		if area > best:
+			best = area
+			y = (at * mi.get_aabb()).end.y
+	if is_instance_valid(pit.lake) and pit.lake.visible:
+		y = pit.lake.global_position.y if is_nan(y) else maxf(y, pit.lake.global_position.y)
+	return y
+
+
+func _tidy(id: int) -> void:
+	## What belongs to a platform but not to its model, gone with it: the lit line to a touching platform, its contact shadows.
+	_tidied[id] = true
+	var main := get_parent().get_parent() if get_parent() != null else null
+	if main == null:
+		return
+	for link in sim.adj.get(id, []):
+		var gate := main.get_node_or_null("JointGate_%d" % int(link[1]))
+		if gate != null:
+			(gate as Node3D).visible = false
+	var shade = main.get("contact_shade")
+	if is_instance_valid(shade):
+		shade.gone(id)
+
+
+static func puffs(n: int, life: float, c: Color, a: float) -> CPUParticles3D:
+	## Soft round smoke: billboards with a feathered edge that swell and thin out.
+	var p := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 4.2
+	q.material = _shape("puff")
+	p.mesh = q
+	p.local_coords = false
+	p.amount = n / 2 if Rules.low_detail else n
+	p.lifetime = life
+	p.gravity = Vector3.ZERO
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.5
+	var grow := Curve.new()
+	grow.add_point(Vector2(0.0, 0.45))
+	grow.add_point(Vector2(1.0, 1.0))
+	p.scale_amount_curve = grow
+	var g := Gradient.new()
+	g.set_color(0, Color(c, a))
+	g.set_color(1, Color(c, 0.0))
+	p.color_ramp = g
+	return p
+
+
+static func flame(col: Color) -> MeshInstance3D:
+	## The thrust under a climbing platform: white-hot core, soft edge, flicker (shaders/depart_flame.gdshader).
 	var mi := MeshInstance3D.new()
-	mi.mesh = _shape("wave")
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.vertex_color_use_as_albedo = true
-	m.albedo_color = goo.lerp(col, 0.12)
+	mi.mesh = _shape("flame")
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/depart_flame.gdshader")
+	m.set_shader_parameter("col", col)
+	m.set_shader_parameter("calm", 1.0 if Juice.reduced() else 0.0)
 	mi.material_override = m
-	add_child(mi)
-	mi.position = low
-	mi.scale = Vector3(Rules.R * 0.9, 1.6, Rules.R * 0.9)
-	_waves.append({"mi": mi, "mat": m, "t": 0.0, "a": 0.7})
-	if not Juice.reduced():                             # drops thrown up all round where it stood
-		var sp := CPUParticles3D.new()
-		var ball := SphereMesh.new()
-		ball.radius = 0.32
-		ball.height = 0.64
-		ball.radial_segments = 10
-		ball.rings = 5
-		ball.material = Mats.glow(goo * 1.25, 1.0)
-		sp.mesh = ball
-		sp.amount = 18 if Rules.low_detail else 36
-		sp.one_shot = true
-		sp.explosiveness = 0.95
-		sp.lifetime = 1.3
-		sp.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
-		sp.emission_ring_axis = Vector3.UP
-		sp.emission_ring_radius = Rules.R * 0.95
-		sp.emission_ring_inner_radius = Rules.R * 0.7
-		sp.emission_ring_height = 0.2
-		sp.direction = Vector3.UP
-		sp.spread = 38.0
-		sp.initial_velocity_min = 7.0
-		sp.initial_velocity_max = 13.0
-		sp.gravity = Vector3(0, -18, 0)
-		sp.scale_amount_min = 0.5
-		sp.scale_amount_max = 1.5
-		add_child(sp)
-		sp.position = low
-		sp.emitting = true
-		get_tree().create_timer(2.0).timeout.connect(sp.queue_free)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = Rules.R
+	return mi
 
 
 static func _shape(what: String) -> Resource:
@@ -227,7 +328,30 @@ static func _shape(what: String) -> Resource:
 		"glow":
 			r = _fan([[0.0, 0.0, 0.75], [0.55, 0.0, 0.75], [0.8, 0.0, 0.32], [1.0, 0.0, 0.0]], 36)
 		"wave":
-			r = _fan([[0.45, 0.0, 0.0], [0.8, 0.35, 0.35], [0.93, 1.0, 0.8], [0.955, 1.0, 1.0], [0.97, 0.8, 0.55], [1.0, 0.0, 0.0]], 56)
+			r = _fan([[0.80, 0.0, 0.0], [0.84, 0.0, 0.35], [0.88, 0.0, 0.0], [0.93, 0.0, 0.0], [0.97, 0.0, 1.0], [1.0, 0.0, 0.0]], 64)
+		"flame":                                        # a card that turns to the camera round its own height (the shader): UV.y 0 = platform
+			var q := QuadMesh.new()
+			q.size = Vector2(Rules.R * 1.5, 19.0)
+			q.center_offset = Vector3(0, -9.5, 0)
+			r = q
+		"puff":
+			var g := Gradient.new()
+			g.set_color(0, Color(1, 1, 1, 1))
+			g.set_color(1, Color(1, 1, 1, 0))
+			g.add_point(0.45, Color(1, 1, 1, 0.6))
+			var t := GradientTexture2D.new()
+			t.gradient = g
+			t.fill = GradientTexture2D.FILL_RADIAL
+			t.fill_from = Vector2(0.5, 0.5)
+			t.fill_to = Vector2(1.0, 0.5)
+			var pm := StandardMaterial3D.new()
+			pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			pm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+			pm.billboard_keep_scale = true
+			pm.vertex_color_use_as_albedo = true
+			pm.albedo_texture = t
+			r = pm
 	_mesh[what] = r
 	return r
 
@@ -243,4 +367,5 @@ static func _fan(prof: Array, seg: int) -> ArrayMesh:
 				var ang: float = TAU * float(c[1]) / seg
 				st.set_color(Color(1, 1, 1, p[2]))
 				st.add_vertex(Vector3(cos(ang) * float(p[0]), float(p[1]), sin(ang) * float(p[0])))
+	st.generate_normals()
 	return st.commit()

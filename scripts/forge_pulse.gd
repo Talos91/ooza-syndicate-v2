@@ -46,6 +46,7 @@ var vis: Dictionary
 var combat: Node3D                 # CombatFx: its spark MultiMesh throws the bursts (untyped: the headless tests load this without the HUD)
 var _pulses: Array = []            # {seat, node, origin, t, reach, col}
 var _forge_owner := {}             # node id -> the seat holding a finished forge there last frame ("" none)
+var _forge_had := {}               # node id -> a finished forge stood there last frame, whoever held it (built or captured?)
 var _forge_seats := {}             # seat -> node id of one finished forge it held last frame (forge lost)
 var _primed := false
 var _last_time := -1.0
@@ -196,8 +197,12 @@ func _detect() -> void:
 			for other in _forge_owner:
 				if other != id and _forge_owner[other] == now:
 					first = false
-			_start(now, n, first)
+			if _forge_had.get(id, false):              # CAPTURED (2026-12-28): the machine's own drain / rise / thump tells it (Scenery.flip,
+				online.emit(now, id, first)            # Juice.capture), like every other building's: the text, no pulse
+			else:
+				_start(now, n, first)
 		_forge_owner[id] = now
+		_forge_had[id] = n["attachment"] == "forge"
 	# forge lost: a seat that held a finished forge last frame holds none now (built over, captured, collapsed)
 	var seats := {}
 	for id in _forge_owner:
@@ -205,7 +210,9 @@ func _detect() -> void:
 			seats[_forge_owner[id]] = id
 	if _primed and not jumped:
 		for seat in _forge_seats:
-			if not seats.has(seat):
+			var last: Dictionary = sim.nodes[_forge_seats[seat]]
+			var taken: bool = last["attachment"] == "forge" and str(last["owner"]) != "" and not sim.collapsed.get(last["id"], false)
+			if not seats.has(seat) and not taken:         # (captured: no ash wave over the capture either)
 				_start_lost(seat, sim.nodes[_forge_seats[seat]])
 	_forge_seats = seats
 	_primed = true

@@ -101,5 +101,12 @@ func _ready() -> void:
 	await _frames(110)
 	check(d._waves.is_empty(), "the wave is gone")
 	check(absf(plat.position.x - home.x) < 0.01 and absf(plat.position.z - home.z) < 0.01, "it left straight up")
+	for link in sim.adj[id]:
+		var gate := main.get_node_or_null("JointGate_%d" % int(link[1]))
+		check(gate == null or not gate.visible, "no gate line hangs where it stood")
+	for link in sim.adj[id]:
+		var mech = main.vis["edge_mech"].get(int(link[1]))
+		check(mech == null or not mech.visible, "no relay post hangs where it stood")
+	check(main.contact_shade == null or main.contact_shade._of[id].all(func(q): return not q.visible), "no shadow of it stays")
 	print("ALL PASSED" if failures == 0 else "%d FAILED" % failures)
 	get_tree().quit(1 if failures else 0)

@@ -1247,6 +1247,11 @@ func _collapse(node_id: int, from := "", launch := false) -> void:
 			if _collapsed.has(i):
 				continue
 			_collapsed[i] = true
+			var mech = vis.get("edge_mech", {}).get(i)     # the relay bridge's posts and signs go with the bridge, whichever end left
+			if is_instance_valid(mech):
+				rising.erase(mech)
+				falling.erase(mech)
+				_drop_mech(mech)
 			for g in _ghosts.get(i, []):
 				(g as Node3D).visible = false
 			if vis["conduits"].has(i):
@@ -1295,44 +1300,17 @@ func _launch(pos: Vector3, rising: Array, seat: String) -> void:
 	var rocket := Node3D.new()                         # the thruster rides under the platform
 	rocket.position = pos + Vector3(0, -0.6, 0)
 	add_child(rocket)
-	var flame := MeshInstance3D.new()
-	var cone := CylinderMesh.new()
-	cone.top_radius = Rules.R * 0.55
-	cone.bottom_radius = 0.05
-	cone.height = 3.2
-	cone.radial_segments = 10
-	cone.rings = 1
-	flame.mesh = cone
-	flame.material_override = Mats.glow(col, 1.0)
-	flame.position = Vector3(0, -1.6, 0)
+	var flame := DepartFx.flame(col)
 	flame.scale = Vector3(1, 0.2, 1)
 	rocket.add_child(flame)
-	var trail := CPUParticles3D.new()                  # world-space smoke: it stays behind as the platform climbs
-	var puff := SphereMesh.new()
-	puff.radius = 0.6
-	puff.height = 1.2
-	puff.radial_segments = 14
-	puff.rings = 7
-	puff.material = Mats.glow(col.lerp(Color.WHITE, 0.25), 0.32)
-	trail.mesh = puff
-	trail.local_coords = false
-	trail.amount = 70
-	trail.lifetime = 0.8
+	var trail := DepartFx.puffs(130, 1.3, col.lerp(Color(0.66, 0.68, 0.72), 0.88), 0.24)   # world-space smoke: it stays behind
 	trail.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	trail.emission_sphere_radius = Rules.R * 0.5
+	trail.emission_sphere_radius = Rules.R * 0.22
 	trail.direction = Vector3.DOWN
-	trail.spread = 10.0
+	trail.spread = 14.0
 	trail.initial_velocity_min = 2.0
 	trail.initial_velocity_max = 5.0
-	trail.gravity = Vector3.ZERO
-	trail.scale_amount_min = 0.7
-	trail.scale_amount_max = 1.6
-	var fade := Curve.new()                            # each puff swells, then shrinks away
-	fade.add_point(Vector2(0.0, 0.5))
-	fade.add_point(Vector2(0.25, 1.0))
-	fade.add_point(Vector2(1.0, 0.0))
-	trail.scale_amount_curve = fade
-	trail.position = Vector3(0, -3.6, 0)
+	trail.position = Vector3(0, -11.0, 0)
 	trail.emitting = true
 	rocket.add_child(trail)
 	tw.tween_property(flame, "scale", Vector3(1, 1, 1), 0.15)
@@ -1353,6 +1331,26 @@ func _deck_frags(deck: Node3D, per: int, falling: Array, frags: Array) -> void:
 		var piece := MapBuilder.put(world, "Deck_S_Frag_" + frag, deck.position, deck.rotation.y, deck.scale.x)
 		falling.append(piece)
 		frags.append(piece)
+		if ArenaA.has("road"):                         # the old kit's cream pieces in the new roads' steel (2026-12-28)
+			for mi in piece.find_children("*", "MeshInstance3D", true, false):
+				(mi as MeshInstance3D).material_override = _frag_steel()
+
+
+static var _steel_mat: StandardMaterial3D
+
+
+static func _frag_steel() -> StandardMaterial3D:
+	if _steel_mat == null:
+		_steel_mat = ArenaA.grey(0.2, "frag_steel")
+		_steel_mat.albedo_color = Color(0.17, 0.19, 0.22)
+	return _steel_mat
+
+
+func _drop_mech(mech: Node3D) -> void:
+	MapBatch.release([mech])
+	var tw := create_tween()
+	tw.tween_property(mech, "position:y", mech.position.y - 26.0, 1.5).set_delay(0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_callback(mech.hide)
 
 
 func _fall_pieces(falling: Array, frags: Array) -> void:
