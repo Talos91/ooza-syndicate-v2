@@ -9,6 +9,7 @@ class_name Family
 const DIR := "res://assets/family/"
 const PIECE := {"VatT1": "Vat_T1", "VatT2": "Vat_T2", "VatT3": "Vat_T3", "VatT4": "Vat_T4", "Laser": "Laser", "Juicer": "Juicer",
 		"GooGatling_T1": "Rocket_T1", "GooGatling_T2": "Rocket_T2", "GooGatling_T3": "Rocket_T3"}
+const FILE := {"Vat_T2": "Vat_T2_v2", "Vat_T3": "Vat_T3_v2"}     # a changed machine stands in a new file, the old one stays (tools/family/build.py FILE); v2 = every tank is T1's, T3's close round the silo (Daniele 2026-12-28)
 static var on := ArenaA.all() and not "--machines=old" in OS.get_cmdline_user_args() and not "--grey-machines" in OS.get_cmdline_user_args()
 static var _mat := {}
 
@@ -29,7 +30,11 @@ static func rockets() -> bool:
 
 static func piece(kit3: String) -> String:
 	var n := name_of(kit3)
-	return DIR + n + ".glb" if n != "" and ResourceLoader.exists(DIR + n + ".glb") else ""
+	return file(n) if n != "" and ResourceLoader.exists(file(n)) else ""
+
+
+static func file(machine_name: String) -> String:
+	return DIR + str(FILE.get(machine_name, machine_name)) + ".glb"
 
 
 static func missile() -> String:
@@ -121,7 +126,8 @@ static func tanks(mesh: Mesh) -> Array:
 				var l: Array = FamilyData.M[name]["tanks"]
 				var hi := l.map(func(t): return float(t[4])).max() as float
 				var left := l.map(func(t): return float(t[0]) - float(t[2])).min() as float
-				if (name as String).begins_with("Vat") and absf(hi - top) < 0.02 and absf(left - n.position.x) < 0.06:
+				var back := l.map(func(t): return float(t[1]) - float(t[2])).min() as float      # T1, T2 and T3 have the same tanks: only this tells them apart
+				if (name as String).begins_with("Vat") and absf(hi - top) < 0.02 and absf(left - n.position.x) < 0.06 and absf(back - n.position.z) < 0.12:
 					return l.map(func(t): return {"c": Vector3(t[0], 0.0, t[1]), "r": float(t[2]), "y0": float(t[3]), "y1": float(t[4])})
 	return []
 
