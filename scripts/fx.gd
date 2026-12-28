@@ -1566,6 +1566,8 @@ func _half_trims() -> void:
 	for i in _trims:
 		var e: Dictionary = sim.edges[i]
 		var show: bool = on and not _collapsed.has(i) and sim.is_edge_open(i)
+		if show and str(e.get("proto", "")) == "ferry" and sim.ferry_edge_out(i):   # the moving bridge took its lights along
+			show = false
 		var oa: String = sim.nodes[e["a"]]["owner"]
 		var ob: String = sim.nodes[e["b"]]["owner"]
 		var last: Array = _trim_state.get(i, [])

@@ -1053,7 +1053,9 @@ func _ferry_deck_sync(parts: Dictionary, fp: Dictionary, gone: bool) -> Color:
 	var lane3: bool = (sim._ferry_plain.get(ei0, {}) as Dictionary).has("group")   # round R: one hull over 2-3 lanes
 	if lane3:
 		side *= 0.35                                   # parallel lanes: the empty lane slides only a little out of line
-	var off: float = float(fp["off"]) * float(fp["side"]) * side
+	# a map piece may name one side ("ferry": {"slide": 1 / -1}, the rotor test maps): it never slides over a platform beside it
+	var to: float = float((sim.edges[ei0]["ferry"] as Dictionary).get("slide", fp["side"]))
+	var off: float = float(fp["off"]) * to * side
 	var open: bool = fp["part"] == "open"
 	var held: float = float(fp.get("held", 0.0))
 	var soon: bool = open and held <= 0.0 and float(fp["left"]) <= 1.0   # it slides out within a second: the lamps blink red

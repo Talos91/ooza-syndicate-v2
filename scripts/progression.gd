@@ -459,7 +459,8 @@ static func record_match(result: Dictionary) -> Dictionary:
 		unlocks[vat] = "wins:" + f
 		out["unlocked"].append(vat)
 	# challenges
-	out["challenges"] = _progress_challenges(match_stats(result))
+	if not result.get("test_map", false):                # (a TEST map moves none: MapPool.TEST_MAPS)
+		out["challenges"] = _progress_challenges(match_stats(result))
 	_add_xp(gained_xp, lines)
 	out["xp_after"] = xp
 	save_all()

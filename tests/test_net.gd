@@ -763,6 +763,7 @@ func _run() -> void:
 	Rules.apply_balance("")
 
 	_test_colours()
+	_test_test_map()
 	_test_rooms_more()
 	print("\nALL PASSED (0 failed)" if failures == 0 else "\n%d FAILED" % failures)
 
@@ -1035,6 +1036,55 @@ func _test_rooms_more() -> void:
 	check(not host.is_ready(r1.assigned_id), "back in the lobby: everyone presses READY again")
 
 	quit(1 if failures > 0 else 0)
+
+
+func _test_test_map() -> void:
+	## TEST MAPS (Daniele 2026-12-28): a room on each offered test map (MILL): picked, launched, and host and guest see the same rotor
+	## and the same moving bridges for 100 s of play, the rotor turned whenever it may.
+	var dir0 := MapPool.dir
+	var cache0: Array = MapPool._battlefield_cache
+	var wait0 := Rules.rotor_wait
+	MapPool.dir = MapPool.DIR
+	MapPool._battlefield_cache = []
+	for code in MapPool.test_maps():
+		_open_room("1v1")
+		var hit: Array = host.maps_for("1v1").filter(func(p): return p.get_file().begins_with(code))
+		check(hit.size() == 1 and not MapPool.is_test(host.maps_for("1v1")[0]), "%s: a room may play it, a new room does not start on it" % code)
+		if hit.is_empty():
+			continue
+		var g := _join("t1", "ember")
+		_deliver()
+		host.set_map(hit[0])
+		_deliver()
+		check(g.map_path == hit[0], "%s: the guest sees the map picked" % code)
+		_ready_all()
+		host.start_match()
+		_deliver()
+		check(g.active and g.match_info["map"] == hit[0], "%s: the room launches on it" % code)
+		var a := _build_sim(host.match_info)
+		var b := _build_sim(g.match_info)
+		var rot: int = a.nodes.filter(func(n): return n["relay"] == "rotation")[0]["id"]
+		a.nodes[rot]["owner"] = "A"
+		a.step(0.037)                                  # (never on the very tick a moving bridge starts: the wire rounds the clock)
+		var same := true
+		var turns := 0
+		var out := 0
+		for k in range(1000):
+			if a.nodes[rot]["relay_phase"] == "" and a.nodes[rot]["relay_cd"] <= 0.0 and a.fire_relay(rot):
+				turns += 1
+			a.step(0.1)
+			var w: Dictionary = g._unwire_state(bytes_to_var(var_to_bytes(host._wire_state(host.snapshot(a, k % 20 == 0), k % 20 == 0))))
+			load("res://scripts/net.gd").apply_snapshot(b, w)
+			for i in range(a.edges.size()):
+				same = same and a.is_edge_open(i) == b.is_edge_open(i)
+				if str(a.edges[i].get("proto", "")) == "ferry":
+					same = same and a.ferry_edge_out(i) == b.ferry_edge_out(i)
+					out += 1 if a.ferry_edge_out(i) else 0
+			same = same and a.nodes[rot]["relay_phase"] == b.nodes[rot]["relay_phase"] and int(a.nodes[rot]["relay_index"]) == int(b.nodes[rot]["relay_index"])
+		check(same and turns >= 5 and out > 0, "%s: host and guest agree on every bridge for 100 s (%d turns, moving bridges out in %d samples)" % [code, turns, out])
+	Rules.rotor_wait = wait0
+	MapPool.dir = dir0
+	MapPool._battlefield_cache = cache0
 
 
 # ---------------------------------------------------------------- SKILLS 2.0: ARMIES presets -> the room (lobby)

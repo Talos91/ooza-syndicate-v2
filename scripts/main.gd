@@ -990,7 +990,7 @@ func _random_rematch_map() -> Dictionary:
 	## mode that seats at least every human present, AI filling the rest (EMPTY SEATS).
 	var need := _human_count()
 	var candidates := []
-	for mp in MapPool.battlefield():
+	for mp in MapPool.random_pool():
 		var m := pool_map(mp)                          # AUDIT FIX (B1): parsed once per session
 		var md := _rematch_mode_for(m, need)
 		if md != "" and MapPool.mode_offered(mp, md):  # 0.23.0: a kept older map only for a mode the new pool lacks
@@ -2350,7 +2350,9 @@ func _record_progress() -> void:
 	var info := {"online": online, "ai_level": "" if online else ai_level, "tutorial": director != null}   # (a tutorial match pays nothing)
 	var result := Progression.result_from_sim(sim, HUMAN, info)
 	result["history"] = Progression.history_entry(sim, HUMAN, _history_info())   # MATCH HISTORY (0.20.5)
+	result["test_map"] = MapPool.is_test(str(map.get("code", "")))
 	rewards = Progression.record_match(result)
+	rewards["test_map"] = result["test_map"]
 	rewards["full_pay"] = Progression.full_pay(info)
 	# 0.20.13: a browser-hosted room (the server was busy or on another version) is never reported online - say so
 	# (Net.server_hosted() comes from the server session; until it exists nothing is claimed)

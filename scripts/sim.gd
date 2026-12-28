@@ -100,6 +100,7 @@ func setup(map: Dictionary, positions: Dictionary, seats: Dictionary, seat_facti
 	match_seed = int(rng.seed)
 	factions = resolve_factions(seat_factions, seats.values() if not seats.is_empty() else seat_factions.keys(), match_seed)
 	_map_last_stand = map.get("lastStand", {})
+	Rules.rotor_wait = float(map.get("rotorWait", 0.0))   # the rotor test maps only (X-01..X-03)
 	_route_pts.clear()
 	_drawn.clear()
 	var quota_rings: Dictionary = {}

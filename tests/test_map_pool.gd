@@ -126,18 +126,19 @@ func _pool3() -> void:
 		MapPool._battlefield_cache = []
 		var bf := MapPool.battlefield()
 		var codes := bf.map(func(p): return p.get_file().substr(0, 4))
-		check(codes == Array(MapPool.POOL3), "%s line: the picker offers exactly the Z maps %s (got %s)" % [line[3], str(MapPool.POOL3), str(codes)])
+		check(codes == Array(MapPool.POOL3) + Array(MapPool.test_maps()), "%s line: the picker offers exactly the Z maps %s (got %s)" % [line[3], str(MapPool.POOL3), str(codes)])
 		for code in ["G-01", "G-19", "N-06", "M-15", "T-02"]:
 			check(not MapPool.mode_offered(code, "1v1"), "%s line: old map %s offered in no mode" % [line[3], code])
-		for code in MapPool.POOL3:
+		for code in MapPool.test_scope():
 			check(MapPool.mode_offered(code, "1v1"), "%s line: %s offered in 1v1" % [line[3], code])
 	Rules.demo = demo0
 	Rules.proto_debug = proto0
 	MapPool._battlefield_cache = []
-	check(MapPool.test_scope() == MapPool.POOL3, "test_scope() is POOL3")
+	check(Array(MapPool.test_scope()) == Array(MapPool.POOL3) + Array(MapPool.test_maps()), "test_scope() is POOL3 + the offered test maps")
+	_test_maps()
 	check(MapPool.all().any(func(p): return p.get_file().begins_with("G-01")), "old maps stay baked (G-01 in MapPool.all())")
-	var paths := MapPool.all().filter(func(p): return p.get_file().substr(0, 4) in MapPool.POOL3)
-	check(paths.size() == MapPool.POOL3.size(), "every POOL3 map is baked (%d of %d)" % [paths.size(), MapPool.POOL3.size()])
+	var paths := MapPool.all().filter(func(p): return p.get_file().substr(0, 4) in (Array(MapPool.test_scope()) if _arg("maps", "") == "" else Array(_arg("maps", "").split(","))))
+	check(paths.size() == MapPool.test_scope().size() or _arg("maps", "") != "", "every offered map is baked (%d of %d)" % [paths.size(), MapPool.test_scope().size()])
 	print("%d maps in the pool (POOL3)" % paths.size())
 	for map_path in paths:
 		var sm := MapBuilder.load_map(map_path)
@@ -155,6 +156,30 @@ func _pool3() -> void:
 	print("
 %s (%d failed)" % ["ALL PASSED" if failures == 0 else "FAILURES", failures])
 	quit(1 if failures else 0)
+
+
+func _test_maps() -> void:
+	## TEST MAPS (Daniele 2026-12-28): offered last, never by a random rematch, no challenge moves on one, X-01 / X-03 offered nowhere.
+	var on := MapPool.test_maps()
+	check(on.is_empty() != MapPool.TEST_MAPS_ON, "the switch TEST_MAPS_ON = %s offers %s" % [str(MapPool.TEST_MAPS_ON), str(on)])
+	for code in ["X-01", "X-03"]:
+		check(not MapPool.mode_offered(code, "1v1") and not MapPool.battlefield().any(func(p): return p.get_file().begins_with(code)), "%s: offered nowhere" % code)
+	check(MapPool.random_pool().size() == MapPool.POOL3.size() and not MapPool.random_pool().any(func(p): return MapPool.is_test(p)), "a random rematch picks from the %d POOL3 maps only" % MapPool.POOL3.size())
+	Progression.path = "user://test_map_pool_progress.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Progression.path))
+	var r := {"won": true, "faction": "vex", "relay_map": true, "online": true, "stats": {"captures": 99, "relay_fires": 99, "skills": 99}}
+	var sum := func() -> int:
+		var t := 0
+		for kind in ["daily", "weekly"]:
+			for c in Progression.current_challenges(kind):
+				t += int(c["progress"])
+		return t
+	var before: int = sum.call()
+	Progression.record_match(r.merged({"test_map": true}))
+	check(sum.call() == before, "a match on a test map moves no challenge")
+	Progression.record_match(r)
+	check(sum.call() > before, "the same match on a pool map does")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Progression.path))
 
 
 func _start_relays_built(sm: Dictionary, spos: Dictionary, s_seats: Dictionary) -> void:

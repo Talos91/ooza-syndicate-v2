@@ -3584,6 +3584,8 @@ func show_maps() -> void:
 			show_maps(), picked)
 		b.tooltip_text = nm
 		b.text = nm
+		if MapPool.is_test(mp):                        # TEST MAPS (2026-12-28)
+			_t44(st, x + 12.0, y + 14.0, 40, "TEST", 12.0, UiKit.STAR, true, 0, true)
 		# LIFE PASS 02 (Daniele LOCKED 2026-12-03): the map's own shot as a picture card (by map id), N NODES + the name over the
 		# darkened bottom, FAV (gold) at the top right of a favourite; the picked card keeps the key's lamp + glow (rule 6).
 		var tp := MapPool.thumb(code)
@@ -3666,7 +3668,7 @@ func show_maps() -> void:
 			"random":
 				label = "RANDOM"
 				call = func():
-					var pool := _filtered_maps()
+					var pool := _filtered_maps().filter(func(e): return not MapPool.is_test(e["path"]))
 					if not pool.is_empty():
 						map_path = pool[randi() % pool.size()]["path"]
 					_map_page = -1
