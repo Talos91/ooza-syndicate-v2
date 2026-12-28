@@ -1,6 +1,6 @@
 {
  "code": "X-02",
- "name": "Rotor Medium",
+ "name": "Mill",
  "group": "ooze3",
  "players": "versus",
  "playersLabel": "1v1",
@@ -543,7 +543,7 @@
   ]
  },
  "nodeCategoryNote": "SPECIAL = a neutral vat T4 hotspot (huge garrison, most production), mirrored fair; never a home (Daniele 2026-11-27)",
- "note": "X-02 Rotor Medium (was new): 11 platforms, 12 bridges + 2 joints, decks 4.04-10.19 m, 91 x 54 m. Rotor test map (not offered): the rotor is the main crossing, the moving bridge the only other way.",
+ "note": "X-02 Mill (was new): 11 platforms, 12 bridges + 2 joints, decks 4.04-10.19 m, 91 x 54 m. Rotor test map (MapPool.TEST_MAPS): the rotor is the main crossing, the moving bridge the only other way.",
  "ruleWaivers": {
   "G05": "3.0: deck lengths off the kit tiers on purpose (joined inside a cluster, long between clusters)",
   "L01": "3.0: the Last Stand is the quota (lastStand.quota), no corner methods",
