@@ -23,14 +23,13 @@ def sheet(i):                                               # RGBA float, colour
     return _s[i]
 
 def cut(i, x0, y0, x1, y1): return sheet(i)[y0:y1, x0:x1].copy()
-def rs(a, w, h):                                            # premultiplied Lanczos
-    w, h = int(round(w)), int(round(h)); q = a.copy(); q[..., :3] *= q[..., 3:]
-    q = np.dstack([np.asarray(Image.fromarray(q[..., c].astype(np.float32)).resize((w, h), Image.LANCZOS)) for c in range(4)]).astype(float)
-    q[..., 3] = q[..., 3].clip(0, 1); q[..., :3] = np.where(q[..., 3:] > 0.004, q[..., :3] / np.maximum(q[..., 3:], 0.004), 0); return q.clip(0, 1)
-def at(a, y, x, order=1):                                   # sample at float places (premultiplied)
-    q = a.copy(); q[..., :3] *= q[..., 3:]
-    r = np.dstack([N.map_coordinates(q[..., c], [y, x], order=order, mode="nearest") for c in range(4)])
-    r[..., 3] = r[..., 3].clip(0, 1); r[..., :3] = np.where(r[..., 3:] > 0.004, r[..., :3] / np.maximum(r[..., 3:], 0.004), 0); return r.clip(0, 1)
+def rs(a, w, h):                                            # Lanczos; the colour under a clear edge comes along (else the edge gets black pixels), the alpha apart
+    w, h = int(round(w)), int(round(h)); k = np.maximum(a[..., 3], 0.02); q = np.dstack([a[..., 0] * k, a[..., 1] * k, a[..., 2] * k, k, a[..., 3]])
+    r = np.dstack([np.asarray(Image.fromarray(q[..., c].astype(np.float32)).resize((w, h), Image.LANCZOS)) for c in range(5)]).astype(float)
+    return np.dstack([r[..., :3] / np.maximum(r[..., 3:4], 0.01), r[..., 4]]).clip(0, 1)
+def at(a, y, x, order=1):                                   # sample at float places, the same way
+    k = np.maximum(a[..., 3], 0.02); r = [N.map_coordinates(c, [y, x], order=order, mode="nearest") for c in (a[..., 0] * k, a[..., 1] * k, a[..., 2] * k, k, a[..., 3])]
+    return np.dstack([r[0] / np.maximum(r[3], 0.01), r[1] / np.maximum(r[3], 0.01), r[2] / np.maximum(r[3], 0.01), r[4]]).clip(0, 1)
 def flip(a): return a[:, ::-1]
 def over(b, t, x, y):                                       # t onto b at whole px
     h, w = t.shape[:2]; X0, Y0 = max(x, 0), max(y, 0); X1, Y1 = min(x + w, b.shape[1]), min(y + h, b.shape[0]); t = t[Y0 - y:Y1 - y, X0 - x:X1 - x]; d = b[Y0:Y1, X0:X1]
@@ -132,7 +131,7 @@ g = trim(cut(2, 878, 265, 1295, 470)); a = frame(g, 204 / g.shape[0], 474, 204, 
 # the bottom bar: the left end with its rivet, a middle that repeats (its mirror on itself), the pipe, the two bent sleeves
 bar = sheet(2)[305:453].copy(); yy = np.where(bar[:, 700, 3] > 0.5)[0]; bar = bar[yy[0]:yy[-1] + 1]; hb = bar.shape[0]; k = 153 / hb
 col = np.median(bar[:, 595:601], 1); rim = rs(bar[:, 400:530], 130 * k, 153); mid = np.repeat(rs(np.repeat(col[:, None], 8, 1), 8, 153)[:, 4:5], 90, 1)
-yb = np.arange(153); wr = np.clip((13.5 - np.minimum(yb, 152 - yb)) / 2, 0, 1)[:, None, None]; mid = rim[:, 20:110] * wr + mid * (1 - wr); mid[..., 3] = rim[:, 20:110, 3]; hm = np.concatenate([mid, flip(mid)], 1)
+yb = np.arange(153); wr = np.clip((13.5 - np.minimum(yb, 152 - yb)) / 2, 0, 1)[:, None, None]; mid = rim[:, 20:110] * wr + mid * (1 - wr); mid[..., 3] = 1; hm = np.concatenate([mid, flip(mid)], 1)
 X, Y = np.meshgrid(np.arange(108) + 0.5, np.arange(153) + 0.5); dx = np.maximum(76.5 - X, 0); R = np.hypot(dx, Y - 76.5); th_ = np.arctan2(dx, 76.5 - Y); D = np.clip(76.5 - R, 0, 76) - 0.5   # depth from the edge; angle from the top
 hx = np.tile(hm, (1, 3, 1)); s_ = 180 + np.where(dx > 0, -th_ * 70, X - 76.5); s2_ = 180 + np.where(dx > 0, -(np.pi - th_) * 70, X - 76.5)
 up_, lo_ = at(hx, D, s_), at(hx, 152 - D, s2_); w = np.clip((th_ - 1.1) / (np.pi - 2.2), 0, 1)[..., None]; e = up_ * (1 - w) + lo_ * w; e[..., 3] = rr(216, 153, 76.5)[:, :108]
@@ -140,8 +139,15 @@ rv = stamp(2, 304, 380, 10, 1.05); put("housing-left", e, "menu", [(rv, 29, 77)]
 put("housing-middle", hm, "menu", repeat=180, margins=[0, 9, 0, 9])
 pp = trim(cut(2, 30, 328, 160, 428)); k = 93 / pp.shape[0]; L = 72; q = rs(pp, L * pp.shape[1] / 65.0, 93); t0 = 12; tile = q[:, t0:t0 + L].copy(); ov = 10; w = ((np.arange(ov) + 0.5) / ov)[None, :, None]
 tile[:, -ov:] = tile[:, -ov:] * (1 - w) + q[:, t0 - ov:t0] * w; tile[..., 3] = tile[:, 20:21, 3]; put("menu-tube-straight", np.concatenate([tile] * 3, 1), "menu", repeat=72, margins=[0, 0, 0, 0])
-sl = cut(2, 158, 320, 226, 438); m = sl[..., 3] > 0.5; yy = np.where(m[:, 25:45].any(1))[0]; sl = rs(sl[yy[0] + 1:yy[-1]], 68, 111); v = ((np.arange(111) - 55) / 55.0) ** 2; X = np.arange(68)[None]
-sl[..., 3] = np.clip(X - (5 + 8 * v + 7 * v ** 9)[:, None] + 0.5, 0, 1) * np.clip((36 + 6 * v + 2 * v ** 7)[:, None] - X + 0.5, 0, 1); sl = sl[:, 4:60]   # one brass band, its arcs symmetric about the pipe's axis
+def outline(pts, x0, y0, w, h, soft=0.45, ss=8):            # a hand-traced outline (sheet px, closed curve through the points) as a soft mask
+    from PIL import ImageDraw
+    q = np.array(pts, float); q = np.vstack([q, q[:1]]); t = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; u = np.linspace(0, t[-1], 1600); x, y = [N.gaussian_filter1d(np.interp(u, t, q[:, c]), 5, mode="wrap") for c in (0, 1)]
+    im = Image.new("L", (w * ss, h * ss)); ImageDraw.Draw(im).polygon([((a - x0) * ss, (b - y0) * ss) for a, b in zip(x, y)], fill=255); return N.gaussian_filter(np.asarray(im) / 255.0, soft * ss).reshape(h, ss, w, ss).mean((1, 3))
+# one brass band, whole: rounded top and bottom, the bright rim on both sides and the dark inside of its open end (traced on the sheet at 14x)
+BAND = [(184, 325.6), (211, 325.6), (214.5, 326.8), (217.6, 329.6), (219.6, 332.8), (215, 333.3), (210.5, 335.2), (206.5, 339.5), (203.4, 345), (201.2, 352), (199.8, 360), (199, 370), (198.7, 380), (199, 390), (199.9, 398), (201.4, 405), (203.5, 412), (206, 417.8), (209.2, 421.6), (218.3, 422.3),
+        (216.8, 425.6), (214, 428.6), (211, 430.8), (208, 431.6), (185, 431.6), (181, 430.4), (176, 427), (172.2, 422), (168.9, 415.5), (166.2, 407.5), (164.2, 398.5), (163, 389), (162.6, 379), (163, 369), (164.2, 358.5), (166.1, 348.5), (168.7, 340.5), (172.2, 333.6), (175.8, 329.3), (180, 326.6)]
+bx, by, bw, bh = 162, 325, 58, 107; sl = np.dstack([np.asarray(Image.open("%s/interface-12/sheet-2-bar.png" % REF).convert("RGB"))[by:by + bh, bx:bx + bw] / 255.0, outline(BAND, bx, by, bw, bh)])
+core = sl[..., 3] > 0.97; ix = N.distance_transform_edt(~core, return_distances=False, return_indices=True); sl[..., :3] = sl[ix[0], ix[1], :3]; sl = rs(sl, 60, 111)
 put("menu-sleeve", sl, "menu", margins="fixed")
 # plates: header, panel, tab + panel and quote box as ONE frame
 def findscrews(a, k): g = a[..., :3].max(2); return [(x, y) for x, y in k]
@@ -183,15 +189,17 @@ for i, (x, y) in enumerate(B): kn.append((22.5 * i, np.degrees(np.arctan2(y - cy
 kn.append((360, kn[0][1] + 360, kn[0][2])); kn.append((382.5, kn[1][1] + 360, kn[1][2])); po = disc(sheet(1), cx, cy, 576, [(0, 0), (225, 463), (288, 598)], 0.5, kn, "L")
 gl = disc(sheet(1), cx, cy, 456, [(0, 0), (228, 469)], 0.5); 
 def bolts(n, R, big, small): return [((big if i % 2 == 0 else small), n / 2 - 0.5 + R[i % 2] * np.cos(np.radians(22.5 * i)), n / 2 - 0.5 + R[i % 2] * np.sin(np.radians(22.5 * i))) for i in range(16)]
-put("porthole", ringcut(po, 225), "menu", bolts(576, (549 * 288 / 598.0, 546 * 288 / 598.0), stamp(1, 239, 229, 28, 0.4816), stamp(1, 419, 107, 19, 0.4816)))
+po = ringcut(po, 225); po = np.concatenate([po[:, :288], po[:, :288][:, ::-1]], 1); put("porthole", po, "menu", bolts(576, (549 * 288 / 598.0, 546 * 288 / 598.0), stamp(1, 239, 229, 28, 0.4816), stamp(1, 419, 107, 19, 0.4816)))
 Xg = np.hypot(*np.meshgrid(grid(456, 228), grid(456, 228))); gc = rs(cut(1, 157, 142, 1095, 1080), 456, 456)[..., :3]; lum = gc.max(2); al = np.clip((lum - 0.13) / 0.55, 0, 0.85); vg = np.clip((Xg - 190) / 38, 0, 1) ** 2 * 0.55
 A = al + vg * (1 - al); gg = np.where(A[..., None] > 0, gc * al[..., None] * 1.15 / np.maximum(A[..., None], 1e-4), 0).clip(0, 1); parts["porthole-glass"] = np.dstack([gg, A * np.clip(228 - Xg, 0, 1)]); meta["porthole-glass"] = {}
 # ---------------------------------------------------------------------------------------------- match
-ms = stamp(5, 78, 169, 7, 0.97)
+ms = stamp(5, 77, 169, 5.6, 0.97)
 tb = trim(cut(5, 240, 14, 490, 206)); k = 165 / tb.shape[0]; t = rs(tb, tb.shape[1] * k, 165); w = t.shape[1]; h = np.concatenate([flip(t), t, flip(t), t], 1)[:, :636]; put("top-bar", np.concatenate([flip(h), h], 1), "match", margins=[4, 34, 4, 34])
 def screwed(x, y, R, src, n, st, ang=45):                   # four screws at equal angles, away from the painted ones (which are covered)
     return [(st, n / 2 - 0.5 + R * c, n / 2 - 0.5 + R * d) for c, d in [(-0.7071, -0.7071), (0.7071, -0.7071), (-0.7071, 0.7071), (0.7071, 0.7071)]]
-fc = oval(138, 110.5, 95.8, 98.6); print("portrait", [round(float(v), 2) for v in fc[:3] + fc[4:]]); a = patch(patch(disc(sheet(5), fc[0], fc[1], 188, [(0, 0), (81, fc[2] - 18), (94, fc[2])], 0.97, fc[3]), 180, 11, -20), 0, 11, 20); put("portrait", ringcut(a, 81), "match", screwed(0, 0, 86.5, 0, 188, ms))
+fc = oval(138, 110.5, 95.8, 98.6); print("portrait", [round(float(v), 2) for v in fc[:3] + fc[4:]]); a = patch(patch(disc(sheet(5), fc[0], fc[1], 188, [(0, 0), (81, fc[2] - 18), (94, fc[2])], 0.97, fc[3]), 180, 11, -20), 0, 11, 20)
+for q_, b_ in ((45, 16), (135, -16), (-45, -16), (-135, 16)): a = patch(a, q_, 11, b_)
+put("portrait", ringcut(a, 81), "match", screwed(0, 0, 86.5, 0, 188, ms))
 st5 = trim(cut(5, 498, 96, 951, 145)); put("share-tube", frame(st5, 42 / st5.shape[0], 432, 42, 56, 20, 20, "L"), "match")
 fc = oval(1012, 386.5, 122.5, 123); print("round", [round(float(v), 2) for v in fc[:3] + fc[4:]]); a = patch(patch(disc(sheet(5), fc[0], fc[1], 132, [(0, 0), (52, fc[2] - 26), (66, fc[2])], 0.54, fc[3]), 180, 13, -22), 0, 13, 22); put("key-round", a, "match", screwed(0, 0, 57.8, 0, 132, stamp(5, 934, 309, 8, 0.62)))
 fc = fit(5, 1260, 393, 76); put("chat-counter", disc(sheet(5), fc[0], fc[1], 60, [(0, 0), (30, fc[2])], 0.4, fc[3]), "match")
@@ -207,8 +215,14 @@ topr = rs(mc[:24, 300:584], 284, 24 * 0.86 + 0.5); c[..., :3] = c[..., :3] * (1 
 tp = trim(cut(5, 216, 964, 510, 1023)); q = rs(tp, 72 * tp.shape[1] / 110.0, 36)[:, 20:92]; put("tube-straight", np.concatenate([q, flip(q)], 1), "match", repeat=144, margins=[0, 0, 0, 0]); parts["tube-straight"][..., 3] = parts["tube-straight"][:, 30:31, 3]
 bd = rs(cut(5, 633, 944, 747, 1062), 76.0, 78.67); lift = lambda a: np.dstack([np.clip(a[..., :3] * 0.92 + np.array([22., 23., 26.]) / (255. if a[..., :3].max() <= 1.5 else 1.) * np.clip(a[..., :3].mean(-1) / (0.07 * (1. if a[..., :3].max() <= 1.5 else 255.)), 0, 1)[..., None], 0, None), a[..., 3]])   # the pipe as light as in B5-1; its outline stays dark
 parts["tube-straight"] = lift(parts["tube-straight"])
-put("tube-bend-90", lift(bd[2:77, 1:76]), "match"); te = cut(5, 1009, 918, 1163, 1020); q = rs(te, 102.67, 68)[1:67, :102]; q = np.concatenate([q[:, :51], flip(q[:, :51])], 1); put("tube-tee", lift(q), "match")
-co = cut(5, 172, 960, 214, 1027); co = trim(co); q = rs(co, 26, 42); q = np.concatenate([q[:, :8], flip(q[:, :8])], 1); put("tube-collar", q, "match")
+Cb = (746.0, 946.0); X, Y = np.meshgrid(np.arange(75) + 0.5 - 75, np.arange(75) + 0.5); R = np.hypot(X, Y); T = np.arctan2(Y, -X); m5 = sheet(5)[..., 3]   # a true quarter ring, 39 to 75 px, over the painted one's own edges at every angle
+A_ = np.linspace(0.02, np.pi / 2 - 0.02, 60); q = np.arange(40, 130, 0.25); ed = []
+for t_ in A_: v = np.where(N.map_coordinates(m5, [Cb[1] + np.sin(t_) * q, Cb[0] - np.cos(t_) * q], order=1) > 0.5)[0]; ed.append((q[v[0]], q[v[-1]]))
+ed = np.array(ed); ed = np.stack([N.gaussian_filter1d(N.median_filter(ed[:, c], 9), 3) for c in (0, 1)], 1); print("bend", ed.min(0), ed.max(0)); r0, r1 = np.interp(T, A_, ed[:, 0]), np.interp(T, A_, ed[:, 1]); q = r0 + 0.6 + (R - 39) / 36 * (r1 - r0 - 1.2)
+bd = at(sheet(5), Cb[1] + np.sin(T) * q - 0.5, Cb[0] - np.cos(T) * q - 0.5); bd[..., 3] = np.clip(75 - R + 0.5, 0, 1) * np.clip(R - 39 + 0.5, 0, 1)
+put("tube-bend-90", lift(bd), "match"); te = cut(5, 1009, 918, 1163, 1020); q = rs(te, 102.67, 68)[1:67, :102]; q[:36, :, 3] = 1; q[44:, 33:69, 3] = 1; q[40:, :30, 3] = 0; q = np.concatenate([q[:, :51], flip(q[:, :51])], 1); put("tube-tee", lift(q), "match")
+co = trim(cut(5, 172, 960, 214, 1027), 0); q = rs(co, co.shape[1] * 42.0 / co.shape[0], 42); q = q[:, :8]; v0, v1 = q[11], q[31]; u = ((np.arange(19) + 0.5) / 19)[:, None, None]; w = np.clip((np.arange(8) - 2) / 2.0, 0, 1)[None, :, None]
+q[12:31] = q[12:31] * (1 - w) + (v0[None] * (1 - u) + v1[None] * u) * w; q = np.concatenate([q, flip(q)], 1); q[..., 3] = rr(16, 42, 3.2); cs = stamp(5, 192, 992, 7, 0.62); put("tube-collar", q, "match", [(cs, 7.5, 20.5)])
 fc = oval(263, 210, 172.8, 176.8); print("ring", [round(float(v), 2) for v in fc[:3] + fc[4:]]); put("machine-ring", ringcut(patch(patch(disc(sheet(6), fc[0], fc[1], 392, [(0, 0), (178, fc[2] - 20), (196, fc[2] - 0.5)], 1.0, fc[3]), 180, 5, -9), 0, 5, 9), 180), "match")
 fc = fit(6, 261, 594, 163, 185, 355); fc = (fc[0], fc[1], fc[2] - 2) + (ticks(6, fc, 0.835),) + fc[4:]; print("dial", [round(float(v), 2) for v in fc[:3] + fc[4:]]); dl = disc(sheet(6), fc[0], fc[1], 200, [(0, 0), (86, fc[2] * 0.84), (100, fc[2])], 0.62, fc[3]); up = dl[:100]; dl = np.concatenate([up, up[::-1]], 0); a = np.zeros((201, 234, 4)); over(a, dl, 17, 0)
 nm = trim(cut(6, 88, 613, 435, 708)); nm = np.dstack([nm[..., :3], rr(nm.shape[1], nm.shape[0], nm.shape[0] * 0.49)]); pr = trim(cut(6, 160, 706, 364, 797)); pr = np.dstack([pr[..., :3], rr(pr.shape[1], pr.shape[0], pr.shape[0] * 0.48)])
@@ -233,7 +247,7 @@ for n, W, H, sp, mk in (("send-sector-67", 400, 217, 67.5, 8), ("send-sector-45"
 # ---------------------------------------------------------------------------------------------- out
 d = json.load(open(REF + "/interface-11/parts.json", encoding="utf8")); J = {p["name"]: p for p in d["parts"]}; new = []
 for n, a in parts.items():
-    a = np.pad(a, ((P, P), (P, P), (0, 0))); a = (a.clip(0, 1) * 255).round().astype(np.uint8); a[a[..., 3] == 0] = 0; Image.fromarray(a).save("%s/painted/%s.png" % (OUT, n), optimize=True)
+    a = np.pad(a, ((P, P), (P, P), (0, 0))); a = np.floor(a.clip(0, 1) * 255 + 0.5 + 2e-3).astype(np.uint8); a[a[..., 3] == 0] = 0; Image.fromarray(a).save("%s/painted/%s.png" % (OUT, n), optimize=True)
     b = n if n in J else (n.rsplit("-", 1)[0] if n.rsplit("-", 1)[0] in J and n.endswith(("lit", "armed")) else n)
     if b != n: continue
     p = {k: v for k, v in J.get(n, {"name": n, "margins": "fixed"}).items() if k not in ("repeat", "repeat_length", "mode") or (k == "repeat" and "count" in v)}; p["canvas_size"] = [a.shape[1], a.shape[0]]; m = dict(meta[n]); L = m.pop("repeat", 0); p.update(m)

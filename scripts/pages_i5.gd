@@ -106,9 +106,9 @@ static func guide(m) -> void:
 		x = 780.0 if p.tight else 940.0
 		var w := Rect2(L + 44.0, 352, x - 60.0 - L - 44.0, foot - 352.0 - 44.0)
 		var q := p.st.pt_of(p.at(w))
-		Life44.inset(p.st, UiKit.map_thumb(MapPool.thumb(str(m._selected_map().get("code", "")))), q.position.x, q.position.y, q.size.x, q.size.y, 7.0)
+		Life44.inset(p.st, UiKit.map_thumb(MapPool.thumb(str(m._selected_map().get("code", "")))), q.position.x + 3.0, q.position.y + 3.0, q.size.x - 6.0, q.size.y - 6.0, 7.0)
 		p.over()
-		p.edge(w, 24.0)
+		p.art.calls.append(func(ci): PageI5.rim(ci, p.at(w), p.u))   # a picture tile: the one copper rim
 		if m._guide_tab == "basics" and n == 0:            # TAKE CONTROL: a send drawn across the board in your colour
 			var a := p.at(Rect2(w.position + w.size * Vector2(0.27, 0.70), Vector2.ZERO)).position
 			var b := p.at(Rect2(w.position + w.size * Vector2(0.65, 0.39), Vector2.ZERO)).position

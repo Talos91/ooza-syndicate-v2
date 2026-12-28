@@ -281,6 +281,28 @@ func _run() -> void:
 			_say(not m.sim.over, "7-send-%s: the match still runs" % e[0])
 			m.sim.nodes[from]["owner"] = was[0]
 			m.sim.nodes[from]["units"] = was[1]
+	if "states" in want:                               # every skill symbol on the rail: charging / ready, the last column with the skills off
+		m.paused = true
+		var sheet: Image = null
+		var h: String = hud.human
+		for i in range(8):
+			_hold()
+			(m.sim.loadouts[h] as Dictionary).merge({"active": Rules.ACTIVE_SKILLS[i % 7], "map": Rules.MAP_SKILLS[i % 7]}, true)
+			m.sim.skill_cd[h] = {"active": 2.0 + i * 3.0, "map": 0.0} if i % 2 == 0 else {"active": 0.0, "map": 4.0 + i * 5.0}
+			m.sim.ult_charge[h] = i / 7.0
+			m.sim.abilities_on = i < 7
+			for sl in hud.dock.slots:
+				sl.queue_redraw()
+			await _wait(0.3)
+			await RenderingServer.frame_post_draw
+			var img := root.get_texture().get_image()
+			img.convert(Image.FORMAT_RGBA8)
+			var rail := Rect2i(int(img.get_width() * 0.898), int(img.get_height() * 0.15), int(img.get_width() * 0.092), int(img.get_height() * 0.76))
+			if sheet == null:
+				sheet = Image.create(rail.size.x * 8, rail.size.y, false, Image.FORMAT_RGBA8)
+			sheet.blit_rect(img, rail, Vector2i(rail.size.x * i, 0))
+		sheet.save_png(out.path_join("9-states-%s.png" % tag))
+		m.sim.abilities_on = true
 	if want.is_empty() or "chat" in want:             # the third key of an online match (shown by hand: no room here)
 		m._end_drag()
 		hud.chat_button.visible = true

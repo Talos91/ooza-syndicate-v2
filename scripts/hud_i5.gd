@@ -24,8 +24,9 @@ const KEYS_Y := 96.0                                 # the tube's, portraits' an
 const COLLAR := Vector2(16, 42)                      # tube-collar as it is, never stretched
 const RAIL_END := 1113.0 / 3.0                       # pt: the foot of the rail's bottom bend
 const SKILL_AT := Vector2(15, 1)                     # the skill's shape in its tap area
-const GOO_C := Vector2(108, 78)
-const GOO_R := 56.0
+const GOO_R := 55.0                                  # the goo's window: round about RING_C (6 px inside the ring), cut flat GOO_GAP above the plate
+const GOO_GAP := 6.0
+const GOO_C := Vector2(108, 84.5)                    # the middle of what shows of it: the icon's place
 const RING_C := Vector2(108, 90)
 const RING_R := 65.0
 const RING_A0 := 146.0
@@ -99,7 +100,11 @@ static func smooth(ci: CanvasItem) -> void:
 
 static func piece(ci: CanvasItem, n: String, r: Rect2, u: float, mod := Color.WHITE, rot90 := false, mirror := false) -> void:
 	## Shape n in r (screen px), its 9-slice corners at u px per shape px; rot90 = turned 270 degrees (the light stays on the left), r = where it ends up.
-	var t := tex(n)
+	piece_of(ci, tex(n), n, r, u, mod, rot90, mirror)
+
+
+static func piece_of(ci: CanvasItem, t: Texture2D, n: String, r: Rect2, u: float, mod := Color.WHITE, rot90 := false, mirror := false) -> void:
+	## Texture t laid like shape n (its corners, its repeats).
 	var ts := t.get_size()
 	var xf := Transform2D(0.0, r.position)
 	var sz := r.size
@@ -200,11 +205,16 @@ static func zones(vp: Vector2, d: Dictionary) -> void:
 	d["nav"] = Rect2(vp.x / 2.0 - BAR.size.x * u / 2.0, BAR.position.y * u, BAR.size.x * u, BAR.size.y * u)
 	var ks := maxf(KEY * k, 44.0 / UiKit.pt_per_px(vp))    # never under 44 pt, also where the HUD shrinks (360 pt high)
 	for i in range(3):
-		d["key%d" % i] = Rect2(r - (KEY_EDGE + KEY / 2.0 + i * (KEY + KEY_GAP)) * k - ks / 2.0, (10.0 + KEY / 2.0) * k - ks / 2.0, ks, ks)
+		d["key%d" % i] = Rect2(r - (key_edge(vp) + KEY / 2.0 + i * (KEY + KEY_GAP)) * k - ks / 2.0, (10.0 + KEY / 2.0) * k - ks / 2.0, ks, ks)
 		d["skill%d" % i] = Rect2(r - (HudP1.RAIL_EDGE + HudP1.PLATE.x) * k, (RAIL_Y + i * (HudP1.PLATE.y + RAIL_GAP)) * k, HudP1.PLATE.x * k, HudP1.PLATE.y * k)
 	for i in range(2):
 		var f: Rect2 = portrait_rect(i, u)
 		d["face_l" if i == 0 else "face_r"] = Rect2((d["nav"] as Rect2).position + f.position, f.size)
+
+
+static func key_edge(vp: Vector2) -> float:
+	## KEY_EDGE, a little more where the HUD shrinks (568 pt): SOUND's 44 pt touch stays on the glass.
+	return maxf(KEY_EDGE, 22.0 / UiKit.pt_per_px(vp) / Hud12.px(vp) - KEY / 2.0)
 
 
 static func portrait_rect(i: int, u: float) -> Rect2:
@@ -287,7 +297,7 @@ static func collars(vp: Vector2, keys: int) -> Array:
 	var right := vp.x - UiKit.safe_insets(vp).z - SCREEN.x * u
 	var h := COLLAR.x / 2.0 - 1.0                          # (1 px under the part, which is drawn over it; between two keys 2 px each side)
 	var out := [[Vector2(mid + (PORTRAIT[0].position.x - h) * u, KEYS_Y * u), false], [Vector2(mid + (PORTRAIT[1].end.x + h) * u, KEYS_Y * u), false]]
-	var edge := SCREEN.x - KEY_EDGE * 3.0                  # SOUND's right side
+	var edge := SCREEN.x - key_edge(vp) * 3.0                  # SOUND's right side
 	for i in range(1, maxi(keys, 2)):                      # between two keys
 		out.append([Vector2(right + (edge - i * 132.0 - (i - 0.5) * 12.0) * u, KEYS_Y * u), false])
 	out.append([Vector2(right + (edge - maxi(keys, 2) * 144.0 + 12.0 - h) * u, KEYS_Y * u), false])
@@ -400,6 +410,65 @@ static func shine(ci: CanvasItem, c: Vector2, r: float) -> void:
 	ci.draw_polygon(pts, cols)
 
 
+static func goo_shape(r: float, foot: float, soft: float) -> PackedVector2Array:
+	## A circle about RING_C cut flat at y = foot (skill px), its two lower corners rounded by `soft`.
+	var h := foot - RING_C.y
+	var cy := h - soft                                     # the corner circles touch the flat foot and, from inside, the big circle
+	var cx := sqrt(maxf((r - soft) * (r - soft) - cy * cy, 0.0))
+	var a := atan2(cy, cx)
+	var pts := PackedVector2Array()
+	for i in range(65):                                    # over the top, from the left corner to the right one
+		var t := lerpf(PI - a, TAU + a, i / 64.0)
+		pts.append(RING_C + Vector2(cos(t), sin(t)) * r)
+	for i in range(1, 9):
+		var t := lerpf(a, PI / 2.0, i / 8.0)
+		pts.append(RING_C + Vector2(cx, cy) + Vector2(cos(t), sin(t)) * soft)
+	for i in range(8):
+		var t := lerpf(PI / 2.0, PI - a, i / 8.0)
+		pts.append(RING_C + Vector2(-cx, cy) + Vector2(cos(t), sin(t)) * soft)
+	return pts
+
+
+static func goo_window(ci: CanvasItem, o: Vector2, u: float, lvl: float, col: Color, t: float) -> void:
+	## The skill's goo: dark glass, the goo up to lvl with its lit surface, deeper towards the foot, light from above. All of it inside
+	## goo_shape: nothing lies on the ring, its ticks or the plate.
+	var foot := PILL_Y - GOO_GAP
+	var top := RING_C.y - GOO_R
+	var shape := goo_shape(GOO_R, foot, 9.0)
+	var xf := Transform2D(0.0, Vector2(u, u), 0.0, o)
+	ci.draw_colored_polygon(xf * shape, Color(12.0 / 255.0, 10.0 / 255.0, 8.0 / 255.0))
+	if lvl > 0.0:
+		var y := foot - (foot - top) * clampf(lvl, 0.0, 1.0)
+		var wave := PackedVector2Array()
+		for i in range(33):
+			var x := RING_C.x - GOO_R - 1.0 + (GOO_R * 2.0 + 2.0) * i / 32.0
+			wave.append(Vector2(x, y + (4.0 * sin((x - RING_C.x) / 9.6 + 0.8 + t * 2.0) if lvl < 0.999 else -9.0)))
+		var body := Color(col.r * 0.85, col.g * 0.85, col.b * 0.85)
+		var below := wave.duplicate()
+		below.append(Vector2(RING_C.x + GOO_R + 1.0, foot + 2.0))
+		below.append(Vector2(RING_C.x - GOO_R - 1.0, foot + 2.0))
+		for part in Geometry2D.intersect_polygons(shape, below):
+			var cols := PackedColorArray()
+			for q in part:
+				cols.append(body.lerp(Color(body.r * 0.52, body.g * 0.46, body.b * 0.52), smoothstep(RING_C.y - 10.0, foot, q.y)))
+			ci.draw_polygon(xf * part, cols)
+		if lvl < 0.999:
+			for line in Geometry2D.intersect_polyline_with_polygon(wave, goo_shape(GOO_R - 1.5, foot - 1.5, 8.0)):
+				if line.size() >= 2:
+					ci.draw_polyline(xf * line, Color(minf(col.r + 0.31, 1.0), minf(col.g + 0.31, 1.0), minf(col.b + 0.31, 1.0), 0.8), maxf(1.0, 3.0 * u), true)
+	var glass := PackedVector2Array()                      # the light on the glass, gone at the middle
+	var gc := PackedColorArray()
+	for i in range(25):
+		var a := PI + PI * i / 24.0
+		glass.append(RING_C + Vector2(cos(a), sin(a)) * (GOO_R - 1.0))
+		gc.append(Color(1, 1, 1, 0.34 * pow(-sin(a), 1.5) + 0.01))
+	ci.draw_polygon(xf * glass, gc)
+	ci.draw_arc(o + RING_C * u, (GOO_R - 8.0) * u, deg_to_rad(205.0), deg_to_rad(285.0), 20, Color(1, 1, 1, 0.42), maxf(1.0, 3.5 * u), true)
+	var edge := xf * shape                                 # the polygons' own edge has no soft pixels
+	edge.append(edge[0])
+	ci.draw_polyline(edge, Color(0.02, 0.016, 0.02, 0.9), maxf(1.0, 1.6 * u), true)
+
+
 static func topkey(b: Button) -> void:
 	smooth(b)
 	var d := minf(KEY * Hud12.px(b.get_viewport_rect().size), b.size.x)   # (the touch stays 44 pt where the HUD shrinks, the key does not grow)
@@ -436,17 +505,16 @@ static func draw_skill(sl) -> void:
 		sl.draw_texture_rect_region(tex("skill-armed"), Rect2(o + Vector2(0, PILL_Y) * u, Vector2(216, 255.0 - PILL_Y) * u), Rect2(0, PILL_Y, 216, 255.0 - PILL_Y),
 				Color(0.12 + c.r * 1.5, 0.12 + c.g * 1.5, 0.12 + c.b * 1.5, lit))
 	var lvl: float = Hud12.vial_level(sl)
-	HudP1.goo_socket(sl, o + GOO_C * u, GOO_R * u, lvl, Color(goo, 0.55) if off else goo, dock._t, k)
+	goo_window(sl, o, u, lvl, Color(goo, 0.55) if off else goo, dock._t)
 	var arc := deg_to_rad(RING_SPAN) * clampf(lvl, 0.0, 1.0)
 	if arc > 0.01 and not off:
 		var rc: Color = seat if armed or not full else HudP1.GOLD
 		sl.draw_arc(o + RING_C * u, RING_R * u, deg_to_rad(RING_A0), deg_to_rad(RING_A0) + arc, 48, rc.lerp(Color.WHITE, sl.pulse * 0.6), 7.0 * u, true)
-	shine(sl, o + GOO_C * u, GOO_R * u)
 	var tx: Texture2D = HudSkin.skill_icon(sl.id)
 	if tx:
 		SkillDock.draw_icon_fit(sl, tx, o + GOO_C * u, 63.0 * u, Color.WHITE if full and not off else HudP1.DIM_INK * Color(1, 1, 1, 0.6 if off else 1.0))
 	if off:
-		HudLab._padlock(sl, o + (GOO_C + Vector2(40, 40)) * u, 6.0 * k)
+		HudLab._padlock(sl, o + (GOO_C + Vector2(28, 24)) * u, 6.0 * k)
 	var state := "—"
 	if full and not off and sl.fires <= 0:
 		state = "READY"

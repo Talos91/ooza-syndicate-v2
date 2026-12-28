@@ -202,6 +202,26 @@ static func _level(m, st: Kit45.Stage, x: float, y: float, w: float) -> void:
 	Life44.pips(st, x + w - 66.0, y + 14.0, n)
 
 
+static func _tile(st: Kit45.Stage, x: float, y: float, w: float, h: float, foot: float) -> void:
+	## Over a picture: the dark strip at its foot (foot pt high, rim included), cut to the inside of the one copper rim, and that rim.
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var r := st.R(x, y, w, h)
+	c.position = r.position
+	c.size = r.size
+	c.draw.connect(func():
+		var k := st.u / 3.0
+		HudI5.smooth(c)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(PageI5.CARD_BG, 0.82)
+		sb.corner_radius_bottom_left = int(round((PageI5.CARD_R - PageI5.CARD_RIM + 1.0) * k))
+		sb.corner_radius_bottom_right = sb.corner_radius_bottom_left
+		var g := (PageI5.CARD_RIM - 1.0) * k
+		c.draw_style_box(sb, Rect2(g, c.size.y - foot * st.u, c.size.x - g * 2.0, foot * st.u - g))
+		PageI5.rim(c, Rect2(Vector2.ZERO, c.size), k))
+	st.add_child(c)
+
+
 static func _screen(m, st: Kit45.Stage, kind := "room") -> void:
 	## The hanging screen: the map at the left = a key that opens the map picker (2026-12-28, Daniele: it was "hidden" one page further; a guest
 	## sees map and rules, the host decides), at the right the room's code (PLAY VS AI: RULES; the room's RULES are in the picker).
@@ -216,11 +236,15 @@ static func _screen(m, st: Kit45.Stage, kind := "room") -> void:
 	var name_t := str(sel.get("name", "")).replace("*", "").to_upper()
 	var can: bool = kind == "solo" or (Net.can_control() and not Net.active)
 	var fr: Kit45.Btn = null
-	if can:                                            # the picture sits in a key's frame
+	var i5 := can and HudI5.on()                       # TEST (--hud-i5): a map tile as in the picker, one rim round picture and strip
+	if can and not i5:                                 # the picture sits in a key's frame
 		fr = st.key("KEY44", x + 4, y + 4, mw + 2, h - 8, "", Callable())
 		fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var pic := Life44.inset(st, UiKit.map_thumb(MapPool.thumb(str(sel.get("code", "")))), x + 6, y + 6, mw - 2, h - 12, 4.0)
-	MenuBits.plate(st, x + 6, y + h - 40, mw - 2, 34, Color(0, 0, 0, 0), 0.80)
+	var pic := Life44.inset(st, UiKit.map_thumb(MapPool.thumb(str(sel.get("code", "")))), x + (7 if i5 else 6), y + (7 if i5 else 6), mw - (4 if i5 else 2), h - (14 if i5 else 12), 7.0 if i5 else 4.0)
+	if i5:
+		_tile(st, x + 4, y + 4, mw + 2, h - 8, 36.0)
+	else:
+		MenuBits.plate(st, x + 6, y + h - 40, mw - 2, 34, Color(0, 0, 0, 0), 0.80)
 	var def := (Rules.last_stand and Rules.abilities_on and not Rules.hide_enemy_counts) if kind == "solo" else (Net.last_stand and Net.abilities)
 	var np := minf(14.0, 14.0 * (mw - 12.0) / MenuBits.width(name_t, 14.0))
 	st.txt(name_t, x + 11, y + h - 39, mw - 12, 20, np, Kit45.INK44, true)

@@ -197,14 +197,18 @@ static func card(b: Kit45.Btn, t: Texture2D, shade := true, focus := Vector2(0.5
 	## follow its press. The key's SELECTED lamp + glow are drawn again on top (rule 6: the selected state unchanged).
 	var u := b.u
 	var inner := Rect2(b.art.position + Vector2(3, 3) * u, b.art.size - Vector2(6, 6) * u)
-	if lift:                                          # round 04: a selected card leaves its bottom 7 pt so the lamp shows
+	var kc := PageI5.card_k(b.art.size, u) if HudI5.on() else 0.0   # TEST (--hud-i5): one copper rim, the picture cut to its inside
+	if kc > 0.0:
+		inner = b.art.grow(-(PageI5.CARD_RIM - 1.0) * kc)
+	elif lift:                                          # round 04: a selected card leaves its bottom 7 pt so the lamp shows
 		inner.size.y -= 7.0 * u
 	var tr := TextureRect.new()
 	tr.position = inner.position
 	tr.size = inner.size
-	_cover(tr, t, inner.size, 4.5 * u, shade, focus)
+	_cover(tr, t, inner.size, (PageI5.CARD_R - PageI5.CARD_RIM + 1.0) * kc if kc > 0.0 else 4.5 * u, shade, focus)
 	b.add_child(tr)
-	ring(b, Rect2(b.art.position, b.art.size - Vector2(0, 7.0 * u if lift else 0.0)), u)
+	if kc <= 0.0:
+		ring(b, Rect2(b.art.position, b.art.size - Vector2(0, 7.0 * u if lift else 0.0)), u)
 	var lamp := Lamp.new()
 	lamp.b = b
 	lamp.position = Vector2.ZERO
@@ -389,10 +393,12 @@ class Lamp extends Control:
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if b != null:
+			b.draw.connect(queue_redraw)                 # pressed / let go
 
 	func _draw() -> void:
-		if b != null and b.state() == "SELECTED":
-			Kit45.draw_part(self, b.fam, b.key, "SELECTED", b.art, b.u, {}, -1.0, b.a6, true)
+		if b != null and (b.state() == "SELECTED" or (HudI5.on() and PageI5.card_k(b.art.size, b.u) > 0.0)):   # (a card's one rim, lit or not)
+			Kit45.draw_part(self, b.fam, b.key, b.state(), b.art, b.u, {}, -1.0, b.a6, true)
 
 
 class GlowDot extends Control:

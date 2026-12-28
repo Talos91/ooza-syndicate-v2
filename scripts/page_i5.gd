@@ -5,6 +5,10 @@ extends RefCounted
 ## is the mirror of what is right of it. The game draws words, icons, goo and the player's colour; the parts are neutral.
 
 const S := Vector2(2532, 1170)
+const CARD_R := 30.0                                  # the painted panel: its corner radius and the width of its copper rim, shape px
+const CARD_RIM := 10.0
+const CARD_BG := Color(0.016, 0.031, 0.043)
+static var _rim: ImageTexture
 const PINK := Color("f72586")                         # the menus' lit keys (B6-1); the match keeps the players' colours
 const TABS := [["HOME", 363.0, "home"], ["ARMIES", 699.0, "armies"], ["PROFILE", 1503.0, "profile"], ["GUIDE", 1839.0, "guide"]]
 var m
@@ -272,10 +276,15 @@ static func skin(ci: CanvasItem, fam: String, state: String, r: Rect2, pt_u: flo
 			k = fit.call(132.0, 132.0)
 			if r.size.y > 200.0 * k:                       # a card with a picture: a frame, not a key
 				k = fit.call(110.0, 110.0)
-				if not over_only:
-					HudI5.piece(ci, "panel", r, k)
-				if state == "SELECTED":
-					frame(ci, r, k, tints.get("lit", PINK))
+				if not over_only:                          # its ground, without the panel's own screws: the picture lies there
+					var bg := StyleBoxFlat.new()
+					bg.bg_color = CARD_BG
+					bg.set_corner_radius_all(int(round(CARD_R * k)))
+					ci.draw_style_box(bg, r.grow(-1.0 * k))
+				if state == "SELECTED":                    # the ONE rim, lit or not; again over the picture, whose corners follow its inside
+					frame(ci, r, k, tints.get("lit", PINK), not over_only)
+				else:
+					rim(ci, r, k, {"DISABLED": Color(0.66, 0.66, 0.66), "PRESSED": Color(0.72, 0.72, 0.72)}.get(state, Color.WHITE))
 				return true
 			if not over_only:
 				HudI5.piece(ci, "key-oval", r, k, {"DISABLED": Color(0.66, 0.66, 0.66), "PRESSED": Color(0.72, 0.72, 0.72)}.get(state, Color.WHITE))
@@ -308,15 +317,41 @@ static func skin(ci: CanvasItem, fam: String, state: String, r: Rect2, pt_u: flo
 	return true
 
 
-static func frame(ci: CanvasItem, r: Rect2, k: float, col: Color) -> void:
-	## The chosen card: a bright line round it with its glow.
+static func card_k(sz: Vector2, pt_u: float) -> float:
+	## A picture card's px per shape px, as skin() draws it; 0 = this key is too low for a card (a key's face).
+	var k := minf(pt_u / 3.0, minf(sz.x, sz.y) / 132.0)
+	return minf(pt_u / 3.0, minf(sz.x, sz.y) / 110.0) if sz.y > 200.0 * k else 0.0
+
+
+static func rim(ci: CanvasItem, r: Rect2, k: float, mod := Color.WHITE) -> void:
+	## Only the copper rim of the painted panel (10 px, corners of 30), nothing inside it: the frame of a picture card.
+	if _rim == null:
+		var im := HudI5.tex("panel").get_image()
+		im.decompress()
+		im.convert(Image.FORMAT_RGBA8)
+		im.clear_mipmaps()
+		var sz := Vector2(im.get_size())
+		for y in range(im.get_height()):
+			for x in range(im.get_width()):
+				var q := (Vector2(x + 0.5, y + 0.5) - sz / 2.0).abs() - (sz / 2.0 - Vector2(CARD_R, CARD_R))
+				var d := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - CARD_R
+				var px := im.get_pixel(x, y)
+				px.a *= clampf(d + CARD_RIM + 0.5, 0.0, 1.0)
+				im.set_pixel(x, y, px)
+		im.generate_mipmaps()
+		_rim = ImageTexture.create_from_image(im)
+	HudI5.piece_of(ci, _rim, "panel", r, k, mod)
+
+
+static func frame(ci: CanvasItem, r: Rect2, k: float, col: Color, glow := true) -> void:
+	## The chosen card: its rim as a bright line with its glow, as wide and as round as the copper one it stands for.
 	var ln := StyleBoxFlat.new()
 	ln.draw_center = false
-	ln.set_corner_radius_all(int(24.0 * k))
-	ln.set_border_width_all(maxi(1, int(round(8.0 * k))))
+	ln.set_corner_radius_all(int(round(CARD_R * k)))
+	ln.set_border_width_all(maxi(1, int(round(CARD_RIM * k))))
 	ln.border_color = col.lightened(0.15)
 	ln.shadow_color = Color(col, 0.5)
-	ln.shadow_size = int(16.0 * k)
+	ln.shadow_size = int(16.0 * k) if glow else 0
 	ci.draw_style_box(ln, r)
 
 
@@ -392,7 +427,7 @@ func pipe(x0: float, x1: float, y: float, h: float, flip := false) -> void:
 
 func sleeve(x: float, y: float, h: float, flip := false) -> void:
 	## One brass band round a pipe; x = its outer edge towards the screen's side, y = the pipe's middle.
-	var w := 56.0 * h / 111.0
+	var w := 60.0 * h / 111.0
 	put("menu-sleeve", Rect2(x - (w if flip else 0.0), y - h / 2.0, w, h), Color.WHITE, flip)
 
 
@@ -437,7 +472,7 @@ func top(title: String, sub: String, back := Callable(), back_word := "") -> voi
 	var x0 := (-page.x - o.x) / u
 	pipe(x0, 160, 49, 60)
 	pipe(S.x - 160, x0 + full.x / u, 49, 60, true)
-	both(func(x: Callable, f: bool): sleeve(x.call(80.0), 79.0, 78, f))
+	both(func(x: Callable, f: bool): sleeve(x.call(80.0), 79.0, 72, f))
 	put("header", Rect2(117, 6, 2298, 146))
 	say(title, Rect2(183, 20, 700, 62), 19.0, Kit45.INK44, true, -1)
 	say(sub, Rect2(183, 86, 980, 45), 13.0, Kit45.TEAL44, false, -1)

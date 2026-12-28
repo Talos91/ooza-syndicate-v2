@@ -69,8 +69,8 @@ static func stub(st: Kit45.Stage, x: float, y: float, left: bool, out: float) ->
 		var k := st.u / 3.0
 		HudI5.smooth(c)
 		HudI5.piece(c, "menu-tube-straight", Rect2(0, 2.0 * st.u, c.size.x, 14.0 * st.u), k * 42.0 / 93.0, Color.WHITE, false, not left)
-		var w := 27.0 * k
-		HudI5.piece(c, "menu-sleeve", Rect2(c.size.x - 6.0 * st.u - w - 1.0 * k if left else 6.0 * st.u + 1.0 * k, 0, w, 18.0 * st.u), k, Color.WHITE, false, not left))
+		var w := 27.0 * k                                # (the band over the pipe as on the bars: 50 : 42)
+		HudI5.piece(c, "menu-sleeve", Rect2(c.size.x - 6.0 * st.u - w - 1.0 * k if left else 6.0 * st.u + 1.0 * k, 0.65 * st.u, w, 16.7 * st.u), k, Color.WHITE, false, not left))
 	st.add_child(c)
 
 

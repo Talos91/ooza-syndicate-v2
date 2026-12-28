@@ -84,7 +84,7 @@ static func draw(m) -> void:
 	for q in [[82.5, 0.0], [576.0, P]]:                   # a thin pipe out of each, with one whole brass band at the edge
 		var tube: Rect2 = at.call(Rect2(2480, q[0] - 21, out - 2480, 42), R, q[1])
 		art.calls.append(func(ci): HudI5.piece(ci, "menu-tube-straight", tube, u * 42.0 / 93.0, Color.WHITE, false, true))
-		put.call("menu-sleeve", Rect2(2499, q[0] - 27, 27, 54), R, q[1])
+		put.call("menu-sleeve", Rect2(2499, q[0] - 25, 27, 50), R, q[1])
 	put.call("header", Rect2(1557, 6, 945, 153), R, 0.0)
 	Progression.level()
 	say.call("LEVEL %d" % int(Progression.level_for(Progression.xp)["level"]), Rect2(1596, 55, 198, 54), R, 0.0, 14.0, Kit45.INK44)

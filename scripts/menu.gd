@@ -1158,8 +1158,9 @@ func show_factions() -> void:
 			show_factions(), f == faction)
 		k.text = str(UiKit.NAMES[f])                   # (tests find the keys by their text)
 		Life44.unit_card(k, f, 0.165 if not HudI5.on() else 0.205 * cw / 151.0, Vector2(0.5, 0.68 if not HudI5.on() else 0.72), f == faction and _picked != "" and _picked != f, f == faction and not HudI5.on())
-		_t44(st, kx + (12.0 if fl < 13.0 else 6.0), 62.0 + ch - 50.0 - fl, cw - (24.0 if fl < 13.0 else 8.0), str(UiKit.SUBS[f]), 10.0, UiKit.accent(f))
-		_t44(st, kx + 12.0, 62.0 + ch - 48.0, cw - 24.0, str(UiKit.NAMES[f]), 18.0, Kit45.INK44, true)
+		var tx := 12.0 if fl < 13.0 else (7.0 if HudI5.on() else 6.0)
+		_t44(st, kx + tx, 62.0 + ch - 50.0 - fl, cw - (24.0 if fl < 13.0 else 8.0), str(UiKit.SUBS[f]), 10.0, UiKit.accent(f))
+		_t44(st, kx + (tx if HudI5.on() else 12.0), 62.0 + ch - 48.0, cw - 24.0, str(UiKit.NAMES[f]), 18.0, Kit45.INK44, true)
 	if faction in FACTIONS and not HudI5.on():
 		Life44.chosen_frame(st, 22.0 + FACTIONS.find(faction) * (cw + 8.0), 62, cw, ch, faction)
 	_picked = faction
@@ -1570,12 +1571,13 @@ func _challenge_row44(st: Kit45.Stage, kind: String, c: Dictionary, y: float, R:
 		hero = false
 	else:
 		pic = Life44.hero_tex(faction)
-	var pr := Life44.inset(st, pic, 32, y, 56, 44, 4.5, Vector2(0.5, 0.42) if hero else Vector2(0.5, 0.5))
+	var in5 := 8.0 if HudI5.on() else 0.0                # (clear of the painted panel's rim and screws)
+	var pr := Life44.inset(st, pic, 32.0 + in5, y, 56, 44, 4.5, Vector2(0.5, 0.42) if hero else Vector2(0.5, 0.5))
 	if claimed:
 		pr.modulate = Color(0.5, 0.5, 0.5)
-	Life44.ring(st, st.R(32, y, 56, 44), st.u)
-	_t44(st, 98, y + 6.0, R - 438.0, str(c["text"]), 14.0, ink, true)
-	_t44(st, 98, y + 26.0, R - 438.0, ("DAILY · " if kind == "daily" else "WEEKLY · ") + "%d / %d" % [int(c["progress"]), int(c["target"])], 12.0, Kit45.INK44_OFF)
+	Life44.ring(st, st.R(32.0 + in5, y, 56, 44), st.u)
+	_t44(st, 98.0 + in5, y + 6.0, R - 438.0 - in5, str(c["text"]), 14.0, ink, true)
+	_t44(st, 98.0 + in5, y + 26.0, R - 438.0 - in5, ("DAILY · " if kind == "daily" else "WEEKLY · ") + "%d / %d" % [int(c["progress"]), int(c["target"])], 12.0, Kit45.INK44_OFF)
 	_bar44(st, R - 330.0, y + 9.0, 150, float(c["progress"]) / maxf(1.0, float(c["target"])), Kit45.seat())
 	var chx := R - 330.0
 	for ch in [["CUR-1", int(c["soft"]), "+%s"], ["", int(c["xp"]), "+%s XP"], ["CUR-2", int(c["premium"]), "+%s"]]:
@@ -1588,7 +1590,7 @@ func _challenge_row44(st: Kit45.Stage, kind: String, c: Dictionary, y: float, R:
 		var label := str(ch[2]) % _thou(int(ch[1]))
 		_t44(st, cx, y + 32.5, 70, label, 12.0, ink, true, 0, true)
 		chx = cx + UiKit.text_w(self, label, 12.0, true) / st.u + 12.0
-	var kx := R - 8.0 - 110.0
+	var kx := R - 8.0 - in5 - 110.0
 	if claimed:
 		if id == just_claimed:                          # the paid SCRAP counts up on the row it came from
 			var t := _ticker(int(c["soft"]), "soft", st.P(kx, y), false)
@@ -2195,13 +2197,13 @@ func show_leaderboard() -> void:
 	var deco := func(s2: Kit45.Stage, i: int, cy: float) -> void:
 		var mt: Array = meta[i]
 		if bool(mt[1]):
-			_tint44(s2, 28, cy - 13.0, s2.W - 56.0, 26, Kit45.seat())
+			_tint44(s2, 31.0 if HudI5.on() else 28.0, cy - 12.0, s2.W - (62.0 if HudI5.on() else 56.0), 24, Kit45.seat())
 		var medal: Color = {1: Color8(240, 200, 70), 2: Color8(200, 205, 215), 3: Color8(205, 130, 70)}.get(int(mt[0]), Color(0, 0, 0, 0))
 		if medal.a > 0.0:
-			_dot44(s2, 46, cy, 9, medal)
-			_t44(s2, 46, cy, 18, str(mt[0]), 11.0, Color8(14, 16, 18), true, 1, true)
+			_dot44(s2, 46.0 + _in5(), cy, 9, medal)
+			_t44(s2, 46.0 + _in5(), cy, 18, str(mt[0]), 11.0, Color8(14, 16, 18), true, 1, true)
 		if UiKit.ACCENTS.has(str(mt[2])):
-			Life44.inset(s2, Life44.avatar_tex(str(mt[2])), 114, cy - 11.0, 22, 22, 4.0)
+			Life44.inset(s2, Life44.avatar_tex(str(mt[2])), 114.0 + _in5(), cy - 11.0, 22, 22, 4.0)
 	var empty := "No wins yet this season - win an online match against another player to open the board."
 	if _board_state == "loading":
 		empty = "Loading ..."
@@ -2261,14 +2263,14 @@ func show_history() -> void:
 		meta.append([res, rc, code, mine, theirs])
 	var deco := func(s2: Kit45.Stage, i: int, cy: float) -> void:
 		var mt: Array = meta[i]
-		_tint44(s2, 34, cy - 9.0, 52, 18, mt[1], 0.24)
-		_t44(s2, 60, cy, 50, str(mt[0]), 11.0, mt[1], true, 1, true)
-		Life44.inset(s2, UiKit.map_thumb(MapPool.thumb(str(mt[2]))), 124, cy - 11.0, 34, 22, 3.0)
+		_tint44(s2, 34.0 + _in5(), cy - 9.0, 52, 18, mt[1], 0.24)
+		_t44(s2, 60.0 + _in5(), cy, 50, str(mt[0]), 11.0, mt[1], true, 1, true)
+		Life44.inset(s2, UiKit.map_thumb(MapPool.thumb(str(mt[2]))), 124.0 + _in5(), cy - 11.0, 34, 22, 3.0)
 		for q in range(2):
 			var f := str(mt[3 + q])
 			if UiKit.ACCENTS.has(f):
-				Life44.inset(s2, Life44.avatar_tex(f), 364.0 + 40.0 * q, cy - 11.0, 22, 22, 4.0)
-		_t44(s2, 394, cy, 16, "vs", 12.0, Kit45.MUTED44, false, 1, true)
+				Life44.inset(s2, Life44.avatar_tex(f), 364.0 + _in5() + 40.0 * q, cy - 11.0, 22, 22, 4.0)
+		_t44(s2, 394.0 + _in5(), cy, 16, "vs", 12.0, Kit45.MUTED44, false, 1, true)
 	var more := Callable()
 	if a.signed_in() and _history_more and not _history_online.is_empty():
 		more = func(): _load_history(true)
@@ -3550,9 +3552,11 @@ func show_maps() -> void:
 	var R := st.W - 22.0
 	var kk := _k44(st)
 	var by := st.H - 66.0 - kk
-	var ch := (by - 6.0 - 62.0 - 22.0) / 2.0 if HudI5.on() else 86.0
+	var ch := (by - 6.0 - 62.0 - 32.0) / 2.0 if HudI5.on() else 86.0
 	var small := maxf(Kit45.floor_px(self) / st.u, 12.0)
-	_panel44(st, 22, 62, R - 22.0, ch * 2.0 + 24.0)
+	var pad := 12.0 if HudI5.on() else 8.0            # the painted container: its tiles stay clear of its rim and its screws
+	var gapy := 8.0 if HudI5.on() else 6.0
+	_panel44(st, 22, 62, R - 22.0, ch * 2.0 + (32.0 if HudI5.on() else 24.0))
 	var per := 10
 	var pages := maxi(1, ceili(shown.size() / float(per)))
 	var sel_i := shown.map(func(e): return e["path"]).find(map_path)
@@ -3563,7 +3567,7 @@ func show_maps() -> void:
 	if shown.is_empty():
 		_t44(st, 34, 90, R - 46.0, "No favourite maps yet: tap ☆ on a map to keep it here." if _map_list == "favourites"
 				else ("No recent maps yet." if _map_list == "recent" else "No map matches."), 14.0, Kit45.MUTED44)
-	var cw := (R - 22.0 - 48.0) / 5.0
+	var cw := (R - 22.0 - pad * 2.0 - 32.0) / 5.0
 	var names := []
 	for k in range(shown.size()):
 		var entry: Dictionary = shown[k]
@@ -3571,8 +3575,8 @@ func show_maps() -> void:
 		var mp: String = entry["path"]
 		var code: String = m.get("code", "")
 		var picked := mp == map_path
-		var x := 30.0 + (k % 5) * (cw + 8.0)
-		var y := 70.0 + (ch + 6.0) * (k / 5)
+		var x := 22.0 + pad + (k % 5) * (cw + 8.0)
+		var y := 62.0 + pad + (ch + gapy) * (k / 5)
 		var nm := str(m.get("name", "")).replace("*", "").to_upper()
 		var b := st.key("KEY44", x, y, cw, ch, "", func():
 			map_path = mp
@@ -3584,33 +3588,27 @@ func show_maps() -> void:
 		var tp := MapPool.thumb(code)
 		var pc := Life44.card(b, UiKit.map_thumb(tp) if UiKit.cached(tp) else null)
 		if HudI5.on():                                 # the map stands above its strip, not behind it
-			pc.size.y -= (small * 2.0 + 10.0) * st.u
-			Life44._cover(pc, pc.texture, pc.size, 4.5 * st.u, false)
+			var rin := (PageI5.CARD_R - PageI5.CARD_RIM + 1.0) * st.u / 3.0
+			var strip := Rect2(pc.position + Vector2(0, pc.size.y - (small * 2.0 + 13.0) * st.u), Vector2(pc.size.x, (small * 2.0 + 13.0) * st.u))
+			pc.size.y = strip.position.y - pc.position.y + rin   # (its round foot lies under the strip)
+			Life44._cover(pc, pc.texture, pc.size, rin, false)
+			var sp := Panel.new()                      # the dark strip, cut to the inside of the tile's one rim, under that rim
+			sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = PageI5.CARD_BG
+			sb.corner_radius_bottom_left = int(round(rin))
+			sb.corner_radius_bottom_right = int(round(rin))
+			sp.add_theme_stylebox_override("panel", sb)
+			sp.position = strip.position
+			sp.size = strip.size
+			b.add_child(sp)
+			b.move_child(sp, pc.get_index() + 1)
 		if not UiKit.cached(tp):
 			_thumb_queue.append([pc, tp])               # a picture not loaded yet fills in later (its crop is set again then)
 		if HudI5.on():                                 # name and nodes on a dark strip, each on its own line
 			var sh := small * 2.0 + 13.0
-			var sr := st.R(x + 3.0, y + ch - 3.0 - sh, cw - 6.0, sh)
-			var sp := Panel.new()
-			sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color(0.016, 0.031, 0.043)
-			sb.corner_radius_bottom_left = int(5.0 * st.u)
-			sb.corner_radius_bottom_right = int(5.0 * st.u)
-			sp.add_theme_stylebox_override("panel", sb)
-			sp.position = sr.position
-			sp.size = sr.size
-			st.add_child(sp)
 			names.append(st.txt(nm, x + 11.0, y + ch - 3.0 - sh + 2.0, cw - 20.0, small + 4.0, 13.0, Kit45.INK44, true))
 			st.txt("%d NODES" % (m.get("nodes", []) as Array).size(), x + 11.0, y + ch - 3.0 - small - 6.0, cw - 20.0, small + 3.0, 12.0, Kit45.TEAL44, false)
-			if mp == map_path:
-				var fc := Control.new()
-				fc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				var fr := st.R(x, y, cw, ch)
-				fc.position = fr.position
-				fc.size = fr.size
-				fc.draw.connect(func(): PageI5.frame(fc, Rect2(Vector2.ZERO, fc.size), st.u / 3.0, PageI5.PINK))
-				st.add_child(fc)
 			if mp in UiKit.map_list("favourites"):
 				_t44(st, x + cw - 12.0, y + 14.0, 40, "FAV", 9.0, UiKit.STAR, true, 2, true)
 			continue
@@ -5541,6 +5539,11 @@ func _bar44(st: Kit45.Stage, x: float, y: float, w: float, frac: float, col: Col
 	b.tints = {"fill": col}
 
 
+func _in5() -> float:
+	## The painted panel (--hud-i5) has screws in its corners: a table's lines and words start this much further in.
+	return 6.0 if HudI5.on() else 0.0
+
+
 func _table44(st: Kit45.Stage, cols: Array, rows: Array, page: String, redraw: Callable, empty: String, more := Callable(), deco := Callable(), cell_dx := {}) -> void:
 	## The records table (menu44 10 / 11): one panel, teal column heads, gold rules, four read-only rows of 28 pt a page, the
 	## pager centred in the bottom row. cols = [[head, x]] (x from the panel's text inset); a row = [cells] or [cells, colours].
@@ -5549,13 +5552,13 @@ func _table44(st: Kit45.Stage, cols: Array, rows: Array, page: String, redraw: C
 	_panel44(st, 22, 114, R - 22.0, by - (_k44(st) - 44.0) - 6.0 - 114.0)
 	var rh := minf(28.0, (by - (_k44(st) - 44.0) - 6.0 - 144.0) / 4.0)
 	for j in range(cols.size()):
-		_t44(st, 34.0 + float(cols[j][1]), 126, _col_w(cols, j, R), str(cols[j][0]), 11.0, Kit45.TEAL44)
+		_t44(st, 34.0 + _in5() + float(cols[j][1]), 126, _col_w(cols, j, R), str(cols[j][0]), 11.0, Kit45.TEAL44)
 	for i in range(5):
-		_rule44(st, 34, R - 12.0, 140.0 + rh * i)
+		_rule44(st, 34.0 + _in5(), R - 12.0 - _in5(), 140.0 + rh * i)
 	var n_pages := maxi(1, ceili(rows.size() / 4.0))
 	var p := _pager44(st, page, n_pages, redraw, (st.W - 132.0) / 2.0, by, more)
 	if rows.is_empty():
-		_t44(st, 34, 154, R - 46.0, empty, 13.0, Color(Kit45.MUTED44, 0.8), false, 0, true)
+		_t44(st, 34.0 + _in5(), 154, R - 46.0 - _in5(), empty, 13.0, Color(Kit45.MUTED44, 0.8), false, 0, true)
 		return
 	for k in range(4):
 		var i := p * 4 + k
@@ -5569,11 +5572,11 @@ func _table44(st: Kit45.Stage, cols: Array, rows: Array, page: String, redraw: C
 		for j in range(mini(cells.size(), cols.size())):
 			var col: Color = cc[j] if j < cc.size() and cc[j] is Color else Kit45.INK44
 			var dx := float(cell_dx.get(j, 0.0))
-			_t44(st, 34.0 + float(cols[j][1]) + dx, 140.0 + rh * (k + 0.5), _col_w(cols, j, R) - dx, str(cells[j]), 13.0, col, j <= 1, 0, true)
+			_t44(st, 34.0 + _in5() + float(cols[j][1]) + dx, 140.0 + rh * (k + 0.5), _col_w(cols, j, R) - dx, str(cells[j]), 13.0, col, j <= 1, 0, true)
 
 
 func _col_w(cols: Array, j: int, R: float) -> float:
-	return (float(cols[j + 1][1]) - float(cols[j][1]) - 8.0) if j + 1 < cols.size() else (R - 46.0 - float(cols[j][1]))
+	return (float(cols[j + 1][1]) - float(cols[j][1]) - 8.0) if j + 1 < cols.size() else (R - 46.0 - _in5() * 2.0 - float(cols[j][1]))
 
 
 func show_board_demo() -> void:
