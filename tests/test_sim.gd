@@ -3078,8 +3078,8 @@ func _relays_proto() -> void:
 	elif not ((load("res://scripts/map_pool.gd") as Script).get_script_constant_map().get("POOL3", []) as Array).is_empty():   # OOZE 3.0 (WP2): the Z maps only
 		var pool3: Array = (load("res://scripts/map_pool.gd") as Script).get_script_constant_map()["POOL3"]
 		var bf3: Array = MapPool.battlefield().map(func(p): return p.get_file().substr(0, 4))
-		check(not bf3.is_empty() and bf3.all(func(c): return c in pool3),
-				"OOZE 3.0: the battlefield pool is the Z maps only (POOL3), no kept P maps (%s)" % str(bf3))
+		check(not bf3.is_empty() and bf3.all(func(c): return c in pool3 or c in MapPool.test_maps()),
+				"OOZE 3.0: the battlefield pool is the Z maps only (POOL3) and the test maps switched on, no kept P maps (%s)" % str(bf3))
 	else:
 		check(MapPool.battlefield().any(func(p): return MapBuilder.load_map(p).get("was", "").begins_with("P-")), "RELAYS 3.0: the kept P maps (G-07 / G-08 / G-09) are in the battlefield pool")
 
