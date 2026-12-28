@@ -587,7 +587,11 @@ static func draw_tri(w) -> void:
 		y1 = lerpf(base_y, apex_y, 0.15)
 		y2 = lerpf(y0, apex_y, 0.08)
 		cx = tri_width(poly, y1).y
-	HudLab.text_c(w, word, Vector2(cx, y1), wfs, ink, font, maxi(2, int(round(2.0 * k))), Color(0, 0, 0, 0.75))
+	if RelaySign.WORDS.has(str(w.glyph)):             # (12-28) a full turn, or away for a moment: its sign instead of the word SWITCH
+		RelaySign.draw(w, Vector2(cx, lerpf(base_y, apex_y, 0.46)), 16.0 * k, ink, font, str(w.glyph))
+		y2 = lerpf(base_y, apex_y, 0.1)
+	else:
+		HudLab.text_c(w, word, Vector2(cx, y1), wfs, ink, font, maxi(2, int(round(2.0 * k))), Color(0, 0, 0, 0.75))
 	HudLab.text_c(w, price, Vector2(cx, y2), fs(FLOOR_PT, k), Color("ff8a8a") if off else Color(w.accent.lightened(0.4), 1.0), font,
 			maxi(2, int(round(2.0 * k))), Color(0, 0, 0, 0.75))
 

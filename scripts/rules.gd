@@ -418,6 +418,14 @@ static func proto_tag(kind: String, state: String, phase: String) -> String:
 			return "ARMED" if phase == "moving" else ("LOCK" if phase == "warning" else "AIM")
 	return state
 
+# A FULL TURN (Daniele 2026-12-28: "the rotator instead of turning 90/180 like it usually does it turns 360 so, no bridge
+# remains orphan but rotator retain a function of metatgrinder"): a relay of these kinds whose next position would split the
+# standing map goes all the way round and ends where it was (Sim.relay_full); the other kinds are still refused (relay_held).
+const RELAY_FULL_TURN := ["rotation"]
+const RELAY_BRIEF := ["switch"]      # a switch cuts the way only for a moment instead: it goes, and comes back by itself after
+const RELAY_AWAY := 5.0              # this many s (Daniele 2026-12-28); its usual wait starts when it is back
+const RELAY_FULL_MOVE := 1.4         # s it takes (its bridges are gone that long); a normal turn is RELAY_MOVE
+const RELAY_FULL_RISE := 3.0         # m its bridges lift over the platforms they pass on the way round (view only)
 const RELAY_MOVE := 1.4              # seconds the deck visibly moves/dissolves (its troops fell when it started)
 # RELAY V2 (the relay redo, Alpha 22 - Daniele 2026-09-28 "they good"; Models/2.0/structures_2_1/relay_v2.json +
 # build_relay_v2.py): one standard BUTTON PLATFORM per relay off the rim (Relay_Button_<Kind>_v2, the tap target),

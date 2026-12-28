@@ -1855,10 +1855,16 @@ func perform(seat: String, method: String, id: int, args := {}) -> Array:
 			if n["relay"] == "launcher" and sim.fire_relay(id):   # LAUNCHER TURRET: the aim freezes, loading starts now
 				return [true, "Loading - up to %d units in %d s, then it fires at the target (%s s cooldown)" % [
 						Rules.shown(Sim.launcher_load(n)), int(Sim.launcher_load_s(n)), Rules.secs(Rules.relay_cooldown("launcher"))]]
+			var full: bool = sim.relay_full(id)         # A FULL TURN (12-28)
+			var brief: bool = sim.relay_brief(id)
 			if sim.fire_relay(id):
-				return [true, "Relay fired - switching in %d s, then %s s cooldown" % [int(Rules.RELAY_WARNING), Rules.secs(Rules.relay_cooldown(str(n["relay"])))]]
+				if brief:
+					return [true, "Its bridge goes in %d s and comes back by itself after %d s, then %s s cooldown" % [int(Rules.RELAY_WARNING),
+							int(Rules.RELAY_AWAY), Rules.secs(Rules.relay_cooldown(str(n["relay"])))]]
+				return [true, ("Full turn in %d s, its bridges come back, then %s s cooldown" if full else
+						"Relay fired - switching in %d s, then %s s cooldown") % [int(Rules.RELAY_WARNING), Rules.secs(Rules.relay_cooldown(str(n["relay"])))]]
 			return [false, "Relay on cooldown" if n["relay_cd"] > 0.0 else ("Relay is already switching" if n["relay_phase"] != ""
-					or not sim.relay_cut(id) else Sim.RELAY_CUT_WHY)]
+					or sim.relay_refused_why(id) == "" else Sim.RELAY_CUT_WHY)]
 		"upgrade":
 			var cost := sim.upgrade_cost(n)
 			if sim.upgrade_structure(id):

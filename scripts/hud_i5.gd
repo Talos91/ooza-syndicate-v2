@@ -758,6 +758,8 @@ static func draw_action(w) -> void:
 	var nm := str(Hud12.SHORT.get(w.kind, w.title))
 	if w.kind in ["UPGRADE", "SWITCH"]:
 		nm = str(w.title).get_slice(" ", 0)
+	if RelaySign.WORDS.has(str(w.glyph)):             # (the sign says 360, or 5 s)
+		nm = "TURN" if str(w.glyph) == "full" else "SWITCH"
 	words(w, nm, slot(30, 115, 206, 44, u), 13.0, k, HudP1.INK if lit else HudP1.DIM_INK, HudP1.RUSSO)
 	var low: String = w.why if w.why != "" else str(w.cost).replace(" UNITS", "")
 	var box := slot(89, 169, 88, 44, u)
@@ -797,7 +799,10 @@ static func draw_card(hud, ci: Control) -> void:
 	HudP1.goo_socket(ci, c, 43.0 * u, 0.0 if hidden else f, goo, float(hud.sim.time), k)
 	shine(ci, c, 43.0 * u)
 	if str(n["relay"]) != "":                              # the relay's own sign, as on its pad and its key
-		HudP1.text(ci, str(Rules.RELAY_GLYPH.get(n["relay"], "")), c, int(74.0 * u), HudP1.INK, hud.SYMBOL_FONT)
+		if hud.sim.relay_sign(n) != "":
+			RelaySign.draw(ci, c, 33.0 * u, HudP1.INK, HudP1.RUSSO, hud.sim.relay_sign(n))
+		else:
+			HudP1.text(ci, str(Rules.RELAY_GLYPH.get(n["relay"], "")), c, int(74.0 * u), HudP1.INK, hud.SYMBOL_FONT)
 	else:
 		HudP1.ink_icon(ci, HudP1.icon(str(HudP1.STRUCT_ICON.get(str(n["structure"]), "F24_ooze_mark"))), c, 62.0 * u, HudP1.INK)
 	var head := str(hud.inspector_first.text).trim_prefix("·").strip_edges().to_upper()

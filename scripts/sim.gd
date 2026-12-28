@@ -173,8 +173,9 @@ func setup(map: Dictionary, positions: Dictionary, seats: Dictionary, seat_facti
 			                        # 2026-10-28: a map may start a console / switch at another index (N-04 / N-24: the
 			                        # shortcuts start DOWN, the console raises them - as their notes always said)
 			"relay_pending": 0,     # the state a fired relay is moving to
-			"relay_phase": "",      # "" / "warning" / "moving"
+			"relay_phase": "",      # "" / "warning" / "moving" / "away" (a switch out for a moment, relay_home)
 			"relay_t": 0.0,         # seconds left in the phase
+			"relay_home": -1,       # A SWITCH AWAY FOR A MOMENT (12-28): the position it comes back to (-1: it stays where it goes)
 			"relay_cd": 0.0,        # cooldown before the next fire
 			"relay_anim": {},       # {"delta", "closing": [edge], "opening": [edge], "pairs": {c: o}}
 			"moving_edges": [],     # edges in motion this moment (closed to new routes)
@@ -1480,7 +1481,9 @@ func _fire_relay_by(n: Dictionary, seat: String) -> bool:
 		return false
 	if relay_states(n).is_empty() or relay_fixed(n["id"]):   # RELAYS 3.0: a ferry without a hold / a conveyor without a
 		return false                                  # switch runs on its own
-	if relay_cut(n["id"]):                            # NO NODE IS EVER CUT OFF (12-17): whoever fires it
+	var cut := relay_cut(n["id"])                     # (12-28) it would split the map: a rotor makes A FULL TURN and ends where
+	var full: bool = cut and n["relay"] in Rules.RELAY_FULL_TURN   # it is, a switch goes FOR A MOMENT and comes back by itself
+	if cut and relay_cut_kind(n) == "":               # NO NODE IS EVER CUT OFF (12-17): whoever fires it
 		relay_refused[seat] = int(relay_refused.get(seat, 0)) + 1
 		return false
 	if n["relay"] == "ferry":                         # RELAYS 3.0 round 3: the fire HOLDS the bridge in line (no warning)
@@ -1489,7 +1492,8 @@ func _fire_relay_by(n: Dictionary, seat: String) -> bool:
 		n["proto"]["target"] = launcher_aim(n["id"])
 		if _launcher_hostile(n, seat):                # round 3: a rival's Relay Hack / Rewire scrambles it - a MISFIRE
 			n["misfire_next"] = seat
-	n["relay_pending"] = relay_next_index(n)
+	n["relay_pending"] = int(n["relay_index"]) if full else relay_next_index(n)
+	n["relay_home"] = int(n["relay_index"]) if cut and not full else -1
 	n["relay_phase"] = "warning"
 	n["relay_t"] = Rules.RELAY_WARNING
 	if n["relay"] == "launcher" and not n.has("misfire_next"):
@@ -1511,6 +1515,10 @@ func _step_relays(dt: float) -> void:
 				n["relay_t"] -= dt
 				if n["relay_t"] <= 0.0:
 					_relay_begin_move(n)
+			"away":
+				n["relay_t"] -= dt
+				if n["relay_t"] <= 0.0:
+					_relay_back(n)
 			"moving":
 				n["relay_t"] -= dt
 				n["relay_anim"]["progress"] = clampf(1.0 - n["relay_t"] / float(n["relay_move"]), 0.0, 1.0)   # the view's deck motion
@@ -1537,13 +1545,16 @@ func _relay_begin_move(n: Dictionary) -> void:
 	if Rules.is_proto(n["relay"]) and n["relay"] != "lift":
 		_proto_begin_move(n, old_index, new_index)    # RELAYS 3.0: ferry / conveyor / launcher / tilt (a lift is a switch below)
 		return
+	var full: bool = old_index == new_index and n["relay"] in Rules.RELAY_FULL_TURN   # A FULL TURN: the present decks go and come back
+	if full:
+		n["relay_move"] = Rules.RELAY_FULL_MOVE
 	var closing := []
 	var opening := []
 	for i in controlled_edges(n["id"]):
 		if anchor_state(i) != null or is_bypassed(n["id"]):
 			continue                                      # Anchor / Aegis lock the deck; Bypass keeps both states
 		var was := _edge_open_at(i, old_index)
-		var now := _edge_open_at(i, new_index)
+		var now: bool = _edge_open_at(i, new_index) and not full
 		if was and not now:
 			closing.append(i)
 		elif now and not was:
@@ -1553,7 +1564,9 @@ func _relay_begin_move(n: Dictionary) -> void:
 	var turn := rotation_turn(n["id"], closing, opening) if n["relay"] == "rotation" else [0.0, {}]
 	var delta: float = turn[0]
 	var pairs: Dictionary = turn[1]
-	n["relay_anim"] = {"delta": delta, "closing": closing, "opening": opening, "pairs": pairs, "progress": 0.0}
+	if full:
+		delta = TAU
+	n["relay_anim"] = {"delta": delta, "closing": closing, "opening": opening, "pairs": pairs, "progress": 0.0, "full": full}
 	_relay_drop(n, closing, delta)
 	if n["relay"] == "lift":
 		n["relay_move"] = float(Rules.RELAYS_PROTO["lift"]["move"])
@@ -1622,13 +1635,51 @@ func _relay_drop(n: Dictionary, closing: Array, delta: float) -> void:
 			_cut_range(h, r[0], r[1], false, acc)
 		if acc["units"] <= 0.0:
 			continue
-		if n["relay"] == "rotation":
+		if n["relay"] == "rotation" or n["relay_anim"].get("full", false):
 			fx_events.append({"type": "fling", "node": n["id"], "seat": seat, "units": Rules.shown(acc["units"]),
 					"faction": faction, "pts": acc["pts"], "centre": n["pos"], "turn": turn, "by": acc["by"]})
 		else:
 			fx_events.append({"type": "fall", "seat": seat, "faction": faction, "pts": acc["pts"], "units": acc["units"],
 					"hid": h["id"], "pour": false, "relay": n["id"], "edge": ranges[0][2], "shown": Rules.shown(acc["units"]),
 					"by": acc["by"]})
+
+
+func _relay_back(n: Dictionary) -> void:
+	## A SWITCH AWAY FOR A MOMENT (Daniele 2026-12-28) goes back: the usual warning, then the usual move. If platforms fell
+	## meanwhile it ends on the position that joins more of the standing map (the same: its own).
+	var movers := _relay_movers()
+	var k: int = movers.find(n["id"])
+	var at: Array = _rests(collapsed, true)[0]
+	var away := at.duplicate()
+	at[k] = int(n["relay_home"])
+	away[k] = int(n["relay_index"])
+	if _loose(collapsed, away).size() < _loose(collapsed, at).size():
+		n["relay_home"] = -1
+		n["relay_phase"] = ""
+		n["relay_cd"] = Rules.relay_cooldown(str(n["relay"])) + maxf(n["relay_cd"], 0.0)
+		fx_events.append({"type": "relay_done", "node": n["id"]})
+		return
+	n["relay_pending"] = int(n["relay_home"])
+	n["relay_phase"] = "warning"
+	n["relay_t"] += Rules.RELAY_WARNING
+	fx_events.append({"type": "relay_warning", "node": n["id"]})
+
+
+func relay_is_away(n: Dictionary) -> bool:
+	## A switch out for a moment: from the start of its move out to the start of its move back.
+	return int(n.get("relay_home", -1)) >= 0 and int(n["relay_index"]) != int(n["relay_home"])
+
+
+func relay_away_left(n: Dictionary) -> float:
+	## Seconds until a switch that is away starts back (-1: it is not away).
+	if not relay_is_away(n):
+		return -1.0
+	match n["relay_phase"]:
+		"moving":
+			return float(n["relay_t"]) + Rules.RELAY_AWAY
+		"away":
+			return float(n["relay_t"]) + Rules.RELAY_WARNING
+	return maxf(float(n["relay_t"]), 0.0)
 
 
 func _relay_apply(n: Dictionary) -> void:
@@ -1641,6 +1692,11 @@ func _relay_apply(n: Dictionary) -> void:
 		_tilt_release(n)
 	if n["relay"] == "ferry":
 		_ferry_unhold(n)
+	if relay_is_away(n):                              # out for a moment: its last second is the warning of the way back
+		n["relay_phase"] = "away"
+		n["relay_t"] = Rules.RELAY_AWAY - Rules.RELAY_WARNING
+		return
+	n["relay_home"] = -1
 	n["relay_phase"] = ""
 	n["relay_cd"] = Rules.relay_cooldown(str(n["relay"])) + maxf(n["relay_cd"], 0.0)   # (0 unless Relay Hack jammed it meanwhile)
 	fx_events.append({"type": "relay_done", "node": n["id"]})
@@ -2794,7 +2850,8 @@ func _land_classic(n: Dictionary, seat: String, x: float) -> void:
 func _capture(n: Dictionary, seat: String, garrison: float) -> void:
 	if not n["streaming"].is_empty():
 		_end_streaming(n, "lost")
-	if n["relay_phase"] == "warning":                  # capturing a relay during its warning cancels
+	if n["relay_phase"] == "warning" and not relay_is_away(n):   # capturing a relay during its warning cancels
+		n["relay_home"] = -1                           # (never the way back of a switch that is away)
 		n["relay_phase"] = ""                          # the pending switch (GAME-RULES sec8)
 		n["relay_t"] = 0.0
 	n["build_kind"] = ""                               # construction is cancelled by capture
@@ -3077,7 +3134,9 @@ func _hub_edges() -> Dictionary:
 # need to never remain unaccessible (except temporarily if bridges collapse)"). The standing map - relays included - is one
 # piece over the decks that are open with the relays at rest, at every moment. It replaces 0.30.7's looser rule, where a relay
 # held the map as long as it was no dead end itself. Three places keep it true:
-#   relay_cut()     a relay is not fired into a state that would cut a node off (now, or after the launches already warned);
+#   relay_cut()     a relay is not fired into a state that would cut a node off (now, or after the launches already warned):
+#                   a rotor makes a full turn instead, a switch goes for RELAY_AWAY s and comes back (relay_cut_kind,
+#                   2026-12-28), the other kinds are refused;
 #   _launch_cost()  the Last Stand launches only platforms whose loss leaves the map whole and every relay free to fire; with
 #                   none left, the Very Last Stand takes one that leaves it whole as the relays stand (they are then held
 #                   there), and only if there is none either does a relay left without a bridge go up with the platform
@@ -3181,7 +3240,9 @@ func _rests(gone: Dictionary, live: bool, fire := -1) -> Array:
 	for c in _relay_movers():
 		var n: Dictionary = nodes[c]
 		var opts := [int(n["relay_index"])]
-		if not gone.get(c, false):
+		if live and not gone.get(c, false) and int(n.get("relay_home", -1)) >= 0:
+			opts = [int(n["relay_home"])]                 # (a switch out for a moment rests where it comes back to)
+		elif not gone.get(c, false):
 			if c == fire:
 				opts = [relay_next_index(n)]
 			elif not live:
@@ -3219,9 +3280,66 @@ func relay_cut(id: int) -> bool:
 	return false
 
 
+func relay_cut_kind(n: Dictionary) -> String:
+	## What this kind of relay does when its next position would split the standing map (Daniele 2026-12-28): "full" = one full
+	## turn, "away" = it goes and comes back by itself after RELAY_AWAY s, "" = it is refused (the kinds not in play).
+	return "full" if n["relay"] in Rules.RELAY_FULL_TURN else ("away" if n["relay"] in Rules.RELAY_BRIEF else "")
+
+
+func relay_full(id: int) -> bool:
+	## A FULL TURN: fired now, this rotor goes all the way round and ends where it is. Its bridges throw off what is on them
+	## and come back.
+	return relay_cut_kind(nodes[id]) == "full" and relay_cut(id)
+
+
+func relay_brief(id: int) -> bool:
+	## Fired now, this switch goes only for a moment.
+	return relay_cut_kind(nodes[id]) == "away" and relay_cut(id)
+
+
+func relay_refused_why(id: int) -> String:
+	## Why a relay that would split the map is not fired at all (the other kinds); "" = it may be.
+	return RELAY_CUT_WHY if relay_cut_kind(nodes[id]) == "" and relay_cut(id) else ""
+
+
+func relay_sign(n: Dictionary) -> String:
+	## What the relay's button shows: "full" (a tap turns it all the way round, or it is doing it), "away" (a tap takes its
+	## bridge only for a moment, or it is out), "" (its usual sign).
+	if int(n.get("relay_home", -1)) >= 0:
+		return "away"
+	if n["relay_phase"] == "moving":
+		return "full" if n["relay_anim"].get("full", false) else ""
+	if n["relay_phase"] == "warning":
+		return "full" if int(n["relay_pending"]) == int(n["relay_index"]) and n["relay"] in Rules.RELAY_FULL_TURN else ""
+	return relay_cut_kind(n) if relay_cut_kind(n) != "" and _cut_seen(n["id"]) else ""
+
+
+func relay_heading(n: Dictionary) -> int:
+	## The position this relay goes to next: where a running warning takes it, else where a tap now would (its present one: a full turn).
+	if n["relay_phase"] == "warning":
+		return int(n["relay_pending"])
+	return int(n["relay_index"]) if relay_full_shown(n["id"]) else relay_next_index(n)
+
+
+func relay_takes(n: Dictionary, ei: int) -> bool:
+	## Does this relay's running warning take the open deck `ei` away (for good, or for its full turn)?
+	return not _edge_open_at(ei, n["relay_pending"]) \
+			or (int(n["relay_pending"]) == int(n["relay_index"]) and n["relay"] in Rules.RELAY_FULL_TURN)
+
+
+func relay_full_shown(id: int) -> bool:
+	## relay_full for the readouts and the AI's routes, once per sim moment (_cut_seen).
+	return nodes[id]["relay"] in Rules.RELAY_FULL_TURN and _cut_seen(id)
+
+
 func relay_held(id: int) -> bool:
-	## relay_cut for the readouts (button, card, ready cues): worked out once per sim moment. Online a guest works it out from
-	## the snapshot's own fields (relay states, launched and warned platforms).
+	## relay_cut of a relay that is refused, for the readouts (button, card, ready cues).
+	return relay_cut_kind(nodes[id]) == "" and _cut_seen(id)
+
+
+func _cut_seen(id: int) -> bool:
+	## relay_cut worked out once per sim moment. Online a guest works it out from the snapshot's own fields (relay states,
+	## launched and warned platforms).
 	var c: Array = _held_cache.get(id, [])
 	if c.is_empty() or float(c[0]) != time or int(c[1]) != int(nodes[id]["relay_index"]):
 		c = [time, int(nodes[id]["relay_index"]), relay_cut(id)]
@@ -3925,6 +4043,7 @@ func _drop_node(id: int) -> void:
 	n["build_kind"] = ""
 	n["build_target"] = {}
 	n["relay_phase"] = ""
+	n["relay_home"] = -1
 	n["moving_edges"] = []
 	for h in hordes.duplicate():
 		if not (h in hordes):
@@ -5173,7 +5292,7 @@ func _target_check(seat: String, id: String, target) -> String:
 					return "That relay is already switching"
 				if nodes[i]["relay_cd"] > 0.0:
 					return "That relay is on cooldown - jam it instead"
-				if relay_cut(i):
+				if relay_refused_why(i) != "":
 					return RELAY_CUT_WHY
 			elif rt[1] != "jam":
 				return "Fire or jam"
@@ -5220,9 +5339,7 @@ func _check_overdrive_fire(seat: String, target) -> String:
 		return "That relay is already switching"
 	if nodes[i]["relay_cd"] > 0.0:
 		return "That relay is on cooldown"
-	if relay_cut(i):
-		return RELAY_CUT_WHY
-	return ""
+	return relay_refused_why(i)
 
 
 func cast(seat: String, slot: String, target = null) -> bool:

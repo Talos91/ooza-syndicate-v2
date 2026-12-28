@@ -1791,7 +1791,9 @@ class ActionWedge:
 				_ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-0.5, 0.25) * r, p + Vector2(0.5, 0.1) * r,
 						p + Vector2(0.5, 0.8) * r, p + Vector2(-0.5, 0.8) * r]), Color(col, col.a * 0.55))
 			"SWITCH":
-				if glyph != "" and symbol_font:
+				if RelaySign.WORDS.has(glyph):
+					RelaySign.draw(_ci, p, r * 1.05, col, font, glyph)
+				elif glyph != "" and symbol_font:
 					var fs := int(round(r * 1.7))
 					var gw := symbol_font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 					_ci.draw_string(symbol_font, p + Vector2(-gw / 2.0, (symbol_font.get_ascent(fs) - symbol_font.get_descent(fs)) / 2.0),
@@ -2431,6 +2433,14 @@ func _refresh_inspector(cam: Camera3D) -> void:
 			"switch":
 				why = (Sim.RELAY_CUT_WHY if sim.relay_held(inspector_id) else "") if n["relay_cd"] <= 0.0 and n["relay_phase"] == "" else \
 						("Relay on cooldown" if n["relay_cd"] > 0.0 else "Relay is already switching")
+				if b is ActionWedge and sim.relay_cut_kind(n) != "":   # (12-28) another sign
+					var sg := sim.relay_sign(n)
+					var g: String = sg if sg != "" else str(Rules.RELAY_GLYPH[n["relay"]])
+					if b.glyph != g:
+						b.glyph = g
+						b.title = str(RelaySign.WORDS.get(sg, "SWITCH"))
+						b.queue_redraw()
+						b._words.queue_redraw()
 				if is_instance_valid(switch_ring):
 					var ring := switch_ring as SwitchRing
 					ring.warning = n["relay_phase"] == "warning"
@@ -2500,9 +2510,18 @@ func _status_line(n: Dictionary, hidden_pop: bool) -> String:
 	if n["relay"] != "" and shows("relay"):
 		var cur := sim.relay_state_key(n, n["relay_index"]).to_upper()
 		var nxt := sim.relay_state_key(n, sim.relay_next_index(n)).to_upper()
+		var full := sim.relay_sign(n) == "full"                # (12-28)
+		if full:
+			nxt = "FULL TURN"
+		if sim.relay_is_away(n):
+			return "%s · BACK IN %d s" % [cur, int(ceil(sim.relay_away_left(n)))]
+		if sim.relay_sign(n) == "away":
+			nxt += " FOR %d s" % int(Rules.RELAY_AWAY)
 		if n["relay_phase"] == "warning":
-			return "%s → %s IN %.1f s" % [cur, nxt, n["relay_t"]]
+			return "%s IN %.1f s" % ["FULL TURN" if full else "%s → %s" % [cur, nxt], n["relay_t"]]
 		if n["relay_phase"] == "moving":
+			if n["relay_anim"].get("full", false):
+				return "FULL TURN · ITS BRIDGES COME BACK"
 			return "%s → %s · MOVING" % [cur, nxt]
 		if n["relay_cd"] > 0.0:
 			return "%s · NEXT %s · %d s" % [cur, nxt, int(ceil(n["relay_cd"]))]

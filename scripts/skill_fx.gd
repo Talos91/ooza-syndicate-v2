@@ -562,6 +562,37 @@ func _countdown(slot: Dictionary, lab: Label3D, left_s: float, at: Vector3, heat
 	Mats.label_look(lab, Color(warn.lerp(Color.WHITE, 0.15), blink * life), 0.95 * blink * life)
 
 
+var _away := {}                      # bridge -> its slot while its switch is out for a moment
+
+
+func _relay_away() -> void:
+	## A SWITCH OUT FOR A MOMENT (Daniele 2026-12-28): over the place of each bridge that comes back stand the seconds until it
+	## does (the bridge skills' countdown), with the faint outline of a deck that is gone.
+	for n in sim.nodes:
+		if int(n.get("relay_home", -1)) < 0:
+			continue
+		for i in sim.controlled_edges(n["id"]):
+			var e: Dictionary = sim.edges[i]
+			if sim.relay_is_away(n) and sim._edge_open_at(i, n["relay_home"]) and not sim._edge_open_at(i, n["relay_index"]) \
+					and not sim.collapsed.get(e["a"], false) and not sim.collapsed.get(e["b"], false) and not sim.demolished.has(i):
+				if not _away.has(i):
+					_away[i] = {"txt": -1}
+				var slot: Dictionary = _away[i]
+				var left := sim.relay_away_left(n)
+				if _strip_part(slot, "a", i, FX_SHADER, P_CRACKS, float(i) * 1.7) != null:
+					_mat(slot, "a").set_shader_parameter("mode", M_HOLO)
+					_mat(slot, "a").set_shader_parameter("color", Rules.state_color("warn").lerp(Color.WHITE, 0.25))
+					_mat(slot, "a").set_shader_parameter("intensity", 0.3 + 0.08 * sin(_t * 4.0))
+				_countdown(slot, _slot_label(slot), left, _deck_at(i, 0.5) + Vector3.UP * 2.0, clampf(1.0 - left / Rules.RELAY_AWAY, 0.0, 1.0), 1.0)
+				slot["seen"] = _frame
+	for i in _away.keys():
+		if int(_away[i].get("seen", -1)) != _frame:
+			for k in ["a", "lab"]:
+				if _away[i].has(k):
+					(_away[i][k] as Node).queue_free()
+			_away.erase(i)
+
+
 func _deck_drop(slot: Dictionary, e: Dictionary, dt: float, col: Color, life: float, detail: float) -> void:
 	## Demolish / Quake / Sever on a deck - one look (Demolish's): the warning's glowing cracks and countdown, then a
 	## faint outline while it is gone and its pieces flying back in over the last seconds. Sever: a jagged cut line
@@ -952,6 +983,7 @@ func sync(dt: float, cam: Camera3D) -> void:
 	for h in sim.hordes:
 		_hordes[h["id"]] = h
 	_effects(dt)
+	_relay_away()
 	_ghost_wisps(dt)
 	_line_marks(dt)                               # POWERS: armed (Core Meltdown) / bursting (Evac) lines
 	_step_waves(dt)                               # POWERS: Backwash

@@ -427,7 +427,9 @@ func _switch() -> void:
 	## lift: 0 = the bridge is down (honeycomb assembled), 1 = raised / gone (honeycomb dissolved)
 	var d := _first_deck()
 	var lift := 1.0
-	if d != null and d.visible and not path_g.is_empty():   # ROUTED (CURVED MOTION): Fx tells how far the deck lifted (a far
+	if d != null and d.visible and d.has_meta("full"):      # A FULL TURN: Fx tells (straight or routed): gone while the deck is away
+		lift = clampf(float(d.get_meta("full")), 0.0, 1.0)
+	elif d != null and d.visible and not path_g.is_empty():   # ROUTED (CURVED MOTION): Fx tells how far the deck lifted (a far
 		lift = clampf(float(d.get_meta("lift", 0.0)), 0.0, 1.0)   # piece of a curve points another way: its angle said nothing)
 	elif d != null and d.visible and not bases.is_empty():
 		var a := (bases[0] as Transform3D).basis.x.normalized()

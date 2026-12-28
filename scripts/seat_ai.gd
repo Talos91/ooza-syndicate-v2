@@ -619,8 +619,9 @@ func _eta(sim: Sim, node_id: int) -> float:
 func _closing(sim: Sim, n: Dictionary) -> Array:
 	var out := []
 	var next_index: int = sim.relay_next_index(n)
+	var full: bool = sim.relay_full(n["id"])              # A FULL TURN (12-28): every deck it has out goes round, and comes back
 	for i in sim.controlled_edges(n["id"]):
-		if sim._edge_open_at(i, n["relay_index"]) and not sim._edge_open_at(i, next_index):
+		if sim._edge_open_at(i, n["relay_index"]) and (full or not sim._edge_open_at(i, next_index)):
 			out.append(i)
 	return out
 
@@ -728,9 +729,17 @@ func _relays(sim: Sim) -> void:
 			if _proto_fire(sim, n):
 				_order(sim.fire_relay(n["id"]))
 			continue
-		if sim.relay_cut(n["id"]):                        # 12-17: refused (it would cut a node off) - not tried again and again
+		if sim.relay_refused_why(n["id"]) != "":          # 12-17: refused (it would cut a node off) - not tried again and again
 			continue
 		var closing := _closing(sim, n)
+		if sim.relay_cut(n["id"]):                        # A FULL TURN, or a switch out for a moment: no lasting cut, only a throw
+			if sim.relay_brief(n["id"]) and _cut_toll(sim, closing, Rules.RELAY_WARNING)[1] > 0.5:
+				continue                                  # (an own line on its way over it would have to wait)
+			var lost: float = _fling_toll(sim, closing, Rules.RELAY_WARNING if lvl >= 2 else 0.0)[0]   # (never the whole order)
+			var paid := _fling_cost(sim, closing)
+			if lost >= 2.0 * Rules.SCALE and paid <= 0.5:
+				_order(sim.fire_relay(n["id"]))
+			continue
 		if closing.is_empty():
 			# 0.18.7: a retract left in / a remote left off after a kill blocks its own shortcut - put
 			# the deck back, unless a rival order is still pouring off its lip (it would walk across)
@@ -846,7 +855,7 @@ func _relay_opens_route(sim: Sim, src: int, dst: int, units: float) -> Array:
 			continue
 		if n["owner"] != seat or n["relay"] == "" or n["relay_cd"] > 0.0 or n["relay_phase"] != "" or Rules.is_proto(n["relay"]):
 			continue                                      # (RELAYS 3.0 prototypes: routing only, never a probe)
-		if sim.relay_cut(n["id"]):                        # 12-17: held, it cannot be fired
+		if sim.relay_cut(n["id"]):                        # 12-17: held, or a full turn (12-28) - it opens no other way
 			continue
 		var closing := _closing(sim, n)
 		if _cut_toll(sim, closing, Rules.RELAY_WARNING)[1] > 0.5:
@@ -887,7 +896,7 @@ func _open_route(sim: Sim, plan: Dictionary) -> bool:
 	for n in sim.nodes:
 		if n["owner"] != seat or n["relay"] == "" or n["relay_cd"] > 0.0 or n["relay_phase"] != "" or Rules.is_proto(n["relay"]):
 			continue                                      # (RELAYS 3.0 prototypes: routing only, never a probe)
-		if sim.relay_cut(n["id"]):                        # 12-17: held, it cannot be fired
+		if sim.relay_cut(n["id"]):                        # 12-17: held, or a full turn (12-28) - it opens no other way
 			continue
 		var closing := _closing(sim, n)
 		if _cut_toll(sim, closing, Rules.RELAY_WARNING)[1] > 0.5:
@@ -1028,9 +1037,11 @@ func _flip_at(sim: Sim, r: Dictionary, ei: int) -> float:
 	if states.is_empty():
 		return INF
 	if owner != "" and (owner == seat or sim.allied(owner, seat)):
-		if r["relay_phase"] == "warning" and not sim._edge_open_at(ei, r["relay_pending"]):
+		if r["relay_phase"] == "warning" and sim.relay_takes(r, ei):
 			return r["relay_t"]
 		return INF
+	if sim.relay_is_away(r):                              # a switch out for a moment: what is out now goes when it comes back
+		return sim.relay_away_left(r) if sim._edge_open_at(ei, r["relay_index"]) else INF
 	var tick := INF
 	var idx := sim.relay_next_index(r)
 	if owner == "":
@@ -1052,6 +1063,8 @@ func _flip_at(sim: Sim, r: Dictionary, ei: int) -> float:
 				tick = r["relay_t"] + (Rules.relay_cooldown(str(r["relay"])) if lvl >= 2 else 0.0) + Rules.RELAY_WARNING
 			_:
 				tick = (r["relay_cd"] if lvl >= 2 else 0.0) + Rules.RELAY_WARNING
+	if (sim.relay_takes(r, ei) if r["relay_phase"] == "warning" else sim.relay_full_shown(r["id"])) and sim._edge_open_at(ei, r["relay_index"]):
+		return tick                                      # A FULL TURN takes the deck it has out as well
 	var period := Rules.RELAY_WARNING + Rules.RELAY_MOVE + Rules.relay_cooldown(str(r["relay"]))
 	for _k in range(states.size()):                      # the first fire that closes this deck
 		if not sim._edge_open_at(ei, idx):
@@ -1596,7 +1609,7 @@ func _pick(sim: Sim, id: String) -> Array:
 				if n["relay"] == "" or n["relay_phase"] != "warning" or not _hostile(sim, n["owner"]):
 					continue
 				for ei in sim.controlled_edges(n["id"]):
-					if sim._edge_open(ei) and not sim._edge_open_at(ei, n["relay_pending"]) \
+					if sim._edge_open(ei) and sim.relay_takes(n, ei) \
 							and _deck_units(sim, ei)[1] >= 5.0 * Rules.SCALE and sim.can_cast(seat, "map", ei):
 						return [ei]
 			for h in _my_lines(sim):
@@ -1620,7 +1633,7 @@ func _pick(sim: Sim, id: String) -> Array:
 					continue
 				var own := 0.0
 				for ei in sim.controlled_edges(n["id"]):
-					if sim._edge_open(ei) and not sim._edge_open_at(ei, n["relay_pending"]):
+					if sim._edge_open(ei) and sim.relay_takes(n, ei):
 						own += _deck_units(sim, ei)[1]
 				if own >= 5.0 * Rules.SCALE and sim.can_cast(seat, "map", n["id"]):
 					return [n["id"]]
@@ -1634,7 +1647,7 @@ func _pick(sim: Sim, id: String) -> Array:
 				var closing := _closing(sim, n)
 				if closing.is_empty():
 					continue
-				var toll: Array = _fling_toll(sim, closing, Rules.RELAY_WARNING) if n["relay"] == "rotation" \
+				var toll: Array = _fling_toll(sim, closing, Rules.RELAY_WARNING) if n["relay"] == "rotation" or sim.relay_full(n["id"]) \
 						else _on_decks(sim, closing, Rules.RELAY_WARNING)
 				if toll[0] >= 6.0 * Rules.SCALE and toll[1] <= 0.5 and sim.can_cast(seat, "map", n["id"]):
 					return [n["id"]]
@@ -1849,7 +1862,7 @@ func _overdrive_fires(sim: Sim) -> void:
 		var closing := _closing(sim, n)
 		if closing.is_empty():
 			continue
-		var toll: Array = _fling_toll(sim, closing, Rules.RELAY_WARNING) if n["relay"] == "rotation" \
+		var toll: Array = _fling_toll(sim, closing, Rules.RELAY_WARNING) if n["relay"] == "rotation" or sim.relay_full(n["id"]) \
 				else _on_decks(sim, closing, Rules.RELAY_WARNING)
 		if toll[0] >= 4.0 * Rules.SCALE and toll[1] <= 0.5 and _order(sim.cast(seat, "ultimate", n["id"])):
 			casts += 1
