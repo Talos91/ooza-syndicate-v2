@@ -101,8 +101,10 @@ static func default_key(family: String, faction: String, tier: int) -> String:
 
 # ------------------------------------------------------------------ light / HD
 static func kit_path(key: String) -> String:
-	## The res:// path to load for a kit key ("Vat_T2"): the HD twin when the profile wants it and it is there, else the light
-	## one. The first ask on the web fetches the HD pack; it never blocks, the light model shows meanwhile.
+	## The res:// path to load for a kit key ("Vat_T2"): the HD twin when the
+	## profile wants it and it is there to give, else the light one everybody already ships. Kicks off
+	## the HD pack fetch on first ask (web only; a no-op elsewhere) so it is ready for next time - never
+	## blocks, the light model shows meanwhile, exactly like an unloaded skin.
 	if Look.lab:                                    # LAB LOOK TEST (--look=lab, test branch): the "_lab" recolour, light kit only
 		return KIT % Look.kit_key(key)
 	if not PerfProfile.hd() or not HD_DEFAULTS.has(key):
