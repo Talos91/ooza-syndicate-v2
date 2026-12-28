@@ -797,7 +797,9 @@ func _last_stand_warning(n: Dictionary) -> void:
 	## toward the drop on every warned node, every warned deck flashing.
 	var id: int = n["id"]
 	var warned: bool = sim.is_warned(id)
-	var shown := warned and (Rules.ls_ring_loud or ls_next(id))
+	# 2026-12-28 (Daniele: "make the platform neon blink, not adding new lights not on the model"): DepartFx blinks the platform's own
+	# neon instead; the ring stays only for reduced motion, where nothing blinks
+	var shown := warned and (Rules.ls_ring_loud or (ls_next(id) and Juice.reduced()))
 	var loud := Rules.ls_ring_loud
 	if not _warn_rings.has(id):
 		if not shown:
@@ -1216,11 +1218,12 @@ func _collapse(node_id: int, from := "", launch := false) -> void:
 	## the kit's fragment pieces, goo pours over the rim all the way round (waterfall board E).
 	## `from` is the owner before the drop (the sim has already cleared it): the goo's colour.
 	var n: Dictionary = sim.nodes[node_id]
-	var along: Array = depart.launched(node_id, from) if launch else []
+	if launch:
+		depart.launched(node_id, from)
 	var falling: Array = vis[node_id]["parts"].duplicate()
 	var rising := []                                   # LAST STAND = QUOTA: the platform flies to orbit instead
 	if launch:
-		rising = falling + along
+		rising = falling
 		falling = []
 	for i in _pier_neon:
 		for end in range(2):
@@ -1308,8 +1311,8 @@ func _launch(pos: Vector3, rising: Array, seat: String) -> void:
 	var puff := SphereMesh.new()
 	puff.radius = 0.6
 	puff.height = 1.2
-	puff.radial_segments = 8
-	puff.rings = 4
+	puff.radial_segments = 14
+	puff.rings = 7
 	puff.material = Mats.glow(col.lerp(Color.WHITE, 0.25), 0.32)
 	trail.mesh = puff
 	trail.local_coords = false
@@ -1323,7 +1326,12 @@ func _launch(pos: Vector3, rising: Array, seat: String) -> void:
 	trail.initial_velocity_max = 5.0
 	trail.gravity = Vector3.ZERO
 	trail.scale_amount_min = 0.7
-	trail.scale_amount_max = 1.8
+	trail.scale_amount_max = 1.6
+	var fade := Curve.new()                            # each puff swells, then shrinks away
+	fade.add_point(Vector2(0.0, 0.5))
+	fade.add_point(Vector2(0.25, 1.0))
+	fade.add_point(Vector2(1.0, 0.0))
+	trail.scale_amount_curve = fade
 	trail.position = Vector3(0, -3.6, 0)
 	trail.emitting = true
 	rocket.add_child(trail)

@@ -2,15 +2,14 @@ class_name DepartFx
 extends Node3D
 ## LAST STAND DEPARTURE (Daniele, 2026-12-28: "platform depart don't crash still agree on the effect to make it more apparent").
 ## View only: it reads Sim.is_warned / drop_in (a guest has both from the snapshot) and never drives anything. Per warned platform:
-##  - LAMPS on the rim blink with its own countdown: once a second, twice under 5 s, three times under 2.5 s (never faster: photosensitivity)
-##  - ENGINES: a glow on the goo under it and four jets under its edge, growing over the whole warning (the seat's neon, as the flight)
-##  - CLAMPS hold every standing bridge and swing open one after the other between CLAMP_FROM and CLAMP_TO s
+##  - the PLATFORM'S OWN NEON (the painted rim ring and the lights on its side, both the model's) blinks with its own countdown: once a second, twice under 5 s,
+##    three times under 2.5 s (never faster: photosensitivity)
+##  - ENGINES: their glow on the goo under it, growing over the whole warning (the seat's neon, as the flight)
+## Nothing is added to the model (Daniele, 2026-12-28: "make the platform neon blink, not adding new lights not on the model").
 ##  - SHAKE of the platform and what stands on it over the last SHAKE_S s
-## launched(): a wave runs over the goo where it stood. Reduced motion: no shake, no blinking (the lamps stay lit).
+## launched(): a wave runs over the goo where it stood. Reduced motion: no shake, no blinking (the neon stays lit).
 
-const LAMPS := 12
-const CLAMP_FROM := 4.0
-const CLAMP_TO := 2.0
+const NEON := "Platform__vat_goo"          # the lights on the platform's side (Platform_slot); the ring is SlotPlatform.blink
 const SHAKE_S := 3.0
 const SHAKE_M := 0.09
 const WAVE_S := 1.7
@@ -73,61 +72,12 @@ func _make(n: Dictionary) -> Dictionary:
 	var id: int = n["id"]
 	var pos: Vector3 = n["pos"]
 	var col: Color = Rules.seat_color(n["owner"]) if n["owner"] != "" else Color(0.62, 0.65, 0.68)
-	var top := Node3D.new()                             # what stands on the platform: shakes and flies with it
-	add_child(top)
-	top.position = pos
-	var on := Mats.glow(Rules.state_color("warn").lerp(Color(1.0, 0.85, 0.5), 0.45), 1.0)
-	var off := StandardMaterial3D.new()
-	off.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	off.albedo_color = Color(0.16, 0.10, 0.07)
-	var lamps := MultiMesh.new()
-	lamps.transform_format = MultiMesh.TRANSFORM_3D
-	lamps.mesh = _shape("lamp")
-	lamps.instance_count = LAMPS
-	for i in range(LAMPS):
-		var a := TAU * (i + 0.5) / LAMPS
-		lamps.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(cos(a) * (Rules.R - 0.5), 0.25, sin(a) * (Rules.R - 0.5))))
-	var lm := MultiMeshInstance3D.new()
-	lm.multimesh = lamps
-	lm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	top.add_child(lm)
-	var clamps := []
-	for i in range(sim.edges.size()):                   # a clamp on each bridge that stands now
-		var e: Dictionary = sim.edges[i]
-		if e["a"] != id and e["b"] != id or not sim.is_edge_open(i) or e.get("plaza", false):
-			continue
-		var line := sim.deck_line(i)
-		if line.size() < 2:
-			continue
-		var at: Vector3 = line[0] if e["a"] == id else line[-1]
-		var out := Vector3(at.x - pos.x, 0.0, at.z - pos.z).normalized()
-		var side := out.cross(Vector3.UP)
-		for s in [-1.0, 1.0]:
-			var arm := MeshInstance3D.new()
-			arm.mesh = _shape("arm")
-			arm.material_override = _shape("bronze")
-			top.add_child(arm)
-			arm.position = at - pos + side * s * 1.9 - out * 0.9 + Vector3(0, 0.3, 0)
-			clamps.append({"n": arm, "out": out, "k": clamps.size() / 2})
-	var jets := Node3D.new()
-	add_child(jets)
-	jets.position = pos + Vector3(0, -0.5, 0)
-	var jm := StandardMaterial3D.new()
-	jm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	jm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	jm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	jm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	jm.vertex_color_use_as_albedo = true
-	jm.albedo_color = col.lerp(Color.WHITE, 0.25)
-	for i in range(5):                                  # under the half of the edge the camera sees
-		var a := Rules.view_yaw * -1.0 + PI * 0.5 + (i - 2) * 0.62
-		var j := MeshInstance3D.new()
-		j.mesh = _shape("jet")
-		j.material_override = jm
-		j.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		jets.add_child(j)
-		j.position = Vector3(cos(a), 0, sin(a)) * (Rules.R - 1.0)
-	var gm := jm.duplicate() as StandardMaterial3D
+	var gm := StandardMaterial3D.new()
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	gm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	gm.vertex_color_use_as_albedo = true
 	gm.albedo_color = col
 	var glow := MeshInstance3D.new()                    # the light of the engines on the goo below
 	glow.mesh = _shape("glow")
@@ -135,25 +85,50 @@ func _make(n: Dictionary) -> Dictionary:
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(glow)
 	glow.position = Vector3(pos.x, maxf(floor_y + 0.25, pos.y - 7.0), pos.z)
-	return {"top": top, "lm": lm, "on": on, "off": off, "clamps": clamps, "jets": jets, "jm": jm, "glow": glow, "gm": gm, "col": col, "base": [], "shaking": false}
+	return {"neon": _neon(id), "was": [], "lit": null, "plat": vis[id]["platform"], "glow": glow, "gm": gm, "base": [], "shaking": false}
+
+
+func _neon(id: int) -> Array:
+	var out := []
+	for p in vis[id]["parts"]:
+		if is_instance_valid(p):
+			out.append_array((p as Node).find_children(NEON, "MeshInstance3D", true, false))
+	return out
+
+
+func _light(d: Dictionary, on: bool) -> void:
+	## Dark: each surface keeps what it wore and shows the kit's unlit trim. Lit: it gets that back, unless a capture has recoloured it.
+	if on == d["lit"]:
+		return
+	d["lit"] = on
+	_rim(d, 1 if on else 0)
+	var off := Mats.light_color(Fx.TRIM_OFF, "trim_off")
+	if on:
+		for x in d["was"]:
+			if is_instance_valid(x[0]) and (x[0] as MeshInstance3D).get_surface_override_material(x[1]) == off:
+				(x[0] as MeshInstance3D).set_surface_override_material(x[1], x[2])
+		d["was"] = []
+	else:
+		for mi in d["neon"]:
+			if is_instance_valid(mi):
+				for s in range((mi as MeshInstance3D).mesh.get_surface_count()):
+					d["was"].append([mi, s, (mi as MeshInstance3D).get_surface_override_material(s)])
+					(mi as MeshInstance3D).set_surface_override_material(s, off)
+	MapBatch.refresh_meshes((d["neon"] as Array).filter(func(m): return is_instance_valid(m)))
+
+
+func _rim(d: Dictionary, state: int) -> void:
+	if is_instance_valid(d["plat"]) and (d["plat"] as Node).has_method("blink"):
+		d["plat"].call("blink", state)
 
 
 func _step(d: Dictionary, n: Dictionary, left: float) -> void:
 	var calm := Juice.reduced()
-	(d["lm"] as MultiMeshInstance3D).material_override = d["on"] if calm or lit(left) else d["off"]
+	_light(d, calm or lit(left))
 	var w := warm(left)
 	var flick := 1.0 if calm else 1.0 + 0.12 * sin(sim.time * 31.0) + 0.08 * sin(sim.time * 47.0 + 1.0)
-	(d["jets"] as Node3D).scale = Vector3(1.0, maxf(0.02, (0.25 + 1.0 * w * w) * flick), 1.0)
-	(d["jm"] as StandardMaterial3D).albedo_color.a = clampf(0.25 + 0.9 * w, 0.0, 1.0)
 	(d["gm"] as StandardMaterial3D).albedo_color.a = clampf(0.08 + 0.75 * w * w, 0.0, 1.0) * flick
 	(d["glow"] as Node3D).scale = Vector3.ONE * Rules.R * lerpf(1.15, 1.75, w)
-	var clamps: Array = d["clamps"]
-	var many := maxi(1, clamps.size() / 2)
-	for c in clamps:                                    # shut: a latch lying over the joint; open: thrown up and back
-		var from := lerpf(CLAMP_FROM, CLAMP_TO + 0.35, float(c["k"]) / many)
-		var u := ease(clampf((from - left) / 0.35, 0.0, 1.0), 0.4)
-		var o: Vector3 = c["out"]
-		(c["n"] as Node3D).basis = Basis(o, Vector3.UP, o.cross(Vector3.UP)) * Basis(Vector3(0, 0, 1), 1.9 * u)
 	if left < SHAKE_S and not calm:
 		if not d["shaking"]:
 			d["shaking"] = true
@@ -167,7 +142,6 @@ func _step(d: Dictionary, n: Dictionary, left: float) -> void:
 		for x in d["base"]:
 			if is_instance_valid(x[0]):
 				(x[0] as Node3D).position = (x[1] as Vector3) + off
-		(d["top"] as Node3D).position = (n["pos"] as Vector3) + off
 
 
 func _still(d: Dictionary) -> void:
@@ -180,34 +154,24 @@ func _still(d: Dictionary) -> void:
 func _drop(id: int) -> void:
 	var d: Dictionary = _on[id]
 	_still(d)
-	for k in ["top", "jets", "glow"]:
-		(d[k] as Node).queue_free()
+	_light(d, true)
+	_rim(d, 2)
+	(d["glow"] as Node).queue_free()
 	_on.erase(id)
 
 
-func launched(id: int, seat: String) -> Array:
-	## Fx._collapse, before it lifts the platform: everything back in its place, the wave starts. Returns the pieces that fly along.
+func launched(id: int, seat: String) -> void:
+	## Fx._collapse, before it lifts the platform: everything back in its place, the wave starts.
 	var pos: Vector3 = sim.nodes[id]["pos"]
 	var col: Color = Rules.seat_color(seat) if seat != "" else Color(0.62, 0.65, 0.68)
-	var out := []
 	if _on.has(id):
 		var d: Dictionary = _on[id]
 		_still(d)
-		(d["lm"] as MultiMeshInstance3D).material_override = d["on"]
-		var top: Node3D = d["top"]
-		top.position = pos
-		out.append(top)
-		var jets: Node3D = d["jets"]                       # the engines at full power fly along, their light on the goo goes out
-		jets.position = pos + Vector3(0, -0.5, 0)
-		jets.scale = Vector3(1.25, 1.9, 1.25)
-		(d["jm"] as StandardMaterial3D).albedo_color.a = 1.0
-		out.append(jets)
+		_light(d, true)
 		var tw := create_tween()
 		tw.tween_property(d["gm"], "albedo_color:a", 0.0, 0.7)
 		tw.tween_callback((d["glow"] as Node).queue_free)
-		get_tree().create_timer(Rules.QUOTA_LAUNCH_TIME + 1.0).timeout.connect(jets.queue_free)
 		_on.erase(id)
-		get_tree().create_timer(Rules.QUOTA_LAUNCH_TIME + 1.0).timeout.connect(top.queue_free)
 	var goo := Color(0.40, 0.50, 0.05)                  # the arena's goo
 	var low := Vector3(pos.x, maxf(floor_y + 0.3, pos.y - 7.0), pos.z)
 	var mi := MeshInstance3D.new()
@@ -229,8 +193,8 @@ func launched(id: int, seat: String) -> Array:
 		var ball := SphereMesh.new()
 		ball.radius = 0.32
 		ball.height = 0.64
-		ball.radial_segments = 6
-		ball.rings = 3
+		ball.radial_segments = 10
+		ball.rings = 5
 		ball.material = Mats.glow(goo * 1.25, 1.0)
 		sp.mesh = ball
 		sp.amount = 18 if Rules.low_detail else 36
@@ -253,7 +217,6 @@ func launched(id: int, seat: String) -> Array:
 		sp.position = low
 		sp.emitting = true
 		get_tree().create_timer(2.0).timeout.connect(sp.queue_free)
-	return out
 
 
 static func _shape(what: String) -> Resource:
@@ -261,45 +224,12 @@ static func _shape(what: String) -> Resource:
 		return _mesh[what]
 	var r: Resource = null
 	match what:
-		"lamp":
-			var s := SphereMesh.new()
-			s.radius = 0.44
-			s.height = 0.7
-			s.radial_segments = 8
-			s.rings = 4
-			r = s
-		"bronze":
-			var m := StandardMaterial3D.new()
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			m.vertex_color_use_as_albedo = true
-			m.vertex_color_is_srgb = true
-			r = m
-		"arm":                                          # x = out along the bridge: a drum on the platform, a bar over the joint, a claw on the deck
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			_block(st, Vector3(0.0, 0.1, 0.0), Vector3(0.9, 0.9, 1.0), Color(0.33, 0.19, 0.11))
-			_block(st, Vector3(1.1, 0.3, 0.0), Vector3(2.0, 0.4, 0.62), Color(0.86, 0.52, 0.22))
-			_block(st, Vector3(2.15, 0.12, 0.0), Vector3(0.45, 0.75, 0.95), Color(0.95, 0.66, 0.32))
-			r = st.commit()
-		"jet":
-			r = _fan([[0.75, 0.0, 0.95], [0.5, -1.6, 0.5], [0.05, -3.4, 0.0]], 8)
 		"glow":
 			r = _fan([[0.0, 0.0, 0.75], [0.55, 0.0, 0.75], [0.8, 0.0, 0.32], [1.0, 0.0, 0.0]], 36)
 		"wave":
 			r = _fan([[0.45, 0.0, 0.0], [0.8, 0.35, 0.35], [0.93, 1.0, 0.8], [0.955, 1.0, 1.0], [0.97, 0.8, 0.55], [1.0, 0.0, 0.0]], 56)
 	_mesh[what] = r
 	return r
-
-
-static func _block(st: SurfaceTool, at: Vector3, size: Vector3, c: Color) -> void:
-	## A box with its light painted on: bright on top, dark towards the back and below.
-	for f: Array in [[Vector3.UP, 1.0], [Vector3.DOWN, 0.4], [Vector3.LEFT, 0.62], [Vector3.RIGHT, 0.7], [Vector3.BACK, 0.75], [Vector3.FORWARD, 0.55]]:
-		var n: Vector3 = f[0]
-		var u := Vector3(n.y, n.z, n.x).abs()
-		var w := n.cross(u)
-		st.set_color(Color(c.r * float(f[1]), c.g * float(f[1]), c.b * float(f[1])))
-		for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-			st.add_vertex(at + (n + u * q.x + w * q.y) * size * 0.5)
 
 
 static func _fan(prof: Array, seg: int) -> ArrayMesh:

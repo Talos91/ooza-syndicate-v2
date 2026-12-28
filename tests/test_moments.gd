@@ -69,22 +69,34 @@ func _ready() -> void:
 	while sim.last_stand_queue.is_empty(): await get_tree().process_frame
 	var id: int = sim.last_stand_queue[0]
 	var d: DepartFx = main.fx.depart
-	var plat: Node3D = main.vis[id]["platform"]
-	var home := plat.position
+	var plat = main.vis[id]["platform"]
+	var home: Vector3 = plat.position
 	await _frames(3)
-	check(d._on.has(id), "a warned platform has its lamps and engines (%.1f s before)" % sim.drop_in(id))
+	check(d._on.has(id), "a warned platform is marked (%.1f s before)" % sim.drop_in(id))
 	check(d._on.size() == sim.last_stand_queue.filter(func(i): return sim.drop_in(i) <= Rules.LAST_STAND_WARNING).size(), "only those within the warning time")
+	var rim: MeshInstance3D = d._on[id]["neon"][0]
+	var worn := {}
+	var ring := {}
+	for i in range(60):
+		await get_tree().process_frame
+		var on: bool = plat._rim_surfaces()[0][0].get_surface_override_material(plat._rim_surfaces()[0][1]) != null
+		ring[on] = true
+		if on != d._on[id]["lit"]: check(false, "ring and side lights together")
+		worn[rim.get_surface_override_material(0)] = true
+	check(ring.size() == 2, "the painted rim ring goes on and off")
+	check(worn.size() == 2 and worn.has(Mats.light_color(Fx.TRIM_OFF, "trim_off")), "the platform's own neon goes on and off")
 	while sim.drop_in(id) > 3.2: await get_tree().process_frame
 	check(plat.position.is_equal_approx(home), "still until 3 s before")
 	while sim.drop_in(id) > 0.6: await get_tree().process_frame
 	check(plat.position != home and plat.position.distance_to(home) < 0.2, "then it shakes a little")
 	for hz in [0.5, 2.0, 4.0, 8.0]:
-		check(DepartFx.blink_hz(hz) <= 3.0, "the lamps never blink faster than 3 a second")
+		check(DepartFx.blink_hz(hz) <= 3.0, "the neon never blinks faster than 3 a second")
 	var frames := 0
 	while not sim.collapsed.get(id, false) and frames < 60:
 		await get_tree().process_frame
 		frames += 1
 	await _frames(20)
+	check(rim.get_surface_override_material(0) != Mats.light_color(Fx.TRIM_OFF, "trim_off"), "it leaves with its neon lit")
 	check(not d._on.has(id) and plat.position.y > home.y + 0.2, "it leaves upwards")
 	await _frames(110)
 	check(d._waves.is_empty(), "the wave is gone")

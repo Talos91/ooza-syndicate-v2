@@ -76,7 +76,7 @@ func _depart() -> void:
 	if _arg("film", "") != "":
 		await _film(13.0, "depart")
 		return
-	for x in [[8.8, "1-ten-seconds"], [4.8, "2-five-seconds"], [2.9, "3-clamps-open"], [0.3, "4-shakes"]]:
+	for x in [[8.75, "1-neon-on"], [8.25, "1-neon-off"], [4.8, "2-five-seconds"], [2.9, "3-engines-warm"], [0.3, "4-shakes"]]:
 		while sim.drop_in(id) > x[0]: await process_frame
 		await _shot(x[1])
 	while not sim.collapsed.get(id, false): await process_frame

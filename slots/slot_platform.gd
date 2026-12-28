@@ -91,6 +91,16 @@ func _rim_set(c: Color, shared: bool) -> StandardMaterial3D:
 	return last
 
 
+func blink(state: int) -> void:
+	## LAST STAND departure (DepartFx): the painted rim dark (0), lit (1; a neutral one in pale grey) or as its owner has it (2).
+	var c := _rim_col
+	if state == 0:
+		c = Color.BLACK
+	elif state == 1 and c == Color.BLACK:
+		c = Rules.NEUTRAL
+	_rim_set(c, true)
+
+
 func _rim_to(s: String) -> void:
 	if s == _rim_seat:
 		return
