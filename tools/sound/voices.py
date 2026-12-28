@@ -22,7 +22,7 @@ V = {"a": (850, 1300, 2700), "A": (720, 1750, 2600), "e": (480, 2050, 2800), "i"
 OPEN = {"a": 1.0, "A": 1.0, "e": 0.85, "i": 0.7, "o": 0.9, "u": 0.7, "m": 0.35}
 
 
-def say(points, base=500.0, size=1.45, d=None, gurgle=0.3, shake=0.0, breath=0.05, seed=1):
+def say(points, base=500.0, size=1.45, d=None, gurgle=0.3, shake=0.0, breath=0.05, seed=1, tilt=0.6, soft=0.006, tune=False):
     """points: [(time s, vowel, semitones over base, loudness 0..1, breath 0..1)], glided between. size: small mouth = high number."""
     rng = np.random.default_rng(seed)
     d = d or points[-1][0] + 0.02
@@ -33,6 +33,13 @@ def say(points, base=500.0, size=1.45, d=None, gurgle=0.3, shake=0.0, breath=0.0
     semi = ease([p[2] for p in points])
     slow = np.interp(t, np.arange(0, d + 0.05, 0.05), rng.uniform(-1, 1, len(np.arange(0, d + 0.05, 0.05))))
     semi = semi + 0.22 * slow + 0.25 * np.sin(2 * np.pi * 5.8 * t) * np.clip(t / 0.25, 0, 1) + shake * np.sin(2 * np.pi * 9 * t)
+    if tune:                                                      # sing: step to the notes of C minor (base must be a C), a short slide between
+        scale = np.array([o * 12 + k for o in range(-2, 3) for k in (0, 2, 3, 5, 7, 8, 10)])
+        raw = ease([p[2] for p in points])
+        snap = scale[np.abs(raw[:, None] - scale).argmin(1)].astype(float)
+        k = int(0.03 * SR)
+        snap = np.convolve(np.pad(snap, (k, k), "edge"), np.hanning(k) / np.hanning(k).sum(), "same")[k:-k]
+        semi = snap + 0.18 * np.sin(2 * np.pi * 5.5 * t) * np.clip(t / 0.2, 0, 1)
     f = base * 2 ** (semi / 12)
     ph = 2 * np.pi * np.cumsum(f) / SR
     g = 1 + 0.12 * gurgle * np.sin(2 * np.pi * np.cumsum(17 + 6 * slow) / SR)        # the mouth is wet: its shape wobbles
@@ -43,15 +50,16 @@ def say(points, base=500.0, size=1.45, d=None, gurgle=0.3, shake=0.0, breath=0.0
     x = np.zeros(n)
     for h in range(1, int(11000 / f.min()) + 1):
         fr = h * f
-        x += np.sin(ph * h + 0.3 * h) * h ** -0.6 * curve(fr) * (fr < 11000)
+        x += np.sin(ph * h + 0.3 * h) * h ** -tilt * curve(fr) * (fr < 11000)
     amp = ease([p[3] * OPEN[p[1]] for p in points]) * (1 - 0.35 * gurgle * (0.5 + 0.5 * np.sin(2 * np.pi * np.cumsum(21 + 7 * slow) / SR)))
     x = x / (np.abs(x).max() + 1e-9) * amp
     nz = rng.standard_normal(n)                                                       # breath through the same mouth
     air = filt(nz, 700 * size, 5200 * size) * ease([p[4] for p in points]) * 0.10 + filt(nz, 1500) * breath * 0.05 * amp
     x = np.tanh(1.5 * (x + air))
-    k = int(0.006 * SR)
+    k = int(soft * SR)
     x[:k] *= np.linspace(0, 1, k)
-    x[-3 * k:] *= np.linspace(1, 0, 3 * k)
+    k = int(max(0.018, 1.5 * soft) * SR)
+    x[-k:] *= np.linspace(1, 0, k)
     return x
 
 
@@ -83,23 +91,35 @@ LINES = {
 }
 
 
-def one(line, who, seed):
+def one(line, who, seed, **how):
     base, size, slow, gurgle = who
     if line is None:                                              # pew pew pew
         d = 0.0
         out = np.zeros(int(0.75 * SR))
         for i in range(3):
-            p = say([(0, "i", 12 - i, 0, .5), (.015, "i", 13 - i, 1, .3), (.07, "e", 7 - i, 1, 0), (.17 * slow, "u", -3 - i, 0, 0)], base, size, None, gurgle, seed=seed + i)
+            p = say([(0, "i", 12 - i, 0, .5), (.015, "i", 13 - i, 1, .3), (.07, "e", 7 - i, 1, 0), (.17 * slow, "u", -3 - i, 0, 0)], base, size, None, gurgle, seed=seed + i, **how)
             for y, at, g in ((lip(seed=i), 0, .7), (p, 0.012, .9)):
                 k = int((i * S16 * 1.35 + at) * SR)
                 out[k:k + len(y)] += g * y
         return out
-    return say([(t * slow, v, s, a, b) for t, v, s, a, b in line], base, size, None, gurgle, shake=0.7 if len(line) > 20 else 0.0, seed=seed)
+    return say([(t * slow, v, s, a, b) for t, v, s, a, b in line], base, size, None, gurgle, shake=0.7 if len(line) > 20 else 0.0, seed=seed, **how)
 
 
 def baby(line, seed=1):
     """One small blob."""
     x = one(line, (470, 1.5, 1.0, 0.45), seed)
+    return np.stack([x, x], 1)
+
+
+def softer(line, seed=1):
+    """The same blob, rounder: duller overtones, more breath, no hard start."""
+    x = filt(one(line, (440, 1.42, 1.08, 0.3), seed, tilt=1.15, soft=0.022, breath=0.5), None, 5000)
+    return np.stack([x, x], 1)
+
+
+def singer(line, seed=1):
+    """The same blob, singing: every line steps through the notes of C minor, the soundtrack's key."""
+    x = one(line, (523.25, 1.5, 1.12, 0.2), seed, tilt=0.8, soft=0.010, tune=True)
     return np.stack([x, x], 1)
 
 
@@ -120,7 +140,7 @@ def big(line, seed=1):
     return np.stack([x, x], 1)
 
 
-CAST = (("baby", "SMALL BLOB", "One little one", baby), ("crowd", "THE ARMY", "A handful together", crowd), ("big", "BIG BLOB", "One deep belly", big))
+CAST = (("baby", "NOW", "The one you heard", baby, 0.0), ("softer", "SOFTER", "Rounder and quieter", softer, -4.0), ("singer", "SINGING", "On the notes of the music", singer, -2.0))   # last: dB on its voice
 IN_MATCH = ("attack", "lost", "capture", "ready", "win")         # the moments that get a voice in the sample matches; the rest stays goo
 
 
@@ -159,14 +179,18 @@ def clean(x, d=-15):
 def main(folder, demo, out, *matches):
     styles.DEMO = demo
     with ThreadPoolExecutor(4) as pool:
-        base = pool.submit(lambda: r3.goo_moments(r3.Track(folder)))
+        cache = os.path.join(os.path.dirname(os.path.abspath(demo)), "goo.npz")
+        if not os.path.exists(cache) or os.path.getmtime(cache) < os.path.getmtime(r3.__file__):
+            np.savez(cache, **{k: r3.finish(x) for k, x in r3.goo_moments(r3.Track(folder)).items()})
         vox = {(c[0], k, i): pool.submit(c[3], line, 3 + 7 * i) for c in CAST for k, takes in LINES.items() for i, (_, line) in enumerate(takes)}
-        goo = {k: r3.finish(x) for k, x in base.result().items()}
+        goo = dict(np.load(cache))
         vox = {k: clean(v.result()) for k, v in vox.items()}
     body = {k: 0.8 * thin(x, GOO_LOW) for k, x in goo.items()}
     under = {k: thin(x, UNDER_LOW, UNDER_LEN) for k, x in goo.items()}
     raw = subprocess.run([r3.FF, "-v", "error", "-ss", "30", "-t", "62", "-i", os.path.join(folder, "Suno Battle Fight.ogg"), "-ac", "2", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout
     music = np.frombuffer(raw, np.float32).reshape(-1, 2).astype(float)
+
+    gain = {c[0]: c[4] for c in CAST}
 
     def full(who, k, i, voice=True):
         """The moment: the goo sound underneath, the voice on top a touch later."""
@@ -175,14 +199,14 @@ def main(folder, demo, out, *matches):
             return body[k]
         at = {"capture": 0.10, "skill": 0.05, "win": 0.12, "gooket": 0.0}.get(k, 0.03)
         x = lay(max(len(under[k]) / SR, at + len(v) / SR) + 0.01, (under[k], 0, UNDER), (v, at, 0.95))
-        return np.tanh(x)
+        return np.tanh(x) * 10 ** (gain[who] / 20)
 
     jobs, secs = {}, []
     for i in range(0, len(matches), 3):
         t0, title = float(matches[i + 1]), matches[i + 2]
         here = [p for p in styles.lean(mix.read(matches[i])) if t0 <= p[0] < t0 + 60]
         btn, n = "", 60 * SR
-        for who, name, _, _ in CAST:
+        for who, name, _, _, _ in CAST:
             fx, fit, bed, turn, spoke, last = np.zeros((n, 2)), [], music[:n] * 10 ** (-16.5 / 20), {}, 0, -99.0
             for t, k, _ in here:
                 if k == "last_stand":                 # (the old alarm was nearly all bass)
@@ -208,20 +232,20 @@ def main(folder, demo, out, *matches):
     for k, takes in LINES.items():
         for i, (txt, _) in enumerate(takes):
             cells = ""
-            for who, name, _, _ in CAST:
+            for who, name, _, _, _ in CAST:
                 jobs[f"{who}-{k}{i}"] = full(who, k, i) * 0.6
                 cells += f'<td><button aria-label="{html.escape(words[k])}: {html.escape(txt)}, {name}" data-a="{who}-{k}{i}"><b>▶</b></button></td>'
             rows += f"<tr><td>{html.escape(words[k]) if i == 0 else ''}<br><small>“{html.escape(txt)}”</small></td>{cells}</tr>"
     print("clips", len(jobs), "loudest", round(max(float(np.abs(x).max()) for x in jobs.values()), 2))
     with ThreadPoolExecutor(8) as pool:
         data = dict(zip(jobs, pool.map(r3.b64, jobs.values())))
-    head = "".join(f"<th>{n}<br><small>{html.escape(d)}</small></th>" for _, n, d, _ in CAST)
+    head = "".join(f"<th>{n}<br><small>{html.escape(d)}</small></th>" for _, n, d, _, _ in CAST)
     audio = "".join(f'<audio id="{k}" preload="auto" src="{v}"></audio>' for k, v in data.items())
     open(out, "w", encoding="utf-8").write(f"""<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Ooze sounds: the goo speaks</title>
 <style>body{{background:#14110f;color:#efe6d8;font:17px/1.35 system-ui,sans-serif;margin:0 auto;max-width:820px;padding:20px}}h1{{margin:0 0 4px;font-size:27px}}h2{{font-size:21px;margin:26px 0 6px}}h3{{margin:18px 0 2px;color:#e0a765}}
 p{{margin:2px 0 10px;color:#c9bda9}}.g{{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}}button{{font:inherit;color:inherit;background:#2b241e;border:1px solid #5b4630;border-radius:10px;padding:10px 4px;min-height:48px;width:100%;cursor:pointer}}
 button b{{color:#e0a765;margin:0 6px}}button.on{{background:#5b3f1f;border-color:#e0a765}}table{{border-collapse:collapse;width:100%}}td,th{{padding:5px;border-bottom:1px solid #3a2e22;width:22%}}td:first-child{{width:34%}}small{{font-weight:400;color:#c9bda9}}</style>
-<h1>The goo speaks, the music leads</h1><p>No bass under the voices any more, and the music is never turned down.</p>
+<h1>Small blob, three ways</h1><p>Same lines, same moments, same music. Only the voice changes.</p>
 <h2>In a real match, with music, 60 seconds</h2>{''.join(secs)}<h2>What it says</h2><table><tr><th></th>{head}</tr>{rows}</table>{audio}
 <script>const all=[...document.querySelectorAll('audio')];document.querySelectorAll('button').forEach(b=>{{const a=document.getElementById(b.dataset.a);
 b.onclick=()=>{{const was=!a.paused;all.forEach(x=>{{x.pause();x.currentTime=0}});if(!was)a.play()}};a.onplay=()=>b.classList.add('on');a.onpause=a.onended=()=>b.classList.remove('on')}})</script></html>""")
