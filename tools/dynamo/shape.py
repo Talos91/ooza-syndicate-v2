@@ -7,7 +7,7 @@ R = .98 + G; MOUTH = 1.45 + 2 * G; IRIS_Y = 5.20; GLASS = (.84 + G, .96, 4.76); 
 FINS = [(1.02, 1.13, 2.36, 60, 26), (1.172, 1.282, 1.88, 51, 18), (1.324, 1.43, 1.40, 42, 12)]; FINS = [(a + G, b + G, *q) for a, b, *q in FINS]                  # inner and outer radius, top, how far round to the front and to the back (degrees)
 HINGE = (round(.99 + G, 3), .16); WING_OPEN = 8.0                                                                           # a wing leans out round its foot
 SILO = (0., .90, .60); DIAL = (np.array([0, 4.93, .86]), .45); TILT = np.radians(45); PIPE = .15; BOSS = (.225, 100)
-PAINT = ['copper', 'bright', 'steel', 'dark', 'dial', 'needle', 'blade', 'old', 'aged', 'lit']
+PAINT = ['copper', 'bright', 'steel', 'dark', 'dial', 'needle', 'blade', 'old', 'aged', 'lit', 'ivory']
 parts = []
 def add(group, paint, T, move=(0, 0), old=None): T, pt = T if paint is None else (T, None); T = np.asarray(T, float); parts.append(dict(g=group, p=np.full(len(T), PAINT.index(paint)) if pt is None else pt, T=T, mv=np.tile(np.array(move, float), (len(T), 1)), old=np.zeros((len(T), 3, 2)) if old is None else old))
 def quads(A, B, flip=False):
@@ -149,8 +149,13 @@ def drum(name, M, wings):
     """a: how much wider than the juicer, d: how much higher its rim (the glass is as much longer)"""
     K = machines.DRUMS[M]; b = K.get('slim', 0); (jx, jz), a, d = K['at'], K['wider'], K['higher']; c = (jx, jz); at = np.array([jx, 0, jz]); r = 2.55 + a; P = lambda *q: [(x + a, y + (d if y > 3 else 0)) for x, y in q]; up = np.array([0, d, 0])
     add(name, 'steel', lathe(P((2.78, 0), (2.78, .12), (2.62, .19), (2.62, .86), (2.46, .96), (2.33, .96)), JN, c))
-    add(name, 'steel', lathe(P((2.33, 4.55), (2.42, 4.53), (2.55, 4.62), (2.55, 5.00), (2.40, 5.006)), JN, c)); add(name, 'dark', lathe(P((2.33, 4.552), (2.215 + b, 4.60), (2.215 + b, 5.0)), JN, c)[:, ::-1])
-    add(name, 'copper', lathe(P((2.44, 5.012), (2.56, 5.03), (2.54, 5.17), (2.42, 5.30), (2.29 + b / 2, 5.30), (2.205 - .04 * a + b, 5.16), (2.205 - .04 * a + b, 4.90)), 48, c))
+    add(name, 'steel', lathe(P((2.33, 4.55), (2.42, 4.53), (2.55, 4.62), (2.55, 5.00), (2.40, 5.006)), JN, c)); engine = 'engine' in K
+    if not engine:
+        add(name, 'dark', lathe(P((2.33, 4.552), (2.215 + b, 4.60), (2.215 + b, 5.0)), JN, c)[:, ::-1])
+        add(name, 'copper', lathe(P((2.44, 5.012), (2.56, 5.03), (2.54, 5.17), (2.42, 5.30), (2.29 + b / 2, 5.30), (2.205 - .04 * a + b, 5.16), (2.205 - .04 * a + b, 4.90)), 48, c))
+    else:                                                                     # an engine's intake: a thick round lip, a dark wall down past the fan
+        q = np.radians(np.linspace(0, 180, 10)); lip = [(2.97, 3.862), (3.09, 3.885)] + [(2.835 + .255 * np.cos(x), 3.885 + .262 * np.sin(x)) for x in q[1:-1]] + [(2.58, 3.885), (2.585, 3.862)]
+        add(name, 'copper', out(lathe(lip, 56, c, close=True))); add(name, 'dark', out(lathe([(2.62, 2.92), (2.80, 2.92), (2.80, 3.852), (2.62, 3.852)], 56, c, close=True)))
     for x in (62, 118, 28, 152, 208, 332): x = np.radians(np.floor(x / 10) * 10 + 5); add(name, 'bright', rivet(at + up + pol(r * half, x, 4.81), pol(1, x, 0), .085, .055))
     for s in (0, np.pi):                                                      # clamps over the rim, as on every lid
         ex = pol(1, s, 0); tz = np.array([0, 0, 1.]); C = P((2.575, 4.56), (2.71, 4.68), (2.71, 5.30), (2.63, 5.40), (2.33, 5.40), (2.33, 5.315), (2.575, 5.315))
@@ -180,13 +185,39 @@ def today(set_, file, node, pick=lambda n, lo, hi: True, off=0):
         w = [np.array([i + .33, j + .33, 7 - i - j + .34]) / 8. for i in range(8) for j in range(8 - i)]; c = np.array([FP[tuple((np.einsum('c,tcx->tx', a, uv[k])[:, ::-1] * FP.shape[0]).astype(int).clip(0, FP.shape[0] - 1).T)] for a in w]); warm = ((c[..., 0] - c[..., 2]) / np.maximum(c[..., 0], 8) > .28).mean(0) > .3      # (the rims' painted bolts do not make them steel)
         add(set_, None, (T[k], np.where(warm, PAINT.index('copper'), PAINT.index('dark'))), old=uv[k])
 for t in (1, 2, 3): today(f'yaw{t}', f'Rocket_T{t}', 'turret_yaw'); today(f'rack{t}', f'Rocket_T{t}', 'rack')
-today('rotor', 'Juicer', 'rotor', lambda n, lo, hi: n == 92)                    # today's hub; its three blades are new: each one dark piece out of the hub itself, long, its tip along the pool's rim (Daniele 2026-12-28)
-FAN = ((.527, 100, 178), (.72, 107, 175), (.95, 122, 173), (1.20, 137, 176), (1.45, 149, 181), (1.70, 160, 188), (1.92, 170, 196), (2.08, 177, 202), (2.15, 181, 205))      # radius, the blade's two edges in degrees
-for m in (0, 120, 240):
-    row = lambda y: [[pol(r, np.radians(m + a + (b - a) * j / 3), 4.212 + .087 * max(0, r - .7) + y) + [0, 0, .623] for j in range(4)] for r, a, b in FAN]; lo, hi = row(0), row(.163); T = []
-    Y = np.array([0, 1., 0]); face = lambda q, to: [t if np.cross(np.subtract(t[1], t[0]), np.subtract(t[2], t[0])) @ to > 0 else t[::-1] for t in q]; mid = [np.mean(r, 0) for r in lo]
-    for A, B in zip(range(len(FAN) - 1), range(1, len(FAN))): T += face(quads(hi[A], hi[B]), Y) + face(quads(lo[A], lo[B]), -Y) + [t for j, k in ((0, 3), (3, 0)) for t in face(quads([lo[A][j], lo[B][j]], [hi[A][j], hi[B][j]]), lo[A][j] - lo[A][k] + lo[B][j] - lo[B][k])]
-    add('rotor', 'dark', np.array(T + face(quads(lo[0], hi[0]), mid[0] - mid[1]) + face(quads(lo[-1], hi[-1]), mid[-1] - mid[-2])))
+# the juicer's jet engine (Daniele 2026-12-28: "resembles a jet engine"): one twisted, swept blade per version (machines.py stands it round the hub), the pointed spinner with its light spiral, a still ring of guide blades below
+JC = np.array([0, 0, -1.02]); FANS = {'fanA': dict(n=16, pitch=(60, 31), cover=(1.0, .84), sweep=15, th=(.06, .03), edge=.13), 'fanB': dict(n=9, pitch=(50, 22), cover=(.92, .80), sweep=22, th=(.08, .04), edge=.10)}; FY, FR = 3.46, (.675, 2.54)
+def blade(n, pitch, cover, sweep, th, edge, y=FY, R=FR, rows=8, camber=.07):
+    S = np.array([-.5, -.25, .05, .5 - edge, .5]); up, lo = [], []                 # along the chord, back edge to front edge; the front edge stands up and leads the turn
+    for q in np.linspace(0, 1, rows):
+        r = R[0] + (R[1] - R[0]) * q; p = np.radians(pitch[0] + (pitch[1] - pitch[0]) * q ** .8); c = 2 * np.pi * r / n * (cover[0] + (cover[1] - cover[0]) * q) / np.cos(p); t = th[0] + (th[1] - th[0]) * q; m = np.radians(sweep) * q ** 1.7
+        for row, k in ((up, 1), (lo, -1)):
+            row.append([])
+            for s in S:
+                h = camber * c * (1 - 4 * s * s) + k * t / 2 * (.25 + .75 * (1 - 4 * s * s)); x = s * c * np.cos(p) - h * np.sin(p); row[-1].append(pol(r, m - x / r, y + s * c * np.sin(p) + h * np.cos(p)) + JC)
+    T, col = [], []; D_, E_ = PAINT.index('steel'), PAINT.index('bright')
+    for i in range(rows - 1):
+        for j in range(4):
+            for row, f in ((up, False), (lo, True)): q = quads([row[i][j], row[i][j + 1]], [row[i + 1][j], row[i + 1][j + 1]], f); T += q; col += [E_ if j == 3 else D_] * len(q)
+        for j, f in ((0, True), (4, False)): q = quads([up[i][j], lo[i][j]], [up[i + 1][j], lo[i + 1][j]], f); T += q; col += [E_ if j else D_] * len(q)
+    for i, f in ((0, True), (rows - 1, False)): q = quads(up[i], lo[i], f); T += q; col += [D_] * len(q)
+    T = np.array(T); return (T if volume(T - T.reshape(-1, 3).mean(0)) > 0 else T[:, ::-1]), np.array(col)
+for f, K in FANS.items(): T, col = blade(**K); add(f, 'steel', T); parts[-1]['mv'][col != PAINT.index('steel')] = (0, 20)      # 20 = the worn bronze front edge, coloured by the shader: a sharp line at any size
+cone = [(.66, 3.12), (.66, 3.70), (.645, 3.80), (.60, 3.91), (.52, 4.03), (.41, 4.15), (.28, 4.26), (.14, 4.345), (.05, 4.385), (0, 4.395)]      # a pointed cone, a quarter of the opening
+add('spin', 'dark', out(lathe([(0, 3.12)] + cone, 28, JC[[0, 2]])))
+def on_cone(l):                                                                 # a spot on the cone, l metres down from its tip
+    P = cone[::-1]
+    for (r0, y0), (r1, y1) in zip(P, P[1:]):
+        k = np.hypot(r1 - r0, y1 - y0)
+        if l <= k: return np.array([r0 + (r1 - r0) * l / k, y0 + (y1 - y0) * l / k]), np.array([y0 - y1, r1 - r0]) / k
+        l -= k
+rows = []
+for q in np.linspace(0, 1, 30):                                                 # the spiral: 1.2 turns, a light band that grows as it runs down
+    w = .035 + .05 * min(1, q * 2) * min(1, (1 - q) * 6 + .3); rows.append([on_cone(.14 + .66 * q + k * w)[0] + .011 * on_cone(.14 + .66 * q + k * w)[1] for k in (-1, 1)]); rows[-1] = [pol(r, -q * 2.4 * np.pi, y) + JC for r, y in rows[-1]]
+T = np.array([t for A, B in zip(rows, rows[1:]) for t in quads(A, B)]); add('spin', 'ivory', T if ((fnormal(T) * [0, 1, 0]).sum() > 0) else T[:, ::-1])
+add('stator', 'dark', out(lathe([(0, 2.90), (.58, 2.90), (.58, 3.08), (0, 3.08)], 20, JC[[0, 2]])))
+for k in range(11):
+    x = 2 * np.pi * (k + .5) / 11; e = pol(1, x, 0); tz = np.array([-e[2], 0, e[0]]); add('stator', 'dark', out(slab([(-.09, 2.92), (-.05, 2.90), (.11, 3.03), (.07, 3.05)], lambda p: JC + e * .60 + tz * p[0] + [0, p[1], 0], lambda p: JC + e * 2.60 + tz * p[0] + [0, p[1], 0])))
 # the big launcher with six barrels, two wide and three high (Daniele 2026-12-28): the block of four is cut between its rows and a third row stands between the halves.
 # The lower row stays at the pivot, the rest moves up the block (its own -z), away from the tanks and the number
 CELL, ROW = .88, -.1816                                                       # half a barrel's cell; the plane between the two rows, in the block's own space

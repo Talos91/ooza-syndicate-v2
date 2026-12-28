@@ -28,6 +28,9 @@ const NONE := Vector3(INF, INF, INF)
 # the blade
 const SPIN_IDLE := 2.4               # rad/s while it is owned
 const SPIN_FED := 15.0               # while bodies go in
+const ENGINE_IDLE := 1.5             # the Dynamo juicer's jet engine: slow while it is owned,
+const ENGINE_RUN := 1.3              # s an engine keeps racing after the last body: it does not cough between two rows of a column
+const ENGINE_FED := 8.5              # this fast on screen while bodies go in (faster and sixteen blades seem to stand still); the soft disc shows the rest
 const FED_T := 0.45                  # s it keeps racing after the last one
 # the splash
 const SPLASH_T := 0.42
@@ -97,7 +100,15 @@ static func leap(centre: Vector3, door: Vector3, side: Vector3, lateral: float, 
 	if not bowl.is_empty():
 		p += Rules.front_dir() * float(bowl[2]) * smoothstep(0.0, 1.0, u)
 	p.y = door.y + y
+	if engine():                                     # the jet engine: past the lip a body is sucked in between the blades, small and down
+		var pull := smoothstep(0.86, 1.0, u)
+		p.y -= 0.75 * pull
+		return [p, lerpf(1.0, 0.10, pull), 0.2 * absf(1.0 - u / TOP_T) * smoothstep(0.0, 0.15, u) + 0.5 * pull]
 	return [p, lerpf(1.0, 0.3, smoothstep(0.88, 1.0, u)), 0.2 * absf(1.0 - u / TOP_T) * smoothstep(0.0, 0.15, u)]
+
+
+static func engine() -> bool:
+	return Family.on and Family.dynamo
 
 
 static func fronts(centre: Vector3, door: Vector3) -> bool:
@@ -146,15 +157,21 @@ static func step(units: UnitView, vis: Dictionary, sim: Sim, dt: float) -> void:
 			continue
 		var c: Dictionary = _rotor.get(id, {})
 		if c.is_empty() or c["vn"] != vn:
-			c = {"vn": vn, "r": Slots3._find(vn, "rotor"), "v": 0.0}
+			c = {"vn": vn, "r": Slots3._find(vn, "rotor"), "v": 0.0, "b": Slots3._find(vn, "fan_blur")}
 			_rotor[id] = c
 		if c["r"] == null:
 			continue
 		var want := 0.0
 		if n["owner"] != "" and n.get("build_kind", "") == "" and not sim.collapsed.get(id, false):
 			var since: float = sim.time - float(_fed.get(id, -99.0))
-			want = SPIN_FED if since >= 0.0 and since < FED_T else SPIN_IDLE
-		c["v"] = lerpf(float(c["v"]), want, minf(1.0, dt * (9.0 if want > float(c["v"]) else 2.5)))
+			var fed_now := since >= 0.0 and since < (FED_T if c["b"] == null else ENGINE_RUN)
+			if c["b"] != null:
+				want = ENGINE_FED if fed_now else ENGINE_IDLE
+			else:
+				want = SPIN_FED if fed_now else SPIN_IDLE
+		c["v"] = lerpf(float(c["v"]), want, minf(1.0, dt * ((9.0 if want > float(c["v"]) else 2.5) if c["b"] == null else 3.5 if want > float(c["v"]) else 1.6)))
+		if c["b"] != null:
+			Family.fan_state(c["r"], c["b"], n["owner"], smoothstep(3.0, 7.5, float(c["v"])))
 		if float(c["v"]) > 0.01:
 			(c["r"] as Node3D).rotate_y(float(c["v"]) * dt)
 	for s in _sp:
@@ -163,6 +180,9 @@ static func step(units: UnitView, vis: Dictionary, sim: Sim, dt: float) -> void:
 			continue
 		var k := age / SPLASH_T
 		var p: Vector3 = s[1]
+		if engine():                                     # no goo stands on top any more: a small burst between the blades, gone at once
+			units.add_blob(s[2], p + Vector3.UP * 0.15, Vector3(0.42, 0.20, 0.42) * (1.0 - k))
+			continue
 		units.add_blob(s[2], p + Vector3.DOWN * 0.25, Vector3(0.55 + 0.5 * k, 0.24 * (1.0 - k), 0.55 + 0.5 * k))   # the crown spreading on the goo
 		var c: Vector3 = s[4] + (Rules.front_dir() * float(Family.bowl()[2]) if Family.on else Vector3.ZERO)                       # the ring: drops run round the bowl's edge from there, clear of the bodies
 		var a0 := atan2(p.z - c.z, p.x - c.x)

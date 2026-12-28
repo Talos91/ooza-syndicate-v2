@@ -1,6 +1,6 @@
 """sheet.py <work dir> <out.png>: the painted sheet: Astra's bronze, blue-black steel, an ivory dial; light from the front left as on the family."""
 import sys, numpy as np; from PIL import Image, ImageDraw, ImageFilter
-W, OUT = sys.argv[1:3]; d = dict(np.load(f'{W}/shape.npz')); d.update(paint=np.load(sys.argv[3])) if len(sys.argv) > 3 else 0; b = np.load(f'{W}/bake.npz'); S = b['ao'].shape[0]; PAINT = ['copper', 'bright', 'steel', 'dark', 'dial', 'needle', 'blade', 'old', 'aged', 'lit']
+W, OUT = sys.argv[1:3]; d = dict(np.load(f'{W}/shape.npz')); d.update(paint=np.load(sys.argv[3])) if len(sys.argv) > 3 else 0; b = np.load(f'{W}/bake.npz'); S = b['ao'].shape[0]; PAINT = ['copper', 'bright', 'steel', 'dark', 'dial', 'needle', 'blade', 'old', 'aged', 'lit', 'ivory']
 ids = Image.new('L', (S, S), 255); dr = ImageDraw.Draw(ids)
 for w in (3, 0):
     for t, p in zip(b['uv'], d['paint']):
@@ -8,13 +8,15 @@ for w in (3, 0):
 gun = Image.new('L', (S, S), 0); dg = ImageDraw.Draw(gun); names = d['sets'].tolist()      # the goo cannon's greys: harder light, clearer edges (Daniele: "a bit too flat")
 for t, p in zip(b['uv'], d['group']):
     if names[p][:4] in ('cyaw', 'chea', 'cbar'): q = [(float(u * S - .5), float((1 - v) * S - .5)) for u, v in t]; dg.polygon(q, fill=1); dg.line(q + q[:1], fill=1, width=3)
-gun = np.asarray(gun); ids = np.asarray(ids); Y = lambda a: np.stack([a[..., 0], a[..., 2], -a[..., 1]], -1); n = Y(b['round'] * 2 - 1); n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-6); f = Y(b['flat'] * 2 - 1); at = Y(b['at']); ao = b['ao'][..., 0]; near = b['near'][..., 0]
+gun0 = gun; gun = np.asarray(gun) == 1; ids = np.asarray(ids); Y = lambda a: np.stack([a[..., 0], a[..., 2], -a[..., 1]], -1); n = Y(b['round'] * 2 - 1); n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-6); f = Y(b['flat'] * 2 - 1); at = Y(b['at']); ao = b['ao'][..., 0]; near = b['near'][..., 0]
 sm = lambda a, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((a - lo) / (hi - lo), 0, 1)); L = np.array([-.42, .74, .52]); L /= np.linalg.norm(L); H = L + [0, .707, .707]; H /= np.linalg.norm(H)
-v = .36 + .10 * n[..., 1] + .62 * np.clip(n @ L, 0, 1); v = v * (.30 + .70 * ao ** 1.2); v *= .45 + .55 * sm(near, .45, .92); e = np.linalg.norm(n - f, axis=-1); edge = sm(e, .10, .45) * sm(near, .80, .97); gl = np.clip(n @ H, 0, 1)
+for t, p in zip(b['uv'], d['group']):                                      # what turns is lit live (the body shader's `turning`): no fixed light in its paint
+    if names[p] in ('spin', 'fanA', 'fanB'): q = [(float(u * S - .5), float((1 - v) * S - .5)) for u, v in t]; dg.polygon(q, fill=2); dg.line(q + q[:1], fill=2, width=5)
+live = np.asarray(gun0) == 2; n[live] = [0, 1, 0]; v = .36 + .10 * n[..., 1] + .62 * np.clip(n @ L, 0, 1); v = v * (.30 + .70 * ao ** 1.2); v *= .45 + .55 * sm(near, .45, .92); e = np.linalg.norm(n - f, axis=-1); v[live] = .30 + .30 * ao[live] ** 1.5; edge = sm(e, .10, .45) * sm(near, .80, .97); gl = np.clip(n @ H, 0, 1)
 rng = np.random.default_rng(4); g = np.asarray(Image.fromarray((rng.random((S // 8, S // 8)) * 255).astype('u1')).resize((S, S), Image.BICUBIC)) / 255. - .5; g2 = rng.random((S, S)) - .5
 BRONZE = [(0, (28, 8, 0)), (.22, (50, 17, 2)), (.45, (112, 48, 12)), (.62, (160, 80, 22)), (.80, (206, 122, 42)), (1, (244, 180, 82)), (1.15, (255, 208, 106)), (1.35, (255, 236, 168))]      # Astra's V7-T4.png (right vat): shadow 62 28 11, middle 135 66 25, light edge 253 205 109; a little deeper here, the game's tone curve lifts it
 RAMP = dict(copper=BRONZE, bright=BRONZE, aged=BRONZE, lit=BRONZE,
-            steel=[(0, (8, 10, 14)), (.25, (27, 31, 38)), (.5, (52, 58, 67)), (.75, (82, 90, 101)), (1, (128, 139, 152)), (1.3, (196, 206, 216))], dark=[(0, (6, 7, 10)), (.25, (18, 21, 27)), (.5, (35, 40, 49)), (.75, (58, 65, 76)), (1, (98, 107, 120)), (1.3, (170, 180, 192))], blade=[(0, (7, 9, 12)), (.25, (20, 23, 28)), (.5, (41, 46, 54)), (.75, (66, 73, 82)), (1, (104, 113, 124)), (1.3, (160, 170, 180))], needle=[(0, (90, 8, 8)), (1.3, (238, 44, 34))])
+            steel=[(0, (8, 10, 14)), (.25, (27, 31, 38)), (.5, (52, 58, 67)), (.75, (82, 90, 101)), (1, (128, 139, 152)), (1.3, (196, 206, 216))], dark=[(0, (6, 7, 10)), (.25, (18, 21, 27)), (.5, (35, 40, 49)), (.75, (58, 65, 76)), (1, (98, 107, 120)), (1.3, (170, 180, 192))], blade=[(0, (7, 9, 12)), (.25, (20, 23, 28)), (.5, (41, 46, 54)), (.75, (66, 73, 82)), (1, (104, 113, 124)), (1.3, (160, 170, 180))], ivory=[(0, (70, 66, 58)), (.4, (176, 168, 150)), (.8, (232, 226, 208)), (1.3, (252, 248, 236))], needle=[(0, (90, 8, 8)), (1.3, (238, 44, 34))])
 out = np.zeros((S, S, 3)) + [20, 24, 30]
 for i, p in enumerate(PAINT):
     k = ids == i

@@ -13,9 +13,11 @@ const PIECE := {"VatT1": "Vat_T1", "VatT2": "Vat_T2", "VatT3": "Vat_T3", "VatT4"
 const FILE := {"Vat_T2": "Vat_T2_v2", "Vat_T3": "Vat_T3_v2"}     # a changed machine stands in a new file, the old one stays (tools/family/build.py FILE); v2 = every tank is T1's, T3's close round the silo (Daniele 2026-12-28)
 static var on := ArenaA.all() and not "--machines=old" in OS.get_cmdline_user_args() and not "--grey-machines" in OS.get_cmdline_user_args()
 static var dynamo := not "--vats=today" in OS.get_cmdline_user_args()     # DYNAMO TRIAL (branch vats-dynamo, Daniele 2026-12-28 "Yes, Dynamo", then "now do all structures in the same style"): all nine; tools/dynamo writes the models
+const FAN_Y := -0.34                       # the blades' middle in the rotor's own height (tools/dynamo/shape.py FY)
 const GAUGED := ["Dynamo_T1", "Dynamo_T2", "Dynamo_T3", "Dynamo_T4"]                    # those with a dial
 static var six := "--launcher=6" in OS.get_cmdline_user_args()              # the big launcher with six barrels, a try (view only: it still fires four, Rules.GAT_ROCKET_COUNT)
 static var four := "--laser=4" in OS.get_cmdline_user_args()               # the laser between four tanks instead of in one wide vat (Daniele's drawing, 2026-12-28)
+static var engine_b := "--juicer=B" in OS.get_cmdline_user_args()          # the juicer's jet engine with nine broad blades instead of sixteen slim ones, a try (Daniele 2026-12-28)
 static var _mat := {}
 
 
@@ -25,7 +27,7 @@ static func name_of(piece: String) -> String:
 		return ""
 	if piece.begins_with("GooGatling") and not rockets() or piece.begins_with("Launcher_") and not dynamo:
 		return ""
-	return PIECE[piece] if not dynamo else "Dynamo_" + (PIECE[piece] as String).trim_prefix("Vat_") + ("x6" if six and piece == "GooGatling_T3" else "_Vat" if piece == "Laser" and not four else "")
+	return PIECE[piece] if not dynamo else "Dynamo_" + (PIECE[piece] as String).trim_prefix("Vat_") + ("x6" if six and piece == "GooGatling_T3" else "_Vat" if piece == "Laser" and not four else "_B" if piece == "Juicer" and engine_b else "")
 
 
 static func rockets() -> bool:
@@ -113,9 +115,42 @@ static func apply(art: Node, kit3: String) -> void:
 		for s in range(mesh.get_surface_count()):
 			var m := mesh.surface_get_material(s)
 			if m and m.resource_name.begins_with("RP_BODY_family"):
-				(mi as MeshInstance3D).set_surface_override_material(s, _body(name))
+				(mi as MeshInstance3D).set_surface_override_material(s, _body(name) if not (mi.name == &"rotor" and is_dynamo(name)) else _fan())
+			elif m and m.resource_name.begins_with("FAN_Blur"):
+				var b := ShaderMaterial.new()
+				b.shader = load("res://shaders/dynamo_fan_blur.gdshader")
+				ArenaA.tone(b)
+				(mi as MeshInstance3D).set_surface_override_material(s, b)
+				(mi as MeshInstance3D).visible = false
 			elif m and m.resource_name.begins_with("VAT_Glass"):
 				(mi as MeshInstance3D).set_surface_override_material(s, glass())
+
+
+static func _fan() -> ShaderMaterial:
+	## The jet engine's blades: each juicer its own material, lit live while they turn.
+	var m: ShaderMaterial = _body("Dynamo_Juicer").duplicate()
+	m.set_shader_parameter("turning", 1.0)
+	m.set_shader_parameter("low_edge", FAN_Y)
+	m.set_shader_parameter("rings", [Vector4(0, -99, 0, 1)])
+	m.set_shader_parameter("shine", 0.3)
+	return m
+
+
+static func fan_state(rotor: Node3D, blur: MeshInstance3D, seat: String, speed: float) -> void:
+	## The goo's light on the blades and, at speed (0..1), the soft disc over them (LowStructures.step, once a frame).
+	var c := Color(0, 0, 0, 0)
+	if seat != "":
+		c = GooTone.liquid(seat, Rules.seat_color(seat))
+	var m := (rotor as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial
+	if m and (not rotor.has_meta("glow") or rotor.get_meta("glow") != c):
+		rotor.set_meta("glow", c)
+		m.set_shader_parameter("glow", c)
+	if blur:
+		blur.visible = speed > 0.02
+		if blur.visible:
+			var b := blur.get_surface_override_material(0) as ShaderMaterial
+			b.set_shader_parameter("speed", speed)
+			b.set_shader_parameter("glow", c)
 
 
 static func is_dynamo(n: String) -> bool:
@@ -132,7 +167,7 @@ static func crystal(vat_node: Node) -> Node3D:
 
 
 static func is_juicer(vat_node: Node) -> bool:
-	return machine(vat_node).ends_with("Juicer")
+	return machine(vat_node).trim_suffix("_B").ends_with("Juicer")
 
 
 static func machine_of(piece: Node) -> String:

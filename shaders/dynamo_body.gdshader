@@ -14,11 +14,18 @@ uniform vec3 dial = vec3(0.0, 5.1, 0.86);                 // the needle's pin; t
 uniform float fill = 0.5;                                 // how full the vat is: -120 .. +120 degrees
 uniform float shine = 0.0;                                // POLISHED METAL (Daniele 2026-12-26): a fixed highlight on the warm paint only, no light and no reflection; 0 = the paint alone
 uniform vec4 rings[5];                                    // xyz, inner diameter: the big rings, brushed round (two glints across from each other)
+uniform float turning = 0.0;                              // the juicer's fan: 1 = lit live, as it turns under a light that stands still
+uniform vec4 glow : source_color = vec4(0.0);             // the goo's light on the fan from below
+varying float deep_y;
+varying float deep;                                       // 0 at the blades' front edge .. 1 at the back
 varying vec3 nrm;
+uniform float low_edge = 0.0;                             // the fan's middle in its node's own height
 varying vec3 rim;                                         // from the ring's middle outwards; z = 1 on a ring's top
 vec3 to_scene(vec3 c) { c = clamp(c, 0.0, 1.0); vec3 q = c * c; return tone.x + tone.y * c + tone.z * q + tone.w * q * q * q; }
 void vertex() {
-	nrm = NORMAL;
+	nrm = turning > 0.5 ? normalize(mat3(MODEL_MATRIX) * NORMAL) : NORMAL;
+	deep_y = VERTEX.y - low_edge;
+	deep = smoothstep(0.26, -0.20, VERTEX.y - low_edge);
 	rim = vec3(0.0);
 	for (int i = 0; i < 5; i++) {
 		vec2 d = VERTEX.xz - rings[i].xz;
@@ -59,5 +66,16 @@ void fragment() {
 	float hot = mix(smoothstep(0.955, 0.998, a), smoothstep(0.93, 0.998, g), flat_ring);
 	c = mix(c, vec3(0.99, 0.76, 0.36), bronze * metal * 0.62 * soft * mix(1.0, 0.75, flat_ring));      // shine: Astra's light edge colour, then a small hot spot
 	c = mix(c, vec3(1.0, 0.94, 0.72), bronze * metal * hot * 0.85);
+	if (turning > 0.5) {
+		float worn = step(15.0, UV2.y);
+		c = mix(c, vec3(0.62, 0.33, 0.11) * clamp(0.55 + 1.2 * c.g, 0.6, 1.3), worn);
+		float cold = 1.0 - worn;
+		float pale = smoothstep(0.02, 0.06, c.r - c.b) * smoothstep(0.40, 0.50, c.b);                                       // the spinner's spiral stays light all round
+		c *= mix(0.40 + 0.85 * pow(max(dot(n, normalize(vec3(-0.62, 0.60, 0.50))), 0.0), 1.5), 0.95, pale);
+		c *= mix(mix(1.35, 0.28, deep), 1.0, max(max(pale, worn), step(0.27, deep_y)));              // bright along the front edge, dark where the next blade lies over it; not on the cone
+		c += vec3(0.62, 0.70, 0.80) * 0.17 * cold * (1.0 - pale) * pow(max(dot(n, normalize(vec3(-0.52, 0.72, 0.46))), 0.0), 16.0);
+		c += vec3(0.95, 0.70, 0.36) * 0.45 * worn * pow(max(dot(n, normalize(vec3(-0.52, 0.72, 0.46))), 0.0), 10.0);
+		c = mix(c, pow(glow.rgb, vec3(1.0 / 2.2)), glow.a * deep * cold * (1.0 - pale) * 0.50);
+	}
 	ALBEDO = to_scene(c);
 }

@@ -136,6 +136,7 @@ func _make(n: Dictionary) -> void:
 				_hide(m, "")
 		for sw in swings:                                # and so do the old posts at the bridges' roots
 			for d in sw[0]:
+				if (d as Node).has_meta("deck_len"): road(d)
 				if String((d as Node).name).contains("Gate"): _hide(d, "")
 				elif not (d as Node).has_meta("deck_len") and not (d as Node).has_meta("bridge_kit"): _hide(d, "")
 		_make_sparks()
@@ -471,3 +472,22 @@ func _rotor(phase: String, dt: float) -> void:
 	sparks.visible = phase == "moving" and not Juice.reduced()
 	if sparks.visible:
 		_fly_sparks(sim.time)
+
+
+static var _dim := {}
+
+
+static func road(deck: Node) -> void:
+	## The kit's straight deck as dark as the painted roads beside it (it is the lighter one of the two).
+	for mi in deck.find_children("*", "MeshInstance3D", true, false):
+		for s in range((mi as MeshInstance3D).mesh.get_surface_count()):
+			var m := (mi as MeshInstance3D).mesh.surface_get_material(s)
+			if not m is StandardMaterial3D or not m.resource_name.begins_with("BRIDGE11_BODY"):
+				continue
+			if not _dim.has(m):
+				_dim[m] = m.duplicate()
+				_dim[m].albedo_color = (m as StandardMaterial3D).albedo_color * Color(ROAD_DIM, ROAD_DIM, ROAD_DIM)
+			(mi as MeshInstance3D).set_surface_override_material(s, _dim[m])
+
+
+const ROAD_DIM := 0.34

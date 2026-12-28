@@ -22,6 +22,7 @@ static func make(length: float) -> RelayHover:
 	deck.scale = Vector3(length / DECK_L, 1.0, 1.0)
 	deck.position.x = length * 0.5
 	h.body.add_child(deck)
+	RelayLook.road(deck)
 	MapBuilder.set_lights(deck, Look.deck_light())
 	var src: Node = (load(RelayLook.FILE) as PackedScene).instantiate()
 	var solid := SurfaceTool.new()

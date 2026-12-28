@@ -20,7 +20,8 @@ void fragment() {
 	vec3 c = texture(paint, UV).rgb;
 	float bronze = smoothstep(0.50, 0.62, (c.r - c.b) / max(c.r, 0.05)) * smoothstep(0.22, 0.50, c.r);
 	float a = max(dot(normalize(nrm), vec3(-0.288, 0.835, 0.470)), 0.0);
-	c = mix(c, vec3(0.99, 0.76, 0.36), bronze * 0.62 * pow(a, 7.0));
-	c = mix(c, vec3(1.0, 0.94, 0.72), bronze * smoothstep(0.955, 0.998, a) * 0.7);
+	c = mix(c, c * vec3(0.74, 0.68, 0.62), bronze);                                  // as deep as the vats' wings: these parts lie flat and open to the light
+	c = mix(c, vec3(0.99, 0.76, 0.36), bronze * 0.26 * pow(a, 9.0));
+	c = mix(c, vec3(1.0, 0.94, 0.72), bronze * smoothstep(0.97, 0.999, a) * 0.45);
 	ALBEDO = to_scene(c);
 }

@@ -1,7 +1,7 @@
 """build.py <work dir> <game root>: assets/dynamo/Dynamo_*.glb and scripts/dynamo_data.gd (same mesh names and materials as tools/family/build.py writes)."""
 import sys, os, re, numpy as np; H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(H, '..', 'family')); from famlib import *; from paint import corner_normals
 W, G = sys.argv[1:3]; sys.argv = ['shape.py', G, W]; sys.path.insert(0, H); import shape as D, machines
-MATS = [dict(name=n, pbrMetallicRoughness=dict(baseColorFactor=c, metallicFactor=0, roughnessFactor=.5), **x) for n, c, x in (('RP_BODY_family', [.3, .32, .35, 1], {}), ('VAT_Glass_family', [.6, .75, .8, .08], dict(alphaMode='BLEND')), ('VAT_Goo_family', [1, .01, .407, 1], dict(emissiveFactor=[.8, .008, .326])), ('VAT_Neon_family', [1, .01, .407, 1], dict(emissiveFactor=[.8, .008, .326])), ('Face_num_family', [0, 0, 0, 1], {}))]
+MATS = [dict(name=n, pbrMetallicRoughness=dict(baseColorFactor=c, metallicFactor=0, roughnessFactor=.5), **x) for n, c, x in (('RP_BODY_family', [.3, .32, .35, 1], {}), ('VAT_Glass_family', [.6, .75, .8, .08], dict(alphaMode='BLEND')), ('VAT_Goo_family', [1, .01, .407, 1], dict(emissiveFactor=[.8, .008, .326])), ('VAT_Neon_family', [1, .01, .407, 1], dict(emissiveFactor=[.8, .008, .326])), ('Face_num_family', [0, 0, 0, 1], {}), ('FAN_Blur_family', [.2, .2, .2, .5], dict(alphaMode='BLEND')))]
 d = np.load(f'{W}/shape.npz'); UV = np.load(f'{W}/bake.npz')['uv'].copy(); UV[..., 1] = 1 - UV[..., 1]; nrm = np.zeros_like(d['T'])
 for p in np.unique(d['part']): k = d['part'] == p; nrm[k] = corner_normals(d['T'][k], 38)
 def raw(file, name):
@@ -12,7 +12,7 @@ face = raw('Vat_T4', 'screen_face'); f = lambda v: '[' + ', '.join('%g' % round(
 for M, s in machines.SPEC.items():
     w = Writer(MATS); r = w.node(f'Family_{M}'); A = machines.assemble(d, M); TK, sc, dy = [a[:2] for a in s['tanks']], s['sc'], s['dy']; up = [machines.low(s, a) - dy for a in s['tanks']]; nt = len(TK); many = lambda q, y: np.concatenate([q + np.stack([0 * q[..., 0] + x, h * (q[..., 1] > y), 0 * q[..., 0] + z], -1) for (x, z), h in zip(TK, up)]); same = lambda q: np.tile(q, (nt, 1, 1))
     def mesh(node, inv=None):
-        L = [a for a in A if a[4] == node]; k = np.concatenate([a[1] for a in L]); T = np.concatenate([a[2] for a in L]); N = nrm[k]
+        L = [a for a in A if a[4] == node]; k = np.concatenate([a[1] for a in L]); T = np.concatenate([a[2] for a in L]); N = np.concatenate([corner_normals(a[2], 38) if a[0].startswith('fan') else nrm[a[1]] for a in L])
         if inv is not None: T = T @ inv[:3, :3].T + inv[:3, 3]; N = N @ inv[:3, :3].T
         return w.mesh(T, N, UV[k], np.repeat(np.concatenate([a[3] for a in L])[:, None], 3, 1), 0)
     w.node('body', r, mesh=mesh('body'))
@@ -38,6 +38,8 @@ for M, s in machines.SPEC.items():
             m = m @ mat(n); kw = {k: n[k] for k in ('rotation', 'scale') if k in n}; t = np.array(n.get('translation', [0, 0, 0])) + shift; m2 = m.copy(); m2[:3, 3] += machines.UP if s['turret'] else machines.DRUMS[M]['shift'] if drum else 0; me = mesh(n['name'], np.linalg.inv(m2)) if 'mesh' in n else None; u = w.node(n['name'], up, mesh=me, translation=t, **kw); [copy(c, u, m, np.zeros(3)) for c in n.get('children', [])]
         for i, n in enumerate(nodes):
             if n['name'] in ('turret_yaw', 'rotor', 'bowl', 'emitter'): copy(i, r, np.eye(4), np.array(machines.UP if n['name'] == 'turret_yaw' else (np.array([0, 6.92, -1.02]) - n['translation'] if M == 'Dynamo_Laser_Vat' else gem) if n['name'] == 'emitter' else machines.DRUMS[M]['shift'] if drum else (0, 0, 0)))
+    if M in machines.FAN:                                                          # what the eye sees of the racing blades: one soft disc, shown only at speed
+        x, z = s['tanks'][0][:2]; q = D.lathe([(2.55, 3.72), (2.0, 3.745), (1.3, 3.765), (.68, 3.78)], 40); w.node('fan_blur', r, mesh=w.mesh(q, corner_normals(q, 60), q[..., [0, 2]] / 2.55, None, 5), translation=[x, 0, z])
     if s['cannon']:                                                                # turntable > breech > barrel > the goo in its mouth; the barrel's own y runs along it
         C = machines.CANNON[s['cannon']]; at = lambda p, R=np.eye(3): np.vstack([np.hstack([R, np.array(p, float)[:, None]]), [0, 0, 0, 1]]); TN = machines.TURN; pv = [0, C['pivot'], TN[2]]; RB = np.stack([D.AU, D.AX, D.EZ], 1); h = machines.TILT - np.pi / 2
         yaw = w.node('turret_yaw', r, mesh=mesh('turret_yaw', np.linalg.inv(at(TN))), translation=list(TN)); head = w.node('head_pivot', yaw, mesh=mesh('head_pivot', np.linalg.inv(at(pv))), translation=[0, C['pivot'] - TN[1], 0])

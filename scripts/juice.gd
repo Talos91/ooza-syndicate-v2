@@ -509,7 +509,8 @@ func ember(id: int) -> void:
 		top = Slots3.art(vn).global_transform * Vector3(bowl[0], float(bowl[4]) - 0.3, bowl[2])
 	var a := randf() * TAU
 	var drift: float = EMBERS["drift"]
-	combat._spark(top + Vector3(cos(a), 0.0, sin(a)) * randf_range(0.1, 0.7),
+	var out := randf_range(0.1, 0.7) if not LowStructures.engine() else randf_range(1.0, 2.1)      # a jet engine: between the blades, not on its cone
+	combat._spark(top + Vector3(cos(a), 0.0, sin(a)) * out,
 			Vector3(randf_range(-drift, drift), randf_range(EMBERS["rise"][0], EMBERS["rise"][1]), randf_range(-drift, drift)),
 			EMBERS["col"], randf_range(EMBERS["size"][0], EMBERS["size"][1]), randf_range(EMBERS["life"][0], EMBERS["life"][1]),
 			EMBERS["grav"])
