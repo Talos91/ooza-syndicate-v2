@@ -132,10 +132,10 @@ for s in (-1, 1): add('laser', 'dark', slab([(.905, 6.50), (1.15, 6.32), (1.34, 
 JN = 36; half = np.cos(np.pi / JN); NEON_DRUM = {}
 def drum(name, M, wings):
     """a: how much wider than the juicer, d: how much higher its rim (the glass is as much longer)"""
-    K = machines.DRUMS[M]; (jx, jz), a, d = K['at'], K['wider'], K['higher']; c = (jx, jz); at = np.array([jx, 0, jz]); r = 2.55 + a; P = lambda *q: [(x + a, y + (d if y > 3 else 0)) for x, y in q]; up = np.array([0, d, 0])
+    K = machines.DRUMS[M]; b = K.get('slim', 0); (jx, jz), a, d = K['at'], K['wider'], K['higher']; c = (jx, jz); at = np.array([jx, 0, jz]); r = 2.55 + a; P = lambda *q: [(x + a, y + (d if y > 3 else 0)) for x, y in q]; up = np.array([0, d, 0])
     add(name, 'steel', lathe(P((2.78, 0), (2.78, .12), (2.62, .19), (2.62, .86), (2.46, .96), (2.33, .96)), JN, c))
-    add(name, 'steel', lathe(P((2.33, 4.55), (2.42, 4.53), (2.55, 4.62), (2.55, 5.00), (2.40, 5.006)), JN, c)); add(name, 'dark', lathe(P((2.33, 4.552), (2.215, 4.60), (2.215, 5.0)), JN, c)[:, ::-1])
-    add(name, 'copper', lathe(P((2.44, 5.012), (2.56, 5.03), (2.54, 5.17), (2.42, 5.30), (2.29, 5.30), (2.205 - .04 * a, 5.16), (2.205 - .04 * a, 4.90)), 48, c))
+    add(name, 'steel', lathe(P((2.33, 4.55), (2.42, 4.53), (2.55, 4.62), (2.55, 5.00), (2.40, 5.006)), JN, c)); add(name, 'dark', lathe(P((2.33, 4.552), (2.215 + b, 4.60), (2.215 + b, 5.0)), JN, c)[:, ::-1])
+    add(name, 'copper', lathe(P((2.44, 5.012), (2.56, 5.03), (2.54, 5.17), (2.42, 5.30), (2.29 + b / 2, 5.30), (2.205 - .04 * a + b, 5.16), (2.205 - .04 * a + b, 4.90)), 48, c))
     for x in (62, 118, 28, 152, 208, 332): x = np.radians(np.floor(x / 10) * 10 + 5); add(name, 'bright', rivet(at + up + pol(r * half, x, 4.81), pol(1, x, 0), .085, .055))
     for s in (0, np.pi):                                                      # clamps over the rim, as on every lid
         ex = pol(1, s, 0); tz = np.array([0, 0, 1.]); C = P((2.575, 4.56), (2.71, 4.68), (2.71, 5.30), (2.63, 5.40), (2.33, 5.40), (2.33, 5.315), (2.575, 5.315))
@@ -151,9 +151,9 @@ def drum(name, M, wings):
         x = np.radians(np.linspace(mid - w, mid + w, n)); rows = [[at + pol(q, v, y) for v in x] for q, y in ((r + .008, y0), (r + .06, y0 + .02), (r + .06, y1 - .02), (r + .008, y1))]; T = np.array([t for A, B in zip(rows, rows[1:]) for t in quads(A, B)]); q = T.mean(1) - at; return T if (fnormal(T)[:, [0, 2]] * q[:, [0, 2]]).sum() > 0 else T[:, ::-1]
     NEON_DRUM[M] = np.concatenate([band(4.72 + d, 4.92 + d, m, 15, r) for m in (45, 135)] + [band(.30, .52, m, 12, 2.62 + a) for m in (60, 120)])
 drum('drum', 'Dynamo_Juicer', (3.70, 2.95, 2.20)); drum('basin', 'Dynamo_Laser_Vat', (2.24, 1.80, 1.36))
-add('mast', 'steel', lathe([(1.20, .65), (1.20, 3.42), (1.12, 3.52), (.84, 3.535), (.54, 3.60)], 24, (sx, sz)))
+add('mast', 'steel', lathe([(1.40, .65), (1.40, 3.42), (1.33, 3.52), (1.08, 3.535), (.70, 3.60)], 24, (sx, sz)))
 for a in range(6):                                                            # its foot stands out of the goo, braced up to the first coil
-    x = np.radians(30 + 60 * a); ex = pol(1, x, 0); tz = np.array([-ex[2], 0, ex[0]]); m = np.array([sx, 0, sz]); add('mast', 'dark', slab([(1.10, 3.545), (1.10, 3.66), (.95, 4.05), (.70, 4.05), (.70, 3.80), (.84, 3.74), (.84, 3.555)], lambda p: m + ex * p[0] + [0, p[1], 0] - tz * .13, lambda p: m + ex * p[0] + [0, p[1], 0] + tz * .13))                                                          # what the laser's tower stands on, down through the goo
+    x = np.radians(30 + 60 * a); ex = pol(1, x, 0); tz = np.array([-ex[2], 0, ex[0]]); m = np.array([sx, 0, sz]); add('mast', 'dark', slab([(1.315, 3.545), (1.315, 3.66), (1.22, 4.05), (.90, 4.05), (.90, 3.80), (1.08, 3.74), (1.08, 3.555)], lambda p: m + ex * p[0] + [0, p[1], 0] - tz * .13, lambda p: m + ex * p[0] + [0, p[1], 0] + tz * .13))                                                          # what the laser's tower stands on, down through the goo
 from PIL import Image; FP = np.asarray(Image.open(f'{G0}/assets/family/family_paint.png').convert('RGB')).astype(float)
 def today(set_, file, node, pick=lambda n, lo, hi: True, off=0):
     """a part of today's machine in the new paint: what was copper becomes bronze, the rest dark steel"""
@@ -187,8 +187,9 @@ for c in np.unique(C):
     k = C == c; low, top = cut(T[k], U[k], ROW, 1), cut(T[k], U[k], ROW, -1); M_ = cut(*top, ROW - CELL, 1); m = M_[0].copy(); m[..., 2] = 2 * (ROW - CELL) - m[..., 2]
     six += [(*low, c), (*M_, c), (m[:, ::-1], M_[1][:, ::-1], c), (top[0] - [0, 0, 2 * CELL], top[1], c)]
 add('rack4', None, (np.concatenate([a for a, _, _ in six]) @ RR.T + RO, np.concatenate([np.full(len(a), c) for a, _, c in six])), old=np.concatenate([b for _, b, _ in six]))
-# ---------------------------------------------------------------- the goo cannon (Daniele 2026-12-28): turntable, two stepped cheeks, the breech that tilts, the barrel that slides back in it. It looks along +x
-AX, AU = np.array([np.cos(machines.TILT), np.sin(machines.TILT), 0]), np.array([np.sin(machines.TILT), -np.cos(machines.TILT), 0]); EZ = np.array([0, 0, 1.])
+# ---------------------------------------------------------------- the goo cannon (Daniele 2026-12-28, "more love, futuristic, ooze"): turntable, two stepped cheeks, a sack of ooze in bronze ribs that tilts,
+# a barrel that slides back in it: goo between coils, and three claws round the ball of goo it throws next. It looks along +x
+AX, AU = np.array([np.cos(machines.TILT), np.sin(machines.TILT), 0]), np.array([np.sin(machines.TILT), -np.cos(machines.TILT), 0]); EZ = np.array([0, 0, 1.]); Y1 = np.array([0, 1., 0]); CGOO = {}
 for t, C in machines.CANNON.items():
     r, M, PY = C['r'], C['muzzle'], C['pivot']; J, B = r + .16, r + .71; g1, g2, g3 = f'cyaw{t}', f'chead{t}', f'cbarrel{t}'; at = np.array([0, PY, sz]); al = lambda T: turn(T, AU, AX, EZ, at); c0 = (0, sz)
     add(g1, 'steel', lathe([(.80, 3.73), (.80, 4.20), (B - .15, 4.29), (B, 4.36), (B, 4.60), (B - .08, 4.68), (0, 4.68)], 28, c0)); add(g1, 'copper', lathe([(B + .01, 4.38), (B + .08, 4.41), (B + .08, 4.55), (B + .01, 4.58)], 28, c0))
@@ -196,15 +197,28 @@ for t, C in machines.CANNON.items():
         zc = lambda k: (lambda p: np.array([p[0], p[1], sz + s * k])); a = np.radians(np.arange(0, 181, 30)); add(g1, 'dark', slab([(-.78, 4.692), (.78, 4.692), (.74, 4.95)] + [(.48 * np.cos(x), PY + .48 * np.sin(x)) for x in a] + [(-.74, 4.95)], zc(J + .10), zc(J + .36)))
         for k, (w, h) in enumerate(((.62, .40), (.45, .52), (.28, .64))): add(g1, ('aged', 'copper', 'bright')[k], slab([(-w, 4.76), (w, 4.76), (w * .86, PY - h - .10), (w * .55, PY - h), (-w * .55, PY - h), (-w * .86, PY - h - .10)], zc(J + .372 + .082 * k), zc(J + .442 + .082 * k)))
         stub = lambda q: turn(q, np.array([1., 0, 0]), np.array([0, 0, 1. * s]), np.array([0, 1., 0]), np.array([0, PY, sz])); add(g1, 'bright', out(stub(lathe([(0, J + .372), (.31, J + .372), (.31, J + .44), (.22, J + .50), (0, J + .50)], 12)))); add(g2, 'bright', out(stub(lathe([(0, J + .012), (.26, J + .012), (.26, J + .09), (0, J + .09)], 10))))
-    add(g2, 'copper', al(lathe([(0, -J), (.45 * J, -.93 * J), (.80 * J, -.68 * J), (J, -.36)], N))); add(g2, 'steel', al(lathe([(J - .06, -.35), (J, -.35), (J, .96), (J - .06, .96)], N)))
-    add(g2, 'copper', al(lathe([(J - .06, .972), (J + .07, .972), (J + .09, 1.02), (J + .09, 1.18), (J + .04, 1.24), (r + .035, 1.24), (r + .035, .75)], N)))
-    for x in range(0, 360, 45): x = np.radians(x + 7.5); add(g2, 'bright', al(rivet(pol((J + .09) * np.cos(np.radians(7.5)), x, 1.10), pol(1, x, 0), .06, .045)))
-    add(g3, 'steel', al(lathe([(0, .20), (r, .20), (r, M - .76)], N)))
-    for k in range(t - 1): y = 1.80 + .30 * k; add(g3, 'copper', al(lathe([(r + .008, y), (r + .075, y + .03), (r + .075, y + .15), (r + .008, y + .18)], N)))
-    add(g3, 'copper', al(lathe([(r - .02, M - .745), (r + .07, M - .745), (r + .20, M - .60), (r + .29, M - .20), (r + .25, M), (r + .03, M + .03), (r - .09, M - .05)], 32))); add(g3, 'dark', al(lathe([(r - .092, M - .055), (r - .12, M - .70), (0, M - .70)], 32)))
+    # the part that tilts
+    add(g2, 'steel', al(lathe([(J - .06, -.29), (J, -.29), (J, .58), (J - .06, .58)], N)))
+    add(g2, 'copper', al(lathe([(J - .06, .592), (J + .07, .592), (J + .09, .64), (J + .09, .76), (J + .04, .84), (r + .035, .84), (r + .035, .40)], N)))
+    for x in range(0, 360, 45): x = np.radians(x + 7.5); add(g2, 'bright', al(rivet(pol((J + .09) * np.cos(np.radians(7.5)), x, .70), pol(1, x, 0), .06, .045)))
+    arc = lambda a, b, l: [(a * np.cos(np.radians(q)), -.305 - b * np.sin(np.radians(q))) for q in l]
+    for x in (0, 45, 135, 180, 225, 315):                                     # ribs over the sack
+        x = np.radians(x); ex, tz = pol(1, x, 0), pol(1, x + np.pi / 2, 0); add(g2, 'copper', al(slab(arc(J + .03, J - .32, (0, 16, 32, 48, 64)) + arc(J - .055, J - .395, (64, 48, 32, 16, 0)), lambda p: ex * p[0] + Y1 * p[1] - tz * .085, lambda p: ex * p[0] + Y1 * p[1] + tz * .085)))
+    add(g2, 'bright', al(lathe([(0, -J), (.20, -J), (.31, -J + .06), (.27, -J + .085), (0, -J + .085)], 16)))
+    # the part that slides back
+    add(g3, 'steel', al(lathe([(0, .20), (r, .20), (r, 1.10), (r - .17, 1.10)], N)))
+    for y in np.linspace(1.10, M - .80, t + 2)[1:-1] + (.05 if t == 3 else .06): add(g3, 'copper', al(lathe([(r - .11, y - .08), (r + .05, y - .08), (r + .12, y - .04), (r + .12, y + .04), (r + .05, y + .08), (r - .11, y + .08)], N, close=True)))
+    add(g3, 'copper', al(lathe([(r - .16, M - .80), (r + .04, M - .80), (r + .11, M - .74), (r + .11, M - .62), (r + .02, M - .54), (r - .10, M - .54), (r - .16, M - .60)], 32, close=True)))
+    strips = []
+    for x in (0, 120, 240):                                                   # the claws: rails along the chamber, closing round the ball
+        x = np.radians(x); ex, tz = pol(1, x, 0), pol(1, x + np.pi / 2, 0); put_ = lambda w: (lambda p: ex * p[0] + Y1 * p[1] + tz * w)
+        add(g3, 'dark', al(slab([(r + .13, 1.38), (r + .30, 1.50), (r + .32, M - .50), (r + .14, M - .14), (r * .62, M + .05), (r * .57, M - .05), (r + .0, M - .30), (r + .13, M - .56)], put_(-.13), put_(.13))))
+        if x: strips.append(slab([(r + .312, 1.62), (r + .345, 1.66), (r + .36, M - .64), (r + .328, M - .60)], put_(-.055), put_(.055)))
+    q = .60 * r; e = np.radians(np.linspace(-90, 90, 9)); CGOO[t] = dict(chamber=lathe([(r - .13, 1.08), (r - .13, M - .66), (0, M - .66)], N), ball=lathe([(q * np.cos(x) * (abs(x) < 1.57), M - .42 + q * np.sin(x)) for x in e], 24),
+        sack=al(lathe([(p[0] * (k < 6), p[1]) for k, p in enumerate(arc(J - .07, J - .42, (0, 15, 30, 45, 60, 75, 90)))][::-1], N)), light=np.concatenate(strips), low=1.08, high=M - .66, r=r - .13)
 SETS = list(dict.fromkeys(p['g'] for p in parts)); ZONES = [('tank', 'collar', 'rim', 'iris'), ('silo', 'gauge', 'arm', 'front_L', 'front_R', 'back_L', 'back_R'), ('screen', 'crown', 'socket')]; ZONES += [(g,) for g in SETS if not any(g in z for z in ZONES)]; zone = {g: i for i, z in enumerate(ZONES) for g in z}      # a zone is baked in one place
 cat = lambda f: np.concatenate([f(p) for p in parts])
-np.savez(f'{W}/shape.npz', sets=np.array(SETS), hinge=HINGE[0], T=cat(lambda p: p['T']), paint=cat(lambda p: p['p']), group=cat(lambda p: np.full(len(p['T']), SETS.index(p['g']))), zone=cat(lambda p: np.full(len(p['T']), zone[p['g']])), part=np.concatenate([np.full(len(p['T']), i) for i, p in enumerate(parts)]), move=cat(lambda p: p['mv']), old=cat(lambda p: p['old']), neon_top=NEON_TOP, neon_low=NEON_LOW, **{'neon_' + k: v for k, v in NEON_DRUM.items()})
+np.savez(f'{W}/shape.npz', sets=np.array(SETS), hinge=HINGE[0], T=cat(lambda p: p['T']), paint=cat(lambda p: p['p']), group=cat(lambda p: np.full(len(p['T']), SETS.index(p['g']))), zone=cat(lambda p: np.full(len(p['T']), zone[p['g']])), part=np.concatenate([np.full(len(p['T']), i) for i, p in enumerate(parts)]), move=cat(lambda p: p['mv']), old=cat(lambda p: p['old']), neon_top=NEON_TOP, neon_low=NEON_LOW, **{'neon_' + k: v for k, v in NEON_DRUM.items()}, **{f'c{k}{t}': v for t, g in CGOO.items() for k, v in g.items()})
 if __name__ == '__main__':
     from paint import corner_normals; np.save(f'{W}/normals.npy', np.concatenate([corner_normals(p['T'], 178) if p['p'][0] == PAINT.index('blade') else corner_normals(p['T'], 38) for p in parts])); d = np.load(f'{W}/shape.npz')
     print('SHAPE', sum(len(p['T']) for p in parts), 'triangles in the library;', {M[7:]: sum(len(a[1]) for a in machines.assemble(d, M)) for M in machines.SPEC})

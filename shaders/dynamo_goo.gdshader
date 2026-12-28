@@ -20,6 +20,7 @@ varying vec2 at;
 varying vec3 right;                      // the camera's right and up, in the tank's own space
 varying vec3 up;
 varying float gem;                       // the laser's cut diamond: UV.y = UV.x - 10 - how bright this corner is (tools/family/resize.py)
+varying float gun;                       // the goo cannon (tools/dynamo/build.py): 1 = goo in its barrel (UV = 100 + from / to), 2 = a round piece (UV = 200)
 vec3 to_scene(vec3 c) { c = clamp(c, 0.0, 1.0); vec3 q = c * c; return tone.x + tone.y * c + tone.z * q + tone.w * q * q * q; }
 void vertex() {
 	float f = mix(least, 1.0, clamp((level - y_min) / max(y_max - y_min, 0.001), 0.0, 1.0));
@@ -29,10 +30,16 @@ void vertex() {
 	right = normalize(transpose(mat3(MODELVIEW_MATRIX)) * vec3(1.0, 0.0, 0.0));
 	up = normalize(transpose(mat3(MODELVIEW_MATRIX)) * vec3(0.0, 1.0, 0.0));
 	gem = -10.0 - tall;
+	gun = UV.x > 190.0 ? 2.0 : UV.x > 90.0 ? 1.0 : 0.0;
 	bool still = tall < 1.0;                                                        // a crystal or the bowl's goo: always whole
 	top = still ? max(UV.x, UV.y) + (tall < -5.0 ? 9.0 : 0.0) : mix(UV.x, UV.y, f) + sin(TIME * 0.9 + UV.y) * (0.008 + 0.04 * agitation) * (1.0 - f * 0.8);
 	cap = smoothstep(0.6, 0.9, NORMAL.y);
-	VERTEX.y = min(VERTEX.y, top);
+	if (gun > 0.5) {
+		low = UV.x - 100.0;
+		top = UV.y - 100.0;
+	} else {
+		VERTEX.y = min(VERTEX.y, top);
+	}
 	lpos = VERTEX;
 }
 float bubble(vec2 q, float r) {                                                       // a ring, brighter below left, with a small glint
@@ -48,6 +55,20 @@ void fragment() {
 	vec3 full = most * pow(c / max(most, 0.01), vec3(2.1));                         // the same colour, stronger
 	vec3 light = mix(c, vec3(1.0), 0.55);
 	vec3 body;
+	if (gun > 1.5) {                                                                // a ball of goo: dark rim, bright middle, a glint up left, light welling inside
+		vec3 n = normalize(NORMAL);
+		float face = clamp(dot(n, VIEW), 0.0, 1.0);
+		body = mix(full * 0.42, mix(full, c, 0.6), smoothstep(0.10, 0.85, face));
+		body = mix(body, light, 0.30 * (0.5 + 0.5 * sin(TIME * 2.4)) * smoothstep(0.55, 1.0, face));
+		body = mix(body, vec3(1.0), 0.85 * smoothstep(0.24, 0.13, length(n.xy - vec2(-0.34, 0.44))));
+	} else if (gun > 0.5 && cap < 0.5) {                                             // goo in the barrel: light runs through it to the muzzle
+		vec3 n = normalize(NORMAL);
+		float face = clamp(dot(n, VIEW), 0.0, 1.0);
+		body = mix(full * 0.38, mix(full, c, 0.35) * 0.92, smoothstep(0.05, 0.75, face));
+		float run = fract((lpos.y - low) * 0.75 - TIME * 0.65);
+		body = mix(body, light, 0.65 * smoothstep(0.45, 0.88, run) * smoothstep(1.0, 0.90, run));
+		body = mix(body, light, 0.55 * smoothstep(0.10, 0.05, abs(n.x + 0.42)) * step(0.0, n.y));      // the glass's streak
+	} else
 	if (tall < -5.0) {                                                              // the laser's cut diamond, as on the family
 		float b = clamp(gem, 0.0, 1.0);
 		body = b < 0.5 ? mix(c * 0.30, c, b * 2.0) : mix(c, vec3(1.0), (b - 0.5) * 1.7);

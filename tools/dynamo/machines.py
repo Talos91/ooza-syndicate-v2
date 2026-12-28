@@ -6,7 +6,7 @@ LOW = (0, -.85, -.45)                                                           
 GUN = dict(dy=-1.30, goo=3.0)                                                    # guns stand on short tanks: the lid comes down, the glass is shorter
 SILO = ['silo', 'gauge', 'arm', 'crown', 'screen', 'front_L', 'front_R']; TURRET = ['silo', 'cap', 'armlow', ('crown', LOW), 'screen']
 TILT = np.radians(35)                                                            # how far up the goo cannon looks as modelled; the game lifts it 8 to 38 degrees more
-CANNON = {1: dict(r=.86, muzzle=2.70, pivot=5.80), 2: dict(r=.96, muzzle=2.95, pivot=5.90), 3: dict(r=1.06, muzzle=3.25, pivot=6.00)}; TURN = (0, 3.73, .90)      # barrel radius, from the pivot to the mouth, the pivot's height; where the turntable turns
+CANNON = {1: dict(r=.86, muzzle=2.90, pivot=5.80), 2: dict(r=.96, muzzle=3.12, pivot=5.90), 3: dict(r=1.06, muzzle=3.34, pivot=6.00)}; TURN = (0, 3.73, .90)      # barrel radius, from the pivot to the mouth, the pivot's height; where the turntable turns
 SPEC = {
     'Dynamo_T1': dict(tanks=F[1:], mid=[q for q in SILO if q != 'front_L']),      # the column stays in the middle on every vat, only the tanks grow in number (Daniele 2026-12-28)
     'Dynamo_T2': dict(tanks=F, mid=SILO),
@@ -20,13 +20,13 @@ SPEC = {
     'Dynamo_Cannon_T2': dict(tanks=F, mid=TURRET + ['front_L', 'front_R'], cannon=2, **GUN),
     'Dynamo_Cannon_T3': dict(tanks=F + B, mid=TURRET + ['front_L', 'front_R', 'back_L', 'back_R'], cannon=3, **GUN),
     'Dynamo_Laser': dict(tanks=F + B, mid=['silo', 'laser', 'arm', 'crown', 'screen', 'front_L', 'front_R', 'back_L', 'back_R'], src='Laser', **GUN),      # four tanks, like the big launcher (Daniele 2026-12-28)
-    'Dynamo_Laser_Vat': dict(tanks=[(0, -1.02)], mid=['basin', ('mast', (0, -.65, -1.92)), ('laser', (0, -.65, -1.92)), ('crown', (0, -.50, .10)), 'screen'], src='Laser', lid='drum', goo=2.65),      # the tower stands in one short, very wide vat, units jump in all round it (Daniele's drawing, 2026-12-28)
+    'Dynamo_Laser_Vat': dict(tanks=[(0, -1.02)], mid=['basin', ('mast', (0, -.65, -1.92)), ('laser', (0, -.65, -1.92), 1.3), ('crown', (0, -.50, .10)), 'screen'], src='Laser', lid='drum', goo=2.65),      # the tower stands in one short, very wide vat, units jump in all round it (Daniele's drawing, 2026-12-28)
     'Dynamo_Juicer': dict(tanks=[(0, -.45)], mid=['drum', ('crown', (0, 0, .10)), 'screen'], src='Juicer', lid='drum', goo=4.95),      # one very large open vat, the fan on its goo (Daniele 2026-12-28)
 }
 for s in SPEC.values(): s.setdefault('dy', 0); s.setdefault('goo', 3.62); s.setdefault('sc', 1.); s.setdefault('lid', 'iris'); s.setdefault('turret', 0); s.setdefault('src', ''); s.setdefault('cannon', 0)
 DRUMS = {      # glass: radius, from, to; goo: radius; bowl: the goo's middle, the opening, the rim's height
     'Dynamo_Juicer': dict(at=(0, -.45), wider=0, higher=0, strap=(3.92, 4.97), arm=4.02, crown=(0, 0, .10), glass=(2.38, .96, 4.55), goo=2.30, bowl=[0., 4.95, -.45, 4.41, 5.30], shift=(0, 4.95 - 4.156, -.45 - .623)),
-    'Dynamo_Laser_Vat': dict(at=(0, -1.02), wider=.53, higher=-2.30, strap=(1.90, 2.68), arm=2.47, crown=(0, -.50, .10), glass=(2.91, .96, 2.25), goo=2.83, bowl=[0., 2.65, -1.02, 5.47, 3.00], shift=(0, -.65, -1.92), ring=(1.97, 1.5, (55, 125, 235, 305)))}      # shift: how far the fan / the tower moved from its old place; ring: where units jump in, between tower and rim
+    'Dynamo_Laser_Vat': dict(at=(0, -1.02), wider=.53, higher=-2.30, strap=(1.90, 2.68), arm=2.47, crown=(0, -.50, .10), glass=(2.91, .96, 2.25), goo=2.85, slim=.09, bowl=[0., 2.65, -1.02, 5.60, 3.00], shift=(0, -.65, -1.92), tower=1.3, ring=(2.10, 1.4, (55, 125, 235, 305)))}      # shift: how far the fan / the tower moved from its old place; ring: where units jump in, between tower and rim
 def put(T, at, dy, sc): return T * [sc, 1, sc] + [at[0], dy, at[1]]
 def low(s, at): return at[2] if len(at) > 2 else s['dy']                              # how far this tank's lid comes down
 def assemble(d, M):
@@ -40,8 +40,8 @@ def assemble(d, M):
         take('tank', lambda T: put(T, at, 0, s['sc']), t + 1)
         for q in ('collar', 'rim', 'iris'): take(q, lambda T: put(T, at, low(s, at), s['sc']), t + 1)
     for m in s['mid']:
-        m, o = m if isinstance(m, tuple) else (m, (0, 0, 0))
-        for q in ('crown', 'socket') if m == 'crown' and s['lid'] != 'drum' else (m,): take(q, lambda T: T + np.array(o))      # the block with the tubes' plugs behind the fan: not on the juicer
+        m, o, w = (*m, 1)[:3] if isinstance(m, tuple) else (m, (0, 0, 0), 1); c = np.array([s['tanks'][0][0], 0, s['tanks'][0][1]]) * (w != 1)      # w: that much wider round the vat's middle (the laser's tower, Daniele 2026-12-28)
+        for q in ('crown', 'socket') if m == 'crown' and s['lid'] != 'drum' else (m,): take(q, lambda T: (T + np.array(o) - c) * [w, 1, w] + c)      # the block with the tubes' plugs behind the fan: not on the juicer
     if s['turret']:
         for n, q in (('turret_yaw', 'yaw'), ('rack', 'rack')): take(f'{q}{min(s["turret"], 3) if q == "yaw" else s["turret"]}', lambda T: T + np.array(UP), 0, n)
     if s['cannon']:

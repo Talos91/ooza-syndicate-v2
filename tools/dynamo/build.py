@@ -18,9 +18,11 @@ for M, s in machines.SPEC.items():
     w.node('body', r, mesh=mesh('body'))
     drum = s['lid'] == 'drum'; ns = 36 if drum else D.N; gr, g0, g1 = machines.DRUMS[M]['glass'] if drum else D.GLASS; q = D.lathe([(gr * sc, g0 + .004), (gr * sc, g1 + dy - .004)], ns); w.node('vat_glass', r, mesh=w.mesh(many(q, 1.5), same(corner_normals(q, 50)), np.zeros((nt * len(q), 3, 2)), None, 1))
     gr, g0, _ = D.GOO; gr = machines.DRUMS[M]['goo'] if drum else gr * sc; g1 = s['goo']; lv = list(np.arange(g0, g1 - .2, 1.25)) + [g1]; q = D.lathe([(gr, y) for y in lv] + [(gr * .80, g1), (0, g1)], ns); goo = [many(q, g1 - .01), same(corner_normals(q, 50)), np.concatenate([np.tile(np.array([g0, g1 + h]), (len(q), 3, 1)) for h in up]), same(q[..., [0, 2]] / gr)]
+    def wide(T):                                                              # the gem grows with its tower
+        w = machines.DRUMS[M].get('tower', 1) if drum else 1; c = np.array([s['tanks'][0][0], T[..., 1].min(), s['tanks'][0][1]]); return (T - c) * [w, 1 + (w - 1) / 2, w] + c
     gem = np.array([0, 0, .42]) + (machines.DRUMS[M]['shift'] if drum else 0)
     if s['src'] == 'Laser':                                                        # the diamond: today's, as it is
-        o = raw(s['src'], 'vat_goo'); S = shells(o[0]); k = np.isin(S, [i for i in range(S.max() + 1) if abs(o[0][S == i].reshape(-1, 3).mean(0)[0]) < .3]); goo = [np.concatenate([a, b]) for a, b in zip(goo, (o[0][k] + gem, o[1][k], o[2][k], o[3][k] if o[3] is not None else np.zeros((k.sum(), 3, 2))))]
+        o = raw(s['src'], 'vat_goo'); S = shells(o[0]); k = np.isin(S, [i for i in range(S.max() + 1) if abs(o[0][S == i].reshape(-1, 3).mean(0)[0]) < .3]); goo = [np.concatenate([a, b]) for a, b in zip(goo, (wide(o[0][k] + gem), o[1][k], o[2][k], o[3][k] if o[3] is not None else np.zeros((k.sum(), 3, 2))))]
     w.node('vat_goo', r, mesh=w.mesh(*goo, 2)); q = machines.neon(d, M); w.node('vat_neon', r, mesh=w.mesh(q, corner_normals(q, 50), np.zeros((len(q), 3, 2)), None, 3))
     w.node('screen_face', r, mesh=w.mesh(face[0], face[1], face[2], None, 4), translation=face[4]['translation'])
     if s['src']:                                                                   # what the game finds by name: turret and rack with their marks, the rotor, the bowl, the beam's start
@@ -37,7 +39,9 @@ for M, s in machines.SPEC.items():
         C = machines.CANNON[s['cannon']]; at = lambda p, R=np.eye(3): np.vstack([np.hstack([R, np.array(p, float)[:, None]]), [0, 0, 0, 1]]); TN = machines.TURN; pv = [0, C['pivot'], TN[2]]; RB = np.stack([D.AU, D.AX, D.EZ], 1); h = machines.TILT - np.pi / 2
         yaw = w.node('turret_yaw', r, mesh=mesh('turret_yaw', np.linalg.inv(at(TN))), translation=list(TN)); head = w.node('head_pivot', yaw, mesh=mesh('head_pivot', np.linalg.inv(at(pv))), translation=[0, C['pivot'] - TN[1], 0])
         bar = w.node('barrel', head, mesh=mesh('barrel', np.linalg.inv(at(pv, RB))), translation=[0, 0, 0], rotation=[0, 0, float(np.sin(h / 2)), float(np.cos(h / 2))])
-        q, mz = C['r'] - .13, C['muzzle']; g = D.lathe([(q, mz - .34), (q * .7, mz - .23), (q * .35, mz - .17), (0, mz - .15)], 32); w.node('muzzle_goo', bar, mesh=w.mesh(g, corner_normals(g, 60), np.full((len(g), 3, 2), 50.), g[..., [0, 2]] / q, 2))
+        g = D.CGOO[s['cannon']]; two = lambda T, a, b: np.tile(np.array([a, b], float), (len(T), 3, 1)); nz = np.zeros      # the shader's marks: 100 + from / to = goo in a tube, 200 = a round piece
+        ch, ba, sk = g['chamber'], g['ball'], g['sack'] - pv; w.node('muzzle_goo', bar, mesh=w.mesh(np.concatenate([ch, ba]), np.concatenate([corner_normals(ch, 50), corner_normals(ba, 80)]), np.concatenate([two(ch, 100 + g['low'], 100 + g['high']), two(ba, 200, 200)]), np.concatenate([ch, ba])[..., [0, 2]] / g['r'], 2))
+        w.node('sack_goo', head, mesh=w.mesh(sk, corner_normals(sk, 80), two(sk, 200, 200), nz((len(sk), 3, 2)), 2)); w.node('claw_neon', bar, mesh=w.mesh(g['light'], corner_normals(g['light'], 50), nz((len(g['light']), 3, 2)), None, 3))
     iy = D.IRIS_Y + dy; op = s['lid'] == 'iris'
     if op: [w.node(f'mouth_{t + 1}', r, translation=[x, iy + up[t], z], scale=[D.MOUTH] * 3) for t, (x, z) in enumerate(TK)]
     ring = [[machines.DRUMS[M]['at'][0] + q * np.cos(np.radians(a)), machines.DRUMS[M]['bowl'][1] + .45, machines.DRUMS[M]['at'][1] + q * np.sin(np.radians(a)), wd] for q, wd, l in [machines.DRUMS[M]['ring']] for a in l] if drum and 'ring' in machines.DRUMS[M] else []; [w.node(f'mouth_{t + 1}', r, translation=q[:3], scale=[q[3]] * 3) for t, q in enumerate(ring)]
