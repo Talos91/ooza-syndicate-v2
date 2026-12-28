@@ -605,6 +605,7 @@ func _ferry_deck(ei: int) -> Dictionary:
 		add_child(dk)
 		dk.position = a
 		dk.rotation.y = yaw
+		parts["docks"] = dk
 		_fall_watch.append({"node": dk, "edge": ei, "done": false})
 	elif Slots3.kit3_on:                             # KIT3 (0.30.4): the painted r1 barge (hull + lit lips) moves as the ferry deck did
 		parts["v3"] = _k3_piece("Barge", a, u, d, K3_BARGE_L)
@@ -1102,6 +1103,8 @@ func _ferry_deck_sync(parts: Dictionary, fp: Dictionary, gone: bool) -> Color:
 			var d: Node3D = decks[k]
 			d.visible = not down
 			d.transform = (vis["edge_base"][ei][k] as Transform3D).translated((parts["perp"] as Vector3) * off)
+	if parts.has("docks"):                           # the bridge fell with its platform: so did its docks
+		(parts["docks"] as Node3D).visible = not down
 	if parts.has("hover"):
 		(parts["hover"] as RelayHover).sync(open, soon, blink_fast, float(fp["off"]), sim.time)
 	var pulse := 0.5 + 0.5 * sin(sim.time * 7.0)
