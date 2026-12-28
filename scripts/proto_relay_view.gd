@@ -601,7 +601,11 @@ func _ferry_deck(ei: int) -> Dictionary:
 		parts["rails"] = []
 		parts["lamps"] = []
 		(hole as MeshInstance3D).mesh = null
-		RelayLook.outline(hole, d)
+		var dk := hv.docks(d)                      # they stay where the bridge arrives
+		add_child(dk)
+		dk.position = a
+		dk.rotation.y = yaw
+		_fall_watch.append({"node": dk, "edge": ei, "done": false})
 	elif Slots3.kit3_on:                             # KIT3 (0.30.4): the painted r1 barge (hull + lit lips) moves as the ferry deck did
 		parts["v3"] = _k3_piece("Barge", a, u, d, K3_BARGE_L)
 		parts["v3_at"] = a
@@ -1113,7 +1117,7 @@ func _ferry_deck_sync(parts: Dictionary, fp: Dictionary, gone: bool) -> Color:
 		((lamp as MeshInstance3D).material_override as StandardMaterial3D).emission_energy_multiplier = 5.0 if held > 0.0 else 3.0
 		(lamp as Node3D).visible = not down
 	var hole: MeshInstance3D = parts["hole"]
-	hole.visible = not down and not open and (not parts.has("hover") or absf(float(fp["off"])) > 0.9)
+	hole.visible = not down and not open
 	(hole.material_override as StandardMaterial3D).albedo_color.a = 0.18 + (0.14 if blink_fast else 0.0)
 	var hl: Label3D = parts["held"]
 	hl.visible = not down and held > 0.0

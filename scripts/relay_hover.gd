@@ -8,7 +8,6 @@ const DECK_L := 7.68                 # the kit's bridge piece
 const POD_IN := 2.1                  # a thruster's place from the end
 static var _flame: ShaderMaterial
 var lamp: ShaderMaterial
-var gap: MultiMeshInstance3D         # the outline where it is missing
 var flame: MeshInstance3D
 var body := Node3D.new()
 
@@ -16,6 +15,7 @@ var body := Node3D.new()
 static func make(length: float) -> RelayHover:
 	var h := RelayHover.new()
 	h.name = "RelayHover"
+	h.set_meta("len", length)
 	h.add_child(h.body)
 	var deck := Slots3.kit3_art("Bridge")
 	preload("res://scripts/kit3_deck_ends.gd").flatten(deck)
@@ -62,6 +62,24 @@ func _mesh(m: Mesh, mat: Material) -> MeshInstance3D:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.add_child(mi)
 	return mi
+
+
+func docks(length: float) -> Node3D:
+	## A dock each side of the bridge's place on both platforms: they stay when it leaves, and their lamps say what its own say.
+	var n := Node3D.new()
+	n.name = "HoverDocks"
+	var src: Node = (load(RelayLook.FILE) as PackedScene).instantiate()
+	for nm: String in ["dock", "dock_lamps"]:
+		var st := SurfaceTool.new()
+		for t: Transform3D in RelayLook.docks_at(Vector3(-7.6, 0, 0), Vector3.RIGHT) + RelayLook.docks_at(Vector3(length + 7.6, 0, 0), Vector3.LEFT):
+			st.append_from((src.find_child(nm, true, false) as MeshInstance3D).mesh, 0, t)
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = RelayLook.paint() if nm == "dock" else lamp
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(mi)
+	src.free()
+	return n
 
 
 static func _flames(pods: Array) -> ArrayMesh:

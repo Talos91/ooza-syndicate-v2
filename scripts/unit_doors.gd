@@ -164,7 +164,7 @@ static func baked() -> Dictionary:
 
 static func measure(node: Node3D, still: Transform3D, centre: Vector3) -> Dictionary:
 	## {"h": height map (FINE cells round the node), "reach": its outermost point a walking body can touch, per direction (feet, and the screen leaning out over the deck), "walk" / "arcs": worked out from
-	## them per body size}. From the model's triangles, once per machine.
+	## them per body size}. From the model's triangles, once per machine. (0.121 and 0.004: a point right on the cut or on a cell's line must fall the same way every time.)
 	var h := PackedFloat32Array()
 	h.resize(4 * HALF * HALF)
 	var reach := PackedVector2Array()
@@ -180,15 +180,15 @@ static func measure(node: Node3D, still: Transform3D, centre: Vector3) -> Dictio
 			var a := f[i]
 			var ab := f[i + 1] - a
 			var ac := f[i + 2] - a
-			if maxf(a.y, a.y + maxf(ab.y, ac.y)) < 0.12:
+			if maxf(a.y, a.y + maxf(ab.y, ac.y)) < 0.121:
 				continue                              # (its floor plate)
 			var k := int(ceil(sqrt(maxf(ab.length_squared(), maxf(ac.length_squared(), (ac - ab).length_squared()))) / FINE))
 			for u in range(k + 1):
 				for v in range(k + 1 - u):
 					var p := a + ab * (float(u) / maxi(k, 1)) + ac * (float(v) / maxi(k, 1))
-					var cx := int(floor(p.x / FINE)) + HALF
-					var cz := int(floor(p.z / FINE)) + HALF
-					if cx < 0 or cz < 0 or cx >= 2 * HALF or cz >= 2 * HALF or p.y < 0.12:
+					var cx := int(floor(p.x / FINE + 0.004)) + HALF
+					var cz := int(floor(p.z / FINE + 0.004)) + HALF
+					if cx < 0 or cz < 0 or cx >= 2 * HALF or cz >= 2 * HALF or p.y < 0.121:
 						continue
 					h[cz * 2 * HALF + cx] = maxf(h[cz * 2 * HALF + cx], p.y)
 					var r := Vector2(p.x, p.z).length()

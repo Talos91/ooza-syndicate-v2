@@ -4,7 +4,7 @@ Then bake.py, sheet.py, relay_build.py as for the machines (relay.sh)."""
 import sys, os, numpy as np
 G, FW, W = sys.argv[1:4]; sys.argv = ['shape.py', G, FW]; import shape as D; from famlib import *
 D.parts.clear(); add, lathe, slab, bow, pol, rivet, turn, out = D.add, D.lathe, D.slab, D.bow, D.pol, D.rivet, D.turn, D.out
-X, Y, Z = np.eye(3); LAMPS = {k: [] for k in ('base', 'clamp', 'pod', 'hLamp')}
+X, Y, Z = np.eye(3); LAMPS = {k: [] for k in ('base', 'clamp', 'pod', 'hLamp', 'dock')}
 def lamp(where, o, n, r, mark, N=16):
     """a round lamp in a bronze socket at o, looking along n; mark = its place in the row (0..1), or 2 = no part in the count"""
     n = np.asarray(n, float) / np.linalg.norm(n); u = np.cross(n, Y if abs(n[1]) < .9 else X); u /= np.linalg.norm(u); w = np.cross(u, n); put = lambda T: out(turn(T, u, n, w, o))
@@ -40,6 +40,10 @@ for s in (-1, 1):
     add('pod', 'steel', box(-1.065, .62, .225)); add('pod', 'copper', box(.625, .80, .275)); add('pod', 'copper', box(-1.262, -1.07, .26))
     for k in (-1, 1): add('pod', 'copper', out(slab([(-.30, .08), (-.30, .52), (-.236, .52), (-.236, .08)], lambda p: X * (.40 + k * .13 - .07) + Y * p[1] + Z * s * (2.68 - p[0]), lambda p: X * (.40 + k * .13 + .07) + Y * p[1] + Z * s * (2.68 - p[0]))))
     lamp('pod', X * .40 + Z * s * 2.68 + Y * .86, (0, 1, 0), .175, 2)
+# a dock: stands on the rim of the platform where a turning or hovering bridge arrives, one each side of it (origin = that platform's middle, +x out): a dark block, a bronze cap, a claw towards both sides, a lamp on top
+bx = lambda x0, x1, h, y0, y1, k=0.: out(slab([(x0, -h), (x1 - k, -h), (x1, -h + k), (x1, h - k), (x1 - k, h), (x0, h)] if k else [(x0, -h), (x1, -h), (x1, h), (x0, h)], lambda p: X * p[0] + Z * p[1] + Y * y0, lambda p: X * p[0] + Z * p[1] + Y * y1))
+add('dock', 'steel', bx(7.75, 8.05, .34, -1.10, .50, .08)); add('dock', 'copper', bx(7.71, 8.10, .40, .505, .68, .09)); add('dock', 'copper', bx(7.73, 8.09, .38, -1.28, -1.105, .08)); add('dock', 'copper', bx(8.055, 8.10, .10, -1.10, .50))
+lamp('dock', X * 7.905 + Y * .735, (0, 1, 0), .185, 2)
 # the button: a gauge
 add('button', 'steel', lathe([(0, -1.28), (1.05, -1.28), (1.62, -.92), (1.96, -.34), (1.96, -.06), (1.74, .0), (0, .0)], 48)); add('button', 'copper', lathe([(1.76, -.06), (1.99, -.06), (2.05, .0), (2.05, .11), (1.97, .19), (1.82, .19), (1.76, .13)], 48, close=True)); add('button', 'copper', lathe([(1.965, -.32), (2.03, -.30), (2.03, -.18), (1.965, -.16)], 48, close=True)); add('button', 'dark', lathe([(1.50, .005), (1.75, .005), (1.75, .055), (1.50, .055)], 48, close=True))
 for k in range(8): a = np.radians(22.5 + 45 * k); add('button', 'bright', rivet(pol(1.90, a, .19), Y, .07, .05)); e, t = pol(1, a, 0), pol(1, a + np.pi / 2, 0); add('button', 'copper', out(slab([(1.10, -1.27), (1.66, -.95), (1.985, -.36), (2.06, -.36), (1.74, -1.02), (1.14, -1.36)], lambda p: e * p[0] + Y * p[1] - t * .10, lambda p: e * p[0] + Y * p[1] + t * .10)))
@@ -63,6 +67,8 @@ for p in D.parts:
 parts = D.parts; SETS = list(dict.fromkeys(p['g'] for p in parts)); cat = lambda f: np.concatenate([f(p) for p in parts]); os.makedirs(W, exist_ok=True); from paint import corner_normals
 if __name__ == '__main__':
     np.savez(f'{W}/shape.npz', sets=np.array(SETS), hinge=0, air=1, T=cat(lambda p: p['T']), paint=cat(lambda p: p['p']), group=cat(lambda p: np.full(len(p['T']), SETS.index(p['g']))), zone=cat(lambda p: np.full(len(p['T']), SETS.index(p['g']))), part=np.concatenate([np.full(len(p['T']), i) for i, p in enumerate(parts)]), move=cat(lambda p: p['mv']), old=cat(lambda p: p['old']))
+    lean = lambda p: D.PAINT[p['p'][0]] == 'copper' and (p['g'] in ('base', 'gear') and len(p['T']) > 700 or p['g'] in ('hRail', 'hEnd') and p['T'][..., 1].max() > -.2)      # LESS BRONZE: the broad hoops, the gear's ring and the rails' tops in steel; ribs, teeth, sockets, claws and bands stay bronze
+    np.save(f'{W}/paint_lean.npy', cat(lambda p: np.full(len(p['T']), D.PAINT.index('steel')) if lean(p) else p['p'])); print('LEAN', [(p['g'], len(p['T'])) for p in parts if lean(p)])
     np.save(f'{W}/normals.npy', np.concatenate([corner_normals(p['T'], 38) for p in parts])); print('RELAY', {s: sum(len(p['T']) for p in parts if p['g'] == s) for s in SETS}, 'lamps', {k: sum(len(t) for t, _ in v) for k, v in LAMPS.items()})
     for p in parts:
         e = open_edges(p['T'])

@@ -1,6 +1,6 @@
 """sheet.py <work dir> <out.png>: the painted sheet: Astra's bronze, blue-black steel, an ivory dial; light from the front left as on the family."""
 import sys, numpy as np; from PIL import Image, ImageDraw, ImageFilter
-W, OUT = sys.argv[1:3]; d = np.load(f'{W}/shape.npz'); b = np.load(f'{W}/bake.npz'); S = b['ao'].shape[0]; PAINT = ['copper', 'bright', 'steel', 'dark', 'dial', 'needle', 'blade', 'old', 'aged', 'lit']
+W, OUT = sys.argv[1:3]; d = dict(np.load(f'{W}/shape.npz')); d.update(paint=np.load(sys.argv[3])) if len(sys.argv) > 3 else 0; b = np.load(f'{W}/bake.npz'); S = b['ao'].shape[0]; PAINT = ['copper', 'bright', 'steel', 'dark', 'dial', 'needle', 'blade', 'old', 'aged', 'lit']
 ids = Image.new('L', (S, S), 255); dr = ImageDraw.Draw(ids)
 for w in (3, 0):
     for t, p in zip(b['uv'], d['paint']):
