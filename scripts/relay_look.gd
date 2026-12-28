@@ -474,20 +474,22 @@ func _rotor(phase: String, dt: float) -> void:
 		_fly_sparks(sim.time)
 
 
-static var _dim := {}
 
 
 static func road(deck: Node) -> void:
-	## The kit's straight deck as dark as the painted roads beside it (it is the lighter one of the two).
-	for mi in deck.find_children("*", "MeshInstance3D", true, false):
-		for s in range((mi as MeshInstance3D).mesh.get_surface_count()):
-			var m := (mi as MeshInstance3D).mesh.surface_get_material(s)
-			if not m is StandardMaterial3D or not m.resource_name.begins_with("BRIDGE11_BODY"):
-				continue
-			if not _dim.has(m):
-				_dim[m] = m.duplicate()
-				_dim[m].albedo_color = (m as StandardMaterial3D).albedo_color * Color(ROAD_DIM, ROAD_DIM, ROAD_DIM)
-			(mi as MeshInstance3D).set_surface_override_material(s, _dim[m])
+	## A moving deck is a piece of the painted road itself (BridgeKit.sweep: same section, material and dashes as the fixed bridges beside it).
+	for mi: MeshInstance3D in deck.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or mi.mesh.get_surface_count() == 0:
+			continue
+		var m := mi.mesh.surface_get_material(0)
+		var nm := m.resource_name if m != null else ""
+		if nm.begins_with("BRIDGE11_BODY"):
+			if _road == null:
+				_road = load("res://scripts/bridge_kit.gd").sweep(Vector2(-3.84, 0), 0.0, [["line", 7.68]])
+			mi.mesh = _road
+			mi.position = Vector3.ZERO                       # (the road's top is its zero, as the module's node stands)
+		elif nm.begins_with("VAT_Goo") or String(mi.name).contains("vat_goo"):
+			mi.visible = false                               # its windows: the road has its own
 
 
-const ROAD_DIM := 0.34
+static var _road: Mesh
