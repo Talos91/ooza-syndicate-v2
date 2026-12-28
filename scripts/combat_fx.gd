@@ -417,7 +417,7 @@ func _cannons_step(dt: float, cam: Camera3D) -> void:
 		bmat.set_shader_parameter("seed", c["seed"])
 		(c["beam"] as Node3D).visible = true
 		var own: Vector3 = vis.get(id, {}).get("centre", n["pos"])
-		if LowStructures.on:                              # LOW STRUCTURES (debug only): over its own machine
+		if LowStructures.on or Family.machine(vis.get(id, {}).get("vat_node")).begins_with("Dynamo_Laser"):   # over its own machine: the beam leaves the crystal, not the head below it
 			bmat.set_shader_parameter("own", own)
 			bmat.set_shader_parameter("over", LowStructures.OVER)
 			bmat.set_shader_parameter("over_r", LowStructures.OVER_R)

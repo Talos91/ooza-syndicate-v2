@@ -5,7 +5,10 @@ ids = Image.new('L', (S, S), 255); dr = ImageDraw.Draw(ids)
 for w in (3, 0):
     for t, p in zip(b['uv'], d['paint']):
         q = [(float(u * S - .5), float((1 - v) * S - .5)) for u, v in t]; dr.polygon(q, fill=int(p)); dr.line(q + q[:1], fill=int(p), width=w) if w else None
-ids = np.asarray(ids); Y = lambda a: np.stack([a[..., 0], a[..., 2], -a[..., 1]], -1); n = Y(b['round'] * 2 - 1); n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-6); f = Y(b['flat'] * 2 - 1); at = Y(b['at']); ao = b['ao'][..., 0]; near = b['near'][..., 0]
+gun = Image.new('L', (S, S), 0); dg = ImageDraw.Draw(gun); names = d['sets'].tolist()      # the goo cannon's greys: harder light, clearer edges (Daniele: "a bit too flat")
+for t, p in zip(b['uv'], d['group']):
+    if names[p][:4] in ('cyaw', 'chea', 'cbar'): q = [(float(u * S - .5), float((1 - v) * S - .5)) for u, v in t]; dg.polygon(q, fill=1); dg.line(q + q[:1], fill=1, width=3)
+gun = np.asarray(gun); ids = np.asarray(ids); Y = lambda a: np.stack([a[..., 0], a[..., 2], -a[..., 1]], -1); n = Y(b['round'] * 2 - 1); n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-6); f = Y(b['flat'] * 2 - 1); at = Y(b['at']); ao = b['ao'][..., 0]; near = b['near'][..., 0]
 sm = lambda a, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((a - lo) / (hi - lo), 0, 1)); L = np.array([-.42, .74, .52]); L /= np.linalg.norm(L); H = L + [0, .707, .707]; H /= np.linalg.norm(H)
 v = .36 + .10 * n[..., 1] + .62 * np.clip(n @ L, 0, 1); v = v * (.30 + .70 * ao ** 1.2); v *= .45 + .55 * sm(near, .45, .92); e = np.linalg.norm(n - f, axis=-1); edge = sm(e, .10, .45) * sm(near, .80, .97); gl = np.clip(n @ H, 0, 1)
 rng = np.random.default_rng(4); g = np.asarray(Image.fromarray((rng.random((S // 8, S // 8)) * 255).astype('u1')).resize((S, S), Image.BICUBIC)) / 255. - .5; g2 = rng.random((S, S)) - .5
@@ -23,6 +26,7 @@ for i, p in enumerate(PAINT):
         for t in range(-120, 121, 30): big = t % 60 == 0; w = np.abs((a - t + 180) % 360 - 180) * np.pi / 180 * r; tick = np.maximum(tick, (1 - sm(w, .035 + .02 * big, .055 + .02 * big)) * (r > (.62 if big else .70)) * (r < .90))
         red = (np.abs(a) > 88) * (a > 0) * (a < 124) * (r > .80) * (r < .92); c = c * (1 - red[:, None]) + np.array([205, 52, 38]) * red[:, None]; out[k] = c * (1 - tick[:, None]) + np.array([38, 30, 26]) * tick[:, None]; continue
     metal = p in ('copper', 'bright', 'aged', 'lit'); q = v * (1.12 if p == 'bright' else 1.0) + edge * (.45 if p == 'copper' else .6 if p == 'bright' else .9 if metal else .36) + (.22 if metal else .15) * gl ** 14 * ao + (.05 * g + .035 * g2) * (p != 'needle'); X = [x for x, _ in RAMP[p]]
+    if not metal: q = np.where(gun > 0, (q - .46) * 1.45 + .47 + .30 * edge, q)
     if metal: q = (q - .5) * 1.25 + .5 + dict(aged=-.16, lit=-.10, copper=-.24).get(p, -.20)                # flashy: more between shadow and light; the steps' tops and fronts are lit
     for c in range(3): out[..., c][k] = np.interp(q[k], X, [x[c] for _, x in RAMP[p]])
 Image.fromarray(out.clip(0, 255).round().astype('u1')).save(OUT, optimize=True); print('SHEET', S, {p: round(float((ids == i).mean()), 3) for i, p in enumerate(PAINT)}, 'free %.2f' % (ids == 255).mean())

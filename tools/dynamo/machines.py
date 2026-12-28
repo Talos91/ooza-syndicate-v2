@@ -20,7 +20,7 @@ SPEC = {
     'Dynamo_Cannon_T2': dict(tanks=F, mid=TURRET + ['front_L', 'front_R'], cannon=2, **GUN),
     'Dynamo_Cannon_T3': dict(tanks=F + B, mid=TURRET + ['front_L', 'front_R', 'back_L', 'back_R'], cannon=3, **GUN),
     'Dynamo_Laser': dict(tanks=F + B, mid=['silo', 'laser', 'arm', 'crown', 'screen', 'front_L', 'front_R', 'back_L', 'back_R'], src='Laser', **GUN),      # four tanks, like the big launcher (Daniele 2026-12-28)
-    'Dynamo_Laser_Vat': dict(tanks=[(0, -1.02)], mid=['basin', ('mast', (0, -.65, -1.92)), ('laser', (0, -.65, -1.92), 1.3), ('crown', (0, -.50, .10)), 'screen'], src='Laser', lid='drum', goo=2.65),      # the tower stands in one short, very wide vat, units jump in all round it (Daniele's drawing, 2026-12-28)
+    'Dynamo_Laser_Vat': dict(tanks=[(0, -1.02)], mid=['basin', ('mast', (0, -.65, -1.92)), ('claser', (0, -.65, -1.92), 1.3), ('crown', (0, -.50, .10)), 'screen'], src='Laser', lid='drum', goo=2.65),      # the tower stands in one short, very wide vat, units jump in all round it (Daniele's drawing, 2026-12-28)
     'Dynamo_Juicer': dict(tanks=[(0, -.45)], mid=['drum', ('crown', (0, 0, .10)), 'screen'], src='Juicer', lid='drum', goo=4.95),      # one very large open vat, the fan on its goo (Daniele 2026-12-28)
 }
 for s in SPEC.values(): s.setdefault('dy', 0); s.setdefault('goo', 3.62); s.setdefault('sc', 1.); s.setdefault('lid', 'iris'); s.setdefault('turret', 0); s.setdefault('src', ''); s.setdefault('cannon', 0)

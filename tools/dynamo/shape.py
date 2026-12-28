@@ -128,6 +128,21 @@ add('cap', 'copper', lathe([(sr - .05, 3.612), (sr + .02, 3.612), (sr + .02, 3.6
 add('laser', 'dark', lathe([(sr - .05, 3.612), (.80, 3.64), (.80, 3.72), (.66, 3.78), (.66, 6.44), (.90, 6.50), (.90, 6.72), (.62, 6.72), (.46, 6.57), (0, 6.55)], 20, (sx, sz)))
 for i, r in enumerate((.98, 1.01, .99, .97)): y = 4.12 + .59 * i; add('laser', 'bright', lathe([(.67, y), (r - .08, y), (r, y + .07), (r, y + .14), (r - .07, y + .20), (.67, y + .20)], 20, (sx, sz), close=True))
 for s in (-1, 1): add('laser', 'dark', slab([(.905, 6.50), (1.15, 6.32), (1.34, 6.40), (1.96, 7.72), (1.70, 7.84), (1.14, 6.68), (.905, 6.71)], lambda p: np.array([s * p[0], p[1], sz - .24]), lambda p: np.array([s * p[0], p[1], sz + .24])))
+# the wide vat's laser (orchestrator's list, approved by Daniele 2026-12-28): five thin coils with light in the gaps between them, two claws with bronze tips, a tall crystal floating between
+LC = [4.10 + .53 * i for i in range(5)]; add('claser', 'dark', lathe([(sr - .05, 3.612), (.80, 3.64), (.80, 3.72), (.66, 3.78), (.66, 6.44), (.90, 6.50), (.90, 6.72), (.66, 6.76), (.46, 6.60), (0, 6.57)], 20, (sx, sz)))
+for y in LC: add('claser', 'bright', lathe([(.67, y), (.93, y), (.99, y + .05), (.99, y + .11), (.93, y + .16), (.67, y + .16)], 24, (sx, sz), close=True))
+CL = np.array([(.915, 6.60), (1.22, 6.66), (1.43, 6.93), (1.48, 7.28), (1.36, 7.66), (1.12, 7.94), (.84, 8.13), (.56, 8.22)]); CW = np.array([.10, .15, .16, .145, .125, .10, .075, .012])      # a claw's middle line and half its width
+CN = np.gradient(CL, axis=0); CN = np.stack([CN[:, 1], -CN[:, 0]], 1) / np.linalg.norm(CN, axis=1)[:, None]; CN[0] = (0, -1); LSTRIP = []
+def claw(s, i0, i1, w, z0, z1, a=0., b=0.):
+    P = CL.copy(); P[i0] += (P[i0 + 1] - P[i0]) * a; P[i1] -= (P[i1] - P[i1 - 1]) * b; K = range(i0, i1 + 1); Q = [P[k] + CN[k] * w[k] for k in K] + [P[k] - CN[k] * w[k] for k in reversed(K)]
+    th = lambda p: .12 + .88 * np.clip((p[0] - .56) / .40, 0, 1) if i1 == 7 else 1; return slab(Q, lambda p: np.array([s * p[0], p[1], sz + z0 * th(p)]), lambda p: np.array([s * p[0], p[1], sz + z1 * th(p)]))
+for s in (-1, 1):
+    add('claser', 'dark', claw(s, 0, 5, CW, -.17, .17, 0, .03)); add('claser', 'bright', claw(s, 5, 7, CW * 1.12, -.15, .15, .02)); add('claser', 'bright', rivet(np.array([s * CL[1][0], CL[1][1], sz + .17]), [0, 0, 1], .075, .04))
+    LSTRIP.append(claw(s, 2, 4, np.full(8, .05), .176, .215))
+to_vat = lambda T: (T - [sx, 0, sz]) * [1.3, 1, 1.3] + [0, -.65, -1.02]        # where machines.py puts the tower
+LGLOW = [to_vat(lathe([(.70, a + .175), (.90, a + .20), (.90, a + .50), (.70, a + .515)], 24, (sx, sz))) for a in LC[:4]]
+ga = np.radians(np.arange(7) * 60 + 30); gr_ = lambda r, y: [np.array([r * np.cos(a), y, -1.02 + r * np.sin(a)]) for a in ga]
+LGEM = np.array([t for A, B in ((gr_(.0001, 6.00), gr_(.47, 6.52)), (gr_(.47, 6.52), gr_(.53, 6.86)), (gr_(.53, 6.86), gr_(.0001, 7.74))) for t in quads(A, B)])
 # the juicer and the laser's foot: one very large vat, open on top
 JN = 36; half = np.cos(np.pi / JN); NEON_DRUM = {}
 def drum(name, M, wings):
@@ -151,6 +166,7 @@ def drum(name, M, wings):
         x = np.radians(np.linspace(mid - w, mid + w, n)); rows = [[at + pol(q, v, y) for v in x] for q, y in ((r + .008, y0), (r + .06, y0 + .02), (r + .06, y1 - .02), (r + .008, y1))]; T = np.array([t for A, B in zip(rows, rows[1:]) for t in quads(A, B)]); q = T.mean(1) - at; return T if (fnormal(T)[:, [0, 2]] * q[:, [0, 2]]).sum() > 0 else T[:, ::-1]
     NEON_DRUM[M] = np.concatenate([band(4.72 + d, 4.92 + d, m, 15, r) for m in (45, 135)] + [band(.30, .52, m, 12, 2.62 + a) for m in (60, 120)])
 drum('drum', 'Dynamo_Juicer', (3.70, 2.95, 2.20)); drum('basin', 'Dynamo_Laser_Vat', (2.24, 1.80, 1.36))
+NEON_DRUM['Dynamo_Laser_Vat'] = np.concatenate([NEON_DRUM['Dynamo_Laser_Vat']] + [to_vat(q) for q in LSTRIP])
 add('mast', 'steel', lathe([(1.40, .65), (1.40, 3.42), (1.33, 3.52), (1.08, 3.535), (.70, 3.60)], 24, (sx, sz)))
 for a in range(6):                                                            # its foot stands out of the goo, braced up to the first coil
     x = np.radians(30 + 60 * a); ex = pol(1, x, 0); tz = np.array([-ex[2], 0, ex[0]]); m = np.array([sx, 0, sz]); add('mast', 'dark', slab([(1.315, 3.545), (1.315, 3.66), (1.22, 4.05), (.90, 4.05), (.90, 3.80), (1.08, 3.74), (1.08, 3.555)], lambda p: m + ex * p[0] + [0, p[1], 0] - tz * .13, lambda p: m + ex * p[0] + [0, p[1], 0] + tz * .13))                                                          # what the laser's tower stands on, down through the goo
@@ -189,10 +205,21 @@ for c in np.unique(C):
 add('rack4', None, (np.concatenate([a for a, _, _ in six]) @ RR.T + RO, np.concatenate([np.full(len(a), c) for a, _, c in six])), old=np.concatenate([b for _, b, _ in six]))
 # ---------------------------------------------------------------- the goo cannon (Daniele 2026-12-28, "more love, futuristic, ooze"): turntable, two stepped cheeks, a sack of ooze in bronze ribs that tilts,
 # a barrel that slides back in it: goo between coils, and three claws round the ball of goo it throws next. It looks along +x
+def bow(P, a0, a1, n):
+    """a flat outline (r, y) swept from one angle to another round the upright, closed at both ends"""
+    an = np.radians(np.linspace(a0, a1, n + 1)); R = [[pol(r, a, y) for a in an] for r, y in P]; o = [t for A, B in zip(R, R[1:] + R[:1]) for t in quads(A, B)]
+    for j, w in ((0, -1), (-1, 1)): o += [[R[a][j], R[b][j], R[c][j]][::w] for a, b, c in ears(P)]
+    o = np.array(o); return o if volume(o - o.reshape(-1, 3).mean(0)) > 0 else o[:, ::-1]
 AX, AU = np.array([np.cos(machines.TILT), np.sin(machines.TILT), 0]), np.array([np.sin(machines.TILT), -np.cos(machines.TILT), 0]); EZ = np.array([0, 0, 1.]); Y1 = np.array([0, 1., 0]); CGOO = {}
 for t, C in machines.CANNON.items():
     r, M, PY = C['r'], C['muzzle'], C['pivot']; J, B = r + .16, r + .71; g1, g2, g3 = f'cyaw{t}', f'chead{t}', f'cbarrel{t}'; at = np.array([0, PY, sz]); al = lambda T: turn(T, AU, AX, EZ, at); c0 = (0, sz)
-    add(g1, 'steel', lathe([(.80, 3.73), (.80, 4.20), (B - .15, 4.29), (B, 4.36), (B, 4.60), (B - .08, 4.68), (0, 4.68)], 28, c0)); add(g1, 'copper', lathe([(B + .01, 4.38), (B + .08, 4.41), (B + .08, 4.55), (B + .01, 4.58)], 28, c0))
+    add(g1, 'steel', lathe([(.80, 3.73), (.80, 3.98), (.92, 4.12), (B - .22, 4.22), (B - .14, 4.24), (B - .14, 4.33), (B, 4.35), (B, 4.60), (B - .06, 4.66), (B - .46, 4.66), (B - .50, 4.62), (0, 4.62)], 32, c0)); add(g1, 'copper', lathe([(B + .01, 4.36), (B + .09, 4.38), (B + .09, 4.47), (B + .01, 4.49)], 32, c0))
+    o0 = np.array([0, 0, sz]); lamp = []
+    for x in range(0, 360, 15): add(g1, 'bright', bow([(B + .012, 4.505), (B + .10, 4.505), (B + .08, 4.60), (B + .012, 4.62)], x - 3.6, x + 3.6, 1) + o0)      # the turning mount's teeth
+    for x in (0, 180):                                                        # raised armour before and behind, a light along it
+        add(g1, 'steel', bow([(B - .42, 4.672), (B - .03, 4.672), (B - .03, 4.77), (B - .15, 4.90), (B - .32, 4.90), (B - .42, 4.80)], x - 44, x + 44, 8) + o0)
+        for k in (-34, 0, 34): k = np.radians(x + k); add(g1, 'bright', rivet(o0 + pol(B - .235, k, 4.90), [0, 1, 0], .055, .04))
+        for k in (-17, 17): lamp.append(bow([(B - .022, 4.792), (B - .118, 4.896), (B - .098, 4.914), (B - .002, 4.81)], x + k - 12, x + k + 12, 4) + o0)
     for s in (-1, 1):
         zc = lambda k: (lambda p: np.array([p[0], p[1], sz + s * k])); a = np.radians(np.arange(0, 181, 30)); add(g1, 'dark', slab([(-.78, 4.692), (.78, 4.692), (.74, 4.95)] + [(.48 * np.cos(x), PY + .48 * np.sin(x)) for x in a] + [(-.74, 4.95)], zc(J + .10), zc(J + .36)))
         for k, (w, h) in enumerate(((.62, .40), (.45, .52), (.28, .64))): add(g1, ('aged', 'copper', 'bright')[k], slab([(-w, 4.76), (w, 4.76), (w * .86, PY - h - .10), (w * .55, PY - h), (-w * .55, PY - h), (-w * .86, PY - h - .10)], zc(J + .372 + .082 * k), zc(J + .442 + .082 * k)))
@@ -201,6 +228,9 @@ for t, C in machines.CANNON.items():
     add(g2, 'steel', al(lathe([(J - .06, -.29), (J, -.29), (J, .58), (J - .06, .58)], N)))
     add(g2, 'copper', al(lathe([(J - .06, .592), (J + .07, .592), (J + .09, .64), (J + .09, .76), (J + .04, .84), (r + .035, .84), (r + .035, .40)], N)))
     for x in range(0, 360, 45): x = np.radians(x + 7.5); add(g2, 'bright', al(rivet(pol((J + .09) * np.cos(np.radians(7.5)), x, .70), pol(1, x, 0), .06, .045)))
+    for x in (0, 148, 212):                                                   # armour plates round the breech, vents in the upper two
+        w = 26 if x else 46; add(g2, 'steel', al(bow([(J + .008, -.24), (J + .045, -.22), (J + .075, -.15), (J + .075, .42), (J + .045, .50), (J + .008, .52)], x - w, x + w, 4 if x else 8)))
+        for y in ((-.07, .11, .29) if x else ()): add(g2, 'copper', al(bow([(J + .083, y - .045), (J + .125, y - .03), (J + .125, y + .02), (J + .083, y + .045)], x - 15, x + 15, 3)))
     arc = lambda a, b, l: [(a * np.cos(np.radians(q)), -.305 - b * np.sin(np.radians(q))) for q in l]
     for x in (0, 45, 135, 180, 225, 315):                                     # ribs over the sack
         x = np.radians(x); ex, tz = pol(1, x, 0), pol(1, x + np.pi / 2, 0); add(g2, 'copper', al(slab(arc(J + .03, J - .32, (0, 16, 32, 48, 64)) + arc(J - .055, J - .395, (64, 48, 32, 16, 0)), lambda p: ex * p[0] + Y1 * p[1] - tz * .085, lambda p: ex * p[0] + Y1 * p[1] + tz * .085)))
@@ -215,10 +245,10 @@ for t, C in machines.CANNON.items():
         add(g3, 'dark', al(slab([(r + .13, 1.38), (r + .30, 1.50), (r + .32, M - .50), (r + .14, M - .14), (r * .62, M + .05), (r * .57, M - .05), (r + .0, M - .30), (r + .13, M - .56)], put_(-.13), put_(.13))))
         if x: strips.append(slab([(r + .312, 1.62), (r + .345, 1.66), (r + .36, M - .64), (r + .328, M - .60)], put_(-.055), put_(.055)))
     q = .60 * r; e = np.radians(np.linspace(-90, 90, 9)); CGOO[t] = dict(chamber=lathe([(r - .13, 1.08), (r - .13, M - .66), (0, M - .66)], N), ball=lathe([(q * np.cos(x) * (abs(x) < 1.57), M - .42 + q * np.sin(x)) for x in e], 24),
-        sack=al(lathe([(p[0] * (k < 6), p[1]) for k, p in enumerate(arc(J - .07, J - .42, (0, 15, 30, 45, 60, 75, 90)))][::-1], N)), light=np.concatenate(strips), low=1.08, high=M - .66, r=r - .13)
+        sack=al(lathe([(p[0] * (k < 6), p[1]) for k, p in enumerate(arc(J - .07, J - .42, (0, 15, 30, 45, 60, 75, 90)))][::-1], N)), light=np.concatenate(strips), lamp=np.concatenate(lamp), low=1.08, high=M - .66, r=r - .13)
 SETS = list(dict.fromkeys(p['g'] for p in parts)); ZONES = [('tank', 'collar', 'rim', 'iris'), ('silo', 'gauge', 'arm', 'front_L', 'front_R', 'back_L', 'back_R'), ('screen', 'crown', 'socket')]; ZONES += [(g,) for g in SETS if not any(g in z for z in ZONES)]; zone = {g: i for i, z in enumerate(ZONES) for g in z}      # a zone is baked in one place
 cat = lambda f: np.concatenate([f(p) for p in parts])
-np.savez(f'{W}/shape.npz', sets=np.array(SETS), hinge=HINGE[0], T=cat(lambda p: p['T']), paint=cat(lambda p: p['p']), group=cat(lambda p: np.full(len(p['T']), SETS.index(p['g']))), zone=cat(lambda p: np.full(len(p['T']), zone[p['g']])), part=np.concatenate([np.full(len(p['T']), i) for i, p in enumerate(parts)]), move=cat(lambda p: p['mv']), old=cat(lambda p: p['old']), neon_top=NEON_TOP, neon_low=NEON_LOW, **{'neon_' + k: v for k, v in NEON_DRUM.items()}, **{f'c{k}{t}': v for t, g in CGOO.items() for k, v in g.items()})
+np.savez(f'{W}/shape.npz', sets=np.array(SETS), hinge=HINGE[0], T=cat(lambda p: p['T']), paint=cat(lambda p: p['p']), group=cat(lambda p: np.full(len(p['T']), SETS.index(p['g']))), zone=cat(lambda p: np.full(len(p['T']), zone[p['g']])), part=np.concatenate([np.full(len(p['T']), i) for i, p in enumerate(parts)]), move=cat(lambda p: p['mv']), old=cat(lambda p: p['old']), neon_top=NEON_TOP, neon_low=NEON_LOW, lglow=np.concatenate(LGLOW), lgem=LGEM, **{'neon_' + k: v for k, v in NEON_DRUM.items()}, **{f'c{k}{t}': v for t, g in CGOO.items() for k, v in g.items()})
 if __name__ == '__main__':
     from paint import corner_normals; np.save(f'{W}/normals.npy', np.concatenate([corner_normals(p['T'], 178) if p['p'][0] == PAINT.index('blade') else corner_normals(p['T'], 38) for p in parts])); d = np.load(f'{W}/shape.npz')
     print('SHAPE', sum(len(p['T']) for p in parts), 'triangles in the library;', {M[7:]: sum(len(a[1]) for a in machines.assemble(d, M)) for M in machines.SPEC})

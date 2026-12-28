@@ -329,6 +329,8 @@ func sync(dt: float) -> void:
 		var rec: Dictionary = _vats.get(id, {})
 		var is_vat: bool = Cosmetics.is_vat_key(str(entry.get("model_key", ""))) and is_instance_valid(entry.get("vat_node"))
 		if sim.collapsed.get(id, false) or not is_vat:
+			if n["structure"] == "laser" and is_instance_valid(entry.get("vat_node")):
+				Family.laser(entry["vat_node"], n, dt)
 			if not rec.is_empty():
 				_clear_residents(rec)
 				_vats.erase(id)

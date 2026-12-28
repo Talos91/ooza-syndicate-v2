@@ -139,6 +139,45 @@ static func _goo_shader(m: ShaderMaterial, n: String) -> void:
 	m.shader = load("res://shaders/dynamo_goo.gdshader" if is_dynamo(n) else "res://shaders/family_vat_liquid.gdshader")
 	if is_dynamo(n):
 		m.set_shader_parameter("wide", float(data(n)["tanks"][0][2]))
+		if n == "Dynamo_Laser_Vat":
+			m.set_shader_parameter("foot", 1.40 / float(data(n)["tanks"][0][2]))      # (machines.py: its mast)
+
+
+static func laser(vat_node: Node, n: Dictionary, dt: float) -> void:
+	## The laser in its wide vat shows its real charge (looks only: it reads the match's recharge and burst times, which online guests get too).
+	## Recharging = the light climbs its coils, ready = all of them and the crystal glow, firing = the crystal burns, the coils go dark and the goo drops, to rise again with the charge.
+	if machine(vat_node) != "Dynamo_Laser_Vat" or str(n.get("structure", "")) != "laser":
+		return
+	var art := Slots3.art(vat_node)
+	var mi: MeshInstance3D = art.get_meta("pool") if art.has_meta("pool") else null
+	if mi == null:
+		mi = art.find_child("vat_goo", true, false) as MeshInstance3D
+		if mi == null:
+			return
+		art.set_meta("pool", mi)
+	var m := mi.get_surface_override_material(0) as ShaderMaterial
+	if m == null:
+		return
+	var old: Variant = mi.get_meta("charge") if mi.has_meta("charge") else null
+	var fresh := not m.has_meta("pool")
+	if fresh:                                                    # (goo() is shared by all of one colour: every laser charges on its own)
+		m = m.duplicate() as ShaderMaterial
+		m.set_meta("pool", true)
+		mi.set_surface_override_material(0, m)
+	var fires: bool = float(n["cannon_burst"]) > 0.0
+	var want := 0.0 if fires else clampf(1.0 - float(n["cannon_cd"]) / maxf(Rules.LASER_RECHARGE, 0.01), 0.0, 1.0)
+	var s: Vector3 = old if old != null else Vector3(want, 0.0, want)       # charge, flash, how full the pool is
+	var now := Vector3(move_toward(s.x, want, dt * 5.0), 0.0, move_toward(s.z, want, dt * (0.7 if fires else 5.0)))
+	if fires:
+		now.y = 1.0 if s.y <= 0.0 else move_toward(s.y, 0.45, dt * 1.6)
+	else:
+		now.y = move_toward(s.y, 0.0, dt * 4.0)
+	if old != null and not fresh and now.is_equal_approx(s):
+		return                                                       # ready and at rest: nothing to send
+	mi.set_meta("charge", now)
+	m.set_shader_parameter("charge", now.x)
+	m.set_shader_parameter("flash", now.y)
+	m.set_shader_parameter("level", 1.0 - 0.20 * (1.0 - now.z))
 
 
 static func machine(vat_node: Node) -> String:
