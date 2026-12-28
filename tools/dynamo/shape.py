@@ -1,10 +1,11 @@
 """shape.py <game root> <work dir>: THE DYNAMO VAT T4 (Astra's round 7, Daniele 2026-12-28 "Yes, Dynamo"; trial). Every part is a closed or floor-standing shell of its own, in metres, y up, front = +z.
 One tank is made once and stands four times; screen, legs and crown are today's T4's. -> <work>/shape.npz (one tank, the middle, the kept parts: triangles, paint, what moves)"""
 import sys, os, json, struct, numpy as np; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'family')); from famlib import *
-TANKS = [(-2.50, 1.0), (2.50, 1.0), (-1.66, -2.20), (1.66, -2.20)]            # x, z; the game counts front left first
-R = .98; MOUTH = 1.45; IRIS_Y = 5.20; GLASS = (.84, .96, 4.76); GOO = (.775, 1.0, 3.62); N = 24               # collar radius, opening inside, glass and goo: radius, from, to
-FINS = [(1.02, 1.13, 2.36, 60, 26), (1.172, 1.282, 1.88, 51, 18), (1.324, 1.43, 1.40, 42, 12)]                  # inner and outer radius, top, how far round to the front and to the back (degrees)
-HINGE = (.99, .16); WING_OPEN = 8.0                                                                           # a wing leans out round its foot
+FX, FZ, BX, BZ = map(float, os.environ.get('AT', '2.56 .8 1.92 -1.85').split()); TANKS = [(-FX, FZ), (FX, FZ), (-BX, BZ), (BX, BZ)]            # x, z; the game counts front left first
+G = float(os.environ.get('GROW', .24))                                                                          # how much wider than the first Dynamo a tank is, all round (Daniele 2026-12-28: wider; .27 = front and back tank touch); goo radius also in dynamo_goo.gdshader
+R = .98 + G; MOUTH = 1.45 + 2 * G; IRIS_Y = 5.20; GLASS = (.84 + G, .96, 4.76); GOO = (.775 + G, 1.0, 3.62); N = 24               # collar radius, opening inside, glass and goo: radius, from, to
+FINS = [(1.02, 1.13, 2.36, 60, 26), (1.172, 1.282, 1.88, 51, 18), (1.324, 1.43, 1.40, 42, 12)]; FINS = [(a + G, b + G, *q) for a, b, *q in FINS]                  # inner and outer radius, top, how far round to the front and to the back (degrees)
+HINGE = (round(.99 + G, 3), .16); WING_OPEN = 8.0                                                                           # a wing leans out round its foot
 SILO = (0., .90, .60); DIAL = (np.array([0, 4.93, .86]), .45); TILT = np.radians(45); PIPE = .15; BOSS = (.225, 100)
 PAINT = ['copper', 'bright', 'steel', 'dark', 'dial', 'needle', 'blade', 'old', 'aged', 'lit']
 parts = []
@@ -39,17 +40,17 @@ def rivet(c, n, r=.06, h=.045, gap=.012):
     o = np.array(quads(A + A[:1], B + B[:1]) + [[B[0], B[i + 1], B[i]] for i in range(1, 5)]); return o if ((np.cross(o[:, 1] - o[:, 0], o[:, 2] - o[:, 0]) * (o.mean(1) - c)).sum(1).sum() > 0) else o[:, ::-1]
 pol = lambda r, a, y: np.array([r * np.cos(a), y, r * np.sin(a)])
 # ---------------------------------------------------------------- one tank (middle at 0, 0)
-add('tank', 'steel', lathe([(1.07, 0), (1.07, .12), (R, .19), (R, .86), (.91, .96), (.81, .96)]))
-add('tank', 'steel', lathe([(.81, 4.76), (.88, 4.74), (R, 4.82), (R, 5.18), (.86, 5.186)]))
-add('tank', 'copper', lathe([(.90, 5.192), (.965, 5.21), (.95, 5.29), (.86, 5.34), (.77, 5.32), (MOUTH / 2 + .002, 5.23)], 32))
+add('tank', 'steel', lathe([(1.07 + G, 0), (1.07 + G, .12), (R, .19), (R, .86), (.91 + G, .96), (.81 + G, .96)]))
+add('tank', 'steel', lathe([(.81 + G, 4.76), (.88 + G, 4.74), (R, 4.82), (R, 5.18), (.86 + G, 5.186)]))
+add('tank', 'copper', lathe([(.90 + G, 5.192), (.965 + G, 5.21), (.95 + G, 5.29), (.86 + G, 5.34), (.77 + G, 5.32), (MOUTH / 2 + .002, 5.23)], 32))
 def strip(y0, y1, half=45):                                                   # (front, top and bottom; its back lies on the collar)
     a = np.radians(np.arange(90 - half, 90 + half + 1, 15)); lo = [(R + .008, y0), (R + .05, y0 + .02), (R + .05, y1 - .02), (R + .008, y1)]; rows = [[pol(r, x, y) for x in a] for r, y in lo]; T = np.array([t for A, B in zip(rows, rows[1:]) for t in quads(A, B)]); q = T.mean(1); return T if (fnormal(T)[:, [0, 2]] * q[:, [0, 2]]).sum() > 0 else T[:, ::-1]
 NEON = np.concatenate([strip(4.90, 5.08), strip(.24, .41, 30)])
 for y in (4.99,):
     for a in (90 - 54, 90 + 54): x = np.radians(np.floor(a / 15) * 15 + 7.5); add('tank', 'bright', rivet(pol(R * np.cos(np.radians(7.5)), x, y), pol(1, x, 0)))
 for s in (0, np.pi):                                                          # clamps over the lid's ring
-    C = [(.995, 4.74), (1.115, 4.84), (1.115, 5.33), (1.05, 5.41), (.85, 5.41), (.85, 5.352), (.995, 5.352)]; ex = pol(1, s, 0); tz = np.array([0, 0, 1.])
-    add('tank', 'dark', slab(C, lambda p: ex * p[0] + [0, p[1], 0] - tz * .15, lambda p: ex * p[0] + [0, p[1], 0] + tz * .15)); add('tank', 'bright', rivet(ex * .95 + [0, 5.41, 0], [0, 1, 0], .085, .05, .004))
+    C = [(.995, 4.74), (1.115, 4.84), (1.115, 5.33), (1.05, 5.41), (.85, 5.41), (.85, 5.352), (.995, 5.352)]; C = [(a + G, b) for a, b in C]; ex = pol(1, s, 0); tz = np.array([0, 0, 1.])
+    add('tank', 'dark', slab(C, lambda p: ex * p[0] + [0, p[1], 0] - tz * .15, lambda p: ex * p[0] + [0, p[1], 0] + tz * .15)); add('tank', 'bright', rivet(ex * (.95 + G) + [0, 5.41, 0], [0, 1, 0], .085, .05, .004))
 def fin(r0, r1, top, fwd, bwd, y0, s):
     """one step of a wing: a thick piece of a ring that turns its broad side to the front; the front edge stands, then sweeps back up to the glass; the edge you see is painted light"""
     ys = y0 + .74 * (top - y0); b = .22 * fwd; d = 1 if abs(s) < 1 else -1; col = [(-bwd, top), ((b - bwd) / 2, top), (b, top), (b + (fwd - b) * .36, top - (top - ys) * .30), (b + (fwd - b) * .70, top - (top - ys) * .72), (fwd, ys)]
@@ -107,12 +108,12 @@ for s in (-1, 1):
     port = lambda az, k: cs + k * np.array([s * np.cos(np.radians(az)), np.sin(np.radians(az))]); P3 = lambda q, y: [q[0], y, q[1]]
     add('mid', None, pipe([P3(port(42, sr), 2.95), P3(port(42, sr + .40), 2.95), P3(bc, 1.95), P3(bc, 1.068)], (*cs, sr), None))
     k = lambda x: r + x * np.array([s * np.cos(np.radians(105)), np.sin(np.radians(105))])
-    add('mid', None, pipe([P3(port(-32, sr), 2.55), P3(port(-32, sr + .40), 2.55), P3(k(R + .50), .67), P3(k(R), .67)], (*cs, sr), (*r, R)))
+    add('mid', None, pipe([P3(port(-54, sr), 2.55), P3(port(-54, sr + .40), 2.55), P3(k(R + .50), .67), P3(k(R), .67)], (*cs, sr), (*r, R)))
 wall = lambda x: sz + np.sqrt((sr + .008) ** 2 - x * x)
 X = np.linspace(-.20, .20, 3); rows = [[np.array([x, y, z if z else wall(x)]) for x in X] for y, z in ((2.50, 0), (3.06, 0), (4.36, 2.083), (3.90, 2.083))]
 sides = [[rows[0][k], rows[a][k], rows[b][k]] for k in (0, -1) for a, b in ((1, 2), (2, 3))]; sides = [t if k < 2 else t[::-1] for k, t in enumerate(sides)]
 arm = np.array(quads(rows[0], rows[3]) + quads(rows[3], rows[2]) + quads(rows[2], rows[1]) + sides); add('mid', 'dark', arm)
-np.savez(f'{W}/shape.npz', T=np.concatenate([p['T'] for p in parts]), paint=np.concatenate([p['p'] for p in parts]), group=np.concatenate([np.full(len(p['T']), ['tank', 'mid', 'kept'].index(p['g'])) for p in parts]), part=np.concatenate([np.full(len(p['T']), i) for i, p in enumerate(parts)]), move=np.concatenate([p['mv'] for p in parts]), old=np.concatenate([p['old'] for p in parts]), neon=NEON)
+np.savez(f'{W}/shape.npz', tanks=np.array(TANKS), hinge=HINGE[0], T=np.concatenate([p['T'] for p in parts]), paint=np.concatenate([p['p'] for p in parts]), group=np.concatenate([np.full(len(p['T']), ['tank', 'mid', 'kept'].index(p['g'])) for p in parts]), part=np.concatenate([np.full(len(p['T']), i) for i, p in enumerate(parts)]), move=np.concatenate([p['mv'] for p in parts]), old=np.concatenate([p['old'] for p in parts]), neon=NEON)
 for p in parts:
     if '-v' in sys.argv and p['g'] != 'kept': print('  ', p['g'], PAINT[p['p'][0]], len(p['T']), p['mv'][0])
 if __name__ == '__main__':
