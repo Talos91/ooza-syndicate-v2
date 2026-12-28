@@ -11,6 +11,7 @@ const PIECE := {"VatT1": "Vat_T1", "VatT2": "Vat_T2", "VatT3": "Vat_T3", "VatT4"
 		"GooGatling_T1": "Rocket_T1", "GooGatling_T2": "Rocket_T2", "GooGatling_T3": "Rocket_T3"}
 const FILE := {"Vat_T2": "Vat_T2_v2", "Vat_T3": "Vat_T3_v2"}     # a changed machine stands in a new file, the old one stays (tools/family/build.py FILE); v2 = every tank is T1's, T3's close round the silo (Daniele 2026-12-28)
 static var on := ArenaA.all() and not "--machines=old" in OS.get_cmdline_user_args() and not "--grey-machines" in OS.get_cmdline_user_args()
+static var dynamo := not "--vats=today" in OS.get_cmdline_user_args()     # DYNAMO TRIAL (branch vats-dynamo, Daniele 2026-12-28 "Yes, Dynamo"): vat T4 only; tools/dynamo writes the model
 static var _mat := {}
 
 
@@ -20,6 +21,8 @@ static func name_of(piece: String) -> String:
 		return ""
 	if piece.begins_with("GooGatling") and not rockets():
 		return ""
+	if dynamo and piece == "VatT4":
+		return "Dynamo_T4"
 	return PIECE[piece]
 
 
@@ -33,7 +36,13 @@ static func piece(kit3: String) -> String:
 	return file(n) if n != "" and ResourceLoader.exists(file(n)) else ""
 
 
+static func data(n: String) -> Dictionary:
+	return DynamoData.M[n] if DynamoData.M.has(n) else FamilyData.M[n]
+
+
 static func file(machine_name: String) -> String:
+	if machine_name == "Dynamo_T4":
+		return "res://assets/dynamo/Dynamo_T4.glb"
 	return DIR + str(FILE.get(machine_name, machine_name)) + ".glb"
 
 
@@ -45,18 +54,22 @@ static func missile() -> String:
 static func _body(name: String) -> ShaderMaterial:
 	if not _mat.has(name):
 		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/family_body.gdshader")
-		m.set_shader_parameter("paint", load(DIR + "family_paint.png"))
+		var dyn := name == "Dynamo_T4"
+		m.shader = load("res://shaders/dynamo_body.gdshader" if dyn else "res://shaders/family_body.gdshader")
+		m.set_shader_parameter("paint", load("res://assets/dynamo/dynamo_paint.png" if dyn else DIR + "family_paint.png"))
+		if dyn:
+			m.set_shader_parameter("wing", Vector3(DynamoData.WING[0], DynamoData.WING[1], deg_to_rad(DynamoData.WING[2])))
+			m.set_shader_parameter("dial", DynamoData.DIAL)
 		m.set_shader_parameter("gain", PaintedTrial.knob("--fam-gain=", 1.0))
 		m.set_shader_parameter("angle", FamilyData.IRIS_ANGLE)
 		m.set_shader_parameter("shrink", FamilyData.IRIS_SHRINK)
 		m.set_shader_parameter("hinge", PackedVector3Array(FamilyData.HINGE))
 		var mo := []
 		for i in range(5):
-			var l: Array = FamilyData.M[name]["mouths"]
+			var l: Array = data(name)["mouths"]
 			mo.append(Vector4(l[i][0], l[i][1], l[i][2], l[i][3]) if i < l.size() else Vector4(0, 0, 0, 1))
 		m.set_shader_parameter("mouths", mo)
-		var bowl = FamilyData.M[name]["bowl"]
+		var bowl = data(name)["bowl"]
 		m.set_shader_parameter("rings", mo if bowl == null else [Vector4(bowl[0], bowl[4], bowl[2], bowl[3])])
 		m.set_shader_parameter("shine", 1.0)
 		var shut := clampf(PaintedTrial.knob("--iris=", 0.0), 0.0, 1.0)      # pictures: every iris at this share
@@ -111,7 +124,7 @@ static func machine(vat_node: Node) -> String:
 static func liquid(vat_node: Node, mat: ShaderMaterial) -> void:
 	## Scenery's liquid in a tank of the family.
 	if machine(vat_node) != "":
-		mat.shader = load("res://shaders/family_vat_liquid.gdshader")
+		mat.shader = load("res://shaders/dynamo_goo.gdshader" if machine(vat_node) == "Dynamo_T4" else "res://shaders/family_vat_liquid.gdshader")
 		ArenaA.tone(mat)
 
 
@@ -122,12 +135,12 @@ static func tanks(mesh: Mesh) -> Array:
 		if m and m.resource_name.contains("VAT_Goo_family"):
 			var top: float = mesh.get_aabb().end.y
 			var n := mesh.get_aabb()
-			for name in FamilyData.M:
-				var l: Array = FamilyData.M[name]["tanks"]
+			for name in FamilyData.M.keys() + DynamoData.M.keys():
+				var l: Array = data(name)["tanks"]
 				var hi := l.map(func(t): return float(t[4])).max() as float
 				var left := l.map(func(t): return float(t[0]) - float(t[2])).min() as float
 				var back := l.map(func(t): return float(t[1]) - float(t[2])).min() as float      # T1, T2 and T3 have the same tanks: only this tells them apart
-				if (name as String).begins_with("Vat") and absf(hi - top) < 0.02 and absf(left - n.position.x) < 0.06 and absf(back - n.position.z) < 0.12:
+				if ((name as String).begins_with("Vat") or name == "Dynamo_T4") and absf(hi - top) < 0.02 and absf(left - n.position.x) < 0.06 and absf(back - n.position.z) < 0.12:
 					return l.map(func(t): return {"c": Vector3(t[0], 0.0, t[1]), "r": float(t[2]), "y0": float(t[3]), "y1": float(t[4])})
 	return []
 
@@ -135,12 +148,12 @@ static func tanks(mesh: Mesh) -> Array:
 # ------------------------------------------------------------------ the openings
 static func mouths(vat_node: Node) -> int:
 	var n := machine(vat_node)
-	return (FamilyData.M[n]["mouths"] as Array).size() if n != "" else 0
+	return (data(n)["mouths"] as Array).size() if n != "" else 0
 
 
 static func mouth(vat_node: Node3D, tank: int) -> Vector4:
 	## xyz = the middle of tank `tank`'s opening in the world (0 = front left first), w = its inner width.
-	var m: Array = FamilyData.M[machine(vat_node)]["mouths"][tank]
+	var m: Array = data(machine(vat_node))["mouths"][tank]
 	var p := Slots3.art(vat_node).global_transform * Vector3(m[0], m[1], m[2])
 	return Vector4(p.x, p.y, p.z, m[3])
 
@@ -148,7 +161,7 @@ static func mouth(vat_node: Node3D, tank: int) -> Vector4:
 static func open_iris(vat_node: Node, tank: int, share: float) -> void:
 	## 0 = closed, 1 = open. A machine with every iris closed goes back to the shared material.
 	var n := machine(vat_node)
-	if n == "" or tank < 0 or tank >= (FamilyData.M[n]["mouths"] as Array).size():
+	if n == "" or tank < 0 or tank >= (data(n)["mouths"] as Array).size():
 		return
 	var art := Slots3.art(vat_node)
 	var mi := art.find_child("body", true, false) as MeshInstance3D
@@ -159,13 +172,30 @@ static func open_iris(vat_node: Node, tank: int, share: float) -> void:
 	now[tank] = clampf(share, 0.0, 1.0)
 	art.set_meta("iris_open", now)
 	if own == null:
-		own = _body(n).duplicate()
-		art.set_meta("iris_mat", own)
+		own = _own(art, n)
 	own.set_shader_parameter("open", now)
 	var shut := now[0] + now[1] + now[2] + now[3] + now[4] < 0.001
-	var want: ShaderMaterial = _body(n) if shut else own
+	var want: ShaderMaterial = _body(n) if shut and n != "Dynamo_T4" else own
 	if mi.get_surface_override_material(0) != want:
 		mi.set_surface_override_material(0, want)
+
+
+static func _own(art: Node, n: String) -> ShaderMaterial:
+	var own: ShaderMaterial = _body(n).duplicate()
+	art.set_meta("iris_mat", own)
+	return own
+
+
+static func gauge(vat_node: Node, fill: float) -> void:
+	## The Dynamo's needle: how full the vat is, 0..1 (view only; Scenery calls it when the goo moves).
+	if machine(vat_node) != "Dynamo_T4":
+		return
+	var art := Slots3.art(vat_node)
+	var own: ShaderMaterial = art.get_meta("iris_mat") if art.has_meta("iris_mat") else _own(art, "Dynamo_T4")
+	own.set_shader_parameter("fill", fill)
+	var mi := art.find_child("body", true, false) as MeshInstance3D
+	if mi.get_surface_override_material(0) != own:
+		mi.set_surface_override_material(0, own)
 
 
 # ------------------------------------------------------------------ the juicer's bowl

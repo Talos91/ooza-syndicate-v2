@@ -352,6 +352,7 @@ func sync(dt: float) -> void:
 		if absf(level - float(rec["last_level"])) > 0.0005:   # uniforms only when they change
 			mat.set_shader_parameter("level", level)
 			rec["last_level"] = level
+			Family.gauge(rec["vat_node"], rec["fill"])
 		if rec["last_col"] != col:
 			mat.set_shader_parameter("liquid_color", col)
 			rec["last_col"] = col
@@ -369,7 +370,7 @@ func _residents(rec: Dictionary, n: Dictionary, level: float, t: float) -> void:
 	var owner: String = n["owner"]
 	var faction: String = sim.factions.get(owner, "")
 	var per_tank := 0
-	if owner != "" and _mesh.has(faction):
+	if owner != "" and _mesh.has(faction) and Family.machine(rec["vat_node"]) != "Dynamo_T4":   # (its goo is opaque: nobody would see them)
 		per_tank = clampi(int(ceil(rec["fill"] * MAX_PER_TANK)), 1, MAX_PER_TANK)
 		if Rules.low_detail or main.mobile:
 			per_tank = 1
