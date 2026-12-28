@@ -221,7 +221,7 @@ static func _say(ci: CanvasItem, m, t: String, r: Rect2, px: float, col: Color, 
 
 
 static func _light(art: Art, r: Rect2, u: float) -> void:
-	art.calls.append(func(ci): PageI5.light(ci, "key-oval", r, u, PageI5.PINK))
+	art.calls.append(func(ci): PageI5.light(ci, "key-oval", r, u, PageI5.lit()))
 
 
 static func _match(m, art: Art, st: Kit45.Stage, put: Callable, say: Callable, hit: Callable, at: Callable, R: float, P: float, u: float, y: float) -> void:

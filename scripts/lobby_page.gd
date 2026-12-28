@@ -387,7 +387,7 @@ static func _chat(m, st: Kit45.Stage, x: float, y: float, w: float) -> void:
 
 
 # ------------------------------------------------------------------ your unit: army, colour, skills
-static func _lit(st: Kit45.Stage, x: float, y: float, w: float, h: float, col := PageI5.PINK) -> void:
+static func _lit(st: Kit45.Stage, x: float, y: float, w: float, h: float, col := PageI5.lit()) -> void:
 	if HudI5.on():                                       # TEST (--hud-i5): the key's own lit glass
 		var c := Control.new()
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -448,7 +448,7 @@ static func _choose(m, st: Kit45.Stage, mine: Dictionary, locked: bool, lw: floa
 		var b := st.key("KEY44", r.x, y0 + 19, r.y, 44, "", func(): m._choose_army(g), false, locked and g != f)
 		b.text = "ARMY " + str(UiKit.NAMES[g])
 		if g == f:
-			_lit(st, r.x, y0 + 19, r.y, 44, Rules.FACTIONS[g][1])      # (the army's own colour, as in ARMIES)
+			_lit(st, r.x, y0 + 19, r.y, 44, PageI5.lit(g))      # (the army's own colour, as in ARMIES)
 		var d := 30.0 if r.y > 85.0 else 25.0
 		Life44.avatar(st, g, r.x + 5, y0 + 41 - d / 2.0, d)
 		names.append(st.txt(str(NAMES.get(g, UiKit.NAMES[g])), r.x + d + 7, y0 + 19, r.y - d - 10, 44, 13.0 if r.y > 85.0 else 12.5, Kit45.INK44_OFF if b.disabled else Kit45.INK44, true, 1))
@@ -527,7 +527,7 @@ static func _skill_key(m, st: Kit45.Stage, b: Kit45.Btn, id: String, nm: String,
 	c.position = q.position
 	c.size = q.size
 	c.modulate = Color(0.66, 0.66, 0.66) if dimmed else Color.WHITE
-	c.draw.connect(func(): PageI5.skill_key(c, Rect2(Vector2.ZERO, c.size), st.u, PageI5.PINK if sel else Color.TRANSPARENT))
+	c.draw.connect(func(): PageI5.skill_key(c, Rect2(Vector2.ZERO, c.size), st.u, PageI5.lit() if sel else Color.TRANSPARENT))
 	st.add_child(c)
 	b.button_down.connect(func(): c.self_modulate = Color(0.75, 0.75, 0.75))
 	b.button_up.connect(func(): c.self_modulate = Color.WHITE)

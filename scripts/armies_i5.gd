@@ -14,7 +14,7 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 	var p := PageI5.open(m, st)
 	var f: String = m._army
 	var goo: Color = Rules.FACTIONS[f][1]
-	var seat := PageI5.PINK
+	var seat := PageI5.lit(f)
 	var skills: bool = m._army_tab != "customize"
 	var x0 := (-p.page.x - p.o.x) / p.u
 	# --- the pipes behind the page
@@ -61,7 +61,7 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 		p.art.calls.append(func(ci): ci.draw_colored_polygon(PageI5.pill(fw), Color(0.02, 0.05, 0.07)))
 		if face != null:
 			p.art.calls.append(func(ci): _round(ci, face, fw))
-		p.key("key-picture", r, tf == f, Rules.FACTIONS[tf][1])
+		p.key("key-picture", r, tf == f, PageI5.lit(tf))
 		p.say(str(UiKit.NAMES[tf]), Rect2(r.position + Vector2(98 if p.tight else 107, 42), Vector2(154 if p.tight else 138, 48)), 12.5, Kit45.INK44, not p.tight, 0, tf == f)
 		p.hit(r, str(UiKit.NAMES[tf]), func():
 			m._skill_tip = ""

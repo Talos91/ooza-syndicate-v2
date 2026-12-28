@@ -106,7 +106,7 @@ static func draw(s: MatchScreens, d: Dictionary) -> Dictionary:
 	st.txt("LEVEL %d" % int(lf.get("level", 1)), x + 10, y, rw - 20, 20, 14.0, Kit45.INK44, true)
 	var bar := st.piece("PROGRESS44", x + 10, y + 22, rw - 20, 7)
 	bar.fill = clampf(float(lf.get("into", 0)) / maxf(1.0, float(lf.get("need", 1))), 0.0, 1.0)
-	bar.tints = {"fill": PageI5.PINK if i5 else Kit45.TEAL44}
+	bar.tints = {"fill": PageI5.lit(str(sc["f"])) if i5 else Kit45.TEAL44}
 	y += 35.0
 	for m in metrics:
 		st.txt(str(m[1]).to_upper(), x + 10, y, rw - 20, 20, 12.5, Kit45.MUTED44, false)

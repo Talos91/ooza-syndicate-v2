@@ -9,7 +9,12 @@ const CARD_R := 30.0                                  # the painted panel: its c
 const CARD_RIM := 10.0
 const CARD_BG := Color(0.016, 0.031, 0.043)
 static var _rim: ImageTexture
-const PINK := Color("f72586")                         # the menus' lit keys (B6-1); the match keeps the players' colours
+## THE LIGHT of every chosen key, tab, tile and toggle of the menus = the player's army (Daniele 2026-12-28); the match keeps the players' colours.
+## Close to the armies' own colours; AEGIS leans to lemon and EMBER to red, away from the gold keys. No page writes its own: lit() is the one source.
+const LIGHTS := {"vex": Color("12d8f2"), "null": Color("ff1fa0"), "bloom": Color("52f01e"), "ember": Color("ff5208"), "solar": Color("fff200")}
+const LIGHT_NONE := Color("a9bcc4")                   # no army yet (RANDOM)
+const GLASS_MAX := 0.215                              # how bright the lit glass may be, so that the ivory words read on all five
+static var menu: WeakRef                              # the menu that is open: it knows whose army the page shows
 const TABS := [["HOME", 363.0, "home"], ["ARMIES", 699.0, "armies"], ["PROFILE", 1503.0, "profile"], ["GUIDE", 1839.0, "guide"]]
 var m
 var st: Kit45.Stage
@@ -89,7 +94,7 @@ func btn(n: String, r: Rect2, word: String, call: Callable, lit := false, off :=
 	elif off:
 		put(n, r, Color(0.66, 0.66, 0.66))
 	else:
-		key(n, r, lit, PINK)
+		key(n, r, lit, PageI5.lit())
 	var col := Color("2a1608") if n == "key-gold" else (Kit45.INK44_OFF if off else Kit45.INK44)
 	say(word, Rect2(r.position + Vector2(24, r.size.y * 0.2), r.size - Vector2(48, r.size.y * 0.4)), pt, col, true, 0, lit and not off)
 	return hit(r, word, call, off)
@@ -296,14 +301,14 @@ static func skin(ci: CanvasItem, fam: String, state: String, r: Rect2, pt_u: flo
 					bg.set_corner_radius_all(int(round(CARD_R * k)))
 					ci.draw_style_box(bg, r.grow(-1.0 * k))
 				if state == "SELECTED":                    # the ONE rim, lit or not; again over the picture, whose corners follow its inside
-					frame(ci, r, k, tints.get("lit", PINK), not over_only)
+					frame(ci, r, k, tints.get("lit", lit()), not over_only)
 				else:
 					rim(ci, r, k, {"DISABLED": Color(0.66, 0.66, 0.66), "PRESSED": Color(0.72, 0.72, 0.72)}.get(state, Color.WHITE))
 				return true
 			if not over_only:
 				HudI5.piece(ci, "key-oval", r, k, {"DISABLED": Color(0.66, 0.66, 0.66), "PRESSED": Color(0.72, 0.72, 0.72)}.get(state, Color.WHITE))
 			if state == "SELECTED":
-				light(ci, "key-oval", r, k, tints.get("lit", PINK), not over_only)
+				light(ci, "key-oval", r, k, tints.get("lit", lit()), not over_only)
 		"GOLD44":
 			k = fit.call(204.0, 204.0)                       # (never lower than painted: its screws would go flat)
 			if not over_only:
@@ -320,7 +325,7 @@ static func skin(ci: CanvasItem, fam: String, state: String, r: Rect2, pt_u: flo
 				ln.draw_center = false
 				ln.set_corner_radius_all(int(18.0 * k))
 				ln.set_border_width_all(maxi(1, int(round(4.0 * k))))
-				ln.border_color = PINK
+				ln.border_color = lit()
 				ci.draw_style_box(ln, r.grow(-3.0 * k))
 		"PROGRESS44":
 			track(ci, r, fit.call(48.0, 24.0), fill, tints.get("fill", Kit45.seat()))
@@ -428,9 +433,26 @@ static func pill(r: Rect2) -> PackedVector2Array:
 	return pts
 
 
+static func lit(f := "") -> Color:
+	## The light of army f; without a name: of your army, on ARMIES of the one you look at (Menu.skin()).
+	## RANDOM (or any other word) = no army yet.
+	if f == "":
+		var m = menu.get_ref() if menu != null else null
+		f = m.skin() if m != null else str(GooTone.factions.get(GooTone.human, UiKit.last_faction()))   # (pause and result: the army you play)
+	return LIGHTS.get(f, LIGHT_NONE)
+
+
 static func lamp(col: Color) -> Color:
-	## A player's colour as light through the neutral lit glass (its grey is about 0.6).
-	return Color(col.r * 1.35 + 0.05, col.g * 1.35 + 0.05, col.b * 1.35 + 0.05, 1.0)
+	## A colour as light through the neutral lit glass (its grey is about 0.6): never brighter than GLASS_MAX, one rule for all colours.
+	var d := deep(col)
+	return Color(d.r * 1.5 + 0.04, d.g * 1.5 + 0.04, d.b * 1.5 + 0.04, 1.0)
+
+
+static func deep(col: Color) -> Color:
+	## The colour as a ground for ivory words.
+	var c := col.srgb_to_linear()
+	var k := minf(1.0, pow(GLASS_MAX / maxf(c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722, 0.001), 1.0 / 2.2))
+	return Color(col.r * k, col.g * k, col.b * k)
 
 
 func pipe(x0: float, x1: float, y: float, h: float, flip := false) -> void:
@@ -465,7 +487,7 @@ func bar(sel: String) -> void:
 	put("housing-left", Rect2(319, 996, 108, 153))
 	put("housing-middle", Rect2(426, 996, 1680, 153))
 	put("housing-right", Rect2(2105, 996, 108, 153))
-	var seat := PINK
+	var seat := lit()
 	var head := bold(TABS.map(func(t): return t[0]), 196)
 	for it in TABS:
 		var r := Rect2(it[1], 1006.5, 330, 132)

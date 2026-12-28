@@ -56,7 +56,7 @@ static func profile(m) -> void:
 	var who: String = m._account().player_name.to_upper()
 	p.say("LEVEL %d" % int(lf["level"]), Rect2(146, top + 2, 230, 56), 17.0, Kit45.INK44, true, -1)
 	p.say("%s / %s XP" % [m._thou(int(lf["into"])), m._thou(int(lf["need"]))], Rect2(370, top + 6, 226, 50), 12.5, Kit45.MUTED44, false, 1)
-	p.bars(Rect2(146, top + 64, 450, 24), float(lf["into"]) / maxf(1.0, float(lf["need"])), PageI5.PINK)
+	p.bars(Rect2(146, top + 64, 450, 24), float(lf["into"]) / maxf(1.0, float(lf["need"])), PageI5.lit())
 	for it in [["CUR-1", "soft", "SCRAP", 146.0], ["CUR-2", "premium", "CHIPS", 376.0]]:
 		p.pic(Kit45.art(it[0]), Rect2(it[3], top + 107, 48, 48))
 		p.say(("%s" if p.tight else "%s " + it[2]) % m._thou(Progression.balance(it[1])), Rect2(it[3] + 60, top + 104, 160, 54), 14.0, Kit45.INK44, false, -1)
@@ -138,7 +138,7 @@ static func guide(m) -> void:
 		var y := 420.0 + step * (k + 0.5)
 		if lines[k][0] != "":
 			var dot := p.at(Rect2(x, y - 26, 52, 52))
-			p.art.calls.append(func(ci): ci.draw_circle(dot.get_center(), dot.size.x / 2.0, PageI5.PINK, true, -1.0, true))
+			p.art.calls.append(func(ci): ci.draw_circle(dot.get_center(), dot.size.x / 2.0, PageI5.deep(PageI5.lit()), true, -1.0, true))
 			p.say(lines[k][0], Rect2(x, y - 26, 52, 52), 12.5)
 		p.say(lines[k][1], Rect2(x + 78, y - 30, R - 56.0 - x - 78, 60), pt, Kit45.INK44, false, -1)
 	var ky := foot - 44.0 - 132.0
@@ -226,7 +226,7 @@ static func join(m) -> void:
 		var f := Rect2(794.0 + 244.0 * k, y, 212, 200)
 		p.put("chat-field", f)
 		if k == mini(code.length(), 3):
-			p.edge(f.grow(-4.0), 18.0, PageI5.PINK)
+			p.edge(f.grow(-4.0), 18.0, PageI5.lit())
 		if k < code.length():
 			p.say(code.substr(k, 1), Rect2(f.position + Vector2(0, 46), Vector2(212, 108)), 30.0)
 	var line := LineEdit.new()                             # the frame the HTML field sits on (never typed into)

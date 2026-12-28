@@ -202,5 +202,13 @@ func _ready() -> void:
 			p[1].call()
 			await _snap(p[0])
 		m._join_open = false
+		var own: String = m.faction                    # the light of the chosen keys: every page in every army's colour
+		for f in ["vex", "null", "bloom", "ember", "solar"]:
+			m.faction = f
+			for p in [["home", m.show_main], ["armies", func(): m.show_armies(f, m.show_main)], ["profile", m.show_profile], ["maps", m._open_maps], ["settings", m.show_settings], ["join", m.show_join_demo], ["guide", m.show_help]]:
+				p[1].call()
+				await _snap("lit-%s-%s" % [p[0], f])
+			m._join_open = false
+		m.faction = own
 	print("menu_scenes_shots: ", "PASS" if bad == 0 else "%d FAILED" % bad)
 	get_tree().quit(1 if bad > 0 else 0)

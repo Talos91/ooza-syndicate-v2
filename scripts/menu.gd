@@ -158,6 +158,7 @@ func setup(m: Node3D) -> void:
 	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dark)
+	PageI5.menu = weakref(self)                       # (the light of the chosen keys follows this menu's army)
 	scene = MenuRoom.new()
 	add_child(scene)
 	get_viewport().size_changed.connect(_fit)
@@ -4052,8 +4053,8 @@ func _s44_ai(title: String, cur_f: String, cur_lv: String, on_f: Callable, on_lv
 	var y: float = o[2]
 	if not who.is_empty():
 		_t44(st, x + 16.0, y + 52.0, 300, "WHO PLAYS", 11.0, Kit45.TEAL44)
-		_s44_key(st, x + 16.0, y + 64.0, 266, 44, "PLAYER · SHARE THE CODE", who[1], bool(who[0]), not bool(who[3]), 13.0)
-		_s44_key(st, x + 290.0, y + 64.0, 266, 44, "AI · UNTIL A PLAYER JOINS", who[2], not bool(who[0]), not bool(who[3]), 13.0)
+		_s44_key(st, x + 16.0, y + 64.0, 266, 44, "PLAYER · SHARE THE CODE", who[1], bool(who[0]), not bool(who[3]), 13.0).tints["lit"] = PageI5.lit(cur_f)
+		_s44_key(st, x + 290.0, y + 64.0, 266, 44, "AI · UNTIL A PLAYER JOINS", who[2], not bool(who[0]), not bool(who[3]), 13.0).tints["lit"] = PageI5.lit(cur_f)   # (the rival's card: the rival's army)
 		y += extra
 	_t44(st, x + 16.0, y + 52.0, 200, "AI LEVEL", 11.0, Kit45.TEAL44)
 	var levels: Array = Rules.AI_LEVELS.keys()
@@ -4061,12 +4062,14 @@ func _s44_ai(title: String, cur_f: String, cur_lv: String, on_f: Callable, on_lv
 		var lv := str(levels[i])
 		var kx := x + 16.0 + i * 109.0
 		var k := _s44_key(st, kx, y + 64.0, 101, 48, "", func(): on_lv.call(lv), lv.to_lower() == cur_lv.to_lower(), not enabled)
+		k.tints["lit"] = PageI5.lit(cur_f)
 		k.text = lv.to_upper()                         # (tests find the keys by their text)
 		_t44(st, kx + 50.5, y + 82.0, 95, lv.to_upper(), 12.0, Kit45.INK44_OFF if not enabled else Kit45.INK44, true, 1, true)
 		Life44.pips(st, kx + 22.5, y + 98.0, i + 1)
 	_t44(st, x + 16.0, y + 118.0, 200, "ARMY", 11.0, Kit45.TEAL44)
 	var rk := _s44_key(st, x + 16.0, y + 132.0, 92, 52, "", func(): on_f.call("random"), cur_f == "random" or not UiKit.NAMES.has(cur_f), not enabled)
 	rk.text = "RANDOM"
+	rk.tints["lit"] = PageI5.lit(cur_f)
 	_t44(st, x + 62.0, y + 150.0, 86, "RANDOM", 12.0, Kit45.INK44, true, 1, true)
 	Life44.dots(st, x + 34.0, y + 168.0, FACTIONS.map(func(f): return UiKit.accent(f)), 4.0, 12.0)
 	for i in range(FACTIONS.size()):
@@ -4074,7 +4077,7 @@ func _s44_ai(title: String, cur_f: String, cur_lv: String, on_f: Callable, on_lv
 		var kx := x + 116.0 + i * 90.0
 		var k := _s44_key(st, kx, y + 132.0, 84, 52, "", func(): on_f.call(f), f == cur_f, not enabled)
 		k.text = str(UiKit.NAMES[f])
-		k.tints["lit"] = Rules.FACTIONS[f][1]              # (the army's own colour, as in ARMIES)
+		k.tints["lit"] = PageI5.lit(f)              # (the army's own colour, as in ARMIES)
 		Life44.avatar(st, f, kx + (28.0 if HudI5.on() else 27.0), y + (135.0 if HudI5.on() else 136.0), 28.0 if HudI5.on() else 30.0)
 		_t44(st, kx + 42.0, y + (172.0 if HudI5.on() else 176.0), 80, str(UiKit.NAMES[f]), 10.0, Kit45.INK44 if HudI5.on() else UiKit.accent(f), true, 1, true)
 

@@ -463,7 +463,7 @@ class Btn extends Button:
 	var art := Rect2()
 	var ink := Color(0, 0, 0, 0)
 	var thin := false                                  # the narrow letters (PageI5.letters: a row has one kind)
-	var tints := {}                                    # "lit": the colour of its light, else the menus' pink (--hud-i5)
+	var tints := {}                                    # "lit": the colour of its light, else your army's (PageI5.lit)
 	var glyph: Texture2D
 	var glyph_rect := Rect2()                         # pt, inside the art (0 size = no glyph)
 	var size_pt := 0.0                                # label size (0 = from the slot / art height)
