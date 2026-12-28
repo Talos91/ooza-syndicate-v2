@@ -117,7 +117,7 @@ static func draw(m) -> void:
 		hit.call(Rect2(1015, 17, 522, 132), R, 0.0, "INSTALL THE GAME", m._open_install)
 	# --- the modes
 	var web := OS.has_feature("web")
-	var back := not Net.rejoin.is_empty()                 # dropped out of a room: back into the same seat
+	var back: bool = not HudI5.net().rejoin.is_empty()                 # dropped out of a room: back into the same seat
 	var least: float = 44.2 / (UiKit.pt_per_px(m.get_viewport().get_visible_rect().size) * m.content.scale.y) / u
 	var step := maxf(140.0, least + 1.0)                  # a small phone: further apart, so that no touch meets the next
 	var y0 := 576.0 - (step * 4.0 + 34.0) / 2.0
@@ -132,8 +132,8 @@ static func draw(m) -> void:
 		_light(art, at.call(Rect2(1956, k0, 522, 132), R, P), u)
 	if back:
 		say.call("RECONNECT", Rect2(2014, k0 + 20, 406, 50), R, P, 15.0, Kit45.INK44)
-		say.call(str(Net.rejoin["code"]), Rect2(2014, k0 + 68, 406, 44), R, P, 13.0, Kit45.INK44)
-		hit.call(Rect2(1956, k0, 522, 132), R, P, "RECONNECT %s" % str(Net.rejoin["code"]), func(): m.open_room("reconnect"), not web)
+		say.call(str(HudI5.net().rejoin["code"]), Rect2(2014, k0 + 68, 406, 44), R, P, 13.0, Kit45.INK44)
+		hit.call(Rect2(1956, k0, 522, 132), R, P, "RECONNECT %s" % str(HudI5.net().rejoin["code"]), func(): m.open_room("reconnect"), not web)
 	else:
 		say.call("ONLINE", Rect2(2014, k0 + 37, 406, 56), R, P, 16.0, Kit45.INK44)
 		hit.call(Rect2(1956, k0, 522, 132), R, P, "ONLINE", func():
@@ -266,7 +266,7 @@ static func _online(m, st: Kit45.Stage, R: float, P: float, u: float, web: bool)
 			m._online_open = false
 			m._join_open = true
 			m._room_try = ""
-			Net.status = ""
+			HudI5.net().status = ""
 			m._code_error = ""
 			m.show_main()}
 	var i := 0

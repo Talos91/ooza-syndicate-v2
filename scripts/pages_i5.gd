@@ -218,7 +218,7 @@ static func join(m) -> void:
 	p.put("panel", box)
 	p.face(m.faction, Rect2(766, 212, 116, 116))
 	p.say("JOIN A ROOM", Rect2(914, 208, 850, 66), 19.0, Kit45.INK44, true, -1)
-	var err: String = m._code_error if m._code_error != "" else Net.status
+	var err: String = m._code_error if m._code_error != "" else HudI5.net().status
 	p.say(err if err != "" else "Enter the four-letter room code.", Rect2(914, 276, 850, 54), 14.0, UiKit.STAR if err != "" else Kit45.MUTED44, false, -1)
 	var code: String = m._code_value.to_upper()
 	var y := 364.0

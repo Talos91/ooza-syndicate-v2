@@ -50,7 +50,7 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 	# --- header
 	p.row(0)
 	p.top("ARMIES", ("YOU'RE READY · UN-READY TO CHANGE" if rlock else "SKILLS · PICK ONE OF EACH") if skills else "CUSTOMIZE · COMING SOON",
-			m._save_armies if sub else Callable(), "SAVE · LOBBY" if Net.in_room() or m._army_back == m.show_factions or m._army_back == m.show_setup else "SAVE · BACK")
+			m._save_armies if sub else Callable(), "SAVE · LOBBY" if HudI5.net().in_room() or m._army_back == m.show_factions or m._army_back == m.show_setup else "SAVE · BACK")
 	# --- the armies
 	p.row(1)
 	for i in range(m.FACTIONS.size()):

@@ -47,6 +47,13 @@ static var _dock                                       # the match's skill colum
 static var _flag := "--hud-i5" in OS.get_cmdline_user_args()
 
 
+static func net() -> Node:
+	## The room, by path. Kit45 and Life44 pull these scripts into almost every class: one that names the autoload `Net` cannot compile in a
+	## `--script` run (all suites), and with it the whole game there falls back to the old look.
+	var ml := Engine.get_main_loop() as SceneTree
+	return ml.root.get_node_or_null("Net") if ml != null else null
+
+
 static func on() -> bool:
 	return _flag and HudP1.on()
 
