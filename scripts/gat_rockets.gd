@@ -58,7 +58,7 @@ var _count := 0                       # instances of _mm used this frame (tubes 
 var _air := {}                       # rocket id -> {from, at, seat, tier, t0, land, seen, done}
 var _ring: MeshInstance3D            # the reach of the inspected battery
 var _ring_mat: StandardMaterial3D
-var _turned := {}                    # node id -> {"ring", "label"}: a vat turned into a battery (Pivot, Halo): its reach and the seconds left, for every player
+var _changed := {}                   # node id -> {"ring", "label"}: a vat turned into a battery (Pivot, Halo): its reach and the seconds left, for every player
 var probe = null                     # tests: an Array here collects every placement [transform, floor_y] (headless has no MultiMesh data)
 var shown_max := 0                   # probes: the most rockets drawn in one frame
 
@@ -678,12 +678,12 @@ func _show_turned(sim: Sim) -> void:
 		var id: int = n["id"]
 		var left := sim.turned_left(n)
 		if left <= 0:
-			if _turned.has(id):
-				(_turned[id]["ring"] as Node).queue_free()
-				(_turned[id]["label"] as Node).queue_free()
-				_turned.erase(id)
+			if _changed.has(id):
+				(_changed[id]["ring"] as Node).queue_free()
+				(_changed[id]["label"] as Node).queue_free()
+				_changed.erase(id)
 			continue
-		if not _turned.has(id):
+		if not _changed.has(id):
 			var ring := _ring.duplicate() as MeshInstance3D
 			ring.material_override = _ring_mat.duplicate()
 			add_child(ring)
@@ -699,13 +699,13 @@ func _show_turned(sim: Sim) -> void:
 			l.render_priority = 2
 			l.outline_render_priority = 1
 			add_child(l)
-			_turned[id] = {"ring": ring, "label": l}
+			_changed[id] = {"ring": ring, "label": l}
 		var col := _seat_col(str(n["owner"]))
-		var r: MeshInstance3D = _turned[id]["ring"]
+		var r: MeshInstance3D = _changed[id]["ring"]
 		r.visible = true
 		(r.material_override as StandardMaterial3D).albedo_color = Color(col.r, col.g, col.b, 0.75)
 		_lay_ring(r, sim, n)
-		var label: Label3D = _turned[id]["label"]
+		var label: Label3D = _changed[id]["label"]
 		var text := "VAT IN %d" % left
 		if label.text != text:
 			label.text = text

@@ -9,6 +9,7 @@ func _aeg(fac := "solar", skill := "pivot") -> Sim:
 	var sim := Sim.new()
 	sim.setup(m, MapBuilder.layout(m), seats, {"A": fac, "B": "ember"}, 5, {"A": {"active": skill}})
 	_quiet(sim)
+	sim.skill_cd["A"] = {}
 	return sim
 
 

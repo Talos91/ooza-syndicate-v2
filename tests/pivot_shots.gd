@@ -27,6 +27,7 @@ func _run() -> void:
 	printerr("LOADED ", m)
 	m.ais.clear()
 	sim = m.sim
+	sim.skill_cd["A"] = {}
 	var gun := -1
 	var ways := []
 	for n in sim.nodes:
