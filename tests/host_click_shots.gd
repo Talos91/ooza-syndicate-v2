@@ -71,7 +71,7 @@ func _wait(s: float) -> void:
 
 
 func _key(t: String) -> BaseButton:
-	for b in m.content.find_children("*", "BaseButton", true, false):
+	for b in m.find_children("*", "BaseButton", true, false):
 		if (b as Control).is_visible_in_tree() and str(b.text).begins_with(t):
 			return b
 	return null
@@ -81,8 +81,11 @@ func _home() -> void:
 	Net.leave()
 	Net.rejoin = {}
 	m._join_open = false
-	m._online_open = true
 	m.show_main()
+	PlayPick.test_why = ""
+	PlayPick.toggle(m)                                 # HOST is behind PLAY > ONLINE
+	m._play_pick.step = "online"
+	m._play_pick._draw_all()
 	await _wait(0.6)
 
 
@@ -162,7 +165,6 @@ func _ready() -> void:
 	m._join_open = false
 	if "_room_try" in m:
 		m._room_try = ""
-	m._online_open = false
 	m.show_main()
 	await _wait(0.4)
 	delay = 1.0

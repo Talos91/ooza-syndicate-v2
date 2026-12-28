@@ -44,9 +44,7 @@ func _page(tag: String, page: String, from: Node = null) -> void:
 				if over.size.x > vp.x * 0.9 and over.size.y > vp.y * 0.9:
 					keys.clear()
 			continue
-		if page == "home-online" and b.tooltip_text == "Online rooms run in the browser build":
-			b.disabled = false
-		if not b.is_visible_in_tree() or b.mouse_filter == Control.MOUSE_FILTER_IGNORE or b.is_queued_for_deletion() or b.name in ["ChoosePanel", "OnlinePlate"]:
+		if not b.is_visible_in_tree() or b.mouse_filter == Control.MOUSE_FILTER_IGNORE or b.is_queued_for_deletion() or b.name in ["ChoosePanel", "PlayPlate"]:
 			continue
 		var what: String = str(b.get("text")) if str(b.get("text")) != "" else (b.tooltip_text if b.tooltip_text != "" else str(b.name))
 		var r: Rect2 = b.get_global_rect()
@@ -100,6 +98,14 @@ func _room(owner: bool) -> void:
 			2: {"faction": "vex", "slot": 1, "colour": "green", "loadout": {}, "cosmetic": {}, "name": "ME", "ready": false}}
 
 
+func _pick(step: String) -> void:
+	m.show_main()
+	PlayPick.test_why = ""
+	PlayPick.toggle(m)
+	m._play_pick.step = step
+	m._play_pick._draw_all()
+
+
 func _ready() -> void:
 	var sizes := SIZES
 	for a in OS.get_cmdline_user_args():
@@ -121,12 +127,8 @@ func _ready() -> void:
 		Net.leave()
 		Net.rejoin = {}
 		m._lobby_sheet = ""
-		var pages := {"home": m.show_main, "home-online": func():
-				m._online_open = true
-				m.show_main(),
-			"armies": func():
-				m._online_open = false
-				m.show_armies("vex", m.show_main),
+		var pages := {"home": m.show_main, "play": func(): _pick(""), "play-online": func(): _pick("online"),
+			"armies": func(): m.show_armies("vex", m.show_main),
 			"armies-lobby": func(): m.show_armies("vex", m.show_factions), "profile": m.show_profile, "challenges": m.show_challenges, "leaderboard": m.show_leaderboard,
 			"history": m.show_history, "account": m.show_account, "settings": m.show_settings,
 			"join": func():

@@ -205,6 +205,8 @@ func skin() -> String:
 # ------------------------------------------------------------------ Alpha 11's widgets
 func clear_page(art: String) -> void:
 	if HudI5.on():
+		if not _warming:
+			PlayPick.drop(self)
 		_put_by()
 	elif is_instance_valid(content):
 		remove_child(content)
@@ -594,6 +596,7 @@ func _keep(id: String) -> bool:
 	var d: Dictionary = _kept.get(id, {})
 	if d.is_empty():
 		return false
+	PlayPick.drop(self)
 	_kept.erase(id)
 	if d["sig"] != _page_sig(id):
 		_free_page(d)
@@ -621,7 +624,7 @@ func _keep(id: String) -> bool:
 
 func _warm_step(dt: float) -> void:
 	## HOME stands and nobody touches it: the pages' room and then the pages themselves are made ready, one at a time, so the first visit is quick too.
-	if _page != "home" or _now.get("id", "") != "home" or _fade >= 0.0 or Net.in_room() or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if is_instance_valid(_play_pick) or _page != "home" or _now.get("id", "") != "home" or _fade >= 0.0 or Net.in_room() or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_warm_t = 0.8
 		return
 	_warm_t -= dt
@@ -649,6 +652,8 @@ func _warm_step(dt: float) -> void:
 	_warm_done = true
 
 
+var _play_pick = null                              # PLAY's selector, open over the page (PlayPick)
+var _bar_sel := "home"
 var _sound_seen := false
 var _sound_t := 0.0
 var _warming := false
@@ -697,7 +702,7 @@ func _warm_page(id: String, build: Callable) -> void:
 
 
 const PAGE_VARS := ["_shell", "_stage", "_built_pt", "_built_w", "_is_main", "_page", "_tele_page", "shell_f", "shell_back", "shell_slim"]
-const WARM_VARS := ["content", "under", "_now", "_last_show", "_prev_show", "_army", "_army_back", "_picked", "top_bar", "nav_bar", "_keep_next"]
+const WARM_VARS := ["_bar_sel", "content", "under", "_now", "_last_show", "_prev_show", "_army", "_army_back", "_picked", "top_bar", "nav_bar", "_keep_next"]
 
 
 func _put_by() -> void:
@@ -4916,6 +4921,7 @@ func deploy() -> void:
 	if not mode in modes:                              # HOME's PLAY with a saved mode this map lost
 		mode = modes[0]
 	UiKit.save_last_faction(faction)                   # UI: HOME's hero is the faction played last
+	UiKit.save_last_play("ai")
 	_save_last_setup()                                 # UX pass: HOME's PLAY LAST SETUP
 	main.start_match(map_path, faction, _seat_faction_picks(), ai_level, mode, colour, ArmyPresets.loadout_for(faction))   # your ARMIES preset
 
@@ -5008,7 +5014,17 @@ var _open_sig := ""                                # what the waiting page says 
 const OPEN_SLOW := 6.0                             # seconds
 
 
+func open_join() -> void:
+	## ONLINE > JOIN: the page for the code.
+	_join_open = true
+	_room_try = ""
+	Net.status = ""
+	_code_error = ""
+	show_main()
+
+
 func open_room(how: String) -> void:
+	UiKit.save_last_play("online")
 	_room_try = how
 	_room_was_open = false
 	_join_open = false
@@ -5600,6 +5616,7 @@ func _join_from_field() -> void:
 	_code_value = code
 	ArmyPresets.send_to(Net, faction)                         # the register carries your ARMIES preset
 	Net.join_room(code, faction)
+	UiKit.save_last_play("online")
 	if Net.in_room():
 		_join_open = false
 	show_lobby()
@@ -5677,6 +5694,7 @@ func _process(dt: float) -> void:
 		_code_value = code
 		ArmyPresets.send_to(Net, faction)                         # the register carries your ARMIES preset
 		Net.join_room(code, faction)
+		UiKit.save_last_play("online")
 		show_lobby()
 
 

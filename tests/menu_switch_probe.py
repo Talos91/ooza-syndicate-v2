@@ -6,7 +6,7 @@ import asyncio, base64, functools, http.server, io, json, os, re, shutil, subpro
 import numpy as np
 from PIL import Image, ImageDraw
 A = [a for a in sys.argv[1:] if not a.startswith("--")]; OPT = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith("--") and "=" in a)
-WEB = A[0]; CPU = float(OPT.get("cpu", 6)); STRIPS = OPT.get("strips", ""); W, H, D = [int(v) for v in OPT.get("size", "844x390x3").split("x")]
+WEB = A[0]; CPU = float(OPT.get("cpu", 6)); STRIPS = OPT.get("strips", ""); F = int(OPT.get("film", 1)); W, H, D = [int(v) for v in OPT.get("size", "844x390x3").split("x")]
 KEYS = {"HOME": (176, 357), "ARMIES": (288, 357), "PROFILE": (556, 357), "GUIDE": (668, 357)}      # CSS px on 844 x 390
 KEYS.update({k: tuple(float(v) for v in xy.split(":")) for k, xy in (q.split("@") for q in OPT.get("keys", "").split(",") if q)})
 WALK = OPT.get("walk", "ARMIES,PROFILE,GUIDE,HOME").split(",") * int(OPT.get("rounds", 2))
@@ -63,7 +63,7 @@ async def run(port, dbg):
             await asyncio.sleep(6.0); await cmd("Emulation.setCPUThrottlingRate", rate=CPU); await asyncio.sleep(1.0)
             print("cpu / %g   %d x %d @%d" % (CPU, W, H, D)); print("%-22s %9s %9s %9s %7s %7s %7s" % ("tap", "first ms", "done ms", "long ms", "head %", "foot %", "mid %")); seen = set(["HOME"]); last = "HOME"
             for n, k in enumerate(WALK):
-                x, y = KEYS[k]; film.clear(); await js("__f.length=0;1"); await cmd("Page.startScreencast", format="jpeg", quality=70, maxWidth=W, maxHeight=H, everyNthFrame=1); await asyncio.sleep(0.35)
+                x, y = KEYS[k]; film.clear(); await js("__f.length=0;1"); await cmd("Page.startScreencast", format="jpeg", quality=70 if F == 1 else 90, maxWidth=W * F, maxHeight=H * F, everyNthFrame=1); await asyncio.sleep(0.35)
                 await cmd("Input.dispatchTouchEvent", type="touchStart", touchPoints=[{"x": x, "y": y, "id": 1}]); await cmd("Input.dispatchTouchEvent", type="touchEnd", touchPoints=[])
                 await asyncio.sleep(2.2); await cmd("Page.stopScreencast"); q = json.loads(await js("JSON.stringify([__t,__f])"))
                 t = q[0]; fr = [f for f in q[1] if f >= t - 100]; long_ = max(b - a for a, b in zip(fr, fr[1:]) if b >= t)
@@ -81,6 +81,7 @@ async def run(port, dbg):
                     os.makedirs(STRIPS, exist_ok=True); us = [q for q in pic if q[0] >= -40][:200]; pick = []
                     for ts in (-30, 40, 80, 120, 160, 220, 300, 500): pick.append(min(us, key=lambda q: abs(q[0] - ts)))
                     col = [Image.open(io.BytesIO(base64.b64decode(d))).convert("RGB") for ts, d in list(film) for pt, _ in pick if abs(ts * 1000 - t - pt) < 0.01]; S = Image.new("RGB", (4 * 430, 2 * 226), (18, 20, 26)); dr = ImageDraw.Draw(S)
+                    if F > 1: [im.save("%s/%02d-%s-%d-%dms.png" % (STRIPS, n, k, i, pick[i][0])) for i, im in enumerate(col[:8])]
                     for i, im in enumerate(col[:8]): S.paste(im.resize((424, 196)), (i % 4 * 430, i // 4 * 226 + 24)); dr.text((i % 4 * 430 + 4, i // 4 * 226 + 6), "%d ms" % pick[i][0], fill=(255, 210, 120))
                     S.save(os.path.join(STRIPS, "%02d-%s-%s.png" % (n, last, k)))
                 if low["foot"] < 60 and last != "HOME" and k != "HOME": bad += 1

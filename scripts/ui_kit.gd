@@ -931,6 +931,21 @@ static func save_last_faction(f: String) -> bool:
 	return c.save(path) == OK
 
 
+static func last_play() -> String:
+	## The mode played last: "ai" / "online" ("" none yet). PLAY's selector lights it.
+	var c := ConfigFile.new()
+	return str(c.get_value("home", "play", "")) if c.load(path) == OK else ""
+
+
+static func save_last_play(kind: String) -> void:
+	if last_play() == kind:
+		return
+	var c := ConfigFile.new()
+	c.load(path)
+	c.set_value("home", "play", kind)
+	c.save(path)
+
+
 # ------------------------------------------------------------------ the last setup (Alpha 24 step 3, UX): HOME's PLAY replays it
 const COLOUR_DEFAULT_V := 2                         # setups saved since 0.30.6 carry it: their colour was the player's own
 

@@ -525,6 +525,7 @@ static func ink_box(t: Texture2D, side: float) -> Rect2:
 
 
 func _bar(sel: String) -> void:
+	m._bar_sel = sel
 	## The bottom bar: pipe, two sleeves a side, housing, four keys, PLAY. It stays at the foot, also of a taller page.
 	var keep := o
 	o.y = size.y - S.y * u
@@ -554,7 +555,7 @@ func _bar(sel: String) -> void:
 			hit(r, it[0], func(): m._on_tab(id))
 	put("play-raised", Rect2(1029, 960, 474, 204))
 	say("PLAY", Rect2(1107, 1018, 318, 84), 24.0, Color("2a1608"))
-	hit(Rect2(1041, 966, 450, 183), "PLAY", m.deploy)
+	hit(Rect2(1041, 966, 450, 183), "PLAY", func(): PlayPick.toggle(m))
 	o = keep
 
 

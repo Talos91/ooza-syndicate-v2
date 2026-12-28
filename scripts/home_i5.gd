@@ -120,25 +120,21 @@ static func draw(m) -> void:
 	var back: bool = not HudI5.net().rejoin.is_empty()                 # dropped out of a room: back into the same seat
 	var least: float = 44.2 / (UiKit.pt_per_px(m.get_viewport().get_visible_rect().size) * m.content.scale.y) / u
 	var step := maxf(140.0, least + 1.0)                  # a small phone: further apart, so that no touch meets the next
-	var y0 := 576.0 - (step * 4.0 + 34.0) / 2.0
+	var camp_on := true                                   # (goes with the campaign)
+	var n_keys := 2 + (1 if back else 0) + (1 if camp_on else 0)   # ONLINE is behind PLAY (PlayPick); here only the way back into a room
+	var y0 := 576.0 - (step * n_keys + 34.0) / 2.0
 	var ky := func(i: int) -> float: return y0 + 21.0 + step * i + (step - 140.0) / 2.0
-	put.call("panel", Rect2(1932, y0, 570, step * 4.0 + 34.0), R, P)
-	for i in range(3):
+	put.call("panel", Rect2(1932, y0, 570, step * n_keys + 34.0), R, P)
+	for i in range(n_keys - 1):
 		put.call(HudI5.menu("key-oval"), Rect2(1956, ky.call(i), 522, 132), R, P)
 	var k0: float = ky.call(0)
-	var k1: float = ky.call(1)
-	var k2: float = ky.call(2)
-	if m._online_open or back:
-		_light(art, at.call(Rect2(1956, k0, 522, 132), R, P), u)
+	var k1: float = ky.call(1 if back else 0)
+	var k2: float = ky.call(n_keys - 2)
 	if back:
+		_light(art, at.call(Rect2(1956, k0, 522, 132), R, P), u)
 		say.call("RECONNECT", Rect2(2014, k0 + 18.5, 406, 50), R, P, 15.0, Kit45.INK44)
 		say.call(str(HudI5.net().rejoin["code"]), Rect2(2014, k0 + 66.5, 406, 44), R, P, 13.0, Kit45.INK44)
 		hit.call(Rect2(1956, k0, 522, 132), R, P, "RECONNECT %s" % str(HudI5.net().rejoin["code"]), func(): m.open_room("reconnect"), not web)
-	else:
-		say.call("ONLINE", Rect2(2014, k0 + 37, 406, 56), R, P, 16.0, Kit45.INK44)
-		hit.call(Rect2(1956, k0, 522, 132), R, P, "ONLINE", func():
-			m._online_open = not m._online_open
-			m.show_main())
 	var top := {}
 	for kind in ["daily", "weekly"]:
 		for c in Progression.current_challenges(kind):
@@ -167,15 +163,13 @@ static func draw(m) -> void:
 		say.call("CAMPAIGN", Rect2(2014, k2 + 19, 406, 48), R, P, 15.0, Kit45.MUTED44)
 		say.call("SOON", Rect2(2109, k2 + 70, 216, 42), R, P, 12.5, Kit45.MUTED44, false)
 		hit.call(camp, R, P, "CAMPAIGN SOON", Callable(), true)
-	_match(m, art, st, put, say, hit, at, R, P, u, ky.call(3))
+	_match(m, art, st, put, say, hit, at, R, P, u, ky.call(n_keys - 1))
 	# --- the foot: the tube across the whole screen, the housing, PLAY
 	var pg := PageI5.open(m, st)                          # (the bar as on every page: the same size at the same place, so it never jumps)
 	pg.bar("home")
 	var low := size.x / pg.u < 2480.0                     # a narrow page: the housing reaches the corner, the version goes above it
 	var ver := st.txt(Rules.version_label(), st.W - 126.0, st.pt_of(Rect2(0, size.y - 230.0 * pg.u, 10, 10)).position.y if low else st.H - 18.0, 120.0, 17.0, 12.5, Kit45.MUTED44, false, 2)
 	ver.name = "HomeVersionText"
-	if m._online_open and not back:
-		_online(m, st, R, P, u, web)
 
 
 static var _raw := {}
@@ -240,41 +234,3 @@ static func _match(m, art: Art, st: Kit45.Stage, put: Callable, say: Callable, h
 	say.call(vs, Rect2(r.position.x + 177, r.position.y + 70, 262, 42), R, P, 12.5, Kit45.TEAL44, false, -1)
 	say.call(">", Rect2(r.position.x + 451, r.position.y + 44, 47, 45), R, P, 17.0, Kit45.INK44)
 	hit.call(r, R, P, "CHANGE", m.show_setup).tooltip_text = "CHANGE"
-
-
-static func _online(m, st: Kit45.Stage, R: float, P: float, u: float, web: bool) -> void:
-	## HOST / JOIN beside the ONLINE key (not in Astra's round: made of her panel and keys).
-	MenuBits.tap_out(st, m.content, func():
-		m._online_open = false
-		m.show_main())
-	var box := Rect2(R + 1236.0 * u, P + 279.0 * u, 678.0 * u, 306.0 * u)
-	var bp := st.pt_of(box)
-	st.tap(bp.position.x, bp.position.y, bp.size.x, bp.size.y, Callable()).name = "OnlinePlate"
-	var art := Art.new()
-	art.size = st.size
-	st.add_child(art)
-	art.calls.append(func(ci):
-		HudI5.piece(ci, "panel", box, u)
-		_say(ci, m, "PLAY FRIENDS", Rect2(box.position + Vector2(48, 24) * u, Vector2(582, 54) * u), 15.0 * u * 3.0, Kit45.INK44, true, -1)
-		_say(ci, m, "Share a room code. 1 v 1.", Rect2(box.position + Vector2(48, 78) * u, Vector2(582, 42) * u), 12.5 * u * 3.0, Kit45.MUTED44, false, -1))
-	var calls := {"HOST": func():
-			m._online_open = false
-			m.open_room("host"),
-		"JOIN": func():
-			m._online_open = false
-			m._join_open = true
-			m._room_try = ""
-			HudI5.net().status = ""
-			m._code_error = ""
-			m.show_main()}
-	var i := 0
-	for t in calls:
-		var r := Rect2(box.position + Vector2(36 + 309 * i, 141) * u, Vector2(297, 135) * u)
-		art.calls.append(func(ci):
-			HudI5.piece(ci, HudI5.menu("key-oval"), r, u, Color.WHITE if web else Color(0.6, 0.6, 0.6))
-			_say(ci, m, t, HudI5.glass("key-oval", r, u), 15.0 * u * 3.0, Kit45.INK44 if web else Kit45.MUTED44, true, 0))
-		var p := st.pt_of(r.grow(maxf(6.0 * u, (44.3 / (UiKit.pt_per_px(m.get_viewport().get_visible_rect().size) * m.content.scale.y) - r.size.y) / 2.0)))              # (the touch: 44 pt also on a low phone)
-		var b := st.tap(p.position.x, p.position.y, p.size.x, p.size.y, calls[t])
-		b.disabled = not web
-		b.tooltip_text = t if web else "Online rooms run in the browser build"
-		i += 1

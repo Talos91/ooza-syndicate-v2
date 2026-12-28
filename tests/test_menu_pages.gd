@@ -19,8 +19,11 @@ func _wait(n := 30) -> void:
 		await process_frame
 
 
-func _words() -> String:
-	return " ".join(m.content.find_children("*", "Button", true, false).map(func(b): return b.text))
+func _key(word: String) -> Button:
+	for b in m._play_pick.find_children("*", "Button", true, false):
+		if b.text == word:
+			return b
+	return null
 
 
 func _run() -> void:
@@ -96,6 +99,41 @@ func _run() -> void:
 	m.bar_back()
 	await _wait()
 	_ok("its BACK leads home", m._page == "home")
+	for id in ["home", "profile"]:                     # PLAY's selector
+		m._on_tab(id)
+		await _wait()
+		var page = m.content
+		PlayPick.test_why = ""
+		PlayPick.toggle(m)
+		await _wait()
+		_ok("%s: PLAY opens the selector over the page" % id, is_instance_valid(m._play_pick) and m.content == page and _key("VS AI") != null and _key("ONLINE") != null and not main.started)
+		PlayPick.toggle(m)
+		await _wait()
+		_ok("%s: PLAY again closes it, the page stands" % id, m._play_pick == null and m.content == page and m._frame.parts["bar"]["node"].visible)
+	PlayPick.toggle(m)
+	await _wait()
+	_key("ONLINE").pressed.emit()
+	await _wait()
+	_ok("ONLINE: HOST and JOIN in the same plate", _key("HOST") != null and _key("JOIN") != null)
+	_key("JOIN").pressed.emit()
+	await _wait()
+	_ok("JOIN leads to the code page", m._play_pick == null and m._join_open)
+	m._close_join()
+	await _wait()
+	PlayPick.test_why = "No connection"
+	PlayPick.toggle(m)
+	await _wait()
+	_ok("no connection: ONLINE is dimmed and says so", _key("ONLINE").disabled and _key("ONLINE").tooltip_text == "No connection")
+	m._on_tab("guide")
+	await _wait()
+	_ok("another page closes it", m._play_pick == null and m._page == "guide")
+	PlayPick.toggle(m)
+	await _wait()
+	_key("VS AI").pressed.emit()
+	await _wait()
+	_ok("VS AI leads to the lobby against the AI", m._play_pick == null and m._page == "setup" or m._page == "lobby")
+	m.show_main()
+	await _wait()
 	m.show_setup()
 	await _wait()
 	_ok("the lobby has no bar, and lets go of HOME's rooms", not m._frame.parts.has("bar") and m._rooms["main"].kind == "" and m._rooms["pages"].kind == "")
