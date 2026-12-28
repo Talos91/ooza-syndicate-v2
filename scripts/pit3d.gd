@@ -21,6 +21,7 @@ const MAPS := "res://assets/pit/pit_maps.json"
 const ROCK_SHADER := preload("res://shaders/pit_rock_r1.gdshader")
 const GOO_SHADER := preload("res://shaders/pit_goo_r1.gdshader")
 const GAME_M := 0.78927                # game metres per pit metre (the r1 export's Blender metres)
+const GOO_DEPTH := 1.0                 # x the full lake's depth under the decks (1 = 2.9 pit m, about 3 m); it still drains to the same bed. Try: --goo-depth=1.3
 const GOO_BEHIND := 2.0                # the sheet behind the lake over the lake's own size (_goo_behind)
 const FLOOR_HALF := Vector2(60.0, 35.0)   # pit m: the floor bed's half size (GLB FLOOR bbox), for count_inside
 
@@ -72,6 +73,8 @@ func build(map_code: String) -> void:
 	scale_k = maxf(float(v.get("scale", 1.0)), 0.5)
 	map_scale = GAME_M * scale_k
 	drain = _json(DRAIN).get("drain", {"full_z": -2.9, "dry_z": -15.5, "dry_at_s": 240, "pools": {}})
+	drain["drop"] = -float(drain.get("full_z", -2.9)) * (PaintedTrial.knob("--goo-depth=", GOO_DEPTH) - 1.0) * map_scale   # m the goo lies lower than at depth 1
+	drain["full_z"] = float(drain.get("full_z", -2.9)) * PaintedTrial.knob("--goo-depth=", GOO_DEPTH)   # everything on the goo reads full_y() / full_z
 	var root: Node3D = (load(GLB) as PackedScene).instantiate()
 	add_child(root)
 	var fx := -1.0 if flip.contains("X") else 1.0

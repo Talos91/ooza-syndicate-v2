@@ -97,7 +97,7 @@ static func platform() -> Node3D:
 			_deck.metallic = PaintedTrial.knob("--aa-metal=", 0.6)
 		_goo = grey(0.5, "VAT_Goo_A")
 	var root := Node3D.new()
-	var art: Node3D = (load(DIR + "platform.glb") as PackedScene).instantiate()
+	var art: Node3D = (load(DIR + "platform-v2.glb") as PackedScene).instantiate()
 	art.scale = Vector3.ONE * (Slots3.KIT3_PLATFORM_R / 7.6)
 	root.add_child(art)
 	for mi in art.find_children("*", "MeshInstance3D", true, false):
@@ -173,7 +173,7 @@ class Tick extends Node:
 					pit.add_child(sh)
 			var z := (lake.global_position.y - pit.global_position.y) / float(pit.get("map_scale"))
 			(pit.get("goo") as ShaderMaterial).set_shader_parameter("gain", ArenaA.goo("goo") * lerpf(0.75, 1.0, smoothstep(-13.0, -4.0, z)))   # dull last pools
-			ArenaA._road.emission_energy_multiplier = ROAD_GLOW * clampf(1.0 - (-2.9 - z) / 14.0, 0.12, 1.0)
+			ArenaA._road.emission_energy_multiplier = ROAD_GLOW * clampf(1.0 - (float((pit.get("drain") as Dictionary).get("full_z", -2.9)) - z) / 14.0, 0.12, 1.0)
 
 
 static func road_strips() -> Array:
@@ -375,6 +375,8 @@ static func _batch2(pit: Node3D, decks: Array, rock: Material) -> void:
 			for i in range(mm.instance_count):
 				var t: Array = here[part[0]][key][i]
 				mm.set_instance_transform(i, Transform3D(Vector3(t[0], t[1], t[2]), Vector3(t[3], t[4], t[5]), Vector3(t[6], t[7], t[8]), Vector3(t[9], t[10], t[11])))
+			if part[0] == "roots":
+				_sink_roots(mm, pit)
 			var node := MultiMeshInstance3D.new()
 			node.name = "ArenaB2_" + key
 			node.multimesh = mm
@@ -383,6 +385,24 @@ static func _batch2(pit: Node3D, decks: Array, rock: Material) -> void:
 			pit.get_parent().add_child(node)
 			print("PTB2 %s x%d" % [key, mm.instance_count])
 		kit.free()
+
+
+static func _sink_roots(mm: MultiMesh, pit: Node3D) -> void:
+	## A deeper goo (Pit3D.GOO_DEPTH): a root whose end lay in the goo at depth 1 and would now hang over it goes down with the goo.
+	var drop := float((pit.get("drain") as Dictionary).get("drop", 0.0))
+	if drop < 0.01:
+		return
+	var now := float(pit.call("full_y"))
+	var vs: PackedVector3Array = mm.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for i in range(mm.instance_count):
+		var x := mm.get_instance_transform(i)
+		var low := INF
+		for v in vs:
+			low = minf(low, (x * v).y)
+		if low > now - 0.2 and low <= now + drop:
+			x.origin.y -= drop
+			mm.set_instance_transform(i, x)
+			print("PTROOT sunk %.2f m at %.0f, %.0f" % [drop, x.origin.x, x.origin.z])
 
 
 static func _places() -> Dictionary:
@@ -715,6 +735,7 @@ static func _glow_live(pit: Node3D, sim: Sim) -> void:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/arena_glow.gdshader")
 	tone(m)
+	m.set_shader_parameter("full_level", float((pit.get("drain") as Dictionary).get("full_z", -2.9)))
 	m.set_shader_parameter("mask_tex", load(DIR + "goo-mask-s.png"))
 	m.set_shader_parameter("pool_k", goo("pool"))
 	_goo_clock(m)

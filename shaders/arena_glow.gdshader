@@ -6,6 +6,7 @@ uniform vec3 colour = vec3(0.50, 0.54, 0.13);
 uniform sampler2D mask_tex : filter_linear_mipmap, repeat_enable;
 uniform float pool_k = 0.55;
 uniform float skirt_k = 0.6;
+uniform float full_level = -2.9;                                 // the lake at 0:00
 uniform float lake_level = -2.9;                                 // pit metres (Pit3D.set_time writes it)
 uniform vec4 tone = vec4(0.1, 0.4, 0.5, 0.2);
 uniform float speed = 1.0;                                      // ArenaA.GOO_LOOKS
@@ -17,7 +18,7 @@ vec3 to_scene(vec3 c) { c = clamp(c, 0.0, 1.0); vec3 q = c * c; return tone.x + 
 void vertex() { at = UV; part = UV2.x; wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	float t = clock >= 0.0 ? clock : TIME * speed;
-	float near = clamp(1.0 - (-2.9 - lake_level) / 14.0, 0.12, 1.0);
+	float near = clamp(1.0 - (full_level - lake_level) / 14.0, 0.12, 1.0);
 	ALBEDO = to_scene(colour);
 	if (part < 0.5) {
 		float r = length(at);

@@ -259,6 +259,8 @@ static func kit_path(key: String) -> String:
 	## profile wants it and it is there to give, else the light one everybody already ships. Kicks off
 	## the HD pack fetch on first ask (web only; a no-op elsewhere) so it is ready for next time - never
 	## blocks, the light model shows meanwhile, exactly like an unloaded skin.
+	if key == "Platform_Rotation":                  # its legs, hub and braces are gone (tools/arena_a/strip_underside.py), in every look
+		return KIT % "Platform_Rotation_v2"
 	if Look.lab:                                    # LAB LOOK TEST (--look=lab, test branch): the "_lab" recolour, light kit only
 		return KIT % Look.kit_key(key)
 	if not PerfProfile.hd() or not _has_hd(key):
