@@ -522,22 +522,32 @@ func _stage44(dim := 0.66) -> Kit45.Stage:
 	return Life44.overlay(layer, vp(), self, 0.0)
 
 
+func _kk(st: Kit45.Stage) -> float:
+	## The height of a key: 44, more on a small phone, where the stage is drawn smaller and 44 of its points are not 44 real ones.
+	if not HudI5.on():
+		return 44.0
+	var k := 44.3 / maxf(UiKit.pt_per_px(layer.get_viewport().get_visible_rect().size) * st.get_global_transform().get_scale().y * st.u, 0.001)
+	return k if k > 45.5 else 44.0
+
+
 func _keys44(st: Kit45.Stage, x: float, y: float, w: float, items: Array, per: int, gap := 8.0) -> Array:
 	## items [[label, Callable, kind]] in rows of `per` (the last row shares its width); a "primary" item = the gold key.
 	var out := []
 	var i := 0
+	var kk := _kk(st)
 	while i < items.size():
 		var n := mini(per, items.size() - i)
 		var kw := (w - gap * (n - 1)) / n
 		for j in range(n):
 			var a: Array = items[i + j]
 			var gold := a.size() > 2 and str(a[2]) == "primary"
-			var b := st.key("GOLD44" if gold else "KEY44", x + j * (kw + gap), y, kw, 44, str(a[0]).replace("  →", "").replace(" →", ""), a[1])
+			var b := st.key("GOLD44" if gold else "KEY44", x + j * (kw + gap), y, kw, kk, str(a[0]).replace("  →", "").replace(" →", ""), a[1])
 			if gold:
 				Life44.gold(b)
 			out.append(b)
+		PageI5.letters(self, out.slice(-n))
 		i += n
-		y += 44.0 + gap
+		y += kk + gap
 	return out
 
 
@@ -559,9 +569,10 @@ func card(d: Dictionary) -> Dictionary:
 		if (rest[k] as Array).size() < 3:
 			rest[k] = (rest[k] as Array) + ["secondary"]
 	var per := 3 if wide else 2
+	var kr := _kk(st) + 8.0
 	var key_rows := (1 if not actions.is_empty() else 0) + ceili(rest.size() / float(per)) + (1 if not pairs.is_empty() else 0) \
 			+ (1 if not pairs2.is_empty() else 0)
-	var h := 58.0 + players.size() * 40.0 + body_lines * 18.0 + (6.0 if body_lines > 0 else 0.0) + key_rows * 52.0 + 8.0
+	var h := 58.0 + players.size() * 40.0 + body_lines * 18.0 + (6.0 if body_lines > 0 else 0.0) + key_rows * kr + 8.0
 	var x := floorf((st.W - w) / 2.0)
 	var y := maxf(6.0, floorf((st.H - h) / 2.0))
 	Life44.panel(st, x, y, w, h, str(d.get("headline", "")).trim_suffix("."), str(d.get("kicker", "")))
@@ -582,12 +593,12 @@ func card(d: Dictionary) -> Dictionary:
 	var first: Array = actions[0]
 	var fk := str(first[2]) if first.size() > 2 else "primary"
 	out["buttons"].append_array(_keys44(st, x + 16.0, yy, w - 32.0, [[first[0], first[1], fk]], 1))
-	yy += 52.0
+	yy += kr
 	for row in [pairs, pairs2]:                        # the toggles, under the primary
 		if (row as Array).is_empty():
 			continue
 		out["buttons"].append_array(_keys44(st, x + 16.0, yy, w - 32.0, row, (row as Array).size()))
-		yy += 52.0
+		yy += kr
 	out["buttons"].append_array(_keys44(st, x + 16.0, yy, w - 32.0, rest, per))
 	return out
 
@@ -769,10 +780,10 @@ func details(d: Dictionary, table: Dictionary) -> void:
 	var by := st.H - 110.0
 	var back: Callable = d.get("back", Callable())
 	if back.is_valid():
-		st.key("KEY44", L, by, 110, 44, "BACK", back)
+		st.key("KEY44", L, by, 110, _kk(st), "BACK", back)
 	var prim: Array = d.get("primary", [])
 	if not prim.is_empty():
-		Life44.gold(st.key("GOLD44", R - 170.0, by, 170, 44, str(prim[0]).replace("  →", "").replace(" →", ""), prim[1]))
+		Life44.gold(st.key("GOLD44", R - 170.0, by, 170, _kk(st), str(prim[0]).replace("  →", "").replace(" →", ""), prim[1]))
 
 
 # ------------------------------------------------------------------ the verdict (Daniele 2026-09-28: "something more

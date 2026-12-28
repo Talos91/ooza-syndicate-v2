@@ -169,8 +169,16 @@ static func bowl() -> Array:
 
 
 # ------------------------------------------------------------------ the switch while a match runs (lab)
+# The machines of 0.33 stay out of the Web pack (export_presets.cfg): without their files the family is always on.
+static var old_there := ResourceLoader.exists("res://assets/kit3/VatT1.glb")
+
+
+static func _static_init() -> void:
+	on = on or not old_there
+
+
 static func switch_to(v: bool, main: Node) -> void:
-	if v == on:
+	if v == on or not old_there:
 		return
 	on = v
 	Slots3._kit3_points.clear()                                  # muzzles and emitters are measured on the machine

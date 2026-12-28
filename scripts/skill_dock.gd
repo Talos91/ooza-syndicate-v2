@@ -506,7 +506,7 @@ func setup(m, s: Sim, seat: String, scale_ui: float, is_mobile: bool, h = null, 
 			var ps := Hud12.plate_size(lvp)
 			slot_w = ps.x * pk / ui_scale
 			plate_h = ps.y * pk
-			add_theme_constant_override("separation", int(round((HudP1.RAIL_GAP if HudP1.on() else Hud12.RAIL_GAP) * pk)))   # P1: 82 x 86, 8 apart
+			add_theme_constant_override("separation", int(round((HudI5.RAIL_GAP if HudI5.on() else HudP1.RAIL_GAP if HudP1.on() else Hud12.RAIL_GAP) * pk)))   # P1: 82 x 86, 8 apart
 		elif Hud43.on():                          # hud-43: 66 x 58 pt keys, pitch 72, in the 84 pt rail
 			slot_w = Hud43.SLOT_PT.x * lab_u / ui_scale
 			plate_h = Hud43.SLOT_PT.y * lab_u
@@ -714,7 +714,7 @@ func sync(dt: float) -> void:
 		else:
 			b.squeeze = move_toward(b.squeeze, 1.0 if b.held else 0.0, dt / (Juice.PRESS_IN if b.held else Juice.PRESS_OUT))
 		b.pivot_offset = b.size / 2.0
-		b.scale = Vector2.ONE * (1.0 + 0.07 * b.pulse + 0.05 * b.burst) * (1.0 - (1.0 - Juice.PRESS_DOWN) * b.squeeze)
+		b.scale = Vector2.ONE * (1.0 if HudI5.on() else 1.0 + 0.07 * b.pulse + 0.05 * b.burst) * (1.0 - (1.0 - Juice.PRESS_DOWN) * b.squeeze)
 		b.state(id, cd, frac, ready, fires)
 	if armed >= 0:
 		var slot: String = SLOTS[armed]
@@ -854,6 +854,9 @@ func _place_hint() -> void:
 	if not is_inside_tree():
 		return
 	var vp := get_viewport_rect().size
+	if HudI5.on():
+		HudI5.place_hint(self)
+		return
 	var floor_y := vp.y - 40.0 * ui_scale                 # Alpha 24: bottom centre, over the map title's line (the dock is a column)
 	hint_panel.position = Vector2(clampf((vp.x - hint_panel.size.x) / 2.0, 0.0, maxf(position.x - hint_panel.size.x - 8.0 * ui_scale, 0.0)),
 			floor_y - hint_panel.size.y)

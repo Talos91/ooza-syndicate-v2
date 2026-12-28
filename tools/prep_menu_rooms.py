@@ -1,5 +1,5 @@
 """The menu rooms: Astra's layers (approved, never edited) -> small game copies in assets/ui/rooms.
-  python tools/prep_menu_rooms.py "<References root>/Art direction 2026-12 - menus units first" [preview folder]
+  python tools/prep_menu_rooms.py "<References root>/Art direction 2026-12 - menus units first" [preview folder] [only: file names that start with this, e.g. main]
 Every room is one 2880 x 1620 canvas; whatever never moves is flattened into ONE opaque picture (0.75 size), the rest are tight cuts.
   <room>.webp      main (gorge, arena, box, jars, sofa), lobby (room, doors, frame), pages, result
   <room>_fx.webp   1/4 size: R where the goo flows (0 at its shore), G lights that pulse (arena neon, lanterns), B unused
@@ -8,7 +8,7 @@ import os, sys
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
-S = sys.argv[1]; DBG = sys.argv[2] if len(sys.argv) > 2 else ""
+S = sys.argv[1]; DBG = sys.argv[2] if len(sys.argv) > 2 else ""; ONLY = sys.argv[3] if len(sys.argv) > 3 else ""
 O = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "ui", "rooms"); os.makedirs(O, exist_ok=True)
 K = 0.75; W, H = 2880, 1620
 HEADER = open(os.path.join(O, "..", "life44", "hero_vex.webp.import"), encoding="utf-8").read()
@@ -18,6 +18,7 @@ def op(d, n, mode="RGBA"): return Image.open(os.path.join(S, d, n + ".png")).con
 
 
 def save(im, n, q=88):
+    if not n.startswith(ONLY): return
     p = os.path.join(O, n + ".webp"); im.save(p, quality=q, method=6, alpha_quality=92); print("  %-16s %-12s %4d kB" % (n, im.size, os.path.getsize(p) // 1024))
 
 
@@ -43,6 +44,11 @@ def goo(m, seen=None):  # soft from the shore in, so the drift never pulls a roc
     d = nd.distance_transform_edt(np.pad(m > 0.4, 40, mode="edge"))[40:-40, 40:-40]; return np.clip(d / 9.0, 0, 1) * np.clip(m * 1.5, 0, 1)
 
 
+def currents(m, seen):   # the arena's dark pool: its soft currents are only 2 to 10 % in the mask. They drift too, fading out to nothing at the pool's edge and before a road
+    m = np.asarray(m.convert("L"), float) / 255; m = quarter(np.where(m > 0.25, 0, m)); near = nd.distance_transform_edt(quarter(seen) > 0.98)
+    return np.clip((nd.gaussian_filter(m, 2.0) - 0.004) / 0.07, 0, 1) * 0.7 * np.clip((near - 1) / 7.0, 0, 1)
+
+
 def fx(n, r, g=None):
     g = np.zeros_like(r) if g is None else g; save(Image.fromarray((np.dstack([r, g, g * 0]) * 255).round().astype("uint8")), n + "_fx", 90)
 
@@ -53,17 +59,18 @@ def flat(im, n, q=86): im = im.convert("RGB"); save(im.resize((round(W * K), rou
 def quarter(a): return np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255).astype("uint8")).resize((720, 405), Image.BOX), float) / 255
 
 
-# --- MAIN MENU: main-D
-D = "main-D-layers"; al = lambda im: np.asarray(im.getchannel("A"), float) / 255
+# --- MAIN MENU: main-D (2026-12-27: gorge, goo and arena from main-D-layers-2, the map Overpass; the box and all in it unchanged)
+D = "main-D-layers"; D2 = "main-D-layers-2"; al = lambda im: np.asarray(im.getchannel("A"), float) / 255
 box = op(D, "05-box"); a = np.asarray(box).copy(); lab, n = nd.label(a[..., 3] > 8); sz = np.bincount(lab.ravel()); sz[0] = 0
 a[..., 3] = np.where((lab == sz.argmax()) | (a[..., 3] <= 8), a[..., 3], 0); a[..., 3][nd.binary_dilation((lab > 0) & (lab != sz.argmax()), iterations=2) & (lab != sz.argmax())] = 0
 box = Image.fromarray(a, "RGBA"); print("main: %d loose specks taken out of the box" % (n - 1))
-c = op(D, "01-gorge"); ar = op(D, "03-arena"); c.alpha_composite(ar); c.alpha_composite(box)
-g = np.asarray(op(D, "06-screens-mask", "L"), float)[225:1395, 174:2706, None] / 255; m = np.asarray(op(D, "check-master", "RGB"), float); q = np.asarray(c).astype(float).copy()   # graph and bars from the original
+c = op(D2, "01-gorge"); ar = op(D2, "03-arena"); c.alpha_composite(ar); c.alpha_composite(box)
+g = np.asarray(op(D, "06-screens-mask", "L"), float)[225:1395, 174:2706, None] / 255; m = np.asarray(op(D2, "check-master", "RGB"), float); q = np.asarray(c).astype(float).copy()   # graph and bars from the original
 q[225:1395, 174:2706, :3] = q[225:1395, 174:2706, :3] * (1 - g) + m * g; c = Image.fromarray(q.round().astype("uint8"), "RGBA")
 jars = op(D, "07-jars"); sofa = op(D, "09-sofa"); lord = op(D, "08-overlord"); cart = op(D, "10-cart"); c.alpha_composite(jars); c.alpha_composite(sofa)
 clear = (1 - al(box)) * (1 - al(sofa)); flat(c, "main")
-fx("main", goo(op(D, "02-goo-mask"), clear * (1 - al(ar)) * (1 - al(lord))), quarter(np.asarray(op(D, "04-arena-light-mask", "L"), float) / 255 * clear))
+seen = clear * (1 - al(ar)) * (1 - al(lord)); gm = op(D2, "02-goo-mask")
+fx("main", np.maximum(goo(gm, seen), currents(gm, seen)), quarter(np.asarray(op(D2, "04-arena-light-mask", "L"), float) / 255 * clear))
 line = [(-400, 786), (200, 786), (275, 799), (357, 814), (433, 828), (498, 841), (560, 856), (618, 864), (650, 872), (680, 874), (719, 877), (750, 882), (790, 889), (822, 891), (822, 2000), (3000, 2000), (3000, -400), (-400, -400)]
 k = Image.new("L", (W, H)); ImageDraw.Draw(k).polygon([(x + 174, y + 225) for x, y in line], fill=255); a = np.asarray(lord).copy(); a[..., 3] = (a[..., 3] * (nd.gaussian_filter(np.asarray(k, float) / 255, 0.7))).round(); cut(Image.fromarray(a, "RGBA"), "main_lord")
 cut(cart, "main_cart"); lamp = np.asarray(op(D, "11-lamp-light")).copy(); lamp[..., :3] = 255; cut(Image.fromarray(lamp, "RGBA"), "main_lamp", 0.25)

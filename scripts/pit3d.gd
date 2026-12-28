@@ -21,6 +21,7 @@ const MAPS := "res://assets/pit/pit_maps.json"
 const ROCK_SHADER := preload("res://shaders/pit_rock_r1.gdshader")
 const GOO_SHADER := preload("res://shaders/pit_goo_r1.gdshader")
 const GAME_M := 0.78927                # game metres per pit metre (the r1 export's Blender metres)
+const GOO_BEHIND := 2.0                # the sheet behind the lake over the lake's own size (_goo_behind)
 const FLOOR_HALF := Vector2(60.0, 35.0)   # pit m: the floor bed's half size (GLB FLOOR bbox), for count_inside
 
 var code := ""
@@ -194,6 +195,25 @@ func set_view_scale(f: float) -> void:
 	if absf(f - scale.x) < 0.005:
 		return
 	scale = Vector3(f, 1.0, f)
+	_goo_behind(f > 1.0)
+
+
+var _behind: MeshInstance3D
+
+
+func _goo_behind(on: bool) -> void:
+	## A backed-off view (a Fold, open) looks over the back rocks, past the lake's far edge: a black strip along the top, wider as the
+	## lake sinks. There a larger sheet of the same goo lies just under the lake (a child: it sinks with it); other screens never get it.
+	if on and _behind == null and lake is MeshInstance3D:
+		_behind = MeshInstance3D.new()
+		_behind.name = "GooBehind"
+		_behind.mesh = (lake as MeshInstance3D).mesh
+		_behind.material_override = goo
+		_behind.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lake.add_child(_behind)
+		_behind.transform = Transform3D(Basis.from_scale(Vector3(GOO_BEHIND, 1.0, GOO_BEHIND)), Vector3(0, -0.08, 0))
+	if _behind != null:
+		_behind.visible = on
 
 
 func inside(p: Vector3) -> bool:

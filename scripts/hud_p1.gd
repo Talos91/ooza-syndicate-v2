@@ -94,6 +94,9 @@ static func fpx(pt: float, k: float) -> int:
 
 static func zones(vp: Vector2, d: Dictionary) -> void:
 	## The P1 places (screen px) over Hud12.zones' dictionary: bar, portraits, keys, rail.
+	if HudI5.on():                                   # TEST (--hud-i5): Astra's flat shapes
+		HudI5.zones(vp, d)
+		return
 	var k := Hud12.px(vp)
 	var ins := UiKit.safe_insets(vp)
 	var r := vp.x - ins.z
@@ -284,6 +287,9 @@ static func draw_bar(nav) -> void:
 	## TOP-BAR 420 x 56: the two living unit portraits' frames over its ends (UnitFace draws the units), YOU / RIVAL teal, QUOTA 15 pt in the
 	## seat colour with a soft glow, the clock 17 pt, the score tube (the two seats' goo meeting), the status line (y + 47):
 	## LAST STAND gold (E22) or CATCH-UP green (E21).
+	if HudI5.on():                                   # TEST (--hud-i5): Astra's flat shapes
+		HudI5.draw_bar(nav)
+		return
 	var s: float = nav.size.x / BAR.x
 	var hud = nav.hud
 	var sim = hud.sim
@@ -344,7 +350,10 @@ static func topkey_face(b: Button, name: String, off := false) -> void:
 	var r := Rect2(Vector2.ZERO, b.size)
 	var k := b.size.x / KEY
 	var pressed := b.button_pressed or b.is_hovered()
-	b.draw_texture_rect(tex("KEY-UTIL-44x44pt"), r, false, Color(0.85, 0.85, 0.85) if pressed else Color.WHITE)
+	if HudI5.on():
+		HudI5.topkey(b)
+	else:
+		b.draw_texture_rect(tex("KEY-UTIL-44x44pt"), r, false, Color(0.85, 0.85, 0.85) if pressed else Color.WHITE)
 	var c := r.get_center()
 	if name == "PAUSE":
 		ink_icon(b, icon("D7_pause"), c, 18.0 * k, INK)
@@ -360,6 +369,8 @@ static func topkey_face(b: Button, name: String, off := false) -> void:
 		else:
 			b.draw_arc(o + Vector2(2.5, 0) * k, 4.5 * k, -0.9, 0.9, 10, INK, w * 0.8, true)
 			b.draw_arc(o + Vector2(2.5, 0) * k, 8.0 * k, -0.9, 0.9, 12, INK, w * 0.8, true)
+	elif name == "CHAT" and HudI5.on():
+		ink_icon(b, icon("D10_chat"), c, 23.0 * k, INK)
 	else:
 		var word := "DBG" if name == "DEBUG" else "CHAT"
 		var f := HudLab.fit_px(word, FLOOR_PT * k, 30.0 * k, RUSSO, FLOOR_PT * k)
@@ -373,6 +384,9 @@ static func draw_plate(sl) -> void:
 	## SOCKET-RING tinted gold when READY (soft glow) or bronze while charging, the icon 21 pt, row 1 = READY gold 15 pt with a glow
 	## or the count 17 pt ivory, row 2 = the name teal. ARMED = ARMED-WHITE in the seat colour with its glow; LOCKED = the plate at
 	## ~55 % + the padlock; a cast flashes the ring, a refused tap flashes the rim red. The whole plate is the tap (>= 44 pt).
+	if HudI5.on():                                   # TEST (--hud-i5): Astra's flat shapes
+		HudI5.draw_skill(sl)
+		return
 	var dock = sl.dock
 	var t: float = dock._t
 	var k: float = sl.size.x / PLATE.x
@@ -437,12 +451,15 @@ static func draw_plate(sl) -> void:
 # ------------------------------------------------------------------------------------------------ the node card
 
 static func card_size(hud) -> Vector2:
-	return CARD * Hud12.px(hud.root.get_viewport_rect().size)
+	return (HudI5.CARD / 3.0 if HudI5.on() else CARD) * Hud12.px(hud.root.get_viewport_rect().size)
 
 
 static func draw_card(hud, ci: Control) -> void:
 	## NODE-CARD 210 x 72 (dark, no ivory): the socket with the structure icon over the owner's goo (units / cap), the title 14 pt
 	## "WHO · STRUCTURE T1", the teal sub (units / cap + the card's status line), the progress bar (building, else the units).
+	if HudI5.on():                                   # TEST (--hud-i5): Astra's flat shapes
+		HudI5.draw_card(hud, ci)
+		return
 	if hud.inspector_id < 0:
 		return
 	var n: Dictionary = hud.sim.nodes[hud.inspector_id]
