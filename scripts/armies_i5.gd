@@ -30,15 +30,15 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 	var subn := str(UiKit.SUBS.get(f, ""))
 	subn = subn if subn != "" else "OOZE"
 	p.tab_words(plate, subn, str(UiKit.NAMES[f]))
-	p.say(str(Rules.faction_trait(f)[0]).to_upper(), Rect2(146, 772, 460, 42), 13.0, Kit45.INK44, true, -1)
+	p.say(str(Rules.faction_trait(f)[0]).to_upper(), Rect2(146, 793 if p.tight else 776, 460, 42), 13.0, Kit45.INK44, true, -1)
 	var stats := [["speed", "SPD"], ["health", "HP"], ["attack", "ATK"], ["garrison", "GAR"]]
 	for j in range(4):
-		var y := 832.0 + 38.0 * j
+		var y := 836.0 + 38.0 * j
 		var v := Rules.stat(f, str(stats[j][0]))
 		var ics := str(stats[j][0])
 		if p.tight:                                      # a small phone: two and two, no bars (the letters are taller than the painted lines)
 			var x := 140.0 + 240.0 * (j % 2)
-			y = 856.0 + 62.0 * (j / 2)
+			y = 873.0 + 62.0 * (j / 2)
 			p.say(str(stats[j][1]), Rect2(x, y - 28, 100, 56), 12.5, Kit45.TEAL44, false, -1)
 			p.say("%d%%" % roundi(v * 100.0), Rect2(x + 98, y - 28, 124, 56), 12.5, Kit45.INK44, false, -1)
 			continue
@@ -62,7 +62,7 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 		if face != null:
 			p.art.calls.append(func(ci): _round(ci, face, fw))
 		p.key("key-picture", r, tf == f, PageI5.lit(tf))
-		p.say(str(UiKit.NAMES[tf]), Rect2(r.position + Vector2(98 if p.tight else 107, 42), Vector2(154 if p.tight else 138, 48)), 12.5, Kit45.INK44, not p.tight, 0, tf == f)
+		p.say(str(UiKit.NAMES[tf]), Rect2(r.position + Vector2(98 if p.tight else 107, 41), Vector2(154 if p.tight else 138, 48)), 12.5, Kit45.INK44, not p.tight, 0, tf == f)
 		p.hit(r, str(UiKit.NAMES[tf]), func():
 			m._skill_tip = ""
 			m.show_armies(tf))
@@ -70,7 +70,7 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 		var r := Rect2(it[1], 164, 258, 132)
 		var id: String = it[2]
 		p.key("key-oval", r, (id == "skills") == skills, seat)
-		p.say(it[0], Rect2(r.position + Vector2(24, 42), Vector2(210, 48)), 13.5, Kit45.INK44, not p.tight, 0, (id == "skills") == skills)
+		p.say(it[0], Rect2(r.position + Vector2(24, 41), Vector2(210, 48)), 13.5, Kit45.INK44, not p.tight, 0, (id == "skills") == skills)
 		p.hit(r, it[0], func():
 			m._army_tab = id
 			m.show_armies())
@@ -92,21 +92,21 @@ static func _skills(m, p: PageI5, f: String, seat: Color, rlock: bool, rects: Di
 	var ult: String = Rules.FACTION_ULTIMATE_ID[f]
 	var un := ArmyPresets.skill_name(ult).to_upper()
 	var uic := Life44.skill_tex(ult)
-	p.pic(uic if uic != null else ArmyPresets.icon(ult), Rect2(736, 356, 70, 70))
-	p.say(un, Rect2(834, 358, 420, 66), 19.0, Kit45.INK44, true, -1)
-	p.say("~%d s charge" % int(Rules.ult_charge_time(ult)), Rect2(1270, 364, 500, 54), 16.0, Kit45.MUTED44, false, -1)
-	rects[ult] = p.at(Rect2(712, 328, 1380, 126))
-	p.hit(Rect2(712, 328, 1380, 126), un, func(): m._toggle_tip(ult, m._skills_slot))
+	p.pic(uic if uic != null else ArmyPresets.icon(ult), Rect2(736, 367, 70, 70))
+	p.say(un, Rect2(834, 369, 420, 66), 19.0, Kit45.INK44, true, -1)
+	p.say("~%d s charge" % int(Rules.ult_charge_time(ult)), Rect2(1270, 375, 500, 54), 16.0, Kit45.MUTED44, false, -1)
+	rects[ult] = p.at(Rect2(712, 339, 1380, 126))
+	p.hit(Rect2(712, 339, 1380, 126), un, func(): m._toggle_tip(ult, m._skills_slot))
 	var plain := ArmyPresets.is_default(f)
-	var rk := Rect2(2124, 326, 278, 132)
+	var rk := Rect2(2124, 337, 278, 132)
 	p.key("key-oval", rk)
-	p.say("RESET", Rect2(rk.position + Vector2(24, 40), Vector2(230, 52)), 15.0, Kit45.MUTED44 if rlock or plain else Kit45.INK44)
+	p.say("RESET", Rect2(rk.position + Vector2(24, 39), Vector2(230, 52)), 15.0, Kit45.MUTED44 if rlock or plain else Kit45.INK44)
 	p.hit(rk, "RESET", func():
 		ArmyPresets.reset(f)
 		m._preset_changed()
 		m.show_armies(), rlock or plain)
 	var lo := ArmyPresets.loadout_for(f)
-	var rows := [["ACTIVE SKILL · PICK ONE", Rules.ACTIVE_SKILLS, "active", 484.0], ["MAP SKILL · PICK ONE", Rules.MAP_SKILLS, "map", 696.0]]
+	var rows := [["ACTIVE SKILL · PICK ONE", Rules.ACTIVE_SKILLS, "active", 496.0], ["MAP SKILL · PICK ONE", Rules.MAP_SKILLS, "map", 708.0]]
 	for row in rows:
 		var y: float = row[3]
 		var slot: String = row[2]

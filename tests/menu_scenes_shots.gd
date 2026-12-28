@@ -31,6 +31,8 @@ func _snap(n: String) -> void:
 	await _frames(45)
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s-%s.png" % [out, n, size_name])
+	if TextProbe.on:
+		TextProbe.dump(get_tree().root, "%s/%s-%s.json" % [out, n, size_name])
 	_keys(n)
 
 
@@ -113,6 +115,7 @@ func _room(n: int, owner: bool, ready := false) -> void:
 
 func _ready() -> void:
 	Kit45.audit_on = true
+	TextProbe.on = "--text-gaps" in OS.get_cmdline_user_args()
 	var sizes := SIZES
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):

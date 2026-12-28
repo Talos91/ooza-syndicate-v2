@@ -17,6 +17,7 @@ func _arg(name: String, def: String) -> String:
 
 
 func _initialize() -> void:
+	TextProbe.on = "--text-gaps" in OS.get_cmdline_user_args()
 	_run.call_deferred()
 
 
@@ -69,6 +70,8 @@ func _shot(name: String) -> void:
 		await process_frame
 	var img := root.get_texture().get_image()
 	img.save_png(out.path_join("%s-%s.png" % [name, tag]))
+	if TextProbe.on:
+		TextProbe.dump(root, out.path_join("%s-%s.json" % [name, tag]))
 	var vp: Vector2 = root.get_visible_rect().size
 	var ppt := UiKit.pt_per_px(vp)
 	var f: float = root.get_screen_transform().get_scale().x      # every connector's place, for tests/collar_check.py

@@ -1160,13 +1160,14 @@ func show_factions() -> void:
 		k.text = str(UiKit.NAMES[f])                   # (tests find the keys by their text)
 		Life44.unit_card(k, f, 0.165 if not HudI5.on() else 0.205 * cw / 151.0, Vector2(0.5, 0.68 if not HudI5.on() else 0.72), f == faction and _picked != "" and _picked != f, f == faction and not HudI5.on())
 		var tx := 12.0 if fl < 13.0 else (7.0 if HudI5.on() else 6.0)
-		_t44(st, kx + tx, 62.0 + ch - 50.0 - fl, cw - (24.0 if fl < 13.0 else 8.0), str(UiKit.SUBS[f]), 10.0, UiKit.accent(f))
-		_t44(st, kx + (tx if HudI5.on() else 12.0), 62.0 + ch - 48.0, cw - 24.0, str(UiKit.NAMES[f]), 18.0, Kit45.INK44, true)
+		var ty := 62.0 + ch - (39.0 if HudI5.on() else 48.0)          # (the two lines stand midway between the unit's foot and the rim)
+		_t44(st, kx + tx, ty - 2.0 - fl, cw - (24.0 if fl < 13.0 else 8.0), str(UiKit.SUBS[f]), 10.0, UiKit.accent(f))
+		_t44(st, kx + (tx if HudI5.on() else 12.0), ty, cw - 24.0, str(UiKit.NAMES[f]), 18.0, Kit45.INK44, true)
 	if faction in FACTIONS and not HudI5.on():
 		Life44.chosen_frame(st, 22.0 + FACTIONS.find(faction) * (cw + 8.0), 62, cw, ch, faction)
 	_picked = faction
 	st.key("KEY44", 22, by, 110, kk, "BACK", _cancel_pick)
-	Life44.vesk(self, st, 148, by, R - 148.0 - 148.0 - 16.0, "factions")
+	Life44.vesk(self, st, 148, by + (4.0 if HudI5.on() else 0.0), R - 148.0 - 148.0 - 16.0, "factions")
 	Life44.gold(st.key("GOLD44", R - 148.0, by, 148, kk, "CONFIRM", _choose_faction))
 	shell_raise()
 
@@ -4066,22 +4067,22 @@ func _s44_ai(title: String, cur_f: String, cur_lv: String, on_f: Callable, on_lv
 		var k := _s44_key(st, kx, y + 64.0, 101, 48, "", func(): on_lv.call(lv), lv.to_lower() == cur_lv.to_lower(), not enabled)
 		k.tints["lit"] = PageI5.lit(cur_f)
 		k.text = lv.to_upper()                         # (tests find the keys by their text)
-		_t44(st, kx + 50.5, y + 82.0, 95, lv.to_upper(), 12.0, Kit45.INK44_OFF if not enabled else Kit45.INK44, true, 1, true)
-		Life44.pips(st, kx + 22.5, y + 98.0, i + 1)
+		_t44(st, kx + 50.5, y + 80.0, 95, lv.to_upper(), 12.0, Kit45.INK44_OFF if not enabled else Kit45.INK44, true, 1, true)
+		Life44.pips(st, kx + 22.5, y + 96.0, i + 1)
 	_t44(st, x + 16.0, y + 118.0, 200, "ARMY", 11.0, Kit45.TEAL44)
 	var rk := _s44_key(st, x + 16.0, y + 132.0, 92, 52, "", func(): on_f.call("random"), cur_f == "random" or not UiKit.NAMES.has(cur_f), not enabled)
 	rk.text = "RANDOM"
 	rk.tints["lit"] = PageI5.lit(cur_f)
-	_t44(st, x + 62.0, y + 150.0, 86, "RANDOM", 12.0, Kit45.INK44, true, 1, true)
-	Life44.dots(st, x + 34.0, y + 168.0, FACTIONS.map(func(f): return UiKit.accent(f)), 4.0, 12.0)
+	_t44(st, x + 62.0, y + 149.0, 86, "RANDOM", 12.0, Kit45.INK44, true, 1, true)
+	Life44.dots(st, x + 34.0, y + 167.0, FACTIONS.map(func(f): return UiKit.accent(f)), 4.0, 12.0)
 	for i in range(FACTIONS.size()):
 		var f: String = FACTIONS[i]
 		var kx := x + 116.0 + i * 90.0
 		var k := _s44_key(st, kx, y + 132.0, 84, 52, "", func(): on_f.call(f), f == cur_f, not enabled)
 		k.text = str(UiKit.NAMES[f])
 		k.tints["lit"] = PageI5.lit(f)              # (the army's own colour, as in ARMIES)
-		Life44.avatar(st, f, kx + (28.0 if HudI5.on() else 27.0), y + (135.0 if HudI5.on() else 136.0), 28.0 if HudI5.on() else 30.0)
-		_t44(st, kx + 42.0, y + (172.0 if HudI5.on() else 176.0), 80, str(UiKit.NAMES[f]), 10.0, Kit45.INK44 if HudI5.on() else UiKit.accent(f), true, 1, true)
+		Life44.avatar(st, f, kx + (28.0 if HudI5.on() else 27.0), y + (137.0 if HudI5.on() else 136.0), 28.0 if HudI5.on() else 30.0)
+		_t44(st, kx + 42.0, y + (174.0 if HudI5.on() else 176.0), 80, str(UiKit.NAMES[f]), 10.0, Kit45.INK44 if HudI5.on() else UiKit.accent(f), true, 1, true)
 
 
 func _s44_colour(sub: String, opts: Array, cur: String, on_pick: Callable, on_back: Callable, on_done: Callable, wide_keys: Array,

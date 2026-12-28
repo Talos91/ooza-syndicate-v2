@@ -96,7 +96,8 @@ func btn(n: String, r: Rect2, word: String, call: Callable, lit := false, off :=
 	else:
 		key(n, r, lit, PageI5.lit())
 	var col := Color("2a1608") if n == "key-gold" else (Kit45.INK44_OFF if off else Kit45.INK44)
-	say(word, Rect2(r.position + Vector2(24, r.size.y * 0.2), r.size - Vector2(48, r.size.y * 0.4)), pt, col, true, 0, lit and not off)
+	var g := HudI5.glass(n, r, 1.0)
+	say(word, Rect2(g.position + Vector2(24, g.size.y * 0.2), g.size - Vector2(48, g.size.y * 0.4)), pt, col, true, 0, lit and not off)
 	return hit(r, word, call, off)
 
 
@@ -146,10 +147,10 @@ func tab_words(plate_r: Rect2, small: String, big: String) -> float:
 		var ln := at(Rect2(at0.x + 10.0, at0.y + 70.0, full - 20.0, 4.0))
 		art.calls.append(func(ci): ci.draw_rect(ln, HudI5.METAL))
 		if 34.0 + w1 + 20.0 + w2 + 34.0 > full:            # (a small phone: the name alone)
-			say(big, Rect2(at0.x + 56.0, at0.y + 10.0, full - 112.0, 56), 17.0, Kit45.INK44, true, -1)
+			say(big, Rect2(at0.x + 56.0, at0.y + 13.0, full - 112.0, 56), 17.0, Kit45.INK44, true, -1)
 		else:
-			say(small, Rect2(at0.x + 36.0, at0.y + 14.0, w1 + 2, 48), 12.5, Kit45.TEAL44, false, -1)
-			say(big, Rect2(at0.x + full - 36.0 - w2, at0.y + 10.0, w2 + 2, 56), 46.0 / 3.0, Kit45.INK44, true, -1)
+			say(small, Rect2(at0.x + 36.0, at0.y + 17.0, w1 + 2, 48), 12.5, Kit45.TEAL44, false, -1)
+			say(big, Rect2(at0.x + full - 36.0 - w2, at0.y + 13.0, w2 + 2, 56), 46.0 / 3.0, Kit45.INK44, true, -1)
 		return at0.y + 82.0
 	var tab := clampf(56.0 + w1 + 24.0 + w2 + 46.0, 408.0, 500.0)
 	var pad := maxf((tab - 102.0 - w1 - w2) / 3.0, 0.0) if tab == 408.0 else 0.0
@@ -372,6 +373,8 @@ static func frame(ci: CanvasItem, r: Rect2, k: float, col: Color, glow := true) 
 	ln.shadow_color = Color(col, 0.5)
 	ln.shadow_size = int(16.0 * k) if glow else 0
 	ci.draw_style_box(ln, r)
+	if TextProbe.on:
+		TextProbe.note(ci, {"p": "rim", "r": r, "u": k})
 
 
 static func track(ci: CanvasItem, r: Rect2, k: float, fill: float, col: Color) -> void:
@@ -493,12 +496,12 @@ func bar(sel: String) -> void:
 		var r := Rect2(it[1], 1006.5, 330, 132)
 		var id: String = it[2]
 		key("key-bottom", r, id == sel, seat)
-		pic(HomeI5._house() if id == "home" else Kit45.art("NAV-%s-INK" % it[0]), Rect2(r.position.x + 40, 1042.5, 60, 60))
-		say(it[0], Rect2(r.position.x + 108, 1047, 196, 50), 14.0, Kit45.INK44, head, 0, id == sel)
+		pic(HomeI5._house() if id == "home" else Kit45.art("NAV-%s-INK" % it[0]), Rect2(r.position.x + 40, 1041.5, 60, 60))
+		say(it[0], Rect2(r.position.x + 108, 1046.5, 196, 50), 14.0, Kit45.INK44, head, 0, id == sel)
 		if not (id == "home" and m._is_main):
 			hit(r, it[0], func(): m._on_tab(id))
 	put("play-raised", Rect2(1029, 960, 474, 204))
-	say("PLAY", Rect2(1107, 1020, 318, 84), 24.0, Color("2a1608"))
+	say("PLAY", Rect2(1107, 1018, 318, 84), 24.0, Color("2a1608"))
 	hit(Rect2(1041, 966, 450, 183), "PLAY", m.deploy)
 	o = keep
 
@@ -509,28 +512,30 @@ func top(title: String, sub: String, back := Callable(), back_word := "") -> voi
 	pipe(x0, 160, 49, 60)
 	pipe(S.x - 160, x0 + full.x / u, 49, 60, true)
 	both(func(x: Callable, f: bool): sleeve(x.call(80.0), 79.0, 72, f))
-	put("header", Rect2(117, 6, 2298, 146))
-	say(title, Rect2(183, 20, 700, 62), 19.0, Kit45.INK44, true, -1)
-	say(sub, Rect2(183, 86, 980, 45), 13.0, Kit45.TEAL44, false, -1)
+	put("header", Rect2(117, 6, 2298, 146))                 # (the touches stay 2 px lower than the keys: on a small phone they reach the screen's top)
+	var fl := Kit45.floor_px(m) / u                         # everything in it round the middle of its glass (76): two lines as one block, keys, icons, words
+	var ln := HudI5.two(76.0, 57.5, 0.7 * maxf(57.0, fl), 0.643 * maxf(39.0, fl))
+	say(title, Rect2(183, ln.x - 31, 700, 62), 19.0, Kit45.INK44, true, -1)
+	say(sub, Rect2(183, ln.y - 22.5, 980, 45), 13.0, Kit45.TEAL44, false, -1)
 	if back.is_valid():
-		key("key-oval", Rect2(860, 13, 390, 132))
-		say(back_word, Rect2(890, 51, 330, 56), 13.0)
+		key("key-oval", Rect2(860, 11, 390, 132))
+		say(back_word, Rect2(890, 48, 330, 56), 13.0)
 		hit(Rect2(860, 13, 390, 132), back_word, back)
 	var sx := 2235.0 - maxf(150.0, need() + 1.0)            # (a small phone: SOUND steps aside, so the two touches never meet)
 	Progression.level()
 	for it in [["CUR-1", "soft", 1300.0], ["CUR-2", "premium", 1558.0]]:
-		pic(Kit45.art(it[0]), Rect2(it[2], 53, 52, 52))
-		say(TopBar.group(int(Progression.balance(it[1]))), Rect2(it[2] + 70, 52, 130, 54), 15.0)
+		pic(Kit45.art(it[0]), Rect2(it[2], 50, 52, 52))
+		say(TopBar.group(int(Progression.balance(it[1]))), Rect2(it[2] + 70, 49, 130, 54), 15.0)
 	for x in [1511.0, 1769.0]:
-		var q := at(Rect2(x, 48, 3, 62))
+		var q := at(Rect2(x, 45, 3, 62))
 		art.calls.append(func(ci): ci.draw_rect(q, HudI5.METAL))
-	say("LEVEL %d" % int(Progression.level_for(Progression.xp)["level"]), Rect2(1782, 52, sx - 1794, 54), 15.0)
+	say("LEVEL %d" % int(Progression.level_for(Progression.xp)["level"]), Rect2(1782, 49, sx - 1794, 54), 15.0)
 	hit(Rect2(1782, 13, sx - 1794 - maxf(need() - 144.0, 0.0) / 2.0, 132), "", m.show_profile).tooltip_text = "PROFILE"
 	for x in [sx, 2235.0]:
-		key("key-oval", Rect2(x, 13, 144, 132))
-	pic(Kit45.art("ICON-SOUND"), Rect2(sx + 39, 46, 66, 66))
-	pic(Kit45.art("ICON-SETTINGS"), Rect2(2274, 46, 66, 66))
-	var cross := at(Rect2(sx + 54, 61, 36, 36))
+		key("key-oval", Rect2(x, 11, 144, 132))
+	pic(Kit45.art("ICON-SOUND"), Rect2(sx + 39, 43, 66, 66))
+	pic(Kit45.art("ICON-SETTINGS"), Rect2(2274, 43, 66, 66))
+	var cross := at(Rect2(sx + 54, 58, 36, 36))
 	art.calls.append(func(ci):
 		if not Music.music_on():
 			ci.draw_line(cross.position, cross.end, HomeI5.RED, 7.0 * u, true))

@@ -2169,6 +2169,7 @@ func _end_shot(what: String) -> void:
 		print("end-shot: %.1f s, over %s, winner '%s', %s, fallen %d of %d" % [sim.time, sim.over, sim.winner, sim.end_reason_line(), sim.collapsed.size(), sim.nodes.size()])
 		get_tree().quit()
 		return
+	TextProbe.on = "--text-gaps" in OS.get_cmdline_user_args()
 	for i in range(60):                                # the board settles (and --ff's end state renders)
 		await get_tree().process_frame
 	var live: Image = null
@@ -2230,6 +2231,8 @@ func _end_shot(what: String) -> void:
 	var out := "%s/end_%s.png" % [shot_dir if shot_dir != "" else OS.get_user_data_dir(), what]
 	get_viewport().get_texture().get_image().save_png(out)
 	print("screenshot ", out)
+	if TextProbe.on:
+		TextProbe.dump(get_tree().root, out.replace(".png", ".json"))
 	if live != null:
 		live.save_png(out.replace(".png", "-before.png"))
 	var ep := EndPicture.of(self)

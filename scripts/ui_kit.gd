@@ -134,6 +134,12 @@ static func text_h(m, text: String, size: float, width: float, head := false) ->
 const LABEL_LINE_SPACING := 3.0                     # Godot's default Label line_spacing (the theme's, unchanged here)
 
 
+static func cap(f: Font, fs: int) -> float:
+	## The height of the visible capitals and digits (px): a word stands in the middle of its place when these do, not the font's line box.
+	var b: Font = f.base_font if f is FontVariation else f
+	return fs * (0.7 if b == HEAD else 0.643) if b == HEAD or b == BODY else f.get_ascent(fs) - f.get_descent(fs)
+
+
 static func line_h(m, size: float, head := false) -> float:
 	## One line's height at a (phone-grown) size.
 	return (HEAD if head else BODY).get_height(px(m, size))

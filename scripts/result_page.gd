@@ -72,8 +72,8 @@ static func draw(s: MatchScreens, d: Dictionary) -> Dictionary:
 			MenuBits.stub(st, L, H - 60.0, true, out)
 		pt = minf(30.0, 30.0 * (iw - 34.0) / MenuBits.width(word, 30.0))
 		MenuBits.tabbed(st, L, 6, cw, ph + 12.0, MenuBits.width(word, pt) + 32.0, "panel-tab")
-	var title := st.txt(word, L + (16.0 if i5 else 10.0), 8.0 if i5 else 14.0, iw, 40, pt, Kit45.INK44 if tie else ((Color("ffe08a") if i5 else MatchScreens.GOLD44) if won else MatchScreens.RED44), true)
-	var y := 60.0 if i5 else 54.0
+	var title := st.txt(word, L + (16.0 if i5 else 10.0), 6.5 if i5 else 14.0, iw, 40, pt, Kit45.INK44 if tie else ((Color("ffe08a") if i5 else MatchScreens.GOLD44) if won else MatchScreens.RED44), true)
+	var y := 59.2 if i5 else 54.0
 	for r in rows:
 		st.txt(str(r[0]), tx, y - 2.0, iw + 4, float(r[1]) * 1.45, float(r[1]), r[2], bool(r[3]))
 		y += float(r[4])
@@ -89,7 +89,7 @@ static func draw(s: MatchScreens, d: Dictionary) -> Dictionary:
 	var wells := [["CUR-1", "soft", "+%d SCRAP"], ["", "xp", "+%d XP"], ["CUR-2", "premium", "+%d CHIPS"]].filter(func(c): return int(tot[c[1]]) > 0 or c[1] == "xp")
 	var metrics: Array = d.get("metrics", [])
 	MenuBits.plate(st, x - (8.0 if i5 else 0.0), 6.0 if i5 else 10.0, rw + (8.0 if i5 else 0.0), (10.0 if i5 else 0.0) + 8.0 + 30.0 * wells.size() + 37.0 + 20.0 * metrics.size() + 4.0, Color("96623a"), 0.88)
-	y = 18.0
+	y = 16.0 if i5 else 18.0
 	for c in wells:
 		if not i5:
 			st.piece("WELL44", x + 10, y, rw - 20, 26)
@@ -178,8 +178,8 @@ static func draw(s: MatchScreens, d: Dictionary) -> Dictionary:
 			MenuBits.tabbed(st, R - bw, foot - h, bw, h, 136.0)
 		else:
 			MenuBits.plate(st, R - bw, foot - h, bw, h, Color("96623a"), 0.88)
-		st.txt("DR. VESK", R - bw + (22.0 if i5 else 10.0), foot - h + (5.0 if i5 else 4.0), bw - 20, 18, 12.5, Kit45.TEAL44, false)
+		st.txt("DR. VESK", R - bw + (22.0 if i5 else 10.0), foot - h + (4.1 if i5 else 4.0), bw - 20, 18, 12.5, Kit45.TEAL44, false)
 		for i in range(says.size()):
-			st.txt(str(says[i]), R - bw + (14.0 if i5 else 10.0), foot - h + (29.0 if i5 else 23.0) + 14 * i, bw - 18, 18, 12.5, Kit45.INK44, false)
+			st.txt(str(says[i]), R - bw + (14.0 if i5 else 10.0), foot - h + (29.4 if i5 else 23.0) + 14 * i, bw - 18, 18, 12.5, Kit45.INK44, false)
 	Juice.enter_result(st, title, counters)
 	return out
