@@ -1208,7 +1208,7 @@ static func skill_slot_id(faction: String, loadout: Dictionary, slot: String) ->
 		return FACTION_ULTIMATE_ID.get(faction, "echo_split")
 	var d: Dictionary = FACTION_LOADOUT.get(faction, FACTION_LOADOUT["null"])
 	var id := str(loadout.get(slot, d[slot]))
-	var pool: Array = ACTIVE_SKILLS if slot == "active" else map_pool()
+	var pool: Array = active_pool() if slot == "active" else map_pool()
 	return id if id in pool else str(d[slot])
 # AI levels - Alpha 11's five (ai_balance.gd PROFILES, Daniele Alpha 17: "5 levels of difficulty with
 # scaling aggressiveness"). Identical economy and combat at every level: only reaction time, how many

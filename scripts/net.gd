@@ -818,8 +818,9 @@ func set_loadout(lo: Dictionary) -> void:
 static func _clean_loadout(lo) -> Dictionary:
 	var out := {}
 	if lo is Dictionary:
-		if str(lo.get("active", "")) in Rules.ACTIVE_SKILLS:
-			out["active"] = str(lo["active"])
+		var act := Rules.active_id(str(lo.get("active", "")))   # (Brace -> Pivot)
+		if act in Rules.active_pool():
+			out["active"] = act
 		if str(lo.get("map", "")) in Rules.map_pool():   # 0.23.21: archived skills (Rules.ARCHIVED_SKILLS) are dropped
 			out["map"] = str(lo["map"])
 	return out

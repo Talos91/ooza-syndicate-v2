@@ -27,6 +27,7 @@ const MEASURED := {
 	"GooGatling_T1": [Vector4(2.41, 5.5, -1.23, 1.7)],
 	"GooGatling_T2": [Vector4(-2.41, 5.5, -1.23, 1.7), Vector4(2.41, 5.5, -1.23, 1.7)],
 	"GooGatling_T3": [Vector4(-2.3, 3.1, 1.08, 1.6), Vector4(2.3, 3.1, 1.08, 1.6), Vector4(-2.41, 5.5, -1.23, 1.7), Vector4(2.41, 5.5, -1.23, 1.7)],
+	"GooGatling_T4": [Vector4(-2.3, 3.1, 1.08, 1.6), Vector4(2.3, 3.1, 1.08, 1.6), Vector4(-2.41, 5.5, -1.23, 1.7), Vector4(2.41, 5.5, -1.23, 1.7)],
 	"Laser": [Vector4(-2.69, 2.95, 0.0, 1.6), Vector4(2.69, 2.95, 0.0, 1.6)],
 }
 const BREATH := 0.1                  # how far from its full size a machine may be and still count as standing

@@ -1908,6 +1908,8 @@ func _inspector_actions(n: Dictionary) -> void:
 		if "machinegoon" in n["buildable"] and shows("machinegoon"):
 			_add_action("MACHINEGOON", BUILD_LABEL["machinegoon"], sim.build_cost(n, "machinegoon"), "build", id, {"kind": "machinegoon"})
 	elif n["structure"] == "machinegoon":
+		if Sim.turned(n):                                  # PIVOT / HALO: a vat again soon - nothing to build or upgrade
+			return
 		if n["tier"] < 3 and shows("upgrade"):
 			_add_action("UPGRADE", "UPGRADE T%d" % (n["tier"] + 1), sim.upgrade_cost(n), "upgrade", id)
 		if shows("machinegoon"):
@@ -2633,10 +2635,10 @@ func gat_line(n: Dictionary) -> String:
 		var c := Sim.rocket_count(n)
 		line = "ammo %d/%d · +%.1f/s · %d rocket%s / %s s · %.1f kills each" % [Rules.shown(ammo), Rules.shown(Sim.gat_cap(n)),
 				Rules.shown_f(sim.gat_rate(n)), c, "" if c == 1 else "s", String.num(Rules.GAT_SALVO_S, 1), Rules.shown_f(Sim.rocket_load(n))]
-	if is_equal_approx(Sim.gat_reach(), Rules.R):      # 3.0 (Rules.GAT_REACH = R): it fires only over its own platform
+	if is_equal_approx(sim.reach_of(n), Rules.R):      # 3.0 (Rules.GAT_REACH = R): it fires only over its own platform
 		line += " · own platform"
 	else:                                             # (legacy reach, the old tests' 0.25 rules)
-		line += " · reach %d m" % int(round(Sim.gat_reach()))
+		line += " · reach %d m" % int(round(sim.reach_of(n)))
 	if not is_equal_approx(Sim.gat_ammo(), 1.0):       # 3.0 Rules.GAT_AMMO: the own units each kill costs
 		line += " · " + ("ammo free" if Sim.gat_ammo() <= 0.0 else "1 unit / %d kills" % int(round(1.0 / Sim.gat_ammo())))
 	return line + (" · EMPTY" if ammo < 0.5 * Rules.SCALE and Sim.gat_ammo() > 0.0 else "")

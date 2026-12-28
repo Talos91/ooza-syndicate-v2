@@ -5483,6 +5483,8 @@ func cast(seat: String, slot: String, target = null) -> bool:
 			_drop_effects("node", _as_int(target), id)
 			_add_effect(id, seat, "node", _as_int(target), sk["dur"], {"mult": sk["mult"]})
 		"pivot":
+			_drop_effects("node", _as_int(target), id)
+			_add_effect(id, seat, "node", _as_int(target), sk["dur"])
 			_turn(nodes[_as_int(target)], sk["dur"])
 		"fortify":
 			_drop_effects("node", _as_int(target), id)
@@ -5745,6 +5747,8 @@ func _capture_effects(n: Dictionary, seat: String) -> void:
 	effects = effects.filter(func(e):
 		if e["on"] != "node" or e["target"] != id:
 			return true
+		if e["id"] == "pivot":                          # whoever takes it: it is a vat again
+			return false
 		if e["id"] in ["spore_burst", "fortify", "relay_aegis"]:
 			return allied(e["seat"], seat)
 		if e["id"] == "echo_split":
@@ -5791,7 +5795,7 @@ func _meltdown(seat: String, h: Dictionary) -> void:
 
 
 func _aegis(seat: String, id: int) -> void:
-	## Relay Aegis: the node and its adjacent own nodes (over open decks) are shielded and produce more; the
+	## Halo: the node and its adjacent own nodes (over open decks) are shielded and their vats become Gookets; the
 	## decks between them are anchored and the relays among them locked, for `dur` seconds.
 	var sk: Dictionary = Rules.SKILLS["relay_aegis"]
 	var group := [id]
