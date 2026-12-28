@@ -5,6 +5,7 @@ class_name ArenaA
 ##   --aa-only=platform,road,rock   only some of the parts (cost split)
 
 const DIR := "res://assets/arena_a/"
+const APRON_Y := -17.4                   # pit m, just under the bed's lowest point (_apron)
 const BASE_Y := -17.0                    # rock feet: under the dry lake (-15.9) and the bed
 # THE NEW LOOK IS THE GAME SINCE 0.32.0: arena + cartoon rock + calm goo + repainted machines and units + low machines + hovering platforms with
 # PLAIN goo currents. View only. --old-look = the 0.31.21 look (its art files are kept); the older switches still turn on one part each. Repaint and LowStructures read this one.
@@ -309,13 +310,18 @@ static func place(pit: Node3D, sim: Sim) -> void:
 			break
 	var mat := _rock_mat(pit)
 	var said := ""
+	var drop: float = pit.call("floor_drop")
+	var goo_y: float = pit.call("full_y")
 	for k in put:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh[k]
+		mm.mesh = _longer(mesh[k], drop) if drop > 0.1 and paint else mesh[k]
 		mm.instance_count = (put[k] as Array).size()
 		for i in range(mm.instance_count):
-			mm.set_instance_transform(i, put[k][i])
+			var x: Transform3D = put[k][i]
+			if x.origin.y + (mesh[k] as Mesh).get_aabb().end.y < goo_y - 0.5:      # under the full lake: it stands on the floor and goes down with it
+				x.origin.y -= drop
+			mm.set_instance_transform(i, x)
 		var node := MultiMeshInstance3D.new()
 		node.name = "ArenaRock_" + str(k)
 		node.multimesh = mm
@@ -346,6 +352,7 @@ static func _batch2(pit: Node3D, decks: Array, rock: Material) -> void:
 	if not (has("roots") or has("shelves")) or not paint:
 		return
 	var here: Dictionary = _places().get(str(pit.get("code")), {})
+	var drop: float = pit.call("floor_drop")
 	for part in [["roots", "root-kit-c.glb" if toon else "root-kit.glb"], ["shelves", "bed-shelves-c.glb" if toon else "bed-shelves.glb"]]:
 		if not has(part[0]) or not here.has(part[0]):
 			continue
@@ -374,9 +381,7 @@ static func _batch2(pit: Node3D, decks: Array, rock: Material) -> void:
 			mm.instance_count = (here[part[0]][key] as Array).size()
 			for i in range(mm.instance_count):
 				var t: Array = here[part[0]][key][i]
-				mm.set_instance_transform(i, Transform3D(Vector3(t[0], t[1], t[2]), Vector3(t[3], t[4], t[5]), Vector3(t[6], t[7], t[8]), Vector3(t[9], t[10], t[11])))
-			if part[0] == "roots":
-				_sink_roots(mm, pit)
+				mm.set_instance_transform(i, Transform3D(Vector3(t[0], t[1], t[2]), Vector3(t[3], t[4], t[5]), Vector3(t[6], t[7], t[8]), Vector3(t[9], t[10] - (0.0 if part[0] == "roots" else drop), t[11])))   # the shelves lie on the floor
 			var node := MultiMeshInstance3D.new()
 			node.name = "ArenaB2_" + key
 			node.multimesh = mm
@@ -387,22 +392,42 @@ static func _batch2(pit: Node3D, decks: Array, rock: Material) -> void:
 		kit.free()
 
 
-static func _sink_roots(mm: MultiMesh, pit: Node3D) -> void:
-	## A deeper goo (Pit3D.GOO_DEPTH): a root whose end lay in the goo at depth 1 and would now hang over it goes down with the goo.
-	var drop := float((pit.get("drain") as Dictionary).get("drop", 0.0))
-	if drop < 0.01:
-		return
-	var now := float(pit.call("full_y"))
-	var vs: PackedVector3Array = mm.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	for i in range(mm.instance_count):
-		var x := mm.get_instance_transform(i)
-		var low := INF
-		for v in vs:
-			low = minf(low, (x * v).y)
-		if low > now - 0.2 and low <= now + drop:
-			x.origin.y -= drop
-			mm.set_instance_transform(i, x)
-			print("PTROOT sunk %.2f m at %.0f, %.0f" % [drop, x.origin.x, x.origin.z])
+static func _longer(src: Mesh, ext: float) -> ArrayMesh:
+	## The piece with its columns carried on `ext` m below its foot (every piece is straight prisms, open at y = 0): new side faces under the
+	## old ones, the paint running on at the same size, so nothing is stretched. Same draw calls.
+	var a := src.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var count := idx.size()
+	for t in range(0, count, 3):
+		for k in range(3):
+			var i := idx[t + k]
+			var j := idx[t + (k + 1) % 3]
+			var up := idx[t + (k + 2) % 3]
+			if v[i].y > 0.02 or v[j].y > 0.02 or v[up].y < 0.02 or absf(n[i].y) > 0.5:
+				continue
+			var e := v[j] - v[i]                      # the paint's run per metre down this face
+			var along := (v[up] - v[i]).dot(e) / maxf(e.length_squared(), 0.0001)
+			var run := (uv[i] + (uv[j] - uv[i]) * along - uv[up]) / v[up].y
+			var at := v.size()
+			for q in [i, j]:
+				v.append(v[q] + Vector3.DOWN * ext)
+				n.append(n[q])
+				uv.append(uv[q] + run * ext)
+				c.append(c[q])
+			idx.append_array([j, i, at, j, at, at + 1])
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_COLOR] = c
+	a[Mesh.ARRAY_INDEX] = idx
+	a[Mesh.ARRAY_TANGENT] = null
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
 
 
 static func _places() -> Dictionary:
@@ -577,11 +602,12 @@ static func _bed(pit: Node3D, floor_mi: MeshInstance3D, sim: Sim) -> void:
 		var nm := String(mi.name)
 		if level.has(nm):
 			(mi as MeshInstance3D).material_override = pit.get("goo")
-			(pit.get("pools") as Dictionary)[mi] = (full - float(level[nm])) / (full - dry) * Rules.LAST_STAND_TIME
+			(pit.get("pools") as Dictionary)[mi] = (full - float(level[nm]) + float(drain.get("floor_drop", 0.0))) / (full - dry) * Rules.LAST_STAND_TIME
 			mi.visible = false
 		else:
 			mi.name = "ArenaBed"
 			_carve(mi, sim, pit)
+	art.position.y -= float(drain.get("floor_drop", 0.0))         # carved where it was painted, then down (Pit3D.FLOOR_K)
 
 
 static func _carve(mi: MeshInstance3D, sim: Sim, pit: Node3D) -> void:
@@ -612,9 +638,33 @@ static func _carve(mi: MeshInstance3D, sim: Sim, pit: Node3D) -> void:
 				w.y = lerpf(r[3], (at * v[i]).y, smoothstep(1.0, 5.0, d))
 				v[i].y = (at.affine_inverse() * w).y
 	a[Mesh.ARRAY_VERTEX] = v
+	if float((pit.get("drain") as Dictionary).get("floor_drop", 0.0)) > 0.1:
+		_apron(a)
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	mi.mesh = m
+
+
+static func _apron(a: Array) -> void:
+	## The view reaches past a deep bed's far edge: dark ground runs on from under it, far out, in the same draw call.
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var at := v.size()
+	for p in [Vector2(-500, -500), Vector2(500, -500), Vector2(500, 500), Vector2(-500, 500)]:
+		v.append(Vector3(p.x, APRON_Y, p.y))
+		n.append(Vector3.UP)
+		uv.append(Vector2.ZERO)
+		c.append(Color(0, 0, 0, 0))
+	idx.append_array([at, at + 1, at + 2, at, at + 2, at + 3])
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_COLOR] = c
+	a[Mesh.ARRAY_INDEX] = idx
+	a[Mesh.ARRAY_TANGENT] = null
 
 
 static func _rock_mat(pit: Node3D) -> Material:
@@ -633,6 +683,10 @@ static func _rock_mat(pit: Node3D) -> Material:
 	m.set_shader_parameter("map_scale", pit.get("map_scale"))
 	m.set_shader_parameter("map_origin_y", pit.global_position.y)
 	m.set_shader_parameter("full_y", pit.call("full_y"))
+	m.set_shader_parameter("deep", float((pit.get("drain") as Dictionary).get("deep", 1.0)))
+	m.set_shader_parameter("haze_m", Pit3D.HAZE_M)
+	m.set_shader_parameter("haze_k", PaintedTrial.knob("--floor-haze=", 0.62) if float(pit.call("floor_drop")) > 0.1 else 0.0)
+	m.set_shader_parameter("haze", screen("#1C302F"))
 	m.set_shader_parameter("edge_dir", PaintedTrial.knob("--aa-edgedir=", 1.0 if toon else 0.0))
 	m.set_shader_parameter("cap", PaintedTrial.knob("--aa-rockcap=", 0.16))
 	tone(m)
@@ -646,6 +700,8 @@ static func _rock_mat(pit: Node3D) -> Material:
 		b.set_shader_parameter("top_px", PaintedTrial.knob("--aa-toppx=", 48.0 if toon else 0.0))
 		bed.material_override = b
 		mats.append(b)
+		if Hover.on:
+			pit.set_meta("bed_mat", b)                     # the platforms' shadows far below (Hover)
 	m.set_shader_parameter("edge_k", PaintedTrial.knob("--aa-rockedge=", 1.4) if toon else 0.0)      # the kit only: the bed has no edge data
 	m.set_shader_parameter("edge_w", PaintedTrial.knob("--aa-rockedgew=", 0.30))
 	mats.append(m)

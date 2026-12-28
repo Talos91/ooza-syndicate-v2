@@ -21,7 +21,9 @@ const MAPS := "res://assets/pit/pit_maps.json"
 const ROCK_SHADER := preload("res://shaders/pit_rock_r1.gdshader")
 const GOO_SHADER := preload("res://shaders/pit_goo_r1.gdshader")
 const GAME_M := 0.78927                # game metres per pit metre (the r1 export's Blender metres)
-const GOO_DEPTH := 1.0                 # x the full lake's depth under the decks (1 = 2.9 pit m, about 3 m); it still drains to the same bed. Try: --goo-depth=1.3
+const FLOOR_K := 3.0                   # x the painted pit's depth: the floor and all that stands on it lie this much deeper under the decks (Daniele 2026-12-28:
+                                       # "literally more depth in the map ... when empty is too close to the platforms"); the full lake stays. Try: --floor-k=2
+const HAZE_M := 46.0                   # m under the full lake at which the haze of the depth is full
 const GOO_BEHIND := 2.0                # the sheet behind the lake over the lake's own size (_goo_behind)
 const FLOOR_HALF := Vector2(60.0, 35.0)   # pit m: the floor bed's half size (GLB FLOOR bbox), for count_inside
 
@@ -73,8 +75,9 @@ func build(map_code: String) -> void:
 	scale_k = maxf(float(v.get("scale", 1.0)), 0.5)
 	map_scale = GAME_M * scale_k
 	drain = _json(DRAIN).get("drain", {"full_z": -2.9, "dry_z": -15.5, "dry_at_s": 240, "pools": {}})
-	drain["drop"] = -float(drain.get("full_z", -2.9)) * (PaintedTrial.knob("--goo-depth=", GOO_DEPTH) - 1.0) * map_scale   # m the goo lies lower than at depth 1
-	drain["full_z"] = float(drain.get("full_z", -2.9)) * PaintedTrial.knob("--goo-depth=", GOO_DEPTH)   # everything on the goo reads full_y() / full_z
+	drain["floor_drop"] = -float(drain.get("dry_z", -15.5)) * (PaintedTrial.knob("--floor-k=", FLOOR_K) - 1.0)   # pit m the floor lies lower than painted
+	drain["deep"] = 1.0 + float(drain["floor_drop"]) / (float(drain.get("full_z", -2.9)) - float(drain.get("dry_z", -15.5)))   # x the drain's way
+	drain["dry_z"] = float(drain.get("dry_z", -15.5)) - float(drain["floor_drop"])
 	var root: Node3D = (load(GLB) as PackedScene).instantiate()
 	add_child(root)
 	var fx := -1.0 if flip.contains("X") else 1.0
@@ -141,6 +144,37 @@ func full_y() -> float:
 	return global_position.y + float(drain.get("full_z", -2.9)) * map_scale
 
 
+func floor_drop() -> float:
+	## world metres the floor lies lower than it was painted (FLOOR_K)
+	return float(drain.get("floor_drop", 0.0)) * map_scale
+
+
+func lake_y() -> float:
+	## world y of the goo now
+	return global_position.y + lake_z_at(maxf(_t, 0.0)) * map_scale
+
+
+var _bed_tris: TriangleMesh
+
+
+func ground_y(p: Vector3) -> float:
+	## world y a falling body meets at p's x, z now: the goo, or the bed where the goo has left it.
+	return maxf(lake_y(), bed_y(p))
+
+
+func bed_y(p: Vector3) -> float:
+	## world y of the bed at p's x, z
+	var y := -INF
+	var bed := find_child("ArenaBed", true, false) as MeshInstance3D
+	if bed == null or bed.mesh == null:
+		return y
+	if _bed_tris == null:
+		_bed_tris = bed.mesh.generate_triangle_mesh()
+	var inv := bed.global_transform.affine_inverse()
+	var hit := _bed_tris.intersect_ray(inv * Vector3(p.x, 40.0, p.z), (inv.basis * Vector3.DOWN).normalized())
+	return y if hit.is_empty() else (bed.global_transform * (hit["position"] as Vector3)).y
+
+
 func set_time(t: float) -> void:
 	if absf(t - _t) < 0.05:
 		return
@@ -150,6 +184,8 @@ func set_time(t: float) -> void:
 		lake.global_position.y = global_position.y + z * map_scale
 	for sm in rock_mats:
 		sm.set_shader_parameter("lake_level", z)
+	if goo != null:                                       # the deeper it lies, the hazier (arena_goo.gdshader; the other goo has no such number)
+		goo.set_shader_parameter("sunk", clampf((float(drain["full_z"]) - z) * map_scale / HAZE_M, 0.0, 1.0))
 	for p in pools:
 		(p as Node3D).visible = t >= float(pools[p])
 

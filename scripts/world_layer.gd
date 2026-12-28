@@ -578,10 +578,15 @@ func handle(ev: Dictionary) -> void:
 	_pending.append([_t + land, ev, shown])
 
 
-func fall_depth(y: float) -> float:
+func ground_y(p: Vector3) -> float:
+	## the goo now, or the drained bed (Pit3D); without the pit the floor
+	return pit3d.ground_y(p) if pit3d != null and is_instance_valid(pit3d) else floor_y
+
+
+func fall_depth(p: Vector3) -> float:
 	## F2: metres from a falling body's start height down to the floor - the fall views (Fx, UnitView) drop it that far,
 	## in true 3D (no scaling: it shrinks with the perspective), and report the hit with land_body.
-	return maxf(y - floor_y, 0.5)
+	return maxf(p.y - ground_y(p), 0.5)
 
 
 func land_body(p: Vector3, seat: String) -> void:
@@ -596,7 +601,7 @@ func _land_bodies() -> void:
 	for L in _landed:
 		var p: Vector3 = L[0]
 		var seat: String = L[1]
-		var at := Vector3(p.x, floor_y + 0.03, p.z)
+		var at := Vector3(p.x, ground_y(p) + 0.03, p.z)
 		var col := _col(seat)
 		bodies_landed += 1
 		var hit: Dictionary = {}
@@ -651,14 +656,15 @@ func _land(ev: Dictionary, shown: float) -> void:
 func _add_splat(at: Vector3, size: float, col: Color) -> void:
 	if _splats.size() >= SPLAT_MAX:
 		_splats.pop_front()
-	_splats.append({"p": at, "size": size, "t0": _t, "col": col, "seed": randf()})
+	_splats.append({"p": at, "size": size, "t0": _t, "col": col, "seed": randf(),
+			"bed": pit3d.bed_y(at) + 0.08 if pit3d != null else INF})
 	splats_made += 1
 
 
 func _add_drop(at: Vector3, v: Vector3, col: Color) -> void:
 	if _drops.size() >= _drop_mm.instance_count:
 		_drops.pop_front()
-	_drops.append({"p": at, "v": v, "t0": _t, "col": col})
+	_drops.append({"p": at, "v": v, "t0": _t, "col": col, "y": at.y - 0.2})
 
 
 func sync(dt: float) -> void:
@@ -773,10 +779,10 @@ func _drops_step() -> void:
 			continue
 		var v: Vector3 = d["v"]
 		var p: Vector3 = (d["p"] as Vector3) + v * age + Vector3(0, -9.0 * age * age, 0)
-		if p.y < floor_y + 0.05:
-			p.y = floor_y + 0.05
+		var low: float = d["y"]
+		p.y = maxf(p.y, low + 0.02)
 		var s := 0.22 * (1.0 - age / 1.2) + 0.05
-		_drop_mm.set_instance_transform(shown, Transform3D(Basis.from_scale(Vector3(s, s * (0.6 if p.y <= floor_y + 0.06 else 1.2), s)), p))
+		_drop_mm.set_instance_transform(shown, Transform3D(Basis.from_scale(Vector3(s, s * (0.6 if p.y <= low + 0.03 else 1.2), s)), p))
 		_drop_mm.set_instance_color(shown, d["col"])
 		shown += 1
 		keep.append(d)
@@ -793,6 +799,8 @@ func _splats_step() -> void:
 			continue
 		var grow := 1.0 - pow(1.0 - clampf(age / 0.35, 0.0, 1.0), 3.0)
 		var size: float = float(s["size"]) * 2.0
+		if float(s["bed"]) < INF:                     # it floats on the goo, which sinks
+			s["p"].y = maxf(pit3d.lake_y() + 0.03, float(s["bed"]))
 		_splat_mm.set_instance_transform(shown, Transform3D(Basis.from_scale(Vector3(size, 1.0, size)).rotated(Vector3.UP, float(s["seed"]) * TAU), s["p"]))
 		_splat_mm.set_instance_color(shown, (s["col"] as Color).lerp(NATIVE_GRAY, clampf(age / CLOCK_OUT_T, 0.0, 1.0)))
 		_splat_mm.set_instance_custom_data(shown, Color(age / SPLAT_LIFE, s["seed"], grow, 0.0))
