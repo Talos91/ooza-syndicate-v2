@@ -1,7 +1,7 @@
 class_name HudI5
 extends RefCounted
 ## THE MATCH INTERFACE FROM ASTRA'S PAINTED PARTS (round 8, in the shapes of interface round 6, one tube, chat; Daniele on B5-1: "the ingame seems perfect"),
-## behind `--hud-i5`, default OFF. Copied 1:1 from References/Art direction 2026-12 - menus units first/interface-8/painted (HOME: interface-6/shapes, flat) into
+## THE DEFAULT since 2026-12-28, match and menus; `--hud-old` brings the interface before it back. Copied 1:1 from References/Art direction 2026-12 - menus units first/interface-8/painted (HOME: interface-6/shapes, flat) into
 ## assets/ui/hud_i5 (3 px per pt, 16 px clear border); every place below is parts.json's, in ITS px (screen 2532 x 1170 = 844 x 390 pt).
 ## Hud12 / HudP1 keep the plumbing (zones, pit, faces, dock, send gesture); HudP1's and SendRing12's drawing hands over to this file.
 ## Anchors: bar + portraits + their tubes = the screen's middle; keys, rail and their tubes = the safe right edge; menu = the machine.
@@ -45,7 +45,7 @@ const GLASS := Color("79cdf1")
 
 static var _tex := {}
 static var _dock                                       # the match's skill column (Pipes)
-static var _flag := "--hud-i5" in OS.get_cmdline_user_args()
+static var _flag := not "--hud-old" in OS.get_cmdline_user_args()
 
 
 static func net() -> Node:
@@ -754,7 +754,8 @@ static func draw_action(w) -> void:
 	if ic != "":
 		HudP1.ink_icon(w, HudP1.icon(ic), im, 62.0 * u, ink)
 	else:
-		w._icon(im, (42.0 if w.kind == "SWITCH" else 26.0) * u, ink)
+		var signed := RelaySign.WORDS.has(str(w.glyph))    # (360 / 5s: a ring with its knob, all of it inside the key's glass)
+		w._icon(im + Vector2(0, 5.0 * u if signed else 0.0), (34.0 if signed else (42.0 if w.kind == "SWITCH" else 26.0)) * u, ink)
 	var nm := str(Hud12.SHORT.get(w.kind, w.title))
 	if w.kind in ["UPGRADE", "SWITCH"]:
 		nm = str(w.title).get_slice(" ", 0)
@@ -811,6 +812,8 @@ static func draw_card(hud, ci: Control) -> void:
 	var r := slot(151, 39, 282, 46, u)
 	if HudP1.RUSSO.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, HudP1.fpx(12.5, k)).x > r.size.x:   # GOOKET LAUNCHER T3
 		head = head.replace(Rules.GAT_CAPS, Rules.GAT_SHORT).get_slice(" + ", 0)
+		if HudP1.RUSSO.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, HudP1.fpx(12.5, k)).x > r.size.x:   # ROTATION RELAY ran under the X
+			head = head.trim_suffix(" RELAY")
 	words(ci, head, r, 14.0, k, HudP1.INK, HudP1.RUSSO, -1)
 	var building: bool = hud.inspector_progress.visible
 	var sub := "HIDDEN" if hidden else "%d / %d UNITS" % [Rules.shown(float(n["units"])), Rules.shown(cap)]

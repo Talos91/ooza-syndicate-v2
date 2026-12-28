@@ -2514,7 +2514,7 @@ func _status_line(n: Dictionary, hidden_pop: bool) -> String:
 		if full:
 			nxt = "FULL TURN"
 		if sim.relay_is_away(n):
-			return "%s · BACK IN %d s" % [cur, int(ceil(sim.relay_away_left(n)))]
+			return "%s · BACK IN %d s" % [cur, int(ceil(minf(sim.relay_away_left(n), Rules.RELAY_AWAY)))]
 		if sim.relay_sign(n) == "away":
 			nxt += " FOR %d s" % int(Rules.RELAY_AWAY)
 		if n["relay_phase"] == "warning":

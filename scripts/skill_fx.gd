@@ -573,7 +573,7 @@ func _relay_away() -> void:
 			continue
 		for i in sim.controlled_edges(n["id"]):
 			var e: Dictionary = sim.edges[i]
-			if sim.relay_is_away(n) and sim._edge_open_at(i, n["relay_home"]) and not sim._edge_open_at(i, n["relay_index"]) \
+			if sim.relay_is_away(n) and n["relay_phase"] != "moving" and sim._edge_open_at(i, n["relay_home"]) and not sim._edge_open_at(i, n["relay_index"]) \
 					and not sim.collapsed.get(e["a"], false) and not sim.collapsed.get(e["b"], false) and not sim.demolished.has(i):
 				if not _away.has(i):
 					_away[i] = {"txt": -1}
