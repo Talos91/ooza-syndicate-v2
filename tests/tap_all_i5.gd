@@ -170,6 +170,22 @@ func _ready() -> void:
 					"quiet": [["HOME", none], ["RANDOM MAP", none], ["CHANGE SETUP", none]], "extras": [], "rewards": {}, "scene": {"f": "null", "col": Color.MAGENTA, "winner": "null", "who": ["WINNER", Color.MAGENTA, "YOU · NULL"],
 					"notes": ["vs EMBER · STANDARD AI", "1V1 · 05:12"], "map": UiKit.map_thumb(MapPool.thumb("Y-06"))}})
 			await _page(q[0], "result-" + ("win" if won else "lose"), page)
+		# the cards over a match, as hud.gd builds them (PAUSE, a room's menu, PAUSE > SETTINGS, a lost connection, MATCH DETAILS)
+		var who := [["null", "YOU", 4], ["ember", "STANDARD AI", 3]]
+		var cards := {"pause": {"kicker": "STRAIT 2 · 05:12", "headline": "PAUSED.", "players": who, "actions": [["RESUME  →", none], ["RESTART MATCH", none], ["SETTINGS", none], ["EXIT MATCH", none, "secondary"]]},
+			"pause-room": {"kicker": "ROOM K7QX", "headline": "MATCH MENU.", "players": who, "body": "STRAIT 2 · the match keeps running", "actions": [["RESUME  →", none], ["SETTINGS", none], ["LEAVE ROOM", none, "secondary"]]},
+			"reconnect": {"kicker": "ONLINE MATCH", "headline": "CONNECTION INTERRUPTED.", "body": "RECONNECTING...  7 s", "actions": [["LEAVE MATCH", none, "secondary"]]}}
+		var rows := SettingsRows.rows()
+		var key := func(id: String) -> Array: return SettingsRows.pause_key(rows[id], none)
+		cards["pause-settings"] = {"kicker": "PAUSED", "headline": "SETTINGS.", "body": "Tap a setting to change it.", "row_gap": 6.0, "pad": 24.0,
+				"pairs": [key.call("sound"), key.call("volume"), key.call("test")], "pairs2": [key.call("music"), key.call("match_music")],
+				"actions": [["BACK  →", none], key.call("graphics"), key.call("fps"), key.call("detail")]}
+		for c in cards:
+			MatchScreens.open(page, true, "null").card(cards[c])
+			await _page(q[0], c, page)
+		MatchScreens.open(page, true, "null").details({"name": "STRAIT 2", "sub": "1V1 · 05:12", "outcome": "VICTORY", "primary": ["PLAY AGAIN  →", none], "back": none},
+				{"cols": [{"seat": "A", "head": "YOU", "faction": "null"}, {"seat": "B", "head": "EMBER", "faction": "ember"}], "rows": [["Nodes held", ["7 / 11", "4 / 11"]]]})
+		await _page(q[0], "details", page)
 		layer.free()
 	print("tap_all_i5: ", "PASS" if bad == 0 else "%d FAILED" % bad)
 	get_tree().quit(1 if bad > 0 else 0)

@@ -34,6 +34,7 @@ const FEET := Vector2(1440, 1131)
 const UNIT := 0.72                                 # canvas px per art px, every unit: AEGIS (the tallest with VEX) just reaches the screens
 
 var kind := ""
+var _sign: Control
 var k := 1.0                                       # screen px per canvas px
 var off := Vector2.ZERO
 var units := []                                    # HomeUnit per platform (null: empty)
@@ -194,7 +195,7 @@ func _build_main() -> void:
 
 func _build_lobby() -> void:
 	_build_room("lobby")
-	_piece("lobby_screen")
+	_sign = _piece("lobby_screen")
 
 
 func _build_result() -> void:
@@ -207,6 +208,8 @@ func _build_result() -> void:
 func seats(list: Array, solo := Rect2()) -> void:
 	## list: per seat {f: faction or "", col: Color}. solo (screen px; its height is ignored): one platform there, for list[0] alone.
 	_solo = solo
+	if is_instance_valid(_sign):                       # (choosing: the panel lies over it, an empty half would look out)
+		_sign.visible = not (HudI5.on() and solo.size.x > 0.0)
 	_four = list.size() > 2
 	var same := _stands.size() == list.size()          # (the panel opened or closed: nobody was picked)
 	while _stands.size() > list.size():

@@ -104,7 +104,7 @@ static func draw(m, host: bool, locked: bool, hint: String, kind := "room", op :
 			list[i]["ids"] = [eff["active"], eff["map"], eff["ultimate"]]
 	var scene: MenuRoom = m.scene
 	if m._lobby_sheet == "choose" and not mine.is_empty():
-		var lw := 206.0 if st.W > 700.0 else 176.0
+		var lw := 206.0 if st.W > 700.0 else (166.0 if HudI5.on() else 176.0)
 		var o: Vector2 = m.content.position + st.P(10.0, 0.0) * m.content.scale
 		var px: float = lw * st.u * m.content.scale.x
 		var foot: float = m.content.position.y + st.P(0.0, st.H - 53.0 - 36.0 - 10.0).y * m.content.scale.y
@@ -309,14 +309,14 @@ static func _seat(m, st: Kit45.Stage, s: Dictionary, i: int, b: Rect2, four: boo
 	if four or not taken:
 		st.txt(str(s["name"]), cx - w / 2.0 + 5, y + 1, w - 10, 20, 14.0, Kit45.INK44, true, 1)
 		var sw := MenuBits.width(state, 12.5, false)
-		Life44.glow_dot(st, cx - sw / 2.0 - 7.0, y + h - 11.0, 3.2, s["lit"])
-		st.txt(state, cx - w / 2.0 + 10, y + h - 20, w - 14, 18, 12.5, s["lit"], false, 1)
+		Life44.glow_dot(st, cx - sw / 2.0 - 7.0, y + h - (12.5 if HudI5.on() else 11.0), 3.2, s["lit"])
+		st.txt(state, cx - w / 2.0 + 10, y + h - (21.5 if HudI5.on() else 20.0), w - 14, 18, 12.5, s["lit"], false, 1)
 		return
 	var bs := 27.0
 	var ix := cx + w / 2.0 - 7.0 - 3.0 * bs - 6.0
 	st.txt(str(s["name"]), cx - w / 2.0 + 10, y + 2, ix - (cx - w / 2.0) - 13, 21, 14.0, Kit45.INK44, true)
-	Life44.glow_dot(st, cx - w / 2.0 + 13.5, y + 29, 3.4, s["lit"])
-	st.txt(state, cx - w / 2.0 + 21, y + 20, ix - (cx - w / 2.0) - 23, 18, 12.5, s["lit"], false)
+	Life44.glow_dot(st, cx - w / 2.0 + 13.5, y + (27.5 if HudI5.on() else 29.0), 3.4, s["lit"])
+	st.txt(state, cx - w / 2.0 + 21, y + (18.5 if HudI5.on() else 20.0), ix - (cx - w / 2.0) - 23, 18, 12.5, s["lit"], false)
 	for k in range(3):
 		_skill_box(st, str(s["ids"][k]), ix + k * (bs + 3.0), y + 6.5, bs, k == 2, _skills_on(kind))
 
@@ -363,7 +363,7 @@ static func _chat(m, st: Kit45.Stage, x: float, y: float, w: float) -> void:
 
 
 # ------------------------------------------------------------------ your unit: army, colour, skills
-static func _lit(st: Kit45.Stage, x: float, y: float, w: float, h: float) -> void:
+static func _lit(st: Kit45.Stage, x: float, y: float, w: float, h: float, col := PageI5.PINK) -> void:
 	if HudI5.on():                                       # TEST (--hud-i5): the key's own lit glass
 		var c := Control.new()
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -372,7 +372,7 @@ static func _lit(st: Kit45.Stage, x: float, y: float, w: float, h: float) -> voi
 		c.size = r.size
 		c.draw.connect(func():
 			HudI5.smooth(c)
-			PageI5.light(c, "key-oval", Rect2(Vector2.ZERO, c.size), minf(st.u / 3.0, minf(c.size.x, c.size.y) / 132.0), PageI5.PINK))
+			PageI5.light(c, "key-oval", Rect2(Vector2.ZERO, c.size), minf(st.u / 3.0, minf(c.size.x, c.size.y) / 132.0), col))
 		st.add_child(c)
 		return
 	var p := MenuBits.plate(st, x, y, w, h, Kit45.TEAL44, 0.0)
@@ -398,8 +398,8 @@ static func _choose(m, st: Kit45.Stage, mine: Dictionary, locked: bool, lw: floa
 	var uy := st.H - 53.0 - 36.0 - 4.0
 	MenuBits.plate(st, L + 2, uy, lw - 4, 36, col, 0.88)
 	_skill_box(st, str(eff["ultimate"]), L + 8, uy + 4.5, 27, true, skills)
-	st.txt(ArmyPresets.skill_name(str(eff["ultimate"])).to_upper(), L + 42, uy + 1, lw - 50, 20, 13.0, Kit45.INK44, true)
-	st.txt("Ultimate, fixed per army" if lw > 190.0 else "Ultimate, fixed", L + 42, uy + 17, lw - 50, 18, 12.5, Kit45.MUTED44, false)
+	st.txt(ArmyPresets.skill_name(str(eff["ultimate"])).to_upper(), L + 42, uy + (1.5 if HudI5.on() else 1.0), lw - 50, 20, 13.0, Kit45.INK44, true)
+	st.txt("Ultimate, fixed per army" if lw > 190.0 else "Ultimate, fixed", L + 42, uy + (15.5 if HudI5.on() else 17.0), lw - 50, 18, 12.5, Kit45.MUTED44, false)
 	st.key("KEY44", L, st.H - 52.0, lw, 44, "DONE", close).size_pt = 16.0
 	# the panel
 	var stop := st.tap(px, 8, pw, st.H - 16.0, Callable())
@@ -413,19 +413,22 @@ static func _choose(m, st: Kit45.Stage, mine: Dictionary, locked: bool, lw: floa
 		st.txt(a, ix + 1, y, 160, 18, 12.5, Kit45.TEAL44, false)
 		st.txt(b, ix + 120, y, iw - 121, 18, 12.5, Kit45.MUTED44, false, 2)
 	var row := func(i: int, n: int) -> Vector2:
-		var w := (iw - 5.0 * (n - 1)) / n
-		return Vector2(ix + i * (w + 5.0), w)
+		var gap := 2.5 if HudI5.on() and n > 5 else 5.0   # (seven skill keys: as wide as on ARMIES, 78 pt)
+		var w := (iw - gap * (n - 1)) / n
+		return Vector2(ix + i * (w + gap), w)
 	cap.call(y0 + 1, "ARMY", "Un-ready to change" if locked else "Skills follow the army")
+	var names := []
 	for i in range(UiKit.ORDER.size()):
 		var g: String = UiKit.ORDER[i]
 		var r: Vector2 = row.call(i, 5)
 		var b := st.key("KEY44", r.x, y0 + 19, r.y, 44, "", func(): m._choose_army(g), false, locked and g != f)
 		b.text = "ARMY " + str(UiKit.NAMES[g])
 		if g == f:
-			_lit(st, r.x, y0 + 19, r.y, 44)
+			_lit(st, r.x, y0 + 19, r.y, 44, Rules.FACTIONS[g][1])      # (the army's own colour, as in ARMIES)
 		var d := 30.0 if r.y > 85.0 else 25.0
 		Life44.avatar(st, g, r.x + 5, y0 + 41 - d / 2.0, d)
-		st.txt(str(NAMES.get(g, UiKit.NAMES[g])), r.x + d + 7, y0 + 19, r.y - d - 10, 44, 13.0 if r.y > 85.0 else 12.5, Kit45.INK44_OFF if b.disabled else Kit45.INK44, true, 1)
+		names.append(st.txt(str(NAMES.get(g, UiKit.NAMES[g])), r.x + d + 7, y0 + 19, r.y - d - 10, 44, 13.0 if r.y > 85.0 else 12.5, Kit45.INK44_OFF if b.disabled else Kit45.INK44, true, 1))
+	PageI5.letters(m, names)
 	cap.call(y0 + 65, "COLOUR", "Safe colours are on" if Rules.colour_blind() else (("Unit, lights and numbers" if solo else "Unit, lights and numbers. Lock = taken") if iw > 440.0 else
 			("Unit and lights" if solo else "Unit and lights. Lock = taken")))
 	if solo:
@@ -452,6 +455,7 @@ static func _choose(m, st: Kit45.Stage, mine: Dictionary, locked: bool, lw: floa
 		var slot: String = q[1]
 		cap.call(y, str(q[0]), ("Skills are off: RULES" if solo else "Skills are off in this room") if not skills else "Pick one")
 		var ids: Array = q[2]
+		var bold: bool = (Rules.ACTIVE_SKILLS + Rules.MAP_SKILLS).all(func(s): return MenuBits.width(ArmyPresets.skill_name(str(s)).to_upper(), 12.5) <= row.call(0, ids.size()).y - 6.0)   # one kind of letters
 		for i in range(ids.size()):
 			var id := str(ids[i])
 			var r: Vector2 = row.call(i, ids.size())
@@ -461,9 +465,12 @@ static func _choose(m, st: Kit45.Stage, mine: Dictionary, locked: bool, lw: floa
 			var nm := ArmyPresets.skill_name(id).to_upper()
 			b.text = nm
 			b.tooltip_text = nm
+			var dimmed := b.disabled or not skills
+			if HudI5.on():
+				_skill_key(m, st, b, id, nm, r, y + 18.0, sel, dimmed, bold)
+				continue
 			if sel:
 				_lit(st, r.x, y + 18, r.y, 52)
-			var dimmed := b.disabled or not skills
 			MenuBits.icon(st, skill_art(id), r.x + r.y / 2.0, y + 37, 24, Kit45.INK44_OFF if dimmed else Kit45.INK44)
 			st.txt(nm, r.x + 1, y + 50, r.y - 2, 18, minf(13.0, 13.0 * (r.y - 4.0) / MenuBits.width(nm, 13.0, false)), Kit45.INK44_OFF if dimmed else Kit45.INK44, false, 1)
 	# what the last picked skill does
@@ -485,6 +492,27 @@ static func _choose(m, st: Kit45.Stage, mine: Dictionary, locked: bool, lw: floa
 	for i in range(mini(3, lines.size())):
 		st.txt(str(lines[i]), ix + 2, iy + 19 + 16 * i, iw - 102, 19, 13.0, Kit45.MUTED44, false)
 	st.key("KEY44", ix + iw - 94.0, iy + 14.0, 94, 44, "RESET", m._choose_reset, false, locked or ArmyPresets.is_default(f)).size_pt = 14.0
+
+
+static func _skill_key(m, st: Kit45.Stage, b: Kit45.Btn, id: String, nm: String, r: Vector2, y: float, sel: bool, dimmed: bool, bold: bool) -> void:
+	## A skill as on ARMIES: the symbol in its ring, the word clear of the lower rim, the chosen one lit.
+	b.self_modulate.a = 0.0                              # (its own picture; the touch stays)
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var q := st.R(r.x, y, r.y, 52)
+	c.position = q.position
+	c.size = q.size
+	c.modulate = Color(0.66, 0.66, 0.66) if dimmed else Color.WHITE
+	c.draw.connect(func(): PageI5.skill_key(c, Rect2(Vector2.ZERO, c.size), st.u, PageI5.PINK if sel else Color.TRANSPARENT))
+	st.add_child(c)
+	b.button_down.connect(func(): c.self_modulate = Color(0.75, 0.75, 0.75))
+	b.button_up.connect(func(): c.self_modulate = Color.WHITE)
+	var ink := Kit45.INK44_OFF if dimmed else Kit45.INK44
+	MenuBits.icon(st, skill_art(id), r.x + r.y / 2.0, y + 18.0, 20.5, ink)
+	if sel:
+		for d in [Vector2(0, 1.2), Vector2(0.9, 0.6), Vector2(-0.9, 0.6), Vector2(0, -0.6)]:
+			st.txt(nm, r.x - 1 + d.x, y + 31.5 + d.y, r.y + 2, 16, 12.5, Color(0.02, 0.03, 0.05, 0.42), bold, 1)
+	st.txt(nm, r.x - 1, y + 31.5, r.y + 2, 16, 12.5, ink, bold, 1)
 
 
 static func _solo_colours(m, st: Kit45.Stage, y: float, row: Callable) -> void:

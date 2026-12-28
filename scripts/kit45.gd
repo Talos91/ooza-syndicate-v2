@@ -462,6 +462,8 @@ class Btn extends Button:
 	var u := 1.0
 	var art := Rect2()
 	var ink := Color(0, 0, 0, 0)
+	var thin := false                                  # the narrow letters (PageI5.letters: a row has one kind)
+	var tints := {}                                    # "lit": the colour of its light, else the menus' pink (--hud-i5)
 	var glyph: Texture2D
 	var glyph_rect := Rect2()                         # pt, inside the art (0 size = no glyph)
 	var size_pt := 0.0                                # label size (0 = from the slot / art height)
@@ -523,7 +525,7 @@ class Btn extends Button:
 
 	func _draw() -> void:
 		var st := state()
-		Kit45.draw_part(self, fam, key, st, art, u, {}, -1.0, a6)
+		Kit45.draw_part(self, fam, key, st, art, u, tints, -1.0, a6)
 		var v := Kit45.variant(fam, key, a6)
 		var sl: Array = v.get("slots", {}).get("label", [])
 		if value != "":                                # a selector: kicker over value, the accessory at the right
@@ -587,7 +589,7 @@ class Btn extends Button:
 				lr44 = Rect2(art.position.x + 12.0 * u, art.position.y + 18.0 * u, art.size.x - (48.0 if acc_col.a > 0.0 else 32.0) * u, 21.0 * u)
 				Kit45.draw_text(self, m, label, lr44, 14.0 * u, col, true, 0, 1)
 			else:
-				Kit45.draw_text(self, m, label, lr44, fs44, col, true, 0 if left44 else 1, 1)
+				Kit45.draw_text(self, m, label, lr44, fs44, col, not thin, 0 if left44 else 1, 1)
 			if chev44:
 				Kit45.draw_text(self, m, ">", Rect2(art.end.x - 22.0 * u, art.position.y, 16.0 * u, art.size.y), 14.0 * u, INK44_OFF, true, 1, 1)
 			if acc_col.a > 0.0 and sub44 != "":            # the swatch: an 18 pt rounded square (r 3)

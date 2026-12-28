@@ -228,6 +228,40 @@ static func light(ci: CanvasItem, n: String, q: Rect2, k: float, col: Color, gla
 	ci.draw_style_box(ln, q.grow(-7.0 * k))
 
 
+static func letters(m, nodes: Array) -> void:
+	## Keys and words that belong together (Kit45.Btn, Kit45.Txt) get one kind of letters: bold only when every one of them fits.
+	var px := int(round(Kit45.floor_px(m)))
+	var fits := nodes.all(func(n):
+		var t: String = n.label if n is Kit45.Btn else n.text
+		return UiKit.HEAD.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= n.size.x - (8.0 * n.u if n is Kit45.Btn else 0.0))
+	if not HudI5.on() or fits:
+		return
+	for n in nodes:
+		if n is Kit45.Btn:
+			n.thin = true
+		else:
+			n.head = false
+		n.queue_redraw()
+
+
+static func skill_key(ci: CanvasItem, r: Rect2, pt_u: float, col := Color.TRANSPARENT) -> void:
+	## The skill key of ARMIES at any width: its left half, its right half, the ring whole in the middle. col = lit in that colour.
+	var k := minf(pt_u / 3.0, r.size.y / 153.0)
+	HudI5.smooth(ci)
+	if absf(r.size.x - 234.0 * k) < 8.0 * k:
+		HudI5.piece(ci, "key-skill-choice", r, k)
+		if col.a > 0.0:
+			light(ci, "key-skill-choice", r, k, col)
+		return
+	var kq := minf(k, minf(r.size.x, r.size.y) / 132.0) * (1.0 if r.size.x > 60.0 * pt_u else 0.66)      # (a narrow key: rounder corners would cut its word)
+	HudI5.piece(ci, "key-oval", r, kq)
+	if col.a > 0.0:
+		light(ci, "key-oval", r, kq, col)
+	var o := Rect2(r.get_center().x - 45.0 * k, r.position.y + 9.0 * k, 90.0 * k, 90.0 * k)
+	ci.draw_colored_polygon(pill(o), Color(0.02, 0.05, 0.07))
+	ci.draw_arc(o.get_center(), 43.0 * k, 0.0, TAU, 64, HudI5.METAL, 4.0 * k, true)
+
+
 static func skin(ci: CanvasItem, fam: String, state: String, r: Rect2, pt_u: float, tints: Dictionary, fill: float, over_only: bool) -> bool:
 	## The older pages' pieces (Kit45, pt_u units per pt) in the painted parts. False = this family has none.
 	var k := pt_u / 3.0
@@ -241,12 +275,12 @@ static func skin(ci: CanvasItem, fam: String, state: String, r: Rect2, pt_u: flo
 				if not over_only:
 					HudI5.piece(ci, "panel", r, k)
 				if state == "SELECTED":
-					frame(ci, r, k, PINK)
+					frame(ci, r, k, tints.get("lit", PINK))
 				return true
 			if not over_only:
 				HudI5.piece(ci, "key-oval", r, k, {"DISABLED": Color(0.66, 0.66, 0.66), "PRESSED": Color(0.72, 0.72, 0.72)}.get(state, Color.WHITE))
 			if state == "SELECTED":
-				light(ci, "key-oval", r, k, PINK, not over_only)
+				light(ci, "key-oval", r, k, tints.get("lit", PINK), not over_only)
 		"GOLD44":
 			k = fit.call(204.0, 204.0)                       # (never lower than painted: its screws would go flat)
 			if not over_only:
@@ -447,9 +481,21 @@ static func plate(ci: Control, pt_u: float, rim: Color) -> void:
 		ci.draw_texture_rect(HudI5.tex("key-round"), r, false)
 		return
 	var low := r.size.y < 60.0 * pt_u                      # (low plates: the plain frame, there is no room for screws)
-	var k := minf(pt_u / 3.0, minf(r.size.x, r.size.y) / (48.0 if low else 110.0))
-	HudI5.piece(ci, "chat-field" if low else "panel", r, k)
-	if rim.s > 0.72 and rim.v > 0.72 or not rim in [Color("96623a"), Color("b07a42"), Color("6e523a"), Color("60787c")]:
+	var own := rim.s > 0.72 and rim.v > 0.72 or not rim in [Color("96623a"), Color("b07a42"), Color("6e523a"), Color("60787c")]
+	var bar := low and r.size.y >= 30.0 * pt_u             # (a name plate: the thick brass bar without screws)
+	var k := minf(pt_u / 3.0, minf(r.size.x, r.size.y) / (93.0 if bar else (48.0 if low else 110.0)))
+	HudI5.piece(ci, "hint-bar" if bar else ("chat-field" if low else "panel"), r, k)
+	if bar:
+		if own:                                            # the player's colour as light: strong at the rim, soft towards the middle
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(rim, 0.10)
+			sb.border_color = Color(rim, 0.78)
+			sb.border_blend = true
+			sb.set_corner_radius_all(int(12.0 * k))
+			sb.set_border_width_all(int(round(15.0 * k)))
+			ci.draw_style_box(sb, r.grow(-11.0 * k))
+		return
+	if own:
 		var ln := StyleBoxFlat.new()
 		ln.draw_center = false
 		ln.set_corner_radius_all(int(20.0 * k))
