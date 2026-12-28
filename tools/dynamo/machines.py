@@ -6,7 +6,8 @@ LOW = (0, -.85, -.45)                                                           
 GUN = dict(dy=-1.30, goo=3.0)                                                    # guns stand on short tanks: the lid comes down, the glass is shorter
 SILO = ['silo', 'gauge', 'arm', 'crown', 'screen', 'front_L', 'front_R']; TURRET = ['silo', 'cap', 'armlow', ('crown', LOW), 'screen']
 TILT = np.radians(35)                                                            # how far up the goo cannon looks as modelled; the game lifts it 8 to 38 degrees more
-CANNON = {1: dict(r=.86, muzzle=2.90, pivot=5.80), 2: dict(r=.96, muzzle=3.12, pivot=5.90), 3: dict(r=1.06, muzzle=3.34, pivot=6.00)}; TURN = (0, 3.73, .90)      # barrel radius, from the pivot to the mouth, the pivot's height; where the turntable turns
+# coils: 1, 3, 5 before the final ring, all the same way apart, the barrel as much longer: the tier is read by counting (Daniele 2026-12-28)
+CANNON = {1: dict(r=.86, coils=1, gap=.46, muzzle=2.90, pivot=5.80), 2: dict(r=.96, coils=3, gap=.43, muzzle=3.73, pivot=5.90), 3: dict(r=1.06, coils=5, gap=.42, muzzle=4.54, pivot=6.00)}; TURN = (0, 3.73, .90)      # barrel radius, from the pivot to the mouth, the pivot's height; where the turntable turns
 SPEC = {
     'Dynamo_T1': dict(tanks=F[1:], mid=[q for q in SILO if q != 'front_L']),      # the column stays in the middle on every vat, only the tanks grow in number (Daniele 2026-12-28)
     'Dynamo_T2': dict(tanks=F, mid=SILO),

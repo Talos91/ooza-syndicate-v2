@@ -142,7 +142,7 @@ for s in (-1, 1):
 to_vat = lambda T: (T - [sx, 0, sz]) * [1.3, 1, 1.3] + [0, -.65, -1.02]        # where machines.py puts the tower
 LGLOW = [to_vat(lathe([(.70, a + .175), (.90, a + .20), (.90, a + .50), (.70, a + .515)], 24, (sx, sz))) for a in LC[:4]]
 ga = np.radians(np.arange(7) * 60 + 30); gr_ = lambda r, y: [np.array([r * np.cos(a), y, -1.02 + r * np.sin(a)]) for a in ga]
-LGEM = np.array([t for A, B in ((gr_(.0001, 6.00), gr_(.47, 6.52)), (gr_(.47, 6.52), gr_(.53, 6.86)), (gr_(.53, 6.86), gr_(.0001, 7.74))) for t in quads(A, B)])
+LGEM = np.array([t for A, B in ((gr_(.0001, 5.98), gr_(.60, 6.50)), (gr_(.60, 6.50), gr_(.67, 6.84)), (gr_(.67, 6.84), gr_(.0001, 7.76))) for t in quads(A, B)])
 # the juicer and the laser's foot: one very large vat, open on top
 JN = 36; half = np.cos(np.pi / JN); NEON_DRUM = {}
 def drum(name, M, wings):
@@ -237,7 +237,7 @@ for t, C in machines.CANNON.items():
     add(g2, 'bright', al(lathe([(0, -J), (.20, -J), (.31, -J + .06), (.27, -J + .085), (0, -J + .085)], 16)))
     # the part that slides back
     add(g3, 'steel', al(lathe([(0, .20), (r, .20), (r, 1.10), (r - .17, 1.10)], N)))
-    for y in np.linspace(1.10, M - .80, t + 2)[1:-1] + (.05 if t == 3 else .06): add(g3, 'copper', al(lathe([(r - .11, y - .08), (r + .05, y - .08), (r + .12, y - .04), (r + .12, y + .04), (r + .05, y + .08), (r - .11, y + .08)], N, close=True)))
+    for y in np.linspace(1.66, M - .80 + .02 - C['gap'], C['coils']): add(g3, 'copper', al(lathe([(r - .11, y - .08), (r + .05, y - .08), (r + .12, y - .04), (r + .12, y + .04), (r + .05, y + .08), (r - .11, y + .08)], N, close=True)))
     add(g3, 'copper', al(lathe([(r - .16, M - .80), (r + .04, M - .80), (r + .11, M - .74), (r + .11, M - .62), (r + .02, M - .54), (r - .10, M - .54), (r - .16, M - .60)], 32, close=True)))
     strips = []
     for x in (0, 120, 240):                                                   # the claws: rails along the chamber, closing round the ball
