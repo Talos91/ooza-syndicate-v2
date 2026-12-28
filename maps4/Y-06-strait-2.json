@@ -32,65 +32,27 @@
  "nodes": [
   {
    "id": 0,
-   "x": 70.187,
-   "y": 21.667,
+   "x": 72.324,
+   "y": 20.893,
    "plaza": null,
    "socket": null,
-   "ring": 1,
-   "category": "relay",
-   "relay": "retract",
-   "nodeCategory": "relay",
+   "ring": 0,
+   "category": "strategic",
+   "relay": null,
+   "nodeCategory": "special",
    "home": false,
    "neutral": {
-    "tier": 2,
-    "structure": "laser"
+    "tier": 4,
+    "structure": "vat"
    },
    "buildable": [
-    "laser",
-    "forge"
+    "vat"
    ]
   },
   {
    "id": 1,
-   "x": 97.739,
-   "y": 23.516,
-   "plaza": null,
-   "socket": null,
-   "ring": 1,
-   "category": "normal",
-   "relay": null,
-   "nodeCategory": "normal",
-   "home": false,
-   "neutral": {
-    "tier": 2,
-    "structure": "vat"
-   },
-   "buildable": [
-    "vat",
-    "machinegoon"
-   ]
-  },
-  {
-   "id": 2,
-   "x": 112.999,
-   "y": 26.229,
-   "plaza": null,
-   "socket": null,
-   "ring": 1,
-   "category": "normal",
-   "relay": null,
-   "nodeCategory": "normal",
-   "home": true,
-   "neutral": null,
-   "buildable": [
-    "vat",
-    "machinegoon"
-   ]
-  },
-  {
-   "id": 3,
-   "x": 38.38,
-   "y": 34.123,
+   "x": 45.074,
+   "y": 22.237,
    "plaza": null,
    "socket": null,
    "ring": 1,
@@ -108,9 +70,46 @@
    ]
   },
   {
+   "id": 2,
+   "x": 99.931,
+   "y": 24.758,
+   "plaza": null,
+   "socket": null,
+   "ring": 0,
+   "category": "normal",
+   "relay": null,
+   "nodeCategory": "normal",
+   "home": false,
+   "neutral": {
+    "tier": 2,
+    "structure": "vat"
+   },
+   "buildable": [
+    "vat",
+    "machinegoon"
+   ]
+  },
+  {
+   "id": 3,
+   "x": 114.91,
+   "y": 28.744,
+   "plaza": null,
+   "socket": null,
+   "ring": 1,
+   "category": "normal",
+   "relay": null,
+   "nodeCategory": "normal",
+   "home": true,
+   "neutral": null,
+   "buildable": [
+    "vat",
+    "machinegoon"
+   ]
+  },
+  {
    "id": 4,
-   "x": 103.02,
-   "y": 38.089,
+   "x": 56.031,
+   "y": 40.277,
    "plaza": null,
    "socket": null,
    "ring": 0,
@@ -134,22 +133,23 @@
    "plaza": null,
    "socket": null,
    "ring": 0,
-   "category": "strategic",
-   "relay": null,
-   "nodeCategory": "special",
+   "category": "relay",
+   "relay": "switch",
+   "nodeCategory": "relay",
    "home": false,
    "neutral": {
-    "tier": 4,
-    "structure": "vat"
+    "tier": 2,
+    "structure": "laser"
    },
    "buildable": [
-    "vat"
+    "laser",
+    "forge"
    ]
   },
   {
    "id": 6,
-   "x": 56.98,
-   "y": 41.911,
+   "x": 103.969,
+   "y": 39.723,
    "plaza": null,
    "socket": null,
    "ring": 0,
@@ -168,8 +168,45 @@
   },
   {
    "id": 7,
-   "x": 121.62,
-   "y": 45.877,
+   "x": 45.09,
+   "y": 51.256,
+   "plaza": null,
+   "socket": null,
+   "ring": 1,
+   "category": "normal",
+   "relay": null,
+   "nodeCategory": "normal",
+   "home": true,
+   "neutral": null,
+   "buildable": [
+    "vat",
+    "machinegoon"
+   ]
+  },
+  {
+   "id": 8,
+   "x": 60.069,
+   "y": 55.242,
+   "plaza": null,
+   "socket": null,
+   "ring": 0,
+   "category": "normal",
+   "relay": null,
+   "nodeCategory": "normal",
+   "home": false,
+   "neutral": {
+    "tier": 2,
+    "structure": "vat"
+   },
+   "buildable": [
+    "vat",
+    "machinegoon"
+   ]
+  },
+  {
+   "id": 9,
+   "x": 114.926,
+   "y": 57.763,
    "plaza": null,
    "socket": null,
    "ring": 1,
@@ -187,82 +224,28 @@
    ]
   },
   {
-   "id": 8,
-   "x": 47.001,
-   "y": 53.771,
+   "id": 10,
+   "x": 87.676,
+   "y": 59.107,
    "plaza": null,
    "socket": null,
-   "ring": 1,
-   "category": "normal",
+   "ring": 0,
+   "category": "strategic",
    "relay": null,
-   "nodeCategory": "normal",
-   "home": true,
-   "neutral": null,
-   "buildable": [
-    "vat",
-    "machinegoon"
-   ]
-  },
-  {
-   "id": 9,
-   "x": 62.261,
-   "y": 56.484,
-   "plaza": null,
-   "socket": null,
-   "ring": 1,
-   "category": "normal",
-   "relay": null,
-   "nodeCategory": "normal",
+   "nodeCategory": "special",
    "home": false,
    "neutral": {
-    "tier": 2,
+    "tier": 4,
     "structure": "vat"
    },
    "buildable": [
-    "vat",
-    "machinegoon"
-   ]
-  },
-  {
-   "id": 10,
-   "x": 89.813,
-   "y": 58.333,
-   "plaza": null,
-   "socket": null,
-   "ring": 1,
-   "category": "relay",
-   "relay": "retract",
-   "nodeCategory": "relay",
-   "home": false,
-   "neutral": {
-    "tier": 2,
-    "structure": "laser"
-   },
-   "buildable": [
-    "laser",
-    "forge"
+    "vat"
    ]
   }
  ],
  "edges": [
   {
-   "from": 8,
-   "to": 6,
-   "kind": "joint",
-   "tier": "S",
-   "seconds": 0,
-   "level": 0,
-   "state": null,
-   "relay": null,
-   "retracts": false,
-   "joint": true,
-   "deckMetres": 0.0,
-   "modules": 0,
-   "centreDistance": 15.5,
-   "nominal": 15.5
-  },
-  {
-   "from": 2,
+   "from": 7,
    "to": 4,
    "kind": "joint",
    "tier": "S",
@@ -276,240 +259,256 @@
    "modules": 0,
    "centreDistance": 15.5,
    "nominal": 15.5
-  },
-  {
-   "from": 8,
-   "to": 9,
-   "kind": "joint",
-   "tier": "S",
-   "seconds": 0,
-   "level": 0,
-   "state": null,
-   "relay": null,
-   "retracts": false,
-   "joint": true,
-   "deckMetres": 0.0,
-   "modules": 0,
-   "centreDistance": 15.5,
-   "nominal": 15.5
-  },
-  {
-   "from": 2,
-   "to": 1,
-   "kind": "joint",
-   "tier": "S",
-   "seconds": 0,
-   "level": 0,
-   "state": null,
-   "relay": null,
-   "retracts": false,
-   "joint": true,
-   "deckMetres": 0.0,
-   "modules": 0,
-   "centreDistance": 15.5,
-   "nominal": 15.5
-  },
-  {
-   "from": 6,
-   "to": 9,
-   "kind": "joint",
-   "tier": "S",
-   "seconds": 0,
-   "level": 0,
-   "state": null,
-   "relay": null,
-   "retracts": false,
-   "joint": true,
-   "deckMetres": 0.0,
-   "modules": 0,
-   "centreDistance": 15.5,
-   "nominal": 15.5
-  },
-  {
-   "from": 4,
-   "to": 1,
-   "kind": "joint",
-   "tier": "S",
-   "seconds": 0,
-   "level": 0,
-   "state": null,
-   "relay": null,
-   "retracts": false,
-   "joint": true,
-   "deckMetres": 0.0,
-   "modules": 0,
-   "centreDistance": 15.5,
-   "nominal": 15.5
-  },
-  {
-   "from": 8,
-   "to": 3,
-   "kind": "deck",
-   "tier": "M",
-   "seconds": 3.08,
-   "level": 0,
-   "state": null,
-   "relay": null,
-   "retracts": false,
-   "deckMetres": 6.17,
-   "modules": 1.542,
-   "centreDistance": 21.37,
-   "nominal": 21.37,
-   "nomL": 6.2296,
-   "nomDeck": 6.0569
-  },
-  {
-   "from": 2,
-   "to": 7,
-   "kind": "deck",
-   "tier": "M",
-   "seconds": 3.08,
-   "level": 0,
-   "state": null,
-   "relay": null,
-   "retracts": false,
-   "deckMetres": 6.17,
-   "modules": 1.542,
-   "centreDistance": 21.37,
-   "nominal": 21.37,
-   "nomL": 6.2296,
-   "nomDeck": 6.0569
   },
   {
    "from": 3,
    "to": 6,
-   "kind": "deck",
-   "tier": "M",
-   "seconds": 2.38,
+   "kind": "joint",
+   "tier": "S",
+   "seconds": 0,
    "level": 0,
    "state": null,
    "relay": null,
    "retracts": false,
-   "deckMetres": 4.76,
-   "modules": 1.19,
-   "centreDistance": 19.96,
-   "nominal": 19.96,
-   "nomL": 4.8335,
-   "nomDeck": 4.5897
+   "joint": true,
+   "deckMetres": 0.0,
+   "modules": 0,
+   "centreDistance": 15.5,
+   "nominal": 15.5
   },
   {
    "from": 7,
-   "to": 4,
-   "kind": "deck",
-   "tier": "M",
-   "seconds": 2.38,
+   "to": 8,
+   "kind": "joint",
+   "tier": "S",
+   "seconds": 0,
    "level": 0,
    "state": null,
    "relay": null,
    "retracts": false,
-   "deckMetres": 4.76,
-   "modules": 1.19,
-   "centreDistance": 19.96,
-   "nominal": 19.96,
-   "nomL": 4.8335,
-   "nomDeck": 4.5897
+   "joint": true,
+   "deckMetres": 0.0,
+   "modules": 0,
+   "centreDistance": 15.5,
+   "nominal": 15.5
   },
   {
-   "from": 6,
-   "to": 0,
-   "kind": "deck",
-   "tier": "L",
-   "seconds": 4.43,
+   "from": 3,
+   "to": 2,
+   "kind": "joint",
+   "tier": "S",
+   "seconds": 0,
    "level": 0,
    "state": null,
    "relay": null,
    "retracts": false,
-   "deckMetres": 8.87,
-   "modules": 2.217,
-   "centreDistance": 24.07,
-   "nominal": 24.07,
-   "nomL": 8.868,
-   "nomDeck": 8.8678
+   "joint": true,
+   "deckMetres": 0.0,
+   "modules": 0,
+   "centreDistance": 15.5,
+   "nominal": 15.5
   },
   {
    "from": 4,
-   "to": 10,
-   "kind": "deck",
-   "tier": "L",
-   "seconds": 4.43,
+   "to": 8,
+   "kind": "joint",
+   "tier": "S",
+   "seconds": 0,
    "level": 0,
    "state": null,
    "relay": null,
    "retracts": false,
-   "deckMetres": 8.87,
-   "modules": 2.217,
-   "centreDistance": 24.07,
-   "nominal": 24.07,
-   "nomL": 8.868,
-   "nomDeck": 8.8678
+   "joint": true,
+   "deckMetres": 0.0,
+   "modules": 0,
+   "centreDistance": 15.5,
+   "nominal": 15.5
   },
   {
-   "from": 0,
+   "from": 6,
+   "to": 2,
+   "kind": "joint",
+   "tier": "S",
+   "seconds": 0,
+   "level": 0,
+   "state": null,
+   "relay": null,
+   "retracts": false,
+   "joint": true,
+   "deckMetres": 0.0,
+   "modules": 0,
+   "centreDistance": 15.5,
+   "nominal": 15.5
+  },
+  {
+   "from": 7,
    "to": 1,
    "kind": "deck",
    "tier": "L",
-   "seconds": 5.99,
+   "seconds": 5.48,
    "level": 0,
    "state": null,
-   "relay": 0,
-   "retracts": true,
-   "deckMetres": 11.97,
-   "modules": 2.993,
-   "centreDistance": 27.17,
-   "nominal": 27.17,
-   "nomL": 11.973,
-   "nomDeck": 11.973
+   "relay": null,
+   "retracts": false,
+   "deckMetres": 10.96,
+   "modules": 2.74,
+   "centreDistance": 26.16,
+   "nominal": 26.16,
+   "nomL": 10.9602,
+   "nomDeck": 10.9601
   },
   {
-   "from": 10,
+   "from": 3,
    "to": 9,
    "kind": "deck",
    "tier": "L",
-   "seconds": 5.99,
+   "seconds": 5.48,
    "level": 0,
    "state": null,
-   "relay": 10,
-   "retracts": true,
-   "deckMetres": 11.97,
-   "modules": 2.993,
-   "centreDistance": 27.17,
-   "nominal": 27.17,
-   "nomL": 11.973,
-   "nomDeck": 11.973
+   "relay": null,
+   "retracts": false,
+   "deckMetres": 10.96,
+   "modules": 2.74,
+   "centreDistance": 26.16,
+   "nominal": 26.16,
+   "nomL": 10.9602,
+   "nomDeck": 10.9601
+  },
+  {
+   "from": 1,
+   "to": 0,
+   "kind": "deck",
+   "tier": "L",
+   "seconds": 5.91,
+   "level": 0,
+   "state": null,
+   "relay": null,
+   "retracts": false,
+   "deckMetres": 11.81,
+   "modules": 2.953,
+   "centreDistance": 27.01,
+   "nominal": 27.01,
+   "nomL": 11.8067,
+   "nomDeck": 11.8067
+  },
+  {
+   "from": 9,
+   "to": 10,
+   "kind": "deck",
+   "tier": "L",
+   "seconds": 5.91,
+   "level": 0,
+   "state": null,
+   "relay": null,
+   "retracts": false,
+   "deckMetres": 11.81,
+   "modules": 2.953,
+   "centreDistance": 27.01,
+   "nominal": 27.01,
+   "nomL": 11.8067,
+   "nomDeck": 11.8067
   },
   {
    "from": 0,
-   "to": 5,
+   "to": 2,
    "kind": "deck",
-   "tier": "M",
-   "seconds": 2.77,
+   "tier": "L",
+   "seconds": 6.11,
    "level": 0,
    "state": null,
    "relay": null,
    "retracts": false,
-   "deckMetres": 5.53,
-   "modules": 1.383,
-   "centreDistance": 20.73,
-   "nominal": 20.73,
-   "nomL": 5.535,
-   "nomDeck": 5.5348
+   "deckMetres": 12.21,
+   "modules": 3.053,
+   "centreDistance": 27.41,
+   "nominal": 27.41,
+   "nomL": 12.2118,
+   "nomDeck": 12.2117
   },
   {
    "from": 10,
-   "to": 5,
+   "to": 8,
    "kind": "deck",
-   "tier": "M",
-   "seconds": 2.77,
+   "tier": "L",
+   "seconds": 6.11,
    "level": 0,
    "state": null,
    "relay": null,
    "retracts": false,
-   "deckMetres": 5.53,
-   "modules": 1.383,
-   "centreDistance": 20.73,
-   "nominal": 20.73,
-   "nomL": 5.535,
-   "nomDeck": 5.5348
+   "deckMetres": 12.21,
+   "modules": 3.053,
+   "centreDistance": 27.41,
+   "nominal": 27.41,
+   "nomL": 12.2118,
+   "nomDeck": 12.2117
+  },
+  {
+   "from": 4,
+   "to": 5,
+   "kind": "deck",
+   "tier": "L",
+   "seconds": 4.26,
+   "level": 0,
+   "state": "s1",
+   "relay": 5,
+   "retracts": false,
+   "deckMetres": 8.52,
+   "modules": 2.13,
+   "centreDistance": 23.72,
+   "nominal": 23.72,
+   "nomL": 8.5188,
+   "nomDeck": 8.5187
+  },
+  {
+   "from": 6,
+   "to": 5,
+   "kind": "deck",
+   "tier": "L",
+   "seconds": 4.26,
+   "level": 0,
+   "state": "s1",
+   "relay": 5,
+   "retracts": false,
+   "deckMetres": 8.52,
+   "modules": 2.13,
+   "centreDistance": 23.72,
+   "nominal": 23.72,
+   "nomL": 8.5188,
+   "nomDeck": 8.5187
+  },
+  {
+   "from": 5,
+   "to": 0,
+   "kind": "deck",
+   "tier": "S",
+   "seconds": 1.74,
+   "level": 0,
+   "state": "s2",
+   "relay": 5,
+   "retracts": false,
+   "deckMetres": 3.48,
+   "modules": 0.87,
+   "centreDistance": 18.68,
+   "nominal": 18.68,
+   "nomL": 3.4763,
+   "nomDeck": 3.4763
+  },
+  {
+   "from": 5,
+   "to": 10,
+   "kind": "deck",
+   "tier": "S",
+   "seconds": 1.74,
+   "level": 0,
+   "state": "s2",
+   "relay": 5,
+   "retracts": false,
+   "deckMetres": 3.48,
+   "modules": 0.87,
+   "centreDistance": 18.68,
+   "nominal": 18.68,
+   "nomL": 3.4763,
+   "nomDeck": 3.4763
   }
  ],
  "rings": {
@@ -535,17 +534,17 @@
     ]
    },
    "rings": {
-    "0": 2,
+    "0": 1,
     "1": 2,
-    "2": 0,
-    "3": 2,
+    "2": 1,
+    "3": 0,
     "4": 1,
     "5": 1,
     "6": 1,
-    "7": 2,
-    "8": 0,
+    "7": 0,
+    "8": 1,
     "9": 2,
-    "10": 2
+    "10": 1
    }
   }
  },
@@ -553,18 +552,18 @@
   "1v1": [
    {
     "seat": "A",
-    "node": 8,
+    "node": 7,
     "team": 0
    },
    {
     "seat": "B",
-    "node": 2,
+    "node": 3,
     "team": 1
    }
   ]
  },
  "nodeCategoryNote": "SPECIAL = a neutral vat T4 hotspot (huge garrison, most production), mirrored fair; never a home (Daniele 2026-11-27)",
- "note": "Y-06 Strait 2 (was G-06): 11 platforms, 10 bridges + 6 joints, decks 4.76-11.97 m, 97 x 52 m. Centre on a diagonal so the camera sees every bridge (Daniele 2026-12-24, option A): two crossings, each with its tower's retracting deck; the T4 island hangs between the towers on fixed decks (the old drawbridge onto it is gone). 0.30.7: spread x1.013 / y1.00, 10 bridges routed (radial ports, kit radii), travel times kept.",
+ "note": "Y-06 Strait 2 (was G-06): 11 platforms, 10 bridges + 6 joints, decks 3.48-12.21 m, 85 x 49 m. Diagonal of option A kept (towers + centre); the centre is the switch on the main road (s1 home - home, s2 the two towers); towers -> SPECIAL T4 pair; one relay (was two). 0.30.7: spread x1.010 / y1.12, 10 bridges routed (radial ports, kit radii), travel times kept.",
  "ruleWaivers": {
   "G05": "3.0: deck lengths off the kit tiers on purpose (joined inside a cluster, long between clusters)",
   "L01": "3.0: the Last Stand is the quota (lastStand.quota), no corner methods",
@@ -576,7 +575,6 @@
   "N11": "3.0 WP2b: the box at R 7.6 holds short chains (cluster platforms count their joints, not decks)",
   "N12": "3.0 WP2b: 4.x routing guidance (relays on the fastest route); relays are placed by the G map's identity",
   "G09": "3.0 WP2b: the 4.x one-front-door art rule; 3.0 platforms have two doors (Rules.TWO_DOORS) and relay views are WP3's slots3 (flag for WP3)",
-  "N16": "2026-12-24 (Daniele picked the diagonal layout): each retract relay keeps its own half and the T4 on fixed decks and moves only the crossing to the other half; it opens and shuts one of the two crossings, never the last one (the way round over the T4 stays)",
   "S04": "3.0 WP2b: the rulebook walks ONE front door; the game has front + back doors in and out (Rules.TWO_DOORS + DOOR_EXITS: 'only doors in AND out keep the half-turn maps exactly even'), so a half turn is exactly fair in play"
  },
  "geometricSymmetry": true,
@@ -586,63 +584,63 @@
   "finale": "quota"
  },
  "footprint": [
-  97.4,
-  51.9
+  84.5,
+  49.3
  ],
  "spread": [
-  1.013,
-  1.0
+  1.01,
+  1.12
  ],
  "spreadSlackPt": [
   12.2,
-  6.0
+  3.0
  ],
  "layout": {
   "K": 1.0,
   "nodes": {
    "0": [
-    -9.813,
-    -18.333
+    -7.676,
+    -19.107
    ],
    "1": [
-    17.739,
-    -16.484
+    -34.926,
+    -17.763
    ],
    "2": [
-    32.999,
-    -13.771
+    19.931,
+    -15.242
    ],
    "3": [
-    -41.62,
-    -5.877
+    34.91,
+    -11.256
    ],
    "4": [
-    23.02,
-    -1.911
+    -23.969,
+    0.277
    ],
    "5": [
     0.0,
     0.0
    ],
    "6": [
-    -23.02,
-    1.911
+    23.969,
+    -0.277
    ],
    "7": [
-    41.62,
-    5.877
+    -34.91,
+    11.256
    ],
    "8": [
-    -32.999,
-    13.771
+    -19.931,
+    15.242
    ],
    "9": [
-    -17.739,
-    16.484
+    34.926,
+    17.763
    ],
    "10": [
-    9.813,
-    18.333
+    7.676,
+    19.107
    ]
   },
   "plazas": {},
@@ -650,12 +648,12 @@
    {
     "joint": true,
     "A": [
-     -28.0095,
-     7.841
+     -29.4395,
+     5.7665
     ],
     "B": [
-     -28.0095,
-     7.841
+     -29.4395,
+     5.7665
     ],
     "L": 0.0,
     "p0": 0.0,
@@ -672,12 +670,12 @@
    {
     "joint": true,
     "A": [
-     28.0095,
-     -7.841
+     29.4395,
+     -5.7665
     ],
     "B": [
-     28.0095,
-     -7.841
+     29.4395,
+     -5.7665
     ],
     "L": 0.0,
     "p0": 0.0,
@@ -694,12 +692,12 @@
    {
     "joint": true,
     "A": [
-     -25.369,
-     15.1275
+     -27.4205,
+     13.249
     ],
     "B": [
-     -25.369,
-     15.1275
+     -27.4205,
+     13.249
     ],
     "L": 0.0,
     "p0": 0.0,
@@ -716,12 +714,12 @@
    {
     "joint": true,
     "A": [
-     25.369,
-     -15.1275
+     27.4205,
+     -13.249
     ],
     "B": [
-     25.369,
-     -15.1275
+     27.4205,
+     -13.249
     ],
     "L": 0.0,
     "p0": 0.0,
@@ -738,12 +736,12 @@
    {
     "joint": true,
     "A": [
-     -20.3795,
-     9.1975
+     -21.95,
+     7.7595
     ],
     "B": [
-     -20.3795,
-     9.1975
+     -21.95,
+     7.7595
     ],
     "L": 0.0,
     "p0": 0.0,
@@ -760,12 +758,12 @@
    {
     "joint": true,
     "A": [
-     20.3795,
-     -9.1975
+     21.95,
+     -7.7595
     ],
     "B": [
-     20.3795,
-     -9.1975
+     21.95,
+     -7.7595
     ],
     "L": 0.0,
     "p0": 0.0,
@@ -781,14 +779,14 @@
    },
    {
     "A": [
-     -38.373,
-     8.397
+     -34.91,
+     3.656
     ],
     "B": [
-     -41.62,
-     1.723
+     -34.91,
+     -10.163
     ],
-    "L": 7.7999,
+    "L": 13.819,
     "p0": 0.0,
     "p1": 0.0,
     "lean0": 0.0,
@@ -799,595 +797,155 @@
     "r0": 0.0,
     "r1": 0.0,
     "dock": false,
-    "nomL": 6.2296,
-    "nomDeck": 6.0569,
+    "nomL": 10.9602,
+    "nomDeck": 10.9601,
     "route": {
      "start": [
-      -38.373,
-      8.397
-     ],
-     "h": 225,
-     "segs": [
-      [
-       "line",
-       2.48359
-      ],
-      [
-       "arc",
-       5.09,
-       45.0
-      ],
-      [
-       "line",
-       1.31865
-      ]
-     ],
-     "portA": 225,
-     "portB": 90,
-     "kind": "E45",
-     "r": 5.09,
-     "L": 7.7999
-    },
-    "path": [
-     [
-      -38.373,
-      8.397
-     ],
-     [
-      -38.724,
-      8.046
-     ],
-     [
-      -39.075,
-      7.695
-     ],
-     [
-      -39.427,
-      7.343
-     ],
-     [
-      -39.778,
-      6.992
-     ],
-     [
-      -40.129,
-      6.641
-     ],
-     [
-      -40.465,
-      6.271
-     ],
-     [
-      -40.762,
-      5.87
-     ],
-     [
-      -41.019,
-      5.441
-     ],
-     [
-      -41.233,
-      4.99
-     ],
-     [
-      -41.401,
-      4.519
-     ],
-     [
-      -41.522,
-      4.035
-     ],
-     [
-      -41.595,
-      3.541
-     ],
-     [
-      -41.62,
-      3.042
-     ],
-     [
-      -41.62,
-      2.602
-     ],
-     [
-      -41.62,
-      2.163
-     ],
-     [
-      -41.62,
-      1.723
-     ]
-    ]
-   },
-   {
-    "A": [
-     38.373,
-     -8.397
-    ],
-    "B": [
-     41.62,
-     -1.723
-    ],
-    "L": 7.7999,
-    "p0": 0.0,
-    "p1": 0.0,
-    "lean0": 0.0,
-    "lean1": 0.0,
-    "plaza0": false,
-    "plaza1": false,
-    "h": 0.0,
-    "r0": 0.0,
-    "r1": 0.0,
-    "dock": false,
-    "nomL": 6.2296,
-    "nomDeck": 6.0569,
-    "route": {
-     "start": [
-      38.373,
-      -8.397
-     ],
-     "h": 45,
-     "segs": [
-      [
-       "line",
-       2.48359
-      ],
-      [
-       "arc",
-       5.09,
-       45.0
-      ],
-      [
-       "line",
-       1.31865
-      ]
-     ],
-     "portA": 45,
-     "portB": 270,
-     "kind": "E45",
-     "r": 5.09,
-     "L": 7.7999
-    },
-    "path": [
-     [
-      38.373,
-      -8.397
-     ],
-     [
-      38.724,
-      -8.046
-     ],
-     [
-      39.075,
-      -7.695
-     ],
-     [
-      39.427,
-      -7.343
-     ],
-     [
-      39.778,
-      -6.992
-     ],
-     [
-      40.129,
-      -6.641
-     ],
-     [
-      40.465,
-      -6.271
-     ],
-     [
-      40.762,
-      -5.87
-     ],
-     [
-      41.019,
-      -5.441
-     ],
-     [
-      41.233,
-      -4.99
-     ],
-     [
-      41.401,
-      -4.519
-     ],
-     [
-      41.522,
-      -4.035
-     ],
-     [
-      41.595,
-      -3.541
-     ],
-     [
-      41.62,
-      -3.042
-     ],
-     [
-      41.62,
-      -2.602
-     ],
-     [
-      41.62,
-      -2.163
-     ],
-     [
-      41.62,
-      -1.723
-     ]
-    ]
-   },
-   {
-    "A": [
-     -34.6097,
-     -2.9417
-    ],
-    "B": [
-     -30.0303,
-     -1.0243
-    ],
-    "L": 4.9646,
-    "p0": 0.0,
-    "p1": 0.0,
-    "lean0": 0.0,
-    "lean1": 0.0,
-    "plaza0": false,
-    "plaza1": false,
-    "h": 0.0,
-    "r0": 0.0,
-    "r1": 0.0,
-    "dock": false,
-    "nomL": 4.8335,
-    "nomDeck": 4.5897,
-    "route": {
-     "start": [
-      -34.6097,
-      -2.9417
-     ],
-     "h": 22.7195,
-     "segs": [
-      [
-       "line",
-       4.96465
-      ]
-     ],
-     "portA": 22.72,
-     "portB": 202.72,
-     "kind": "line",
-     "r": 0.0,
-     "L": 4.9646
-    },
-    "path": [
-     [
-      -34.61,
-      -2.942
-     ],
-     [
-      -34.152,
-      -2.75
-     ],
-     [
-      -33.694,
-      -2.558
-     ],
-     [
-      -33.236,
-      -2.366
-     ],
-     [
-      -32.778,
-      -2.175
-     ],
-     [
-      -32.32,
-      -1.983
-     ],
-     [
-      -31.862,
-      -1.791
-     ],
-     [
-      -31.404,
-      -1.599
-     ],
-     [
-      -30.946,
-      -1.408
-     ],
-     [
-      -30.488,
-      -1.216
-     ],
-     [
-      -30.03,
-      -1.024
-     ]
-    ]
-   },
-   {
-    "A": [
-     34.6097,
-     2.9417
-    ],
-    "B": [
-     30.0303,
-     1.0243
-    ],
-    "L": 4.9646,
-    "p0": 0.0,
-    "p1": 0.0,
-    "lean0": 0.0,
-    "lean1": 0.0,
-    "plaza0": false,
-    "plaza1": false,
-    "h": 0.0,
-    "r0": 0.0,
-    "r1": 0.0,
-    "dock": false,
-    "nomL": 4.8335,
-    "nomDeck": 4.5897,
-    "route": {
-     "start": [
-      34.6097,
-      2.9417
-     ],
-     "h": 202.7195,
-     "segs": [
-      [
-       "line",
-       4.96465
-      ]
-     ],
-     "portA": 202.72,
-     "portB": 22.72,
-     "kind": "line",
-     "r": 0.0,
-     "L": 4.9646
-    },
-    "path": [
-     [
-      34.61,
-      2.942
-     ],
-     [
-      34.152,
-      2.75
-     ],
-     [
-      33.694,
-      2.558
-     ],
-     [
-      33.236,
-      2.366
-     ],
-     [
-      32.778,
-      2.175
-     ],
-     [
-      32.32,
-      1.983
-     ],
-     [
-      31.862,
-      1.791
-     ],
-     [
-      31.404,
-      1.599
-     ],
-     [
-      30.946,
-      1.408
-     ],
-     [
-      30.488,
-      1.216
-     ],
-     [
-      30.03,
-      1.024
-     ]
-    ]
-   },
-   {
-    "A": [
-     -23.02,
-     -5.689
-    ],
-    "B": [
-     -17.154,
-     -16.366
-    ],
-    "L": 13.5316,
-    "p0": 0.0,
-    "p1": 0.0,
-    "lean0": 0.0,
-    "lean1": 0.0,
-    "plaza0": false,
-    "plaza1": false,
-    "h": 0.0,
-    "r0": 0.0,
-    "r1": 0.0,
-    "dock": false,
-    "nomL": 8.868,
-    "nomDeck": 8.8678,
-    "route": {
-     "start": [
-      -23.02,
-      -5.689
+      -34.91,
+      3.656
      ],
      "h": 270,
      "segs": [
       [
        "line",
-       3.14841
-      ],
-      [
-       "arc",
-       7.64,
-       30
-      ],
-      [
-       "line",
-       1.18521
-      ],
-      [
-       "arc",
-       5.09,
-       45.0
-      ],
-      [
-       "line",
-       1.2
+       13.819
       ]
      ],
      "portA": 270,
-     "portB": 165,
-     "kind": "C+30+45",
-     "r": 7.64,
-     "L": 13.5316
+     "portB": 90,
+     "kind": "line",
+     "r": 0.0,
+     "L": 13.819
     },
     "path": [
      [
-      -23.02,
-      -5.689
+      -34.91,
+      3.656
      ],
      [
-      -23.02,
-      -6.139
+      -34.91,
+      3.162
      ],
      [
-      -23.02,
-      -6.589
+      -34.91,
+      2.669
      ],
      [
-      -23.02,
-      -7.038
+      -34.91,
+      2.175
      ],
      [
-      -23.02,
-      -7.488
+      -34.91,
+      1.682
      ],
      [
-      -23.02,
-      -7.938
+      -34.91,
+      1.188
      ],
      [
-      -23.02,
-      -8.388
+      -34.91,
+      0.695
      ],
      [
-      -23.02,
-      -8.837
+      -34.91,
+      0.201
      ],
      [
-      -23.007,
-      -9.282
+      -34.91,
+      -0.292
      ],
      [
-      -22.968,
-      -9.724
+      -34.91,
+      -0.786
      ],
      [
-      -22.904,
-      -10.164
+      -34.91,
+      -1.279
      ],
      [
-      -22.814,
-      -10.599
+      -34.91,
+      -1.773
      ],
      [
-      -22.699,
-      -11.029
+      -34.91,
+      -2.266
      ],
      [
-      -22.559,
-      -11.45
+      -34.91,
+      -2.76
      ],
      [
-      -22.395,
-      -11.863
+      -34.91,
+      -3.254
      ],
      [
-      -22.207,
-      -12.266
+      -34.91,
+      -3.747
      ],
      [
-      -21.996,
-      -12.657
+      -34.91,
+      -4.241
      ],
      [
-      -21.799,
-      -13.0
+      -34.91,
+      -4.734
      ],
      [
-      -21.601,
-      -13.342
+      -34.91,
+      -5.228
      ],
      [
-      -21.404,
-      -13.684
+      -34.91,
+      -5.721
      ],
      [
-      -21.133,
-      -14.104
+      -34.91,
+      -6.215
      ],
      [
-      -20.823,
-      -14.495
+      -34.91,
+      -6.708
      ],
      [
-      -20.475,
-      -14.854
+      -34.91,
+      -7.202
      ],
      [
-      -20.094,
-      -15.177
+      -34.91,
+      -7.695
      ],
      [
-      -19.684,
-      -15.461
+      -34.91,
+      -8.189
      ],
      [
-      -19.247,
-      -15.704
+      -34.91,
+      -8.682
      ],
      [
-      -18.789,
-      -15.903
+      -34.91,
+      -9.176
      ],
      [
-      -18.313,
-      -16.055
+      -34.91,
+      -9.669
      ],
      [
-      -17.927,
-      -16.159
-     ],
-     [
-      -17.54,
-      -16.262
-     ],
-     [
-      -17.154,
-      -16.366
+      -34.91,
+      -10.163
      ]
     ]
    },
    {
     "A": [
-     23.02,
-     5.689
+     34.91,
+     -3.656
     ],
     "B": [
-     17.154,
-     16.366
+     34.91,
+     10.163
     ],
-    "L": 13.5316,
+    "L": 13.819,
     "p0": 0.0,
     "p1": 0.0,
     "lean0": 0.0,
@@ -1398,18 +956,177 @@
     "r0": 0.0,
     "r1": 0.0,
     "dock": false,
-    "nomL": 8.868,
-    "nomDeck": 8.8678,
+    "nomL": 10.9602,
+    "nomDeck": 10.9601,
     "route": {
      "start": [
-      23.02,
-      5.689
+      34.91,
+      -3.656
      ],
      "h": 90,
      "segs": [
       [
        "line",
-       3.14841
+       13.819
+      ]
+     ],
+     "portA": 90,
+     "portB": 270,
+     "kind": "line",
+     "r": 0.0,
+     "L": 13.819
+    },
+    "path": [
+     [
+      34.91,
+      -3.656
+     ],
+     [
+      34.91,
+      -3.162
+     ],
+     [
+      34.91,
+      -2.669
+     ],
+     [
+      34.91,
+      -2.175
+     ],
+     [
+      34.91,
+      -1.682
+     ],
+     [
+      34.91,
+      -1.188
+     ],
+     [
+      34.91,
+      -0.695
+     ],
+     [
+      34.91,
+      -0.201
+     ],
+     [
+      34.91,
+      0.292
+     ],
+     [
+      34.91,
+      0.786
+     ],
+     [
+      34.91,
+      1.279
+     ],
+     [
+      34.91,
+      1.773
+     ],
+     [
+      34.91,
+      2.266
+     ],
+     [
+      34.91,
+      2.76
+     ],
+     [
+      34.91,
+      3.254
+     ],
+     [
+      34.91,
+      3.747
+     ],
+     [
+      34.91,
+      4.241
+     ],
+     [
+      34.91,
+      4.734
+     ],
+     [
+      34.91,
+      5.228
+     ],
+     [
+      34.91,
+      5.721
+     ],
+     [
+      34.91,
+      6.215
+     ],
+     [
+      34.91,
+      6.708
+     ],
+     [
+      34.91,
+      7.202
+     ],
+     [
+      34.91,
+      7.695
+     ],
+     [
+      34.91,
+      8.189
+     ],
+     [
+      34.91,
+      8.682
+     ],
+     [
+      34.91,
+      9.176
+     ],
+     [
+      34.91,
+      9.669
+     ],
+     [
+      34.91,
+      10.163
+     ]
+    ]
+   },
+   {
+    "A": [
+     -27.326,
+     -17.763
+    ],
+    "B": [
+     -15.017,
+     -17.14
+    ],
+    "L": 12.7467,
+    "p0": 0.0,
+    "p1": 0.0,
+    "lean0": 0.0,
+    "lean1": 0.0,
+    "plaza0": false,
+    "plaza1": false,
+    "h": 0.0,
+    "r0": 0.0,
+    "r1": 0.0,
+    "dock": false,
+    "nomL": 11.8067,
+    "nomDeck": 11.8067,
+    "route": {
+     "start": [
+      -27.326,
+      -17.763
+     ],
+     "h": 0,
+     "segs": [
+      [
+       "line",
+       1.2
       ],
       [
        "arc",
@@ -1418,308 +1135,157 @@
       ],
       [
        "line",
-       1.18521
+       0.01245
       ],
       [
        "arc",
        5.09,
-       45.0
+       -45.0
       ],
       [
        "line",
-       1.2
+       3.53629
       ]
      ],
-     "portA": 90,
-     "portB": 345,
-     "kind": "C+30+45",
+     "portA": 0,
+     "portB": 165,
+     "kind": "C+30-45",
      "r": 7.64,
-     "L": 13.5316
+     "L": 12.7467
     },
     "path": [
      [
-      23.02,
-      5.689
+      -27.326,
+      -17.763
      ],
      [
-      23.02,
-      6.139
+      -26.926,
+      -17.763
      ],
      [
-      23.02,
-      6.589
+      -26.526,
+      -17.763
      ],
      [
-      23.02,
-      7.038
+      -26.126,
+      -17.763
      ],
      [
-      23.02,
-      7.488
+      -25.682,
+      -17.75
      ],
      [
-      23.02,
-      7.938
+      -25.239,
+      -17.711
      ],
      [
-      23.02,
-      8.388
+      -24.799,
+      -17.647
      ],
      [
-      23.02,
-      8.837
+      -24.364,
+      -17.557
      ],
      [
-      23.007,
-      9.282
+      -23.935,
+      -17.442
      ],
      [
-      22.968,
-      9.724
+      -23.513,
+      -17.302
      ],
      [
-      22.904,
-      10.164
+      -23.1,
+      -17.138
      ],
      [
-      22.814,
-      10.599
+      -22.697,
+      -16.95
      ],
      [
-      22.699,
-      11.029
+      -22.306,
+      -16.739
      ],
      [
-      22.559,
-      11.45
+      -22.295,
+      -16.733
      ],
      [
-      22.395,
-      11.863
+      -21.851,
+      -16.505
      ],
      [
-      22.207,
-      12.266
+      -21.386,
+      -16.321
      ],
      [
-      21.996,
-      12.657
+      -20.906,
+      -16.184
      ],
      [
-      21.799,
-      13.0
+      -20.415,
+      -16.095
      ],
      [
-      21.601,
-      13.342
+      -19.917,
+      -16.054
      ],
      [
-      21.404,
-      13.684
+      -19.417,
+      -16.062
      ],
      [
-      21.133,
-      14.104
+      -18.921,
+      -16.119
      ],
      [
-      20.823,
-      14.495
+      -18.433,
+      -16.225
      ],
      [
-      20.475,
-      14.854
+      -18.006,
+      -16.339
      ],
      [
-      20.094,
-      15.177
+      -17.579,
+      -16.454
      ],
      [
-      19.684,
-      15.461
+      -17.152,
+      -16.568
      ],
      [
-      19.247,
-      15.704
+      -16.725,
+      -16.682
      ],
      [
-      18.789,
-      15.903
+      -16.298,
+      -16.797
      ],
      [
-      18.313,
-      16.055
+      -15.871,
+      -16.911
      ],
      [
-      17.927,
-      16.159
-     ],
-     [
-      17.54,
-      16.262
-     ],
-     [
-      17.154,
-      16.366
-     ]
-    ]
-   },
-   {
-    "A": [
-     -2.2301,
-     -17.8241
-    ],
-    "B": [
-     10.156,
-     -16.9929
-    ],
-    "L": 12.414,
-    "p0": 0.0,
-    "p1": 0.0,
-    "lean0": 0.0,
-    "lean1": 0.0,
-    "plaza0": false,
-    "plaza1": false,
-    "h": 0.0,
-    "r0": 0.0,
-    "r1": 0.0,
-    "dock": false,
-    "nomL": 11.973,
-    "nomDeck": 11.973,
-    "route": {
-     "start": [
-      -2.2301,
-      -17.8241
-     ],
-     "h": 3.8393,
-     "segs": [
-      [
-       "line",
-       12.41397
-      ]
-     ],
-     "portA": 3.839,
-     "portB": 183.839,
-     "kind": "line",
-     "r": 0.0,
-     "L": 12.414
-    },
-    "path": [
-     [
-      -2.23,
-      -17.824
-     ],
-     [
-      -1.735,
-      -17.791
-     ],
-     [
-      -1.239,
-      -17.758
-     ],
-     [
-      -0.744,
-      -17.724
-     ],
-     [
-      -0.248,
-      -17.691
-     ],
-     [
-      0.247,
-      -17.658
-     ],
-     [
-      0.743,
-      -17.625
-     ],
-     [
-      1.238,
-      -17.591
-     ],
-     [
-      1.733,
-      -17.558
-     ],
-     [
-      2.229,
-      -17.525
-     ],
-     [
-      2.724,
-      -17.492
-     ],
-     [
-      3.22,
-      -17.458
-     ],
-     [
-      3.715,
-      -17.425
-     ],
-     [
-      4.211,
-      -17.392
-     ],
-     [
-      4.706,
-      -17.359
-     ],
-     [
-      5.202,
-      -17.325
-     ],
-     [
-      5.697,
-      -17.292
-     ],
-     [
-      6.192,
-      -17.259
-     ],
-     [
-      6.688,
-      -17.226
-     ],
-     [
-      7.183,
-      -17.192
-     ],
-     [
-      7.679,
-      -17.159
-     ],
-     [
-      8.174,
-      -17.126
-     ],
-     [
-      8.67,
-      -17.093
-     ],
-     [
-      9.165,
-      -17.059
-     ],
-     [
-      9.661,
+      -15.444,
       -17.026
      ],
      [
-      10.156,
-      -16.993
+      -15.017,
+      -17.14
      ]
     ]
    },
    {
     "A": [
-     2.2301,
-     17.8241
+     27.326,
+     17.763
     ],
     "B": [
-     -10.156,
-     16.9929
+     15.017,
+     17.14
     ],
-    "L": 12.414,
+    "L": 12.7467,
     "p0": 0.0,
     "p1": 0.0,
     "lean0": 0.0,
@@ -1730,143 +1296,177 @@
     "r0": 0.0,
     "r1": 0.0,
     "dock": false,
-    "nomL": 11.973,
-    "nomDeck": 11.973,
+    "nomL": 11.8067,
+    "nomDeck": 11.8067,
     "route": {
      "start": [
-      2.2301,
-      17.8241
+      27.326,
+      17.763
      ],
-     "h": 183.8393,
+     "h": 180,
      "segs": [
       [
        "line",
-       12.41397
+       1.2
+      ],
+      [
+       "arc",
+       7.64,
+       30
+      ],
+      [
+       "line",
+       0.01245
+      ],
+      [
+       "arc",
+       5.09,
+       -45.0
+      ],
+      [
+       "line",
+       3.53629
       ]
      ],
-     "portA": 183.839,
-     "portB": 3.839,
-     "kind": "line",
-     "r": 0.0,
-     "L": 12.414
+     "portA": 180,
+     "portB": 345,
+     "kind": "C+30-45",
+     "r": 7.64,
+     "L": 12.7467
     },
     "path": [
      [
-      2.23,
-      17.824
+      27.326,
+      17.763
      ],
      [
-      1.735,
-      17.791
+      26.926,
+      17.763
      ],
      [
-      1.239,
-      17.758
+      26.526,
+      17.763
      ],
      [
-      0.744,
-      17.724
+      26.126,
+      17.763
      ],
      [
-      0.248,
-      17.691
+      25.682,
+      17.75
      ],
      [
-      -0.247,
-      17.658
+      25.239,
+      17.711
      ],
      [
-      -0.743,
-      17.625
+      24.799,
+      17.647
      ],
      [
-      -1.238,
-      17.591
+      24.364,
+      17.557
      ],
      [
-      -1.733,
-      17.558
+      23.935,
+      17.442
      ],
      [
-      -2.229,
-      17.525
+      23.513,
+      17.302
      ],
      [
-      -2.724,
-      17.492
+      23.1,
+      17.138
      ],
      [
-      -3.22,
-      17.458
+      22.697,
+      16.95
      ],
      [
-      -3.715,
-      17.425
+      22.306,
+      16.739
      ],
      [
-      -4.211,
-      17.392
+      22.295,
+      16.733
      ],
      [
-      -4.706,
-      17.359
+      21.851,
+      16.505
      ],
      [
-      -5.202,
-      17.325
+      21.386,
+      16.321
      ],
      [
-      -5.697,
-      17.292
+      20.906,
+      16.184
      ],
      [
-      -6.192,
-      17.259
+      20.415,
+      16.095
      ],
      [
-      -6.688,
-      17.226
+      19.917,
+      16.054
      ],
      [
-      -7.183,
-      17.192
+      19.417,
+      16.062
      ],
      [
-      -7.679,
-      17.159
+      18.921,
+      16.119
      ],
      [
-      -8.174,
-      17.126
+      18.433,
+      16.225
      ],
      [
-      -8.67,
-      17.093
+      18.006,
+      16.339
      ],
      [
-      -9.165,
-      17.059
+      17.579,
+      16.454
      ],
      [
-      -9.661,
+      17.152,
+      16.568
+     ],
+     [
+      16.725,
+      16.682
+     ],
+     [
+      16.298,
+      16.797
+     ],
+     [
+      15.871,
+      16.911
+     ],
+     [
+      15.444,
       17.026
      ],
      [
-      -10.156,
-      16.993
+      15.017,
+      17.14
      ]
     ]
    },
    {
     "A": [
-     -6.2265,
-     -11.6325
+     -0.076,
+     -19.107
     ],
     "B": [
-     -3.5866,
-     -6.7005
+     12.331,
+     -15.242
     ],
-    "L": 5.5941,
+    "L": 13.5699,
     "p0": 0.0,
     "p1": 0.0,
     "lean0": 0.0,
@@ -1877,91 +1477,177 @@
     "r0": 0.0,
     "r1": 0.0,
     "dock": false,
-    "nomL": 5.535,
-    "nomDeck": 5.5348,
+    "nomL": 12.2118,
+    "nomDeck": 12.2117,
     "route": {
      "start": [
-      -6.2265,
-      -11.6325
+      -0.076,
+      -19.107
      ],
-     "h": 61.8414,
+     "h": 0,
      "segs": [
       [
        "line",
-       5.59408
+       2.16265
+      ],
+      [
+       "arc",
+       5.09,
+       45
+      ],
+      [
+       "line",
+       1.24924
+      ],
+      [
+       "arc",
+       5.09,
+       -45.0
+      ],
+      [
+       "line",
+       2.16265
       ]
      ],
-     "portA": 61.841,
-     "portB": 241.841,
-     "kind": "line",
-     "r": 0.0,
-     "L": 5.5941
+     "portA": 0,
+     "portB": 180,
+     "kind": "C+45-45",
+     "r": 5.09,
+     "L": 13.5699
     },
     "path": [
      [
-      -6.226,
-      -11.633
+      -0.076,
+      -19.107
      ],
      [
-      -6.007,
-      -11.222
+      0.357,
+      -19.107
      ],
      [
-      -5.787,
-      -10.811
+      0.789,
+      -19.107
      ],
      [
-      -5.567,
-      -10.4
+      1.222,
+      -19.107
      ],
      [
-      -5.347,
-      -9.989
+      1.654,
+      -19.107
      ],
      [
-      -5.127,
-      -9.578
+      2.087,
+      -19.107
      ],
      [
-      -4.907,
-      -9.167
+      2.586,
+      -19.082
      ],
      [
-      -4.687,
-      -8.756
+      3.08,
+      -19.009
      ],
      [
-      -4.467,
-      -8.345
+      3.564,
+      -18.888
      ],
      [
-      -4.247,
-      -7.934
+      4.035,
+      -18.72
      ],
      [
-      -4.027,
-      -7.523
+      4.486,
+      -18.506
      ],
      [
-      -3.807,
-      -7.112
+      4.915,
+      -18.249
      ],
      [
-      -3.587,
-      -6.701
+      5.316,
+      -17.952
+     ],
+     [
+      5.686,
+      -17.616
+     ],
+     [
+      5.98,
+      -17.322
+     ],
+     [
+      6.275,
+      -17.027
+     ],
+     [
+      6.569,
+      -16.733
+     ],
+     [
+      6.939,
+      -16.397
+     ],
+     [
+      7.34,
+      -16.1
+     ],
+     [
+      7.769,
+      -15.843
+     ],
+     [
+      8.22,
+      -15.629
+     ],
+     [
+      8.691,
+      -15.461
+     ],
+     [
+      9.175,
+      -15.34
+     ],
+     [
+      9.669,
+      -15.267
+     ],
+     [
+      10.168,
+      -15.242
+     ],
+     [
+      10.601,
+      -15.242
+     ],
+     [
+      11.033,
+      -15.242
+     ],
+     [
+      11.466,
+      -15.242
+     ],
+     [
+      11.898,
+      -15.242
+     ],
+     [
+      12.331,
+      -15.242
      ]
     ]
    },
    {
     "A": [
-     6.2265,
-     11.6325
+     0.076,
+     19.107
     ],
     "B": [
-     3.5866,
-     6.7005
+     -12.331,
+     15.242
     ],
-    "L": 5.5941,
+    "L": 13.5699,
     "p0": 0.0,
     "p1": 0.0,
     "lean0": 0.0,
@@ -1972,83 +1658,596 @@
     "r0": 0.0,
     "r1": 0.0,
     "dock": false,
-    "nomL": 5.535,
-    "nomDeck": 5.5348,
+    "nomL": 12.2118,
+    "nomDeck": 12.2117,
     "route": {
      "start": [
-      6.2265,
-      11.6325
+      0.076,
+      19.107
      ],
-     "h": 241.8414,
+     "h": 180,
      "segs": [
       [
        "line",
-       5.59408
+       2.16265
+      ],
+      [
+       "arc",
+       5.09,
+       45
+      ],
+      [
+       "line",
+       1.24924
+      ],
+      [
+       "arc",
+       5.09,
+       -45.0
+      ],
+      [
+       "line",
+       2.16265
       ]
      ],
-     "portA": 241.841,
-     "portB": 61.841,
-     "kind": "line",
-     "r": 0.0,
-     "L": 5.5941
+     "portA": 180,
+     "portB": 0,
+     "kind": "C+45-45",
+     "r": 5.09,
+     "L": 13.5699
     },
     "path": [
      [
-      6.226,
-      11.633
+      0.076,
+      19.107
      ],
      [
-      6.007,
-      11.222
+      -0.357,
+      19.107
      ],
      [
-      5.787,
-      10.811
+      -0.789,
+      19.107
      ],
      [
-      5.567,
-      10.4
+      -1.222,
+      19.107
      ],
      [
-      5.347,
-      9.989
+      -1.654,
+      19.107
      ],
      [
-      5.127,
-      9.578
+      -2.087,
+      19.107
      ],
      [
-      4.907,
-      9.167
+      -2.586,
+      19.082
      ],
      [
-      4.687,
-      8.756
+      -3.08,
+      19.009
      ],
      [
-      4.467,
-      8.345
+      -3.564,
+      18.888
      ],
      [
-      4.247,
-      7.934
+      -4.035,
+      18.72
      ],
      [
-      4.027,
-      7.523
+      -4.486,
+      18.506
      ],
      [
-      3.807,
-      7.112
+      -4.915,
+      18.249
      ],
      [
-      3.587,
-      6.701
+      -5.316,
+      17.952
+     ],
+     [
+      -5.686,
+      17.616
+     ],
+     [
+      -5.98,
+      17.322
+     ],
+     [
+      -6.275,
+      17.027
+     ],
+     [
+      -6.569,
+      16.733
+     ],
+     [
+      -6.939,
+      16.397
+     ],
+     [
+      -7.34,
+      16.1
+     ],
+     [
+      -7.769,
+      15.843
+     ],
+     [
+      -8.22,
+      15.629
+     ],
+     [
+      -8.691,
+      15.461
+     ],
+     [
+      -9.175,
+      15.34
+     ],
+     [
+      -9.669,
+      15.267
+     ],
+     [
+      -10.168,
+      15.242
+     ],
+     [
+      -10.601,
+      15.242
+     ],
+     [
+      -11.033,
+      15.242
+     ],
+     [
+      -11.466,
+      15.242
+     ],
+     [
+      -11.898,
+      15.242
+     ],
+     [
+      -12.331,
+      15.242
+     ]
+    ]
+   },
+   {
+    "A": [
+     -16.3695,
+     0.1892
+    ],
+    "B": [
+     -7.5995,
+     0.0879
+    ],
+    "L": 8.7706,
+    "p0": 0.0,
+    "p1": 0.0,
+    "lean0": 0.0,
+    "lean1": 0.0,
+    "plaza0": false,
+    "plaza1": false,
+    "h": 0.0,
+    "r0": 0.0,
+    "r1": 0.0,
+    "dock": false,
+    "nomL": 8.5188,
+    "nomDeck": 8.5187,
+    "route": {
+     "start": [
+      -16.3695,
+      0.1892
+     ],
+     "h": 359.3379,
+     "segs": [
+      [
+       "line",
+       8.7706
+      ]
+     ],
+     "portA": 359.338,
+     "portB": 179.338,
+     "kind": "line",
+     "r": 0.0,
+     "L": 8.7706
+    },
+    "path": [
+     [
+      -16.369,
+      0.189
+     ],
+     [
+      -15.882,
+      0.184
+     ],
+     [
+      -15.395,
+      0.178
+     ],
+     [
+      -14.908,
+      0.172
+     ],
+     [
+      -14.421,
+      0.167
+     ],
+     [
+      -13.933,
+      0.161
+     ],
+     [
+      -13.446,
+      0.155
+     ],
+     [
+      -12.959,
+      0.15
+     ],
+     [
+      -12.472,
+      0.144
+     ],
+     [
+      -11.984,
+      0.139
+     ],
+     [
+      -11.497,
+      0.133
+     ],
+     [
+      -11.01,
+      0.127
+     ],
+     [
+      -10.523,
+      0.122
+     ],
+     [
+      -10.036,
+      0.116
+     ],
+     [
+      -9.548,
+      0.11
+     ],
+     [
+      -9.061,
+      0.105
+     ],
+     [
+      -8.574,
+      0.099
+     ],
+     [
+      -8.087,
+      0.093
+     ],
+     [
+      -7.599,
+      0.088
+     ]
+    ]
+   },
+   {
+    "A": [
+     16.3695,
+     -0.1892
+    ],
+    "B": [
+     7.5995,
+     -0.0879
+    ],
+    "L": 8.7706,
+    "p0": 0.0,
+    "p1": 0.0,
+    "lean0": 0.0,
+    "lean1": 0.0,
+    "plaza0": false,
+    "plaza1": false,
+    "h": 0.0,
+    "r0": 0.0,
+    "r1": 0.0,
+    "dock": false,
+    "nomL": 8.5188,
+    "nomDeck": 8.5187,
+    "route": {
+     "start": [
+      16.3695,
+      -0.1892
+     ],
+     "h": 179.3379,
+     "segs": [
+      [
+       "line",
+       8.7706
+      ]
+     ],
+     "portA": 179.338,
+     "portB": 359.338,
+     "kind": "line",
+     "r": 0.0,
+     "L": 8.7706
+    },
+    "path": [
+     [
+      16.369,
+      -0.189
+     ],
+     [
+      15.882,
+      -0.184
+     ],
+     [
+      15.395,
+      -0.178
+     ],
+     [
+      14.908,
+      -0.172
+     ],
+     [
+      14.421,
+      -0.167
+     ],
+     [
+      13.933,
+      -0.161
+     ],
+     [
+      13.446,
+      -0.155
+     ],
+     [
+      12.959,
+      -0.15
+     ],
+     [
+      12.472,
+      -0.144
+     ],
+     [
+      11.984,
+      -0.139
+     ],
+     [
+      11.497,
+      -0.133
+     ],
+     [
+      11.01,
+      -0.127
+     ],
+     [
+      10.523,
+      -0.122
+     ],
+     [
+      10.036,
+      -0.116
+     ],
+     [
+      9.548,
+      -0.11
+     ],
+     [
+      9.061,
+      -0.105
+     ],
+     [
+      8.574,
+      -0.099
+     ],
+     [
+      8.087,
+      -0.093
+     ],
+     [
+      7.599,
+      -0.088
+     ]
+    ]
+   },
+   {
+    "A": [
+     -2.8331,
+     -7.0522
+    ],
+    "B": [
+     -4.8428,
+     -12.0548
+    ],
+    "L": 5.3912,
+    "p0": 0.0,
+    "p1": 0.0,
+    "lean0": 0.0,
+    "lean1": 0.0,
+    "plaza0": false,
+    "plaza1": false,
+    "h": 0.0,
+    "r0": 0.0,
+    "r1": 0.0,
+    "dock": false,
+    "nomL": 3.4763,
+    "nomDeck": 3.4763,
+    "route": {
+     "start": [
+      -2.8331,
+      -7.0522
+     ],
+     "h": 248.1128,
+     "segs": [
+      [
+       "line",
+       5.39122
+      ]
+     ],
+     "portA": 248.113,
+     "portB": 68.113,
+     "kind": "line",
+     "r": 0.0,
+     "L": 5.3912
+    },
+    "path": [
+     [
+      -2.833,
+      -7.052
+     ],
+     [
+      -3.016,
+      -7.507
+     ],
+     [
+      -3.199,
+      -7.962
+     ],
+     [
+      -3.381,
+      -8.417
+     ],
+     [
+      -3.564,
+      -8.871
+     ],
+     [
+      -3.747,
+      -9.326
+     ],
+     [
+      -3.929,
+      -9.781
+     ],
+     [
+      -4.112,
+      -10.236
+     ],
+     [
+      -4.295,
+      -10.69
+     ],
+     [
+      -4.477,
+      -11.145
+     ],
+     [
+      -4.66,
+      -11.6
+     ],
+     [
+      -4.843,
+      -12.055
+     ]
+    ]
+   },
+   {
+    "A": [
+     2.8331,
+     7.0522
+    ],
+    "B": [
+     4.8428,
+     12.0548
+    ],
+    "L": 5.3912,
+    "p0": 0.0,
+    "p1": 0.0,
+    "lean0": 0.0,
+    "lean1": 0.0,
+    "plaza0": false,
+    "plaza1": false,
+    "h": 0.0,
+    "r0": 0.0,
+    "r1": 0.0,
+    "dock": false,
+    "nomL": 3.4763,
+    "nomDeck": 3.4763,
+    "route": {
+     "start": [
+      2.8331,
+      7.0522
+     ],
+     "h": 68.1128,
+     "segs": [
+      [
+       "line",
+       5.39122
+      ]
+     ],
+     "portA": 68.113,
+     "portB": 248.113,
+     "kind": "line",
+     "r": 0.0,
+     "L": 5.3912
+    },
+    "path": [
+     [
+      2.833,
+      7.052
+     ],
+     [
+      3.016,
+      7.507
+     ],
+     [
+      3.199,
+      7.962
+     ],
+     [
+      3.381,
+      8.417
+     ],
+     [
+      3.564,
+      8.871
+     ],
+     [
+      3.747,
+      9.326
+     ],
+     [
+      3.929,
+      9.781
+     ],
+     [
+      4.112,
+      10.236
+     ],
+     [
+      4.295,
+      10.69
+     ],
+     [
+      4.477,
+      11.145
+     ],
+     [
+      4.66,
+      11.6
+     ],
+     [
+      4.843,
+      12.055
      ]
     ]
    }
   ],
-  "relays": {},
+  "relays": {
+   "5": {
+    "mount": [
+     0.5592,
+     -0.829
+    ]
+   }
+  },
   "glb": "",
   "verify": {
    "clashes": 0,
@@ -2058,14 +2257,10 @@
    "tower_on_socket": [],
    "docks": 0,
    "off_length": [
-    "8-3 M 6.1 m",
-    "2-7 M 6.1 m",
-    "3-6 M 4.8 m",
-    "7-4 M 4.8 m",
-    "6-0 L 9.0 m",
-    "4-10 L 9.0 m",
-    "0-5 M 5.6 m",
-    "10-5 M 5.6 m"
+    "7-1 L 13.8 m",
+    "3-9 L 13.8 m",
+    "4-5 L 8.8 m",
+    "6-5 L 8.8 m"
    ]
   }
  }
