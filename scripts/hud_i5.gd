@@ -542,7 +542,8 @@ static func layout_menu(hud, vp: Vector2) -> void:
 	var key := [hud.inspector_id, n, at.round(), area, numbers.size(), hud.inspector.get_meta("card")]
 	var lay: Dictionary = hud.get_meta("i5_menu", {})
 	if lay.get("key") != key:
-		lay = {"key": key, "relay": relay}
+		var room := minf(minf(at.x, vp.x - at.x), minf(at.y, vp.y - at.y)) - 2.0 * u   # by the screen's edge the ring is drawn a little tighter
+		lay = {"key": key, "relay": relay, "ring": minf(153.0 / 189.0 if relay else 1.0, maxf(room / (196.0 * u), 0.8))}
 		var best := INF
 		for q in range(72 * (4 if n == 2 else 1)):          # every turn; two keys also try opening wider, round a number between them
 			var wide := (q / 72) * 8.0
@@ -568,7 +569,7 @@ static func layout_menu(hud, vp: Vector2) -> void:
 		var x1: float = hud.dock.position.x - 6.0 * u if hud.dock.visible else vp.x - ins.z - 22.0 * u
 		var top := CARD_AT.y * u
 		var low := vp.y - ins.w - 60.0 * u - cs.y                # over the map's name
-		var ring_r := (196.0 * 153.0 / 189.0 if relay else 196.0) * u
+		var ring_r := 196.0 * float(lay["ring"]) * u
 		best = INF
 		var x0 := ins.x + CARD_AT.x * u
 		var tries := []                                      # along the top from the painted corner, then along the bottom
@@ -649,7 +650,7 @@ static func draw_ring(hud) -> void:
 		return
 	smooth(g)
 	var u := Hud12.px(g.get_viewport_rect().size) / 3.0
-	var s := 153.0 / 189.0 if lay["relay"] else 1.0
+	var s: float = lay["ring"]
 	var d := Vector2(392, 392) * u * s
 	piece(g, "machine-ring", Rect2(-d / 2.0, d), u * s)
 	var n: int = (lay["keys"] as Array).size()

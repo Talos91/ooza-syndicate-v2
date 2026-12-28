@@ -59,7 +59,7 @@ func _pieces() -> Dictionary:
 		for a in hud.inspector_actions:
 			d["act " + str((a["button"]).kind)] = (a["button"]).bbox_global()
 		var c: Vector2 = hud.inspector.position
-		var r := 196.0 * Hud12.px(root.get_visible_rect().size) / 3.0 * (153.0 / 189.0 if hud.inspector_actions.size() >= 3 else 1.0)
+		var r := 196.0 * Hud12.px(root.get_visible_rect().size) / 3.0 * float((hud.get_meta("i5_menu", {}) as Dictionary).get("ring", 1.0))
 		d["ring"] = Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
 	return d
 
