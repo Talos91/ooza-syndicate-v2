@@ -450,8 +450,8 @@ func _part_d_stream() -> void:
 			_shot(sim, ga, h)
 			shots["%s/%s" % [pw, snappedf(am, 0.01)]] = [u0 - float(h["units"]), g0 - float(sim.nodes[ga]["units"])]
 	var k1: float = shots["1.0/1.0"][0]
-	check(is_equal_approx(k1, 8.0 * 0.1) and is_equal_approx(shots["1.0/1.0"][1], k1),
-			"x1 / 1 per kill: T1 kills %.2f in 0.1 s (MACHINEGOON_RATE 8/s), spends %.2f" % [k1, shots["1.0/1.0"][1]])
+	check(is_equal_approx(k1, Rules.MACHINEGOON_RATE[1] * 0.1) and is_equal_approx(shots["1.0/1.0"][1], k1),
+			"x1 / 1 per kill: T1 kills %.2f in 0.1 s (MACHINEGOON_RATE), spends %.2f" % [k1, shots["1.0/1.0"][1]])
 	check(is_equal_approx(shots["1.5/1.0"][0], k1 * 1.5), "GAT_POWER x1.5: kills %.2f in 0.1 s" % shots["1.5/1.0"][0])
 	var r3: Array = shots["1.0/0.33"]
 	check(is_equal_approx(r3[0], k1) and absf(r3[1] - r3[0] / 3.0) < 0.0001,
