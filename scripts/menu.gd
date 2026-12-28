@@ -45,7 +45,7 @@ var _built_pt := 0.0                             # _pt_factor() the page was bui
 var scene: MenuRoom                                # the moving room behind the page (menu_room.gd, 2026-12-26)
                                                   # lower, so the wallpaper's creature stands above the tab bar)
 # UI: the Alpha 21 app shell (Daniele's navigation mockups, 2026-09-28): a shell page lays out full screen width in
-# canvas units (UiKit) between a TopBar and a NavBar - HOME / PLAY / ARMIES / CAMPAIGN.
+# canvas units (UiKit) between a TopBar and a NavBar - HOME / PLAY / ARMIES.
 var _shell := false
 var _built_w := 0.0                              # the shell page's canvas width when built (a rotation rebuilds it)
 var top_bar: TopBar
@@ -3196,7 +3196,7 @@ func _setting_sheet(_sel: Dictionary) -> void:
 			_redraw.call_deferred())
 	content.add_child(dim)
 	var pw := minf(content.size.x - 40.0, 1180.0)
-	var note := "Where your matches here are played: the walls, the floor, the kit and the HUD. Online, the room's host picks it for everyone. Campaign missions and training keep their own."
+	var note := "Where your matches here are played: the walls, the floor, the kit and the HUD. Online, the room's host picks it for everyone."
 	var head := UiKit.line_h(self, 12, true) + UiKit.line_h(self, 26, true) + UiKit.text_h(self, note, 13, pw - 48.0) + 28.0
 	var ph := minf(content.size.y - 24.0, head + floorf((pw - 48.0 - 40.0) / 5.0) * 9.0 / 16.0 + 104.0)
 	var pos := ((content.size - Vector2(pw, ph)) / 2.0).floor()
@@ -4038,7 +4038,7 @@ func show_confirm_demo() -> void:
 	_last_show = show_confirm_demo
 	shell_open("OOZE / CONFIRM", "home", Callable(), faction)
 	ConfirmSheet.make(self, "CONFIRM ACTION", "LEAVE THIS MATCH?",
-			"Your current match will end. Campaign progress from this attempt will not be saved.",
+			"Your current match will end.",
 			"KEEP PLAYING", "LEAVE MATCH", show_main, show_main, faction)
 
 
