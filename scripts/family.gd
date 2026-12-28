@@ -9,9 +9,7 @@ class_name Family
 const DIR := "res://assets/family/"
 const PIECE := {"VatT1": "Vat_T1", "VatT2": "Vat_T2", "VatT3": "Vat_T3", "VatT4": "Vat_T4", "Laser": "Laser", "Juicer": "Juicer",
 		"GooGatling_T1": "Rocket_T1", "GooGatling_T2": "Rocket_T2", "GooGatling_T3": "Rocket_T3"}
-# The machines of 0.33 stay out of the Web pack (export_presets.cfg): without their files the family is always on.
-static var old_there := ResourceLoader.exists("res://assets/kit3/VatT1.glb")
-static var on := not old_there or (ArenaA.all() and not "--machines=old" in OS.get_cmdline_user_args() and not "--grey-machines" in OS.get_cmdline_user_args())
+static var on := ArenaA.all() and not "--machines=old" in OS.get_cmdline_user_args() and not "--grey-machines" in OS.get_cmdline_user_args()
 static var _mat := {}
 
 
@@ -171,6 +169,14 @@ static func bowl() -> Array:
 
 
 # ------------------------------------------------------------------ the switch while a match runs (lab)
+# The machines of 0.33 stay out of the Web pack (export_presets.cfg): without their files the family is always on.
+static var old_there := ResourceLoader.exists("res://assets/kit3/VatT1.glb")
+
+
+static func _static_init() -> void:
+	on = on or not old_there
+
+
 static func switch_to(v: bool, main: Node) -> void:
 	if v == on or not old_there:
 		return
