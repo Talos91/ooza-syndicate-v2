@@ -200,7 +200,7 @@ static var GAT_AMMO := 1.0 / 3.0     # own garrison units spent per unit killed:
 static var GAT_ROCKETS_FLAG := not "--gat-rockets=0" in OS.get_cmdline_user_args()   # this device's switch; an online round takes the host's
 static var GAT_ROCKETS := GAT_ROCKETS_FLAG
 static var GAT_ROCKET_REACH := 1.5 * R                    # 11.4 m from the node centre (the stream: GAT_REACH 7.6; laser 12)
-static var GAT_ROCKET_COUNT := {1: 1, 2: 2, 3: 4}         # rockets a salvo, by tier
+static var GAT_ROCKET_COUNT := {1: 1, 2: 2, 3: 4, 4: 6}   # rockets a salvo, by tier (T4: a T4 vat turned by Pivot / Halo only, never built)
 const GAT_RELOAD := 3.0              # the reload and the load in play (chosen from the AI matches of 2026-12-26)
 const GAT_LOAD := 3.0
 static var GAT_SALVO_S := _gat_arg("--gat-reload=", GAT_RELOAD)  # s of reload after a salvo, targets or not (trial: --gat-reload=<s>)
@@ -208,6 +208,8 @@ static var GAT_LOAD_S := _gat_arg("--gat-load=", GAT_LOAD)   # s of the stream's
 static var GAT_ROCKET_FLIGHT := 1.2                       # s from launch to landing, whatever the distance
 static var GAT_ROCKET_RADIUS := 3.0                       # m: the circle a landing rocket hits (6 m of column in it = 50 sim units, over any load here)
 static var GAT_ROCKET_STAGGER := 0.12                     # s between the rockets of one salvo
+# AEGIS PASSIVE (Daniele 2026-12-28: "17 24 31%"): its Gookets reach further, by tier; also vats turned by Pivot or Halo. T4: a proposal.
+const AEGIS_GAT_REACH := {1: 1.17, 2: 1.24, 3: 1.31, 4: 1.38}
 const GAT_HIT_SEEN := 1.5                               # s a line remembers where a rocket hit it (for the view: UnitView closes the gap)
 static func _gat_arg(key: String, def: float) -> float:
 	for a in OS.get_cmdline_user_args():
@@ -631,7 +633,7 @@ const JUICER := "Juicer"              # the forge's shown name in 3.0 (Sim.STRUC
 # while it holds one (it keeps and can be reinforced its garrison). Build 15, upgrades 20 / 30 shown.
 static var MACHINEGOON_COST := {1: 75, 2: 100, 3: 150}     # build (T1), then upgrade to T2, T3
 static var VAT_RESTORE_COST := 75         # machinegoon -> vat, 15 shown (Daniele, 2026-09-27: "cost price of a tier 1 vat ... maybe 15")
-static var MACHINEGOON_RATE := {1: 8.0, 2: 14.0, 3: 20.0} # kills/s (shown 1.6 / 2.8 / 4; -20 %, Daniele 2026-09-28)
+static var MACHINEGOON_RATE := {1: 8.0, 2: 14.0, 3: 20.0, 4: 26.0} # kills/s (shown 1.6 / 2.8 / 4; -20 %, Daniele 2026-09-28)
 static var MACHINEGOON_RANGE := 10.0
 # GOOGAT / GOOGATLING (Daniele, 2026-11-06: "machinegoon should be called googatling should produce units till its cap at 0.5
 # speed per tier and shoots goo until it finish it and then each time its produced"; Desk dec-googatling answered 2026-11-06:
@@ -671,7 +673,7 @@ const FORGE_DEFENCE := 1.25
 # and the Gooket Launcher has it too: "10/20/30 at t1/2/3 so it offset the super low production with a bit more defense". Relay nodes,
 # the laser, the juicer and neutral nodes: 1.0. Dimensionless, so the x5 shown scale does not apply. (static: the AI study sets them)
 static var ARMOUR_TIER := {1: 1.0, 2: 1.1, 3: 1.2, 4: 1.3}
-static var ARMOUR_GAT := {1: 1.1, 2: 1.2, 3: 1.3}
+static var ARMOUR_GAT := {1: 1.1, 2: 1.2, 3: 1.3, 4: 1.4}
 const ARMOUR_REGAIN_PER_S := 0.01
 const FORGE_BONUS_DEFAULT := 0.5
 static var forge_bonus: float = FORGE_BONUS_DEFAULT  # live-tunable (Alpha 11: +50 on the 100 attack scale)
@@ -1008,6 +1010,9 @@ const SKILLS := {
 			"desc": "One vat produces 1.5x for 10 s, within its cap.", "mult": 1.5, "dur": 10.0},
 	"fortify": {"name": "Brace", "slot": "active", "cd": 35.0, "target": "own_node",
 			"desc": "One node's garrison takes 1.65x less damage for 10 s.", "div": 1.65, "dur": 10.0},
+	# PIVOT (Daniele 2026-12-28, in Brace's place: "turn vat into goket of same level instantly"; name proposed, cd = Brace's until the AI study)
+	"pivot": {"name": "Pivot", "slot": "active", "cd": 35.0, "target": "own_vat",
+			"desc": "One vat becomes a " + GAT_NAME + " of its level at once, for 15 s. It makes no units meanwhile.", "dur": 15.0},
 	# Alpha 11 Scorch: 25 HP/s per unit caught (100 HP a unit), at most 1000 HP (10 units) per cast
 	# 0.23.21 (set R1): cd 32 -> 45 (lift +20 -> +13)
 	"scorch": {"name": "Torch", "slot": "active", "cd": 45.0, "target": "deck",
@@ -1105,15 +1110,16 @@ const SKILLS := {
 	# ULTIMATES REWORK (proposal, 2026-10-27; was div 1.8, prod 1.2, 12 s). "rings" = how many bridges out it reaches (1; 2 rings
 	# was measured and lost value: it also locks more of your own relays and decks)
 	"relay_aegis": {"name": "Halo", "slot": "ultimate", "faction": "solar", "cd": 120.0, "target": "own_node",
-			"desc": "A node and its neighbours: 2.5x less garrison damage, +50 % production, decks locked, 15 s.",
-			"div": 2.5, "dur": 15.0, "prod": 1.5, "rings": 1},
+			"desc": "A node and its neighbours for 15 s: vats become " + GAT_NAME + "s, 2.5x less garrison damage, decks locked.",
+			"div": 2.5, "dur": 15.0, "rings": 1},
 }
-const ACTIVE_SKILLS := ["surge", "spore_burst", "fortify", "scorch", "ghost_line", "sinkhole", "evac"]   # POWERS: 5 -> 7
+const ACTIVE_SKILLS := ["surge", "spore_burst", "pivot", "scorch", "ghost_line", "sinkhole", "evac"]   # POWERS: 5 -> 7
 const MAP_SKILLS := ["demolish", "relay_hack", "quake", "sever", "backwash", "fog", "portal"]   # POWERS: 5 -> 10; 0.23.21: 10 -> 7
 # ARCHIVED (Daniele, 2026-11-01, Hub Desk bal-abilities: "archive Bypass, Anchor and Mire for now"; the AI found no use for them,
 # bal-audit lift -0.4 / 0 / +0.5): out of MAP_SKILLS, so out of every loadout, the ARMIES picker, the shop, the AI builds and
 # the tutorial. Their SKILLS entries, Sim code, FX, icons and AI branches stay: to bring one back, move its id into MAP_SKILLS.
 const ARCHIVED_SKILLS := ["mire", "anchor", "bypass"]
+const ARCHIVED_ACTIVE := {"fortify": "pivot"}   # Brace -> Pivot (Daniele 2026-12-28): a saved or sent loadout with the old one gets the new one
 # The flag behind them: off in the game; tests that still exercise their code switch it on (then map_pool() lets them into
 # a loadout). The ARMIES picker and the shop read MAP_SKILLS and never show them.
 static var archived_on := false
@@ -1122,6 +1128,15 @@ static var archived_on := false
 # = add "monster"; the monster hub leaves with it (Daniele 2026-11-05: "Hide both").
 # Empty until that change lands.
 const ARCHIVED_FAMILIES: Array[String] = []
+
+
+static func active_id(id: String) -> String:
+	## The active skill a loadout really holds: an archived one gives way to its successor.
+	return id if archived_on else str(ARCHIVED_ACTIVE.get(id, id))
+
+
+static func active_pool() -> Array:
+	return ACTIVE_SKILLS + ARCHIVED_ACTIVE.keys() if archived_on else ACTIVE_SKILLS
 
 
 static func map_pool() -> Array:
@@ -1139,7 +1154,7 @@ const FACTION_LOADOUT := {
 	"null": {"active": "ghost_line", "map": "fog", "map_no_relays": "fog"},
 	"bloom": {"active": "spore_burst", "map": "backwash", "map_no_relays": "backwash"},
 	"ember": {"active": "sinkhole", "map": "demolish", "map_no_relays": "demolish"},
-	"solar": {"active": "fortify", "map": "backwash", "map_no_relays": "backwash"},   # 0.23.21: Anchor archived -> Backwash
+	"solar": {"active": "pivot", "map": "backwash", "map_no_relays": "backwash"},   # 0.23.21: Anchor archived -> Backwash
 }
 # ...and the AI mixes it up (same decision: "for AI do the same but mix it up, and don't repeat builds"): an AI seat with
 # no loadout of its own gets one of its faction's builds, picked by the match seed (the same on every screen online), and
@@ -1148,9 +1163,9 @@ const FACTION_LOADOUT := {
 const AI_LOADOUTS := {
 	"vex": [{"active": "surge", "map": "portal"}, {"active": "surge", "map": "relay_hack"}, {"active": "evac", "map": "sever"}],
 	"null": [{"active": "ghost_line", "map": "fog"}, {"active": "ghost_line", "map": "sever"}, {"active": "evac", "map": "portal"}],
-	"bloom": [{"active": "spore_burst", "map": "backwash"}, {"active": "spore_burst", "map": "portal"}, {"active": "fortify", "map": "quake"}],
+	"bloom": [{"active": "spore_burst", "map": "backwash"}, {"active": "spore_burst", "map": "portal"}, {"active": "pivot", "map": "quake"}],
 	"ember": [{"active": "sinkhole", "map": "demolish"}, {"active": "scorch", "map": "quake"}, {"active": "scorch", "map": "sever"}],
-	"solar": [{"active": "fortify", "map": "backwash"}, {"active": "evac", "map": "backwash"}, {"active": "fortify", "map": "fog"}],
+	"solar": [{"active": "pivot", "map": "backwash"}, {"active": "evac", "map": "backwash"}, {"active": "pivot", "map": "fog"}],
 }
 # 0.23.21 (archive): Bypass -> Portal (NULL), Mire -> Portal (BLOOM), Anchor -> Backwash / Mire -> Fog of War (SOLAR) - conservative
 # picks from skills each faction already had in its builds or the pool (OPEN-QUESTIONS, 2026-11-02).
