@@ -673,7 +673,7 @@ static func _lay_ring(ring: MeshInstance3D, sim: Sim, n: Dictionary) -> void:
 
 
 func _show_turned(sim: Sim) -> void:
-	## Every vat that is a battery for now: its real reach on the ground and when it is a vat again, over the machine.
+	## Every vat that is a battery for now: its real reach on the ground and when it is a vat again, before the machine.
 	for n in sim.nodes:
 		var id: int = n["id"]
 		var left := sim.turned_left(n)
@@ -691,7 +691,7 @@ func _show_turned(sim: Sim) -> void:
 			TopBand.tag(l)
 			l.font = COUNT_FONT
 			l.font_size = 96
-			l.pixel_size = 1.9 / 96.0
+			l.pixel_size = 1.7 / 96.0
 			l.outline_size = 30
 			l.outline_modulate = Color(0.02, 0.02, 0.05, 0.95)
 			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -709,4 +709,4 @@ func _show_turned(sim: Sim) -> void:
 		var text := "VAT IN %d" % left
 		if label.text != text:
 			label.text = text
-		label.position = (n["pos"] as Vector3) + Vector3(0, 8.2, 0)
+		label.position = (n["pos"] as Vector3) + Rules.front_dir() * 5.6 + Vector3(0, 0.6, 0)   # the free floor before it: the rockets need the air

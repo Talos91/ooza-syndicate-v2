@@ -125,26 +125,26 @@ func _run() -> void:
 
 
 func _table() -> void:
-	## shown units killed by one salvo, and in 15 s, on so many long walking lines; "one" = all of it in one long line
+	## shown units killed by rockets on so many lines of 60 (or one of 240) that walk in at game speed from 20 m: the best salvo, and all in 15 s
 	for fac in ["null", "solar"]:
 		for t in [1, 2, 3, 4]:
 			var row := []
-			for lines in [1, 2, 4, 6]:
-				var out := []
-				for secs in [1.7, 15.0]:
-					var sum := 0.0
-					for k in range(4):
-						var sim := _aeg(fac)
-						var n := _gun(sim, t)
-						n["units"] = 5000.0
-						for i in range(lines):
-							var h := _line(sim, "B", ways[i % ways.size()], gun, gun, 9.0 - k * 0.5 - (i / ways.size()) * 0.7, 400.0)
-							h["speed"] = 0.0
-						sim.step(DT)
-						if secs < 2.0: n["cannon_cd"] = 99.0
-						_steps(sim, secs)
-						for e in sim.events:
-							if e["type"] == "rocket_hit": sum += e["kills"] / 5.0
-					out.append(sum / 4.0)
-				row.append("%d lines %.1f / %.0f" % [lines, out[0], out[1]])
+			for c in [[1, 60], [2, 60], [4, 60], [6, 60], [1, 240]]:
+				var sim := _aeg(fac)
+				var n := _gun(sim, t)
+				n["units"] = 5000.0
+				for i in range(c[0]):
+					var h := _line(sim, "B", ways[i % ways.size()], gun, gun, 20.0 - (i / ways.size()) * 1.5, c[1] * 5.0)
+					h["speed"] = 1.0
+				var salvo := {}
+				for k in range(int(15.0 / DT)):
+					n["units"] = 5000.0
+					sim.step(DT)
+				var sum := 0.0
+				for e in sim.events:
+					if e["type"] == "rocket_hit":
+						sum += e["kills"] / 5.0
+						var at := int(float(e["t"]) / 1.5)
+						salvo[at] = float(salvo.get(at, 0.0)) + e["kills"] / 5.0
+				row.append("%dx%d: %.0f / %.0f" % [c[0], c[1], salvo.values().max() if not salvo.is_empty() else 0.0, sum])
 			print("TABLE %s T%d | %s" % [fac, t, " | ".join(row)])

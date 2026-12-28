@@ -43,12 +43,13 @@ func _run() -> void:
 	_vat(gun, "A", tier, 30.0)
 	if scene == "halo":
 		for w in ways: _vat(w, "A", 1 + ways.find(w) % 3, 20.0)
-		sim.ult_charge["A"] = 1.0e6
 	else:
 		for w in ways: _own(w, "B", 30.0)
 	await _frames(45)
 	if scene == "halo":
 		await _shot("1-before")
+		sim.ult_charge["A"] = 1.0
+		sim.ult_since["A"] = 9999.0
 		printerr("CAST halo ", sim.cast("A", "ultimate", gun), " ", sim.cast_check("A", "ultimate", gun))
 		await _frames(30)
 		await _shot("2-halo")
