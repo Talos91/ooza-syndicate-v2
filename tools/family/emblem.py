@@ -67,7 +67,7 @@ def paint(a, lighter=lambda c: c):
     for n, c in (('black', (6, 6, 8)), ('plate', (38, 40, 45))): x, y, w, h = SW[n]; a[y:y + h, x:x + w] = c
 def trim(P, M):
     """P = the machine's painted shells: the base plate's eight corners go inside the feet of the tanks that stand on them"""
-    if M not in ('Vat_T3', 'Vat_T4', 'Rocket_T3'): return
+    if M not in ('Vat_T4', 'Rocket_T3'): return
     feet = [x['T'].reshape(-1, 3) for x in P if x['node'] == 'body' and shell_rule(x['T'], M) == 'foot']; feet = [((q.min(0) + q.max(0)) / 2, np.ptp(q[:, 0]) / 2) for q in feet]; feet = [(c, r) for c, r in feet if abs(c[0]) > 1]
     front = max(feet, key=lambda f: f[0][2] + (f[0][0] > 0) * .01); rear = min(feet, key=lambda f: f[0][2] - (f[0][0] > 0) * .01); n = 0
     for x in P:

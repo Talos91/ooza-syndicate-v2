@@ -93,6 +93,7 @@ func sync(sim: Sim, viewer: String) -> void:
 				(pools[id]["speed"] as Node).queue_free()
 			pools.erase(id)
 	LowStructures.step(units, vis, sim, dt)
+	TunnelOut.step(units, sim, vis, viewer, _fog)
 	UnitDoors.step(self, units, sim, vis, dt)
 	units.flush()
 	PerfProfile.lap("horde", _pt)

@@ -422,6 +422,14 @@ static func proto_tag(kind: String, state: String, phase: String) -> String:
 			return "ARMED" if phase == "moving" else ("LOCK" if phase == "warning" else "AIM")
 	return state
 
+# A FULL TURN (Daniele 2026-12-28: "the rotator instead of turning 90/180 like it usually does it turns 360 so, no bridge
+# remains orphan but rotator retain a function of metatgrinder"): a relay of these kinds whose next position would split the
+# standing map goes all the way round and ends where it was (Sim.relay_full); the other kinds are still refused (relay_held).
+const RELAY_FULL_TURN := ["rotation"]
+const RELAY_BRIEF := ["switch"]      # a switch cuts the way only for a moment instead: it goes, and comes back by itself after
+const RELAY_AWAY := 5.0              # this many s (Daniele 2026-12-28); its usual wait starts when it is back
+const RELAY_FULL_MOVE := 1.4         # s it takes (its bridges are gone that long); a normal turn is RELAY_MOVE
+const RELAY_FULL_RISE := 3.0         # m its bridges lift over the platforms they pass on the way round (view only)
 const RELAY_MOVE := 1.4              # seconds the deck visibly moves/dissolves (its troops fell when it started)
 # RELAY V2 (the relay redo, Alpha 22 - Daniele 2026-09-28 "they good"; Models/2.0/structures_2_1/relay_v2.json +
 # build_relay_v2.py): one standard BUTTON PLATFORM per relay off the rim (Relay_Button_<Kind>_v2, the tap target),
@@ -979,7 +987,7 @@ const FACTION_ULTIMATE := {"vex": ["Blitz", "every line 2x speed, fire any 3 rel
 #   enemy_relay an enemy or neutral relay (node id)     vat_to_node [source node id, destination node id]
 #   none        no target (cast at once)
 # POWERS (0.22.2, NEW-POWERS-2026-09-28.md):
-#   platform    any platform but a home (node id)       enemy_structure  an enemy node with a structure (node id)
+#   own_platform  a platform of yours, home too (node id) enemy_structure  an enemy node with a structure (node id)
 #   point       the node at the centre of the circle    node_pair  [entrance node id, exit node id]
 #   enemy_node  a rival's node (node id; Emergency Evac, offensive since 2026-10-07)
 # 0.23.14 balance pass (proposal, 2026-10-27; tests/balance_study.gd, Expert 1v1 1400 + power swap 4760). Was: ember attack 1.10; bloom production 1.10; null {} (no stats); solar production 0.90;
@@ -1026,12 +1034,16 @@ const SKILLS := {
 	# spec + first numbers: 01 Rules/NEW-POWERS-2026-09-28.md, all to tune by play). "warn": the Demolish-style
 	# warning before a deck goes (the spec is silent; 1.5 s like Demolish, so a deck never vanishes unannounced).
 	# 0.23.21 (set R1): cd 90 -> 105 (lift +17 -> +14); Sever cd 70 -> 90 (+21 -> +12)
-	"quake": {"name": "Tremor", "slot": "map", "cd": 105.0, "target": "platform",
-			"desc": "A platform shakes: every deck touching it drops after 1.5 s, riders fall; back after 6 s.",
-			"warn": 1.5, "down": 6.0},
-	"sever": {"name": "Snip", "slot": "map", "cd": 90.0, "target": "deck",
-			"desc": "Cut any bridge and its connectors after 1.5 s, relay bridges too: riders fall; back after 6 s.",
-			"warn": 1.5, "down": 6.0},
+	# THREE MOMENTS (Daniele 2026-12-27, "Yes, build it"; 01 Rules/PROPOSAL-bridge-skills-2026-12.md): Wreck is the wall (unchanged),
+	# Tremor the moat of your OWN platform, home included (was: any platform but a home, down 6, cd 105), Snip the quick trap
+	# (was: warn 1.5, down 6, cd 90).
+	# 2026-12-28 (Daniele: "Yes, change both"): Snip cd 45 -> 65 (lift +21.5), Tremor cd 90 -> 70 (lift +4.6); target +8 to +16
+	"quake": {"name": "Tremor", "slot": "map", "cd": 70.0, "target": "own_platform",
+			"desc": "Defend one of your platforms, home too: every bridge to it falls after 1.5 s with all on it, yours too. Back after 8 s.",
+			"warn": 1.5, "down": 8.0},
+	"sever": {"name": "Snip", "slot": "map", "cd": 65.0, "target": "deck",
+			"desc": "A quick trap: any bridge, relay bridges too, drops after 0.5 s with all on it. Back after 1 s, so wait for a full bridge.",
+			"warn": 0.5, "down": 1.0},
 	"backwash": {"name": "Bounce", "slot": "map", "cd": 32.0, "target": "deck",
 			"desc": "A wave shoves every enemy line on a deck back to the end it came from. No losses."},
 	# a vat / Machinegoon drops one tier; a T1 or single-tier structure (Laser, Forge, Monster hub) is destroyed.
@@ -1047,7 +1059,7 @@ const SKILLS := {
 	# any player's line that enters one end comes out of the other and walks on to its target - both ways (Daniele,
 	# 2026-09-29, Decisions page: "twoway")
 	"portal": {"name": "Tunnel", "slot": "map", "cd": 55.0, "target": "node_pair",
-			"desc": "Link two nodes up to 3 bridges apart for 12 s: every line entering one comes out of the other.",
+			"desc": "Link two nodes up to 3 bridges apart for 12 s: every line entering one comes out of the other, also one already landing.",
 			"dur": 12.0, "reach": 3},
 	# share of the garrison leaves at once (door rate x burst) for the nearest own node not under attack, by route.
 	# No immunity (Daniele, 2026-09-29: "no immunity at all, just let's make sure it's not OP"): towers, Scorch,

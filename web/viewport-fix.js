@@ -42,7 +42,9 @@
  } catch (e) { return; }
  const style = document.createElement('style');
  style.textContent = 'html,body{margin:0;height:100%;overflow:hidden;background:#000}' +
-  '#canvas{position:fixed;left:0;top:0}' +
+  // A Fold opened and closed again: the canvas still has the wide size, Chrome keeps the page that wide and shrinks it (77 %), so
+  // the game never hears of the small screen. So never wider than the page (iOS: its size is corrected above, left alone).
+  '#canvas{position:fixed;left:0;top:0' + (ios ? '' : ';max-width:100vw') + '}' +
   '#ooze-safe-probe{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;' +
   'padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}';
  document.head.appendChild(style);
@@ -90,5 +92,21 @@
    mem: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 0, segments: segs, posture: posture};
   return capsCache;
  }
+ // ?taps in the address (a tester's own screen only; nothing stored, nothing sent): a ring where the browser felt the last finger and
+ // one line of sizes. The game draws its own cross and the node it picked (scripts/tap_probe.gd): one screenshot shows which side is off.
+ if (/[?&]taps\b/.test(location.search)) addEventListener('pointerdown', e => {
+  const c = document.getElementById('canvas'); if (!c || !document.body) return;
+  let ring = document.getElementById('ooze-tap-ring'), line = document.getElementById('ooze-tap-line');
+  if (!ring) {
+   ring = document.createElement('div'); ring.id = 'ooze-tap-ring'; line = document.createElement('div'); line.id = 'ooze-tap-line';
+   ring.style.cssText = 'position:fixed;width:44px;height:44px;margin:-24px 0 0 -24px;border:2px solid #fff;border-radius:50%;pointer-events:none;z-index:99999';
+   line.style.cssText = 'position:fixed;left:50%;bottom:4px;transform:translateX(-50%);background:#000c;color:#fff;font:12px monospace;padding:2px 6px;pointer-events:none;z-index:99999;white-space:pre;text-align:center';
+   document.body.append(ring, line);
+  }
+  const r = c.getBoundingClientRect(), v = window.visualViewport, n = x => Math.round(x * 10) / 10;
+  ring.style.left = e.clientX + 'px'; ring.style.top = e.clientY + 'px';
+  line.textContent = 'finger ' + n(e.clientX) + ',' + n(e.clientY) + '  page ' + nativeW() + 'x' + nativeH() + ' @' + n(devicePixelRatio) + '  screen ' + screen.width + 'x' + screen.height + (covering() ? '  full' : '') +
+   '\ncanvas ' + c.width + 'x' + c.height + ' shown ' + [r.x, r.y, r.width, r.height].map(n).join(',') + (v ? '  zoom ' + Math.round(v.scale * 100) / 100 + ' at ' + n(v.offsetLeft) + ',' + n(v.offsetTop) : '') + '  scroll ' + n(scrollX) + ',' + n(scrollY);
+ }, true);
  window.OozeViewport = {size, safe, angle, nativeSize: () => [nativeW(), nativeH()], covering, caps};
 })();

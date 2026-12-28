@@ -2416,12 +2416,12 @@ func _poll_chat_ui(dt: float) -> void:
 		_chat_connected = connected
 
 
-func open_chat() -> void:
-	## The game's CHAT buttons open the native panel (typing happens in the DOM, phone keyboards).
+func open_chat(skin := "") -> void:
+	## The game's CHAT buttons open the native panel (typing happens in the DOM, phone keyboards). skin = HudI5.chat_skin (the match, --hud-i5).
 	if OS.has_feature("web"):
 		var ui = JavaScriptBridge.get_interface("OozeChat")
 		if ui != null:
-			ui.show()
+			ui.show(skin)
 
 
 func chat_unread() -> int:

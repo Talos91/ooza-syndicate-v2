@@ -83,6 +83,9 @@ const FADE_IN := 0.3                # s: a lasting effect comes in
 const FADE_OUT := 0.45              # s: and goes
 const BREAK_T := 1.8                # s: a demolished deck's pieces fall
 const REBUILD_T := 1.3              # s: they fly back in over the deck's last seconds
+const SNAP_T := 0.5                 # s: Snip's pieces fall (its bridge is gone 1 s only)...
+const SNAP_BACK_T := 0.45           # s: ...and snap back in over its last moments
+const SNAP_LAG := 0.25              # x the usual stagger between a deck's pieces for Snip
 const TINT_T := 1.1                 # s: an ultimate's screen-edge tint
 const MAX_SPARKS := 480
 const HOT := Color(1.0, 0.9, 0.72)
@@ -131,6 +134,7 @@ var _lines := {}                    # edge -> [PackedVector3Array pts, PackedFlo
 var _strips := {}                   # edge -> ArrayMesh: the deck strip, built once
 var _hordes := {}                   # horde id -> horde (as of this frame): an event may name a line already gone
 var _pieces := {}                   # edge -> [{node, mis, base, u, v, spin}]: copies of the deck's pieces (Demolish)
+var _snap := {}                     # edge -> it broke by Snip: a quick fall, back within the second
 var _breaks := {}                   # edge -> seconds since it broke (its pieces falling)
 var _markers := {}                  # relay id -> {ring, rmat, chev, seen}: Overdrive's relays you may fire
 var _blooms := {}                   # node id -> {glow, gmat, seen}: Superbloom's vats
@@ -558,6 +562,37 @@ func _countdown(slot: Dictionary, lab: Label3D, left_s: float, at: Vector3, heat
 	Mats.label_look(lab, Color(warn.lerp(Color.WHITE, 0.15), blink * life), 0.95 * blink * life)
 
 
+var _away := {}                      # bridge -> its slot while its switch is out for a moment
+
+
+func _relay_away() -> void:
+	## A SWITCH OUT FOR A MOMENT (Daniele 2026-12-28): over the place of each bridge that comes back stand the seconds until it
+	## does (the bridge skills' countdown), with the faint outline of a deck that is gone.
+	for n in sim.nodes:
+		if int(n.get("relay_home", -1)) < 0:
+			continue
+		for i in sim.controlled_edges(n["id"]):
+			var e: Dictionary = sim.edges[i]
+			if sim.relay_is_away(n) and sim._edge_open_at(i, n["relay_home"]) and not sim._edge_open_at(i, n["relay_index"]) \
+					and not sim.collapsed.get(e["a"], false) and not sim.collapsed.get(e["b"], false) and not sim.demolished.has(i):
+				if not _away.has(i):
+					_away[i] = {"txt": -1}
+				var slot: Dictionary = _away[i]
+				var left := sim.relay_away_left(n)
+				if _strip_part(slot, "a", i, FX_SHADER, P_CRACKS, float(i) * 1.7) != null:
+					_mat(slot, "a").set_shader_parameter("mode", M_HOLO)
+					_mat(slot, "a").set_shader_parameter("color", Rules.state_color("warn").lerp(Color.WHITE, 0.25))
+					_mat(slot, "a").set_shader_parameter("intensity", 0.3 + 0.08 * sin(_t * 4.0))
+				_countdown(slot, _slot_label(slot), left, _deck_at(i, 0.5) + Vector3.UP * 2.0, clampf(1.0 - left / Rules.RELAY_AWAY, 0.0, 1.0), 1.0)
+				slot["seen"] = _frame
+	for i in _away.keys():
+		if int(_away[i].get("seen", -1)) != _frame:
+			for k in ["a", "lab"]:
+				if _away[i].has(k):
+					(_away[i][k] as Node).queue_free()
+			_away.erase(i)
+
+
 func _deck_drop(slot: Dictionary, e: Dictionary, dt: float, col: Color, life: float, detail: float) -> void:
 	## Demolish / Quake / Sever on a deck - one look (Demolish's): the warning's glowing cracks and countdown, then a
 	## faint outline while it is gone and its pieces flying back in over the last seconds. Sever: a jagged cut line
@@ -582,20 +617,29 @@ func _deck_drop(slot: Dictionary, e: Dictionary, dt: float, col: Color, life: fl
 		var heat := clampf(1.0 - float(slot["tl"]) / float(Rules.SKILLS[id]["warn"]), 0.0, 1.0)
 		m.set_shader_parameter("color", col)
 		m.set_shader_parameter("color2", warn)
-		m.set_shader_parameter("heat", heat * (0.3 if sever else 1.0))
-		m.set_shader_parameter("intensity", (0.55 if sever else 1.3) * life)
+		if sever:                                     # 0.5 s: already hot when it starts, the whole deck flashing
+			heat = lerpf(0.45, 1.0, heat)
+		m.set_shader_parameter("heat", heat * (0.6 if sever else 1.0))
+		m.set_shader_parameter("intensity", ((1.3 + 0.7 * heat) if sever else 1.3) * life)
 		var mid := _deck_at(ei, 0.5)
 		if sever:
 			_strip_part(slot, "c", ei, POWER_SHADER, P_CUT, float(ei) * 2.3)
 			var cm := _mat(slot, "c")
 			cm.set_shader_parameter("color", col.lerp(HOT, 0.3))
 			cm.set_shader_parameter("heat", heat)
-			cm.set_shader_parameter("intensity", 1.5 * life)
+			cm.set_shader_parameter("intensity", 2.6 * life)
 			for k in range(_count((14.0 + 50.0 * heat) * detail * dt)):   # sparks spitting from the cut
 				_spark(mid + Vector3(randf_range(-1.3, 1.3), 0.3, randf_range(-1.3, 1.3)), Vector3(randf_range(-3, 3), randf_range(2, 6), randf_range(-3, 3)),
 						HOT if randf() < 0.5 else col.lerp(HOT, 0.5), randf_range(0.14, 0.26), randf_range(0.25, 0.5), 14.0)
 		if id == "quake":
 			lab.visible = false
+		elif sever:                                   # too short to count down: its name, steady, over the cut
+			if slot["txt"] != 1:
+				slot["txt"] = 1
+				lab.text = str(Rules.SKILLS[id]["name"]).to_upper()
+			lab.visible = true
+			_size_label(lab, mid + up * 2.6, 0.05)
+			Mats.label_look(lab, Color(warn.lerp(Color.WHITE, 0.3), life), 0.95 * life)
 		else:
 			_countdown(slot, lab, float(slot["tl"]), mid + up * (2.0 if id in Rules.DROP_SPAN_SKILLS else 5.0), heat, life)
 		for k in range(_count((8.0 + 40.0 * heat) * detail * dt)):   # grit shaking off the deck
@@ -615,8 +659,9 @@ func _deck_drop(slot: Dictionary, e: Dictionary, dt: float, col: Color, life: fl
 			lab.visible = false
 		m.set_shader_parameter("color", col.lerp(Color.WHITE, 0.25))
 		m.set_shader_parameter("intensity", (0.22 + 0.08 * sin(_t * 4.0)) * life)
-		if float(slot["tl"]) < REBUILD_T and not _breaks.has(ei):
-			_rebuild_pieces(ei, 1.0 - clampf(float(slot["tl"]) / REBUILD_T, 0.0, 1.0))
+		var back_t := SNAP_BACK_T if sever else REBUILD_T
+		if float(slot["tl"]) < back_t and not _breaks.has(ei):
+			_rebuild_pieces(ei, 1.0 - clampf(float(slot["tl"]) / back_t, 0.0, 1.0))
 		elif not _breaks.has(ei):
 			_hide_pieces(ei)
 		for k in range(_count(3.0 * detail * dt)):   # embers on the broken ends (Sever: on the cut)
@@ -938,6 +983,7 @@ func sync(dt: float, cam: Camera3D) -> void:
 	for h in sim.hordes:
 		_hordes[h["id"]] = h
 	_effects(dt)
+	_relay_away()
 	_ghost_wisps(dt)
 	_line_marks(dt)                               # POWERS: armed (Core Meltdown) / bursting (Evac) lines
 	_step_waves(dt)                               # POWERS: Backwash
@@ -965,7 +1011,7 @@ func _effects(dt: float) -> void:
 			slot["tl"] = float(e["t"])
 			slot["kills"] = float(e.get("kills", 0.0))
 		slot["seen"] = _frame
-		slot["life"] = minf(1.0, float(slot["life"]) + dt / FADE_IN)
+		slot["life"] = minf(1.0, float(slot["life"]) + dt / (0.06 if slot["id"] == "sever" else FADE_IN))   # (Snip warns 0.5 s: seen at once)
 		slot["tl"] = float(slot["tl"]) - dt           # smooth between a guest's snapshots
 		if absf(float(slot["tl"]) - float(e["t"])) > 0.3:
 			slot["tl"] = float(e["t"])
@@ -1595,6 +1641,7 @@ func _break(ei: int, seat: String, id := "demolish") -> void:
 	if ei < 0 or ei >= sim.edges.size():
 		return
 	_breaks[ei] = 0.0
+	_snap[ei] = id == "sever"
 	_count_stat("break")
 	var along := _deck_at(ei, 1.0) - _deck_at(ei, 0.0)   # POWERS: Sever snaps it in two - each half falls away from the cut
 	along.y = 0.0
@@ -1626,16 +1673,18 @@ func _step_breaks(dt: float) -> void:
 	for ei in _breaks.keys():
 		var t: float = _breaks[ei] + dt
 		_breaks[ei] = t
+		var snap: bool = _snap.get(ei, false)             # Snip: down and out of sight in SNAP_T, it is back within the second
+		var fall_t := SNAP_T if snap else BREAK_T
 		for p in _pieces_of(ei):
 			var g: Node3D = p["node"]
-			var a := t - float(p["lag"])                             # it gives way in the middle first, then its connectors
+			var a := t - float(p["lag"]) * (SNAP_LAG if snap else 1.0)                             # it gives way in the middle first, then its connectors
 			if bool(p["conn"]) and a > 0.0 and not p.get("popped", false):
 				p["popped"] = true                               # DEMOLISH-TAP: connector A / B bursts as it goes
 				_conn_pop(p)
 			elif a <= 0.0:
 				p["popped"] = false
 			var base: Transform3D = p["base"]
-			g.visible = a < BREAK_T
+			g.visible = a < fall_t
 			if a <= 0.0:
 				g.transform = base
 				_set_alpha(p, 0.0)
@@ -1645,8 +1694,8 @@ func _step_breaks(dt: float) -> void:
 			var pos := base.origin + v * a + Vector3.DOWN * 0.5 * 22.0 * a * a
 			var b := base.basis * Basis.from_euler(sp * a)
 			g.transform = Transform3D(b, pos)
-			_set_alpha(p, smoothstep(0.7, BREAK_T, a))
-		if t > BREAK_T + 0.45:
+			_set_alpha(p, smoothstep(fall_t * 0.39, fall_t, a))
+		if t > (fall_t if snap else fall_t + 0.45):
 			_breaks.erase(ei)
 			_hide_pieces(ei)
 

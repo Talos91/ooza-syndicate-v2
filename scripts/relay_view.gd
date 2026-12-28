@@ -438,7 +438,7 @@ static func is_next(sim: Sim, ctrl: int, ei: int) -> bool:
 	## Does relay bridge ei come in on its relay's next state (the pending one while the warning runs)?
 	var n: Dictionary = sim.nodes[ctrl]
 	var cur: int = n["relay_index"]
-	var nxt: int = n["relay_pending"] if n["relay_phase"] == "warning" else sim.relay_next_index(n)
+	var nxt: int = sim.relay_heading(n)
 	return nxt != cur and not sim._edge_open_at(ei, cur) and sim._edge_open_at(ei, nxt)
 
 

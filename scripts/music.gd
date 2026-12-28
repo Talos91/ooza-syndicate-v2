@@ -381,7 +381,10 @@ static func heat(s: Sim) -> int:
 		if st == "fight":
 			h += 1
 		elif st == "absorb" and float(horde.get("units", 0.0)) > 0.0 and int(horde.get("target", -1)) >= 0:
-			var tn: Dictionary = s.nodes[int(horde["target"])]
+			var to: int = s.pours_at(horde)             # TUNNEL: they land at the exit
+			if to < 0:
+				continue
+			var tn: Dictionary = s.nodes[to]
 			if not s.collapsed.get(tn["id"], false) and not s.allied(str(tn["owner"]), str(horde["owner"])):
 				h += 1
 	return h

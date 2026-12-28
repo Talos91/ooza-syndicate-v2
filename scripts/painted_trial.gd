@@ -21,7 +21,7 @@ static func tex(name: String) -> Texture2D:
 
 static func _read_mode() -> String:
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--painted="):
+		if a.begins_with("--painted=") and ResourceLoader.exists(DIR + "vex_B_paint.png"):   # (its pictures are not in the Web pack)
 			return a.substr(10).to_upper()
 	return ""
 

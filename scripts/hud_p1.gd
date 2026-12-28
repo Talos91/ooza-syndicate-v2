@@ -94,6 +94,9 @@ static func fpx(pt: float, k: float) -> int:
 
 static func zones(vp: Vector2, d: Dictionary) -> void:
 	## The P1 places (screen px) over Hud12.zones' dictionary: bar, portraits, keys, rail.
+	if HudI5.on():                                   # TEST (--hud-i5): Astra's flat shapes
+		HudI5.zones(vp, d)
+		return
 	var k := Hud12.px(vp)
 	var ins := UiKit.safe_insets(vp)
 	var r := vp.x - ins.z
@@ -214,6 +217,30 @@ static func picture(ci: CanvasItem, t: Texture2D, r: Rect2, rad: float, mod := C
 	ci.draw_colored_polygon(pts, mod, uvs, t)
 
 
+static func goo_strip(c: Vector2, rr: float, wave: PackedVector2Array) -> Array:
+	## [points, triangle indices] of the part of a circle that lies under a wave (left to right), or [] when none does.
+	var pts := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var n := 32
+	var x0 := wave[0].x
+	var dx := (wave[wave.size() - 1].x - x0) / (wave.size() - 1)
+	var any := false
+	for i in range(n + 1):
+		var a := PI * i / n
+		var x := c.x - rr * cos(a)
+		var half := rr * sin(a)
+		var u := clampf((x - x0) / dx, 0.0, wave.size() - 1.001)
+		var y := lerpf(wave[int(u)].y, wave[int(u) + 1].y, u - int(u))
+		var top := clampf(y, c.y - half, c.y + half)
+		any = any or c.y + half - top > 0.01
+		pts.append(Vector2(x, top))
+		pts.append(Vector2(x, c.y + half))
+		if i > 0:
+			var k := i * 2
+			idx.append_array([k - 2, k - 1, k, k, k - 1, k + 1])
+	return [pts, idx] if any else []
+
+
 static func goo_socket(ci: CanvasItem, c: Vector2, rr: float, frac: float, col: Color, t: float, k: float) -> void:
 	## A round glass socket: dark glass, the goo up to frac with a wavy lit meniscus, a soft glow, a glass highlight (hud_pop.py).
 	if frac > 0.0:
@@ -227,12 +254,16 @@ static func goo_socket(ci: CanvasItem, c: Vector2, rr: float, frac: float, col: 
 		for i in range(steps + 1):
 			var x := c.x - rr - 1.0 + (2.0 * rr + 2.0) * i / steps
 			wave.append(Vector2(x, lvl + 1.6 * k * sin((x - c.x) / (3.2 * k) + 0.8 + t * 2.0)))
-		var below := wave.duplicate()
-		below.append(Vector2(c.x + rr + 1.0, c.y + rr + 2.0))
-		below.append(Vector2(c.x - rr - 1.0, c.y + rr + 2.0))
+		# The goo is a strip of triangles under the wave, laid out by hand. (It was the circle cut by the wave with
+		# intersect_polygons: the cut left hair-thin slivers and doubled points that draw_colored_polygon could not
+		# triangulate - "Invalid polygon data" - mostly at a low level.)
 		var body := Color(col.r * 0.85, col.g * 0.85, col.b * 0.85, 1.0)
-		for part in Geometry2D.intersect_polygons(circle_pts(c, rr), below):
-			ci.draw_colored_polygon(part, body)
+		var strip := goo_strip(c, rr, wave)
+		if not strip.is_empty():
+			var cols := PackedColorArray()
+			cols.resize(strip[0].size())
+			cols.fill(body)
+			RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), strip[1], strip[0], cols)
 		if frac < 0.999:                               # the lit surface
 			var lit := PackedVector2Array()
 			for q in wave:
@@ -284,6 +315,9 @@ static func draw_bar(nav) -> void:
 	## TOP-BAR 420 x 56: the two living unit portraits' frames over its ends (UnitFace draws the units), YOU / RIVAL teal, QUOTA 15 pt in the
 	## seat colour with a soft glow, the clock 17 pt, the score tube (the two seats' goo meeting), the status line (y + 47):
 	## LAST STAND gold (E22) or CATCH-UP green (E21).
+	if HudI5.on():                                   # TEST (--hud-i5): Astra's flat shapes
+		HudI5.draw_bar(nav)
+		return
 	var s: float = nav.size.x / BAR.x
 	var hud = nav.hud
 	var sim = hud.sim
@@ -344,7 +378,10 @@ static func topkey_face(b: Button, name: String, off := false) -> void:
 	var r := Rect2(Vector2.ZERO, b.size)
 	var k := b.size.x / KEY
 	var pressed := b.button_pressed or b.is_hovered()
-	b.draw_texture_rect(tex("KEY-UTIL-44x44pt"), r, false, Color(0.85, 0.85, 0.85) if pressed else Color.WHITE)
+	if HudI5.on():
+		HudI5.topkey(b)
+	else:
+		b.draw_texture_rect(tex("KEY-UTIL-44x44pt"), r, false, Color(0.85, 0.85, 0.85) if pressed else Color.WHITE)
 	var c := r.get_center()
 	if name == "PAUSE":
 		ink_icon(b, icon("D7_pause"), c, 18.0 * k, INK)
@@ -360,6 +397,8 @@ static func topkey_face(b: Button, name: String, off := false) -> void:
 		else:
 			b.draw_arc(o + Vector2(2.5, 0) * k, 4.5 * k, -0.9, 0.9, 10, INK, w * 0.8, true)
 			b.draw_arc(o + Vector2(2.5, 0) * k, 8.0 * k, -0.9, 0.9, 12, INK, w * 0.8, true)
+	elif name == "CHAT" and HudI5.on():
+		ink_icon(b, icon("D10_chat"), c, 23.0 * k, INK)
 	else:
 		var word := "DBG" if name == "DEBUG" else "CHAT"
 		var f := HudLab.fit_px(word, FLOOR_PT * k, 30.0 * k, RUSSO, FLOOR_PT * k)
@@ -373,6 +412,9 @@ static func draw_plate(sl) -> void:
 	## SOCKET-RING tinted gold when READY (soft glow) or bronze while charging, the icon 21 pt, row 1 = READY gold 15 pt with a glow
 	## or the count 17 pt ivory, row 2 = the name teal. ARMED = ARMED-WHITE in the seat colour with its glow; LOCKED = the plate at
 	## ~55 % + the padlock; a cast flashes the ring, a refused tap flashes the rim red. The whole plate is the tap (>= 44 pt).
+	if HudI5.on():                                   # TEST (--hud-i5): Astra's flat shapes
+		HudI5.draw_skill(sl)
+		return
 	var dock = sl.dock
 	var t: float = dock._t
 	var k: float = sl.size.x / PLATE.x
@@ -437,12 +479,15 @@ static func draw_plate(sl) -> void:
 # ------------------------------------------------------------------------------------------------ the node card
 
 static func card_size(hud) -> Vector2:
-	return CARD * Hud12.px(hud.root.get_viewport_rect().size)
+	return (HudI5.CARD / 3.0 if HudI5.on() else CARD) * Hud12.px(hud.root.get_viewport_rect().size)
 
 
 static func draw_card(hud, ci: Control) -> void:
 	## NODE-CARD 210 x 72 (dark, no ivory): the socket with the structure icon over the owner's goo (units / cap), the title 14 pt
 	## "WHO · STRUCTURE T1", the teal sub (units / cap + the card's status line), the progress bar (building, else the units).
+	if HudI5.on():                                   # TEST (--hud-i5): Astra's flat shapes
+		HudI5.draw_card(hud, ci)
+		return
 	if hud.inspector_id < 0:
 		return
 	var n: Dictionary = hud.sim.nodes[hud.inspector_id]

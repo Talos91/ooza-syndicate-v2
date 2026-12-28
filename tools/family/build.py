@@ -1,6 +1,7 @@
 """python build.py <models dir> <work dir> <game root>: game copies -> assets/family/*.glb (shared sheet, irises in the body, goo that knows its tank, screen face with its picture layout) and scripts/family_data.gd."""
 import sys, os, json, numpy as np; from famlib import *; import layout, emblem, resize
 D, W, G = sys.argv[1:4]; ANGLE = float(os.environ.get('IRIS_ANGLE', '80')); SHRINK = .16; O = f'{G}/assets/family'
+FILE = dict(Vat_T2='Vat_T2_v2', Vat_T3='Vat_T3_v2')                                                 # a changed machine goes into a new file, the old one stays (scripts/family.gd FILE says the same)
 MATS = [dict(name=n, pbrMetallicRoughness=dict(baseColorFactor=c, metallicFactor=0, roughnessFactor=.5), **x) for n, c, x in (('RP_BODY_family', [.3, .32, .35, 1], {}), ('VAT_Glass_family', [.6, .75, .8, .08], dict(alphaMode='BLEND')), ('VAT_Goo_family', [1, .01, .407, 1], dict(emissiveFactor=[.8, .008, .326])), ('VAT_Neon_family', [1, .01, .407, 1], dict(emissiveFactor=[.8, .008, .326])), ('Face_num_family', [0, 0, 0, 1], {}))]
 SLOT = dict(vat_glass=1, vat_goo=2, vat_neon=3, screen_face=4)
 d = np.load(f'{W}/parts.npz', allow_pickle=True); z = np.load(f'{W}/uv.npz'); CN = np.load(f'{W}/cn.npy'); UV = np.zeros((len(d['T']), 3, 2)); UV[:] = np.array([.001, .999]); UV[z['tri']] = z['uv']; UV[..., 1] = 1 - UV[..., 1]; UV[~d['see']] = .001; start = np.searchsorted(d['own'], np.arange(d['own'].max() + 2))
@@ -73,9 +74,9 @@ for M in MACHINES:
         if nd['tri'] is not None or nd['up'] is None: continue
         if nd['up'] == 'rack': w.node(nm, ids['rack'], translation=(np.linalg.inv(m.nodes['rack']['world']) @ nd['world'])[:3, 3])
         else: w.node(nm, r, translation=nd['world'][:3, 3], scale=[float(np.linalg.norm(nd['world'][:3, 0]))] * 3)
-    w.save(f'{O}/{M}.glb'); n = sum(a['count'] // 3 for me in w.meshes for a in [w.ac[me['primitives'][0]['indices']]])
+    w.save(f'{O}/{FILE.get(M, M)}.glb'); n = sum(a['count'] // 3 for me in w.meshes for a in [w.ac[me['primitives'][0]['indices']]])
     e = m.at('emitter') if M == 'Laser' else None; b = m.nodes['bowl']['world'] if M == 'Juicer' else None; rim = None
     if M == 'Juicer': q = m.tri('body').reshape(-1, 3); q = q[np.abs(np.hypot(q[:, 0] - b[0, 3], q[:, 2] - b[2, 3]) - np.linalg.norm(b[:3, 0]) / 2) < .5]; rim = float(q[:, 1].max())
-    data[M] = dict(mouths=[[*[round(float(v), 4) for v in c], round(float(x), 4)] for c, x in mouths], tanks=tanks, bowl=None if b is None else [*[round(float(v), 3) for v in b[:3, 3]], round(float(np.linalg.norm(b[:3, 0])), 3), round(rim, 3)]); print('BUILT', M, n, 'triangles with irises,', os.path.getsize(f'{O}/{M}.glb') // 1024, 'KB')
+    data[M] = dict(mouths=[[*[round(float(v), 4) for v in c], round(float(x), 4)] for c, x in mouths], tanks=tanks, bowl=None if b is None else [*[round(float(v), 3) for v in b[:3, 3]], round(float(np.linalg.norm(b[:3, 0])), 3), round(rim, 3)]); print('BUILT', M, n, 'triangles with irises,', os.path.getsize(f'{O}/{FILE.get(M, M)}.glb') // 1024, 'KB')
 g = lambda v: 'null' if v is None else str(v) if not isinstance(v, dict) else '{' + ', '.join(f'"{k}": {g(x)}' for k, x in v.items()) + '}'
 open(f'{G}/scripts/family_data.gd', 'w', newline='\n').write('class_name FamilyData\n## Written by tools/family/build.py: never by hand. mouths = [x, y, z, inner diameter] per tank, tanks = [x, z, radius, lowest, highest goo], bowl = [x, y, z, inner diameter, rim height].\n' + f'const IRIS_ANGLE := {np.radians(ANGLE):.4f}\nconst IRIS_SHRINK := {SHRINK}\nconst HINGE := [' + ', '.join('Vector3(%.4f, %.4f, %.4f)' % tuple(h) for h in hinge) + ']\nconst M := {\n' + ''.join(f'\t"{k}": {g(v)},\n' for k, v in data.items()) + '}\n')

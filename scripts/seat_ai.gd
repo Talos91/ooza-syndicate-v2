@@ -619,8 +619,9 @@ func _eta(sim: Sim, node_id: int) -> float:
 func _closing(sim: Sim, n: Dictionary) -> Array:
 	var out := []
 	var next_index: int = sim.relay_next_index(n)
+	var full: bool = sim.relay_full(n["id"])              # A FULL TURN (12-28): every deck it has out goes round, and comes back
 	for i in sim.controlled_edges(n["id"]):
-		if sim._edge_open_at(i, n["relay_index"]) and not sim._edge_open_at(i, next_index):
+		if sim._edge_open_at(i, n["relay_index"]) and (full or not sim._edge_open_at(i, next_index)):
 			out.append(i)
 	return out
 
@@ -650,6 +651,37 @@ func _on_decks(sim: Sim, edges: Array, ahead: float) -> Array:
 				else:
 					enemy += h["units"]
 				break
+	return [enemy, own]
+
+
+func _moat_toll(sim: Sim, node_id: int, warn: float, down: float) -> Array:
+	## [enemy units, own units] a Tremor on this platform would drop: who is on its bridges when they go, and who walks up
+	## to the gap while it is open. Enemy lines count only when they come FOR this platform.
+	var decks: Array = sim._quake_decks(node_id)
+	var enemy := 0.0
+	var own := 0.0
+	for h in sim.hordes:
+		if h["state"] == "absorb" or h.get("retreat", false):
+			continue
+		var ours: bool = sim.allied(h["owner"], seat)
+		if not ours and int(h["target"]) != node_id:
+			continue
+		var v: float = Rules.move_speed() * sim.stat(h["owner"], "speed") * h.get("speed", 1.0) * Sim.carry_mult(h)
+		var head: float = minf(float(h["s"]) + v * warn, float(h["L"]))
+		var length := maxf(Sim.chain_length(h), 0.001)
+		for sp in h["spans"]:
+			if not sp["edge"] in decks:
+				continue
+			var lo: float = float(sp["s0"]) - v * down
+			var on: float = maxf(0.0, minf(head, float(sp["s1"])) - maxf(head - length, lo))
+			if head <= float(sp["s0"]) - v * down or on <= 0.0:
+				continue
+			var u: float = float(h["units"]) * clampf(on / length, 0.0, 1.0)
+			if ours:
+				own += u
+			else:
+				enemy += u
+			break
 	return [enemy, own]
 
 
@@ -697,9 +729,17 @@ func _relays(sim: Sim) -> void:
 			if _proto_fire(sim, n):
 				_order(sim.fire_relay(n["id"]))
 			continue
-		if sim.relay_cut(n["id"]):                        # 12-17: refused (it would cut a node off) - not tried again and again
+		if sim.relay_refused_why(n["id"]) != "":          # 12-17: refused (it would cut a node off) - not tried again and again
 			continue
 		var closing := _closing(sim, n)
+		if sim.relay_cut(n["id"]):                        # A FULL TURN, or a switch out for a moment: no lasting cut, only a throw
+			if sim.relay_brief(n["id"]) and _cut_toll(sim, closing, Rules.RELAY_WARNING)[1] > 0.5:
+				continue                                  # (an own line on its way over it would have to wait)
+			var lost: float = _fling_toll(sim, closing, Rules.RELAY_WARNING if lvl >= 2 else 0.0)[0]   # (never the whole order)
+			var paid := _fling_cost(sim, closing)
+			if lost >= 2.0 * Rules.SCALE and paid <= 0.5:
+				_order(sim.fire_relay(n["id"]))
+			continue
 		if closing.is_empty():
 			# 0.18.7: a retract left in / a remote left off after a kill blocks its own shortcut - put
 			# the deck back, unless a rival order is still pouring off its lip (it would walk across)
@@ -815,7 +855,7 @@ func _relay_opens_route(sim: Sim, src: int, dst: int, units: float) -> Array:
 			continue
 		if n["owner"] != seat or n["relay"] == "" or n["relay_cd"] > 0.0 or n["relay_phase"] != "" or Rules.is_proto(n["relay"]):
 			continue                                      # (RELAYS 3.0 prototypes: routing only, never a probe)
-		if sim.relay_cut(n["id"]):                        # 12-17: held, it cannot be fired
+		if sim.relay_cut(n["id"]):                        # 12-17: held, or a full turn (12-28) - it opens no other way
 			continue
 		var closing := _closing(sim, n)
 		if _cut_toll(sim, closing, Rules.RELAY_WARNING)[1] > 0.5:
@@ -856,7 +896,7 @@ func _open_route(sim: Sim, plan: Dictionary) -> bool:
 	for n in sim.nodes:
 		if n["owner"] != seat or n["relay"] == "" or n["relay_cd"] > 0.0 or n["relay_phase"] != "" or Rules.is_proto(n["relay"]):
 			continue                                      # (RELAYS 3.0 prototypes: routing only, never a probe)
-		if sim.relay_cut(n["id"]):                        # 12-17: held, it cannot be fired
+		if sim.relay_cut(n["id"]):                        # 12-17: held, or a full turn (12-28) - it opens no other way
 			continue
 		var closing := _closing(sim, n)
 		if _cut_toll(sim, closing, Rules.RELAY_WARNING)[1] > 0.5:
@@ -997,9 +1037,11 @@ func _flip_at(sim: Sim, r: Dictionary, ei: int) -> float:
 	if states.is_empty():
 		return INF
 	if owner != "" and (owner == seat or sim.allied(owner, seat)):
-		if r["relay_phase"] == "warning" and not sim._edge_open_at(ei, r["relay_pending"]):
+		if r["relay_phase"] == "warning" and sim.relay_takes(r, ei):
 			return r["relay_t"]
 		return INF
+	if sim.relay_is_away(r):                              # a switch out for a moment: what is out now goes when it comes back
+		return sim.relay_away_left(r) if sim._edge_open_at(ei, r["relay_index"]) else INF
 	var tick := INF
 	var idx := sim.relay_next_index(r)
 	if owner == "":
@@ -1021,6 +1063,8 @@ func _flip_at(sim: Sim, r: Dictionary, ei: int) -> float:
 				tick = r["relay_t"] + (Rules.relay_cooldown(str(r["relay"])) if lvl >= 2 else 0.0) + Rules.RELAY_WARNING
 			_:
 				tick = (r["relay_cd"] if lvl >= 2 else 0.0) + Rules.RELAY_WARNING
+	if (sim.relay_takes(r, ei) if r["relay_phase"] == "warning" else sim.relay_full_shown(r["id"])) and sim._edge_open_at(ei, r["relay_index"]):
+		return tick                                      # A FULL TURN takes the deck it has out as well
 	var period := Rules.RELAY_WARNING + Rules.RELAY_MOVE + Rules.relay_cooldown(str(r["relay"]))
 	for _k in range(states.size()):                      # the first fire that closes this deck
 		if not sim._edge_open_at(ei, idx):
@@ -1565,7 +1609,7 @@ func _pick(sim: Sim, id: String) -> Array:
 				if n["relay"] == "" or n["relay_phase"] != "warning" or not _hostile(sim, n["owner"]):
 					continue
 				for ei in sim.controlled_edges(n["id"]):
-					if sim._edge_open(ei) and not sim._edge_open_at(ei, n["relay_pending"]) \
+					if sim._edge_open(ei) and sim.relay_takes(n, ei) \
 							and _deck_units(sim, ei)[1] >= 5.0 * Rules.SCALE and sim.can_cast(seat, "map", ei):
 						return [ei]
 			for h in _my_lines(sim):
@@ -1589,7 +1633,7 @@ func _pick(sim: Sim, id: String) -> Array:
 					continue
 				var own := 0.0
 				for ei in sim.controlled_edges(n["id"]):
-					if sim._edge_open(ei) and not sim._edge_open_at(ei, n["relay_pending"]):
+					if sim._edge_open(ei) and sim.relay_takes(n, ei):
 						own += _deck_units(sim, ei)[1]
 				if own >= 5.0 * Rules.SCALE and sim.can_cast(seat, "map", n["id"]):
 					return [n["id"]]
@@ -1603,7 +1647,7 @@ func _pick(sim: Sim, id: String) -> Array:
 				var closing := _closing(sim, n)
 				if closing.is_empty():
 					continue
-				var toll: Array = _fling_toll(sim, closing, Rules.RELAY_WARNING) if n["relay"] == "rotation" \
+				var toll: Array = _fling_toll(sim, closing, Rules.RELAY_WARNING) if n["relay"] == "rotation" or sim.relay_full(n["id"]) \
 						else _on_decks(sim, closing, Rules.RELAY_WARNING)
 				if toll[0] >= 6.0 * Rules.SCALE and toll[1] <= 0.5 and sim.can_cast(seat, "map", n["id"]):
 					return [n["id"]]
@@ -1681,23 +1725,20 @@ func _pick(sim: Sim, id: String) -> Array:
 func _pick_power(sim: Sim, id: String) -> Array:
 	var slot: String = Rules.SKILLS[id]["slot"]
 	match id:
-		"quake":                                      # the platform whose decks will carry the most enemy (and none of its own)
-			var warn: float = Rules.SKILLS["quake"]["warn"]
+		"quake":                                      # THREE MOMENTS (2026-12-27): its own platform under attack, when the
+			var sk: Dictionary = Rules.SKILLS["quake"]    # drop catches the most attackers at the door (and none of its own)
 			var best := -1
-			var best_u := 12.0 * Rules.SCALE
-			for n in sim.nodes:
-				if n["id"] in sim.homes.values() or sim.collapsed.get(n["id"], false):
+			var best_u := 10.0 * Rules.SCALE
+			for n in _mine(sim):
+				if not sim.node_under_attack(n["id"], seat):
 					continue
-				var decks: Array = sim._quake_decks(n["id"])
-				if decks.is_empty():
-					continue
-				var toll := _on_decks(sim, decks, warn)
+				var toll := _moat_toll(sim, n["id"], float(sk["warn"]), float(sk["down"]))
 				if toll[0] > best_u and toll[1] <= 0.5 and sim.can_cast(seat, slot, n["id"]):
 					best_u = toll[0]
 					best = n["id"]
 			return [best] if best >= 0 else []
-		"sever":                                      # the deck that will hold the most enemy when it goes
-			var warn: float = Rules.SKILLS["sever"]["warn"]
+		"sever":                                      # THREE MOMENTS: the bridge with the most enemy ON it as it goes, only
+			var warn: float = Rules.SKILLS["sever"]["warn"]   # while enemies are on it now (the quick trap)
 			var best := -1
 			var best_u := 8.0 * Rules.SCALE
 			var seen := {}
@@ -1706,11 +1747,11 @@ func _pick_power(sim: Sim, id: String) -> Array:
 					continue
 				for sp in h["spans"]:
 					var ei: int = sp["edge"]
-					if seen.has(ei) or sp["s1"] < h["s"] - Sim.chain_length(h):
+					if seen.has(ei) or sim._overlap(h, sp["s0"], sp["s1"]) <= 0.0:
 						continue
 					seen[ei] = true
-					var toll := _on_decks(sim, [ei], warn)
-					if toll[0] > best_u and toll[1] <= 0.5 and not _own_route_uses(sim, ei) and sim.can_cast(seat, slot, ei):
+					var toll := _fling_toll(sim, [ei], warn)
+					if toll[0] > best_u and toll[1] <= 0.5 and sim.can_cast(seat, slot, ei):
 						best_u = toll[0]
 						best = ei
 			return [best] if best >= 0 else []
@@ -1821,7 +1862,7 @@ func _overdrive_fires(sim: Sim) -> void:
 		var closing := _closing(sim, n)
 		if closing.is_empty():
 			continue
-		var toll: Array = _fling_toll(sim, closing, Rules.RELAY_WARNING) if n["relay"] == "rotation" \
+		var toll: Array = _fling_toll(sim, closing, Rules.RELAY_WARNING) if n["relay"] == "rotation" or sim.relay_full(n["id"]) \
 				else _on_decks(sim, closing, Rules.RELAY_WARNING)
 		if toll[0] >= 4.0 * Rules.SCALE and toll[1] <= 0.5 and _order(sim.cast(seat, "ultimate", n["id"])):
 			casts += 1

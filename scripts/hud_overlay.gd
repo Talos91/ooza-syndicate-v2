@@ -233,10 +233,16 @@ func _draw_relay_preview(cam: Camera3D, node_id: int) -> void:
 	if n["relay"] == "":
 		return
 	var cur: int = n["relay_index"]
-	var nxt: int = n["relay_pending"] if n["relay_phase"] != "" else sim.relay_next_index(n)
-	if cur == nxt:
-		return
+	var nxt: int = n["relay_pending"] if n["relay_phase"] != "" else sim.relay_heading(n)
 	var col := Rules.seat_color(n["owner"]) if n["owner"] != "" else Rules.NEUTRAL
+	if cur == nxt:
+		if n["relay"] in Rules.RELAY_FULL_TURN and n["relay_phase"] != "moving":   # A FULL TURN: its bridges go round and come back
+			for i in sim.controlled_edges(node_id):
+				if sim.anchor_state(i) == null and not sim.is_bypassed(node_id) and sim.is_edge_open(i):
+					_dashed_deck(i, cam, Rules.state_color("warn"))
+			var ns := _node_screen(node_id, cam)
+			RelaySign.ring(self, ns[0], float(ns[1]) + 16.0 * ui_scale, Color(col, 0.9), 3.5 * ui_scale)
+		return
 	var any := false
 	for i in sim.controlled_edges(node_id):
 		if sim.anchor_state(i) != null or sim.is_bypassed(node_id):

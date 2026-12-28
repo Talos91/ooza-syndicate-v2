@@ -263,9 +263,9 @@ static func line(id: String) -> String:
 			return "A node + neighbours: %sx less damage, +%d %% production, %d s" % [_x(s["div"]), _pct(s["prod"]), int(s["dur"])]
 		# POWERS (0.22.2)
 		"quake":
-			return "Every deck on a platform drops, back in %d s" % int(s["down"])
+			return "Your platform's bridges fall, back in %d s" % int(s["down"])
 		"sever":
-			return "Cut any deck, relay decks too, for %d s" % int(s["down"])
+			return "A trap: any bridge drops in %s s, back in %d s" % [str(s["warn"]), int(s["down"])]
 		"backwash":
 			return "Shove enemy lines on a deck back where they came from"
 		"sinkhole":
@@ -291,6 +291,8 @@ static func target_hint(id: String, stage := 0) -> String:
 		"enemy_node":                                  # POWERS (Emergency Evac, offensive since 2026-10-07)
 			return "tap an enemy node"
 		"deck", "fixed_deck":
+			if id == "sever":                          # THREE MOMENTS (2026-12-27): the bridges with enemies on them are lit full
+				return "tap a bridge while enemies are on it"
 			return "tap a bridge - it goes with both connectors" if id in Rules.DROP_SPAN_SKILLS else "tap a deck"   # DEMOLISH-TAP
 		"relay":
 			return "tap a relay"
@@ -299,8 +301,8 @@ static func target_hint(id: String, stage := 0) -> String:
 		"vat_to_node":
 			return "tap the node it starts from" if stage == 0 else "tap where it goes"
 		# POWERS (0.22.2)
-		"platform":
-			return "tap a platform (not a home)"
+		"own_platform":
+			return "tap one of your platforms - its bridges fall"
 		"enemy_structure":
 			return "tap an enemy structure"
 		"point":

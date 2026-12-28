@@ -100,6 +100,7 @@ var _n := 0
 var _t := 0.0
 var _clock := 0.0
 var _ended := false
+var hold := false                  # plain numbers only (hold_counts)
 var _log := "--screen-log" in OS.get_cmdline_user_args()
 var _mat_shader: Shader
 var rng := RandomNumberGenerator.new()
@@ -157,7 +158,30 @@ static func word(text: String) -> String:
 	return "\n".join(lines)
 
 
+func hold_counts(on: bool) -> void:
+	## EndPicture: every screen shows its number (no face, banner or notice) until hold_counts(false).
+	hold = on
+	if not on:
+		return
+	playing.clear()
+	flashes.clear()
+	override.clear()
+	_boot_at.clear()
+	sync()
+	for id in screens:
+		(screens[id]["vp"] as VatScreen).tick(0.0)
+
+
 func _process(dt: float) -> void:
+	if hold:
+		if not (flashes.is_empty() and playing.is_empty()):   # (a capture's word arrives a moment later)
+			flashes.clear()
+			playing.clear()
+			sync()
+		_reattach()                                    # (a structure that changed in the last instant gets its screen too)
+		for id in screens:
+			(screens[id]["vp"] as VatScreen).tick(0.0)
+		return
 	_t += dt
 	_clock += dt
 	for id in flashes.keys():
@@ -575,7 +599,7 @@ func _on_skill(e: Dictionary) -> void:
 	var hit := []
 	var t = e.get("target")
 	var kind := str(Rules.SKILLS.get(id, {}).get("target", ""))
-	var on_node := kind.find("node") >= 0 or kind.find("vat") >= 0 or kind.find("relay") >= 0 or kind.find("structure") >= 0 			or kind == "platform"
+	var on_node := kind.find("node") >= 0 or kind.find("vat") >= 0 or kind.find("relay") >= 0 or kind.find("structure") >= 0 			or kind == "own_platform"
 	if on_node and (t is int or t is float) and int(t) >= 0 and int(t) < sim.nodes.size():
 		hit.append(int(t))
 	if hit.is_empty() and e.get("pos") is Vector3:
