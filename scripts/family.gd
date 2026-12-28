@@ -8,10 +8,14 @@ class_name Family
 
 const DIR := "res://assets/family/"
 const PIECE := {"VatT1": "Vat_T1", "VatT2": "Vat_T2", "VatT3": "Vat_T3", "VatT4": "Vat_T4", "Laser": "Laser", "Juicer": "Juicer",
-		"GooGatling_T1": "Rocket_T1", "GooGatling_T2": "Rocket_T2", "GooGatling_T3": "Rocket_T3"}
+		"GooGatling_T1": "Rocket_T1", "GooGatling_T2": "Rocket_T2", "GooGatling_T3": "Rocket_T3",
+		"Launcher_T1": "Cannon_T1", "Launcher_T2": "Cannon_T2", "Launcher_T3": "Cannon_T3"}                    # the goo cannon: Dynamo only
 const FILE := {"Vat_T2": "Vat_T2_v2", "Vat_T3": "Vat_T3_v2"}     # a changed machine stands in a new file, the old one stays (tools/family/build.py FILE); v2 = every tank is T1's, T3's close round the silo (Daniele 2026-12-28)
 static var on := ArenaA.all() and not "--machines=old" in OS.get_cmdline_user_args() and not "--grey-machines" in OS.get_cmdline_user_args()
-static var dynamo := not "--vats=today" in OS.get_cmdline_user_args()     # DYNAMO TRIAL (branch vats-dynamo, Daniele 2026-12-28 "Yes, Dynamo"): vat T4 only; tools/dynamo writes the model
+static var dynamo := not "--vats=today" in OS.get_cmdline_user_args()     # DYNAMO TRIAL (branch vats-dynamo, Daniele 2026-12-28 "Yes, Dynamo", then "now do all structures in the same style"): all nine; tools/dynamo writes the models
+const GAUGED := ["Dynamo_T1", "Dynamo_T2", "Dynamo_T3", "Dynamo_T4"]                    # those with a dial
+static var six := "--launcher=6" in OS.get_cmdline_user_args()              # the big launcher with six barrels, a try (view only: it still fires four, Rules.GAT_ROCKET_COUNT)
+static var four := "--laser=4" in OS.get_cmdline_user_args()               # the laser between four tanks instead of in one wide vat (Daniele's drawing, 2026-12-28)
 static var _mat := {}
 
 
@@ -19,11 +23,9 @@ static func name_of(piece: String) -> String:
 	## The family's machine for a kit3 piece ("" = not one of them, or switched off).
 	if not on or not PIECE.has(piece):
 		return ""
-	if piece.begins_with("GooGatling") and not rockets():
+	if piece.begins_with("GooGatling") and not rockets() or piece.begins_with("Launcher_") and not dynamo:
 		return ""
-	if dynamo and piece == "VatT4":
-		return "Dynamo_T4"
-	return PIECE[piece]
+	return PIECE[piece] if not dynamo else "Dynamo_" + (PIECE[piece] as String).trim_prefix("Vat_") + ("x6" if six and piece == "GooGatling_T3" else "_Vat" if piece == "Laser" and not four else "")
 
 
 static func rockets() -> bool:
@@ -41,8 +43,8 @@ static func data(n: String) -> Dictionary:
 
 
 static func file(machine_name: String) -> String:
-	if machine_name == "Dynamo_T4":
-		return "res://assets/dynamo/Dynamo_T4.glb"
+	if is_dynamo(machine_name):
+		return "res://assets/dynamo/" + machine_name + ".glb"
 	return DIR + str(FILE.get(machine_name, machine_name)) + ".glb"
 
 
@@ -54,7 +56,7 @@ static func missile() -> String:
 static func _body(name: String) -> ShaderMaterial:
 	if not _mat.has(name):
 		var m := ShaderMaterial.new()
-		var dyn := name == "Dynamo_T4"
+		var dyn := is_dynamo(name)
 		m.shader = load("res://shaders/dynamo_body.gdshader" if dyn else "res://shaders/family_body.gdshader")
 		m.set_shader_parameter("paint", load("res://assets/dynamo/dynamo_paint.png" if dyn else DIR + "family_paint.png"))
 		if dyn:
@@ -70,7 +72,7 @@ static func _body(name: String) -> ShaderMaterial:
 			mo.append(Vector4(l[i][0], l[i][1], l[i][2], l[i][3]) if i < l.size() else Vector4(0, 0, 0, 1))
 		m.set_shader_parameter("mouths", mo)
 		var bowl = data(name)["bowl"]
-		m.set_shader_parameter("rings", mo if bowl == null else [Vector4(bowl[0], bowl[4], bowl[2], bowl[3])])
+		m.set_shader_parameter("rings", mo if bowl == null else [Vector4(bowl[0], float(bowl[1]) + 0.32 if dyn else float(bowl[4]), bowl[2], bowl[3])])
 		m.set_shader_parameter("shine", 1.0)
 		var shut := clampf(PaintedTrial.knob("--iris=", 0.0), 0.0, 1.0)      # pictures: every iris at this share
 		m.set_shader_parameter("open", PackedFloat32Array([shut, shut, shut, shut, shut]))
@@ -89,13 +91,14 @@ static func glass() -> ShaderMaterial:
 	return _mat["glass"]
 
 
-static func goo(seat: String) -> ShaderMaterial:
+static func goo(seat: String, piece: Node = null) -> ShaderMaterial:
 	## The full goo of a rocket battery, laser or juicer in its owner's colour (a vat's goo is Scenery's: it rises and falls).
 	var c: Color = GooTone.liquid(seat, Rules.seat_color(seat)) if seat != "" else GooTone.NEUTRAL_LIQUID
-	var k := "goo_" + c.to_html()
+	var n := machine_of(piece)
+	var k := "goo_" + c.to_html() + ("_" + n if is_dynamo(n) else "")
 	if not _mat.has(k):
 		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/family_vat_liquid.gdshader")
+		_goo_shader(m, n)
 		m.set_shader_parameter("liquid_color", c)
 		ArenaA.tone(m)
 		_mat[k] = m
@@ -115,6 +118,29 @@ static func apply(art: Node, kit3: String) -> void:
 				(mi as MeshInstance3D).set_surface_override_material(s, glass())
 
 
+static func is_dynamo(n: String) -> bool:
+	return n.begins_with("Dynamo_")
+
+
+static func is_juicer(vat_node: Node) -> bool:
+	return machine(vat_node).ends_with("Juicer")
+
+
+static func machine_of(piece: Node) -> String:
+	## The machine a mesh belongs to: the mark apply() left on the model above it ("" = another model).
+	while piece != null:
+		if piece.has_meta("family"):
+			return str(piece.get_meta("family"))
+		piece = piece.get_parent()
+	return ""
+
+
+static func _goo_shader(m: ShaderMaterial, n: String) -> void:
+	m.shader = load("res://shaders/dynamo_goo.gdshader" if is_dynamo(n) else "res://shaders/family_vat_liquid.gdshader")
+	if is_dynamo(n):
+		m.set_shader_parameter("wide", float(data(n)["tanks"][0][2]))
+
+
 static func machine(vat_node: Node) -> String:
 	## "Vat_T3" ... for a machine of the family standing on a node ("" = another model).
 	var art := Slots3.art(vat_node) if is_instance_valid(vat_node) else null
@@ -124,7 +150,7 @@ static func machine(vat_node: Node) -> String:
 static func liquid(vat_node: Node, mat: ShaderMaterial) -> void:
 	## Scenery's liquid in a tank of the family.
 	if machine(vat_node) != "":
-		mat.shader = load("res://shaders/dynamo_goo.gdshader" if machine(vat_node) == "Dynamo_T4" else "res://shaders/family_vat_liquid.gdshader")
+		_goo_shader(mat, machine(vat_node))
 		ArenaA.tone(mat)
 
 
@@ -140,7 +166,7 @@ static func tanks(mesh: Mesh) -> Array:
 				var hi := l.map(func(t): return float(t[4])).max() as float
 				var left := l.map(func(t): return float(t[0]) - float(t[2])).min() as float
 				var back := l.map(func(t): return float(t[1]) - float(t[2])).min() as float      # T1, T2 and T3 have the same tanks: only this tells them apart
-				if ((name as String).begins_with("Vat") or name == "Dynamo_T4") and absf(hi - top) < 0.02 and absf(left - n.position.x) < 0.06 and absf(back - n.position.z) < 0.12:
+				if ((name as String).begins_with("Vat") or (name as String).begins_with("Dynamo_T")) and absf(hi - top) < 0.02 and absf(left - n.position.x) < 0.06 and absf(back - n.position.z) < 0.12:
 					return l.map(func(t): return {"c": Vector3(t[0], 0.0, t[1]), "r": float(t[2]), "y0": float(t[3]), "y1": float(t[4])})
 	return []
 
@@ -175,7 +201,7 @@ static func open_iris(vat_node: Node, tank: int, share: float) -> void:
 		own = _own(art, n)
 	own.set_shader_parameter("open", now)
 	var shut := now[0] + now[1] + now[2] + now[3] + now[4] < 0.001
-	var want: ShaderMaterial = _body(n) if shut and n != "Dynamo_T4" else own
+	var want: ShaderMaterial = _body(n) if shut and not n in GAUGED else own
 	if mi.get_surface_override_material(0) != want:
 		mi.set_surface_override_material(0, want)
 
@@ -187,11 +213,12 @@ static func _own(art: Node, n: String) -> ShaderMaterial:
 
 
 static func gauge(vat_node: Node, fill: float) -> void:
-	## The Dynamo's needle: how full the vat is, 0..1 (view only; Scenery calls it when the goo moves).
-	if machine(vat_node) != "Dynamo_T4":
+	## The Dynamo vats' needle: how full the vat is, 0..1 (view only; Scenery calls it when the goo moves).
+	var n := machine(vat_node)
+	if not n in GAUGED:
 		return
 	var art := Slots3.art(vat_node)
-	var own: ShaderMaterial = art.get_meta("iris_mat") if art.has_meta("iris_mat") else _own(art, "Dynamo_T4")
+	var own: ShaderMaterial = art.get_meta("iris_mat") if art.has_meta("iris_mat") else _own(art, n)
 	own.set_shader_parameter("fill", fill)
 	var mi := art.find_child("body", true, false) as MeshInstance3D
 	if mi.get_surface_override_material(0) != own:
@@ -201,7 +228,7 @@ static func gauge(vat_node: Node, fill: float) -> void:
 # ------------------------------------------------------------------ the juicer's bowl
 static func bowl() -> Array:
 	## [x, y, z, inner diameter, rim height] of the family's juicer, or [] while the old one stands.
-	return FamilyData.M["Juicer"]["bowl"] if on else []
+	return data("Dynamo_Juicer" if dynamo else "Juicer")["bowl"] if on else []
 
 
 # ------------------------------------------------------------------ the switch while a match runs (lab)

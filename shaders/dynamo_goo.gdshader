@@ -9,6 +9,7 @@ uniform float y_min = 0.0;
 uniform float y_max = 1.0;
 uniform float agitation = 0.0;
 uniform float lab_boost = 0.0;
+uniform float wide = 1.015;              // the goo's radius in a tank (tools/dynamo/build.py)
 uniform float least = 0.12;              // an almost empty tank still shows whose it is
 varying vec3 lpos;
 varying float top;
@@ -47,6 +48,10 @@ void fragment() {
 	vec3 full = most * pow(c / max(most, 0.01), vec3(2.1));                         // the same colour, stronger
 	vec3 light = mix(c, vec3(1.0), 0.55);
 	vec3 body;
+	if (tall < -5.0) {                                                              // the laser's cut diamond, as on the family
+		float b = clamp(gem, 0.0, 1.0);
+		body = b < 0.5 ? mix(c * 0.30, c, b * 2.0) : mix(c, vec3(1.0), (b - 0.5) * 1.7);
+	} else
 	if (cap > 0.5) {
 		float r = length(at);
 		float ring = smoothstep(0.86, 0.95, r);
@@ -62,16 +67,16 @@ void fragment() {
 		body = mix(body, light, 0.9 * smoothstep(0.09, 0.05, d));
 		body = mix(body, mix(full, c, 0.5), 0.6 * smoothstep(0.14, 0.04, lpos.y - low));  // light gathers on the floor's edge
 		float s = (1.0 + 0.6 * agitation) * TIME;
-		vec2 mid = lpos.xz - at * 1.015;                                                  // GOO radius of tools/dynamo/shape.py
+		vec2 mid = lpos.xz - at * wide;
 		float deep = max(top - low, 0.05);
 		float front = step(0.0, at.y);
 		float b = 0.0;
 		for (int i = 0; i < 4; i++) {
 			float k = float(i);
 			float go = fract(s * (0.035 + 0.012 * k) + k * 0.29 + 0.18);
-			float r = 0.27 - 0.058 * k;
-			vec2 q = vec2((k == 0.0 ? -0.10 : k == 1.0 ? 0.47 : k == 2.0 ? -0.60 : 0.21) + 0.03 * sin(s * 0.7 + k * 2.0), low + go * deep);
-			vec3 on = vec3(mid.x + q.x, q.y, mid.y + sqrt(max(1.03 - q.x * q.x, 0.0)));        // on the front wall; drawn round as the camera sees it
+			float r = (0.27 - 0.058 * k) * sqrt(wide / 1.015);
+			vec2 q = vec2((k == 0.0 ? -0.10 : k == 1.0 ? 0.47 : k == 2.0 ? -0.60 : 0.21) * wide / 1.015 + 0.03 * sin(s * 0.7 + k * 2.0), low + go * deep);
+			vec3 on = vec3(mid.x + q.x, q.y, mid.y + sqrt(max(wide * wide - q.x * q.x, 0.0)));        // on the front wall; drawn round as the camera sees it
 			vec2 seen = vec2(dot(lpos - on, right), dot(lpos - on, up));
 			b = max(b, bubble(seen, r) * smoothstep(0.0, 0.12, go) * smoothstep(1.0, 0.86, go));
 		}

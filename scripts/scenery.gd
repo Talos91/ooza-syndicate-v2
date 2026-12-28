@@ -370,7 +370,7 @@ func _residents(rec: Dictionary, n: Dictionary, level: float, t: float) -> void:
 	var owner: String = n["owner"]
 	var faction: String = sim.factions.get(owner, "")
 	var per_tank := 0
-	if owner != "" and _mesh.has(faction) and Family.machine(rec["vat_node"]) != "Dynamo_T4":   # (its goo is opaque: nobody would see them)
+	if owner != "" and _mesh.has(faction) and not Family.is_dynamo(Family.machine(rec["vat_node"])):   # (its goo is opaque: nobody would see them)
 		per_tank = clampi(int(ceil(rec["fill"] * MAX_PER_TANK)), 1, MAX_PER_TANK)
 		if Rules.low_detail or main.mobile:
 			per_tank = 1

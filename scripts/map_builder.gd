@@ -562,7 +562,7 @@ static func apply_owner(parts: Array, seat: String) -> void:
 					if mi.has_meta("vat_liquid"):             # a living liquid (Scenery) colours itself
 						continue
 					if name.contains("VAT_Goo_family"):
-						mi.set_surface_override_material(s, Family.goo(seat))
+						mi.set_surface_override_material(s, Family.goo(seat, mi))
 						continue
 					mi.set_surface_override_material(s, Mats.ooze(seat) if seat != "" else (Mats.ooze_neutral() if seat_a else null))
 		Slots3.set_seat(p, seat)                        # Ooze 3.0: a slot platform's owner (its conquest hook; no rim since WP4b)

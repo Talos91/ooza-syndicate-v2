@@ -1,0 +1,54 @@
+"""machines.py: which parts of the Dynamo library (shape.py) each of the nine machines is made of, and where they stand. Used by build.py and by the overlap check."""
+import numpy as np
+F, B = [(-2.56, .8), (2.56, .8)], [(-1.92, -1.85), (1.92, -1.85)]                 # front pair and back pair (vat T4, approved by Daniele 2026-12-28); the game counts front left first
+UP = (0, .5, .59)                                                                # the launchers' turret stands this much higher and further forward than today's: it turns over the lids
+LOW = (0, -.85, -.45)                                                            # their crown: under the turning rack
+GUN = dict(dy=-1.30, goo=3.0)                                                    # guns stand on short tanks: the lid comes down, the glass is shorter
+SILO = ['silo', 'gauge', 'arm', 'crown', 'screen', 'front_L', 'front_R']; TURRET = ['silo', 'cap', 'armlow', ('crown', LOW), 'screen']
+TILT = np.radians(35)                                                            # how far up the goo cannon looks as modelled; the game lifts it 8 to 38 degrees more
+CANNON = {1: dict(r=.86, muzzle=2.70, pivot=5.80), 2: dict(r=.96, muzzle=2.95, pivot=5.90), 3: dict(r=1.06, muzzle=3.25, pivot=6.00)}; TURN = (0, 3.73, .90)      # barrel radius, from the pivot to the mouth, the pivot's height; where the turntable turns
+SPEC = {
+    'Dynamo_T1': dict(tanks=F[1:], mid=[q for q in SILO if q != 'front_L']),      # the column stays in the middle on every vat, only the tanks grow in number (Daniele 2026-12-28)
+    'Dynamo_T2': dict(tanks=F, mid=SILO),
+    'Dynamo_T3': dict(tanks=F + [(0, -1.95)], mid=SILO + ['back_M']),
+    'Dynamo_T4': dict(tanks=F + B, mid=SILO + ['back_L', 'back_R']),
+    'Dynamo_Rocket_T1': dict(tanks=F[1:], mid=TURRET + ['front_R'], turret=1, src='Rocket_T1', **GUN),
+    'Dynamo_Rocket_T2': dict(tanks=F, mid=TURRET + ['front_L', 'front_R'], turret=2, src='Rocket_T2', **GUN),
+    'Dynamo_Rocket_T3': dict(tanks=F + B, mid=TURRET + ['front_L', 'front_R', 'back_L', 'back_R'], turret=3, src='Rocket_T3', **GUN),
+    'Dynamo_Rocket_T3x6': dict(tanks=F + B, mid=TURRET + ['front_L', 'front_R', 'back_L', 'back_R'], turret=4, src='Rocket_T3', **GUN),      # six barrels, two wide and three high: a try, --launcher=6
+    'Dynamo_Cannon_T1': dict(tanks=F[1:], mid=TURRET + ['front_R'], cannon=1, **GUN),
+    'Dynamo_Cannon_T2': dict(tanks=F, mid=TURRET + ['front_L', 'front_R'], cannon=2, **GUN),
+    'Dynamo_Cannon_T3': dict(tanks=F + B, mid=TURRET + ['front_L', 'front_R', 'back_L', 'back_R'], cannon=3, **GUN),
+    'Dynamo_Laser': dict(tanks=F + B, mid=['silo', 'laser', 'arm', 'crown', 'screen', 'front_L', 'front_R', 'back_L', 'back_R'], src='Laser', **GUN),      # four tanks, like the big launcher (Daniele 2026-12-28)
+    'Dynamo_Laser_Vat': dict(tanks=[(0, -1.02)], mid=['basin', ('mast', (0, -.65, -1.92)), ('laser', (0, -.65, -1.92)), ('crown', (0, -.50, .10)), 'screen'], src='Laser', lid='drum', goo=2.65),      # the tower stands in one short, very wide vat, units jump in all round it (Daniele's drawing, 2026-12-28)
+    'Dynamo_Juicer': dict(tanks=[(0, -.45)], mid=['drum', ('crown', (0, 0, .10)), 'screen'], src='Juicer', lid='drum', goo=4.95),      # one very large open vat, the fan on its goo (Daniele 2026-12-28)
+}
+for s in SPEC.values(): s.setdefault('dy', 0); s.setdefault('goo', 3.62); s.setdefault('sc', 1.); s.setdefault('lid', 'iris'); s.setdefault('turret', 0); s.setdefault('src', ''); s.setdefault('cannon', 0)
+DRUMS = {      # glass: radius, from, to; goo: radius; bowl: the goo's middle, the opening, the rim's height
+    'Dynamo_Juicer': dict(at=(0, -.45), wider=0, higher=0, strap=(3.92, 4.97), arm=4.02, crown=(0, 0, .10), glass=(2.38, .96, 4.55), goo=2.30, bowl=[0., 4.95, -.45, 4.41, 5.30], shift=(0, 4.95 - 4.156, -.45 - .623)),
+    'Dynamo_Laser_Vat': dict(at=(0, -1.02), wider=.53, higher=-2.30, strap=(1.90, 2.68), arm=2.47, crown=(0, -.50, .10), glass=(2.91, .96, 2.25), goo=2.83, bowl=[0., 2.65, -1.02, 5.47, 3.00], shift=(0, -.65, -1.92), ring=(1.97, 1.5, (55, 125, 235, 305)))}      # shift: how far the fan / the tower moved from its old place; ring: where units jump in, between tower and rim
+def put(T, at, dy, sc): return T * [sc, 1, sc] + [at[0], dy, at[1]]
+def low(s, at): return at[2] if len(at) > 2 else s['dy']                              # how far this tank's lid comes down
+def assemble(d, M):
+    """[(label, index into the library's triangles, triangles in place (at rest), what moves, node)], one entry per closed part"""
+    s = SPEC[M]; names = d['sets'].tolist(); out = []
+    def take(name, f, tank=0, node='body'):
+        g = names.index(name)
+        for p in np.unique(d['part'][d['group'] == g]):
+            k = np.where(d['part'] == p)[0]; mv = d['move'][k].copy(); mv[:, 0] *= tank or 1; out.append((f'{name}{tank or ""}.{p}', k, f(d['T'][k]), mv, node))
+    for t, at in enumerate(s['tanks'] if s['lid'] == 'iris' else []):
+        take('tank', lambda T: put(T, at, 0, s['sc']), t + 1)
+        for q in ('collar', 'rim', 'iris'): take(q, lambda T: put(T, at, low(s, at), s['sc']), t + 1)
+    for m in s['mid']:
+        m, o = m if isinstance(m, tuple) else (m, (0, 0, 0))
+        for q in ('crown', 'socket') if m == 'crown' and s['lid'] != 'drum' else (m,): take(q, lambda T: T + np.array(o))      # the block with the tubes' plugs behind the fan: not on the juicer
+    if s['turret']:
+        for n, q in (('turret_yaw', 'yaw'), ('rack', 'rack')): take(f'{q}{min(s["turret"], 3) if q == "yaw" else s["turret"]}', lambda T: T + np.array(UP), 0, n)
+    if s['cannon']:
+        for n, q in (('turret_yaw', 'cyaw'), ('head_pivot', 'chead'), ('barrel', 'cbarrel')): take(f'{q}{s["cannon"]}', lambda T: T, 0, n)
+    if M == 'Dynamo_Juicer': take('rotor', lambda T: T + np.array(DRUMS[M]['shift']), 0, 'rotor')
+    return out
+def neon(d, M):
+    s = SPEC[M]
+    if s['lid'] == 'drum': return d['neon_' + M]
+    return np.concatenate([q for at in s['tanks'] for q in (put(d['neon_low'], at, 0, s['sc']), put(d['neon_top'], at, low(s, at), s['sc']))])

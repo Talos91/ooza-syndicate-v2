@@ -304,7 +304,7 @@ static func rack(vn: Node3D, tier: int) -> Dictionary:
 	var real := vn.find_child("rack", true, false) as Node3D
 	if real != null and vn.find_child("tube_1", true, false) != null:
 		var d := {"yaw": vn.find_child("turret_yaw", true, false), "tilt": real, "rest": real.transform, "tubes": [], "floors": [], "fill": [], "size": 1.0}
-		for i in range(1, Rules.GAT_ROCKET_COUNT[clampi(tier, 1, 3)] + 1):
+		for i in range(1, maxi(Rules.GAT_ROCKET_COUNT[clampi(tier, 1, 3)], 6 if Family.six and tier >= 3 else 0) + 1):
 			var mouth := vn.find_child("tube_%d" % i, true, false) as Node3D
 			var bed := vn.find_child("floor_%d" % i, true, false) as Node3D
 			if mouth == null:

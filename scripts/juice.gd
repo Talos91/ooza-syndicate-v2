@@ -505,7 +505,7 @@ func ember(id: int) -> void:
 	var top := _top_of(id) - Vector3(0, 0.5, 0)
 	var bowl := Family.bowl()                        # the family's juicer: out of its bowl, which stands in front of the platform's middle
 	var vn = vis.get(id, {}).get("vat_node")
-	if not bowl.is_empty() and Family.machine(vn) == "Juicer":
+	if not bowl.is_empty() and Family.is_juicer(vn):
 		top = Slots3.art(vn).global_transform * Vector3(bowl[0], float(bowl[4]) - 0.3, bowl[2])
 	var a := randf() * TAU
 	var drift: float = EMBERS["drift"]

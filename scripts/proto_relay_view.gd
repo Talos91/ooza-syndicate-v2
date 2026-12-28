@@ -45,6 +45,7 @@ const MISFIRE_FLING := 30.0          # m a misfired throw travels out before it 
 # instead of the ferry edge's module decks with Relay_Ferry_Rail_v3 at both lips (their Light = the lamp), and
 # Deck_Conveyor_Relay_v3_<L> / Deck_Conveyor_v3_<L> (plain belt) with their own scrolling Treads instead of the chevrons.
 # Not ticked (stand-ins kept): the launcher, lift and tilt pieces.
+const BARREL_UP := deg_to_rad(35.0)   # the Dynamo goo cannon's barrel as modelled (tools/dynamo/machines.py TILT)
 const LAUNCHER_SCALE := 1.3          # 2026-11-06 (Daniele: "scale it up"): the launcher stands off-centre, behind the
 const LAUNCHER_OFF := 3.9            # node's vat from its target, and lobs over it (it used to sit hidden inside the vat)
 const V3_NODE_KINDS := ["ferry", "conveyor", "launcher"]   # (2026-11-05: _v3_platforms now dresses every relay node)
@@ -479,7 +480,11 @@ func _v3_relay_models(n: Dictionary, plat: Node3D) -> void:
 			r["tier"] = int(n["tier"])                   # LAUNCHER TURRET: the cannon of its tier (T1 / T2 / T3, a bigger one each)
 			r["grow"] = 0.0
 			r["head"] = p.find_child("Head", true, false)
+			r["barrel"] = p.find_child("barrel", true, false)   # the Dynamo goo cannon (Family): only its turret turns, its barrel slides back
 			r["head_rest"] = (r["head"] as Node3D).position if r["head"] is Node3D else Vector3.ZERO
+			var bare = (vis[id] as Dictionary).get("vat_node")
+			if r["barrel"] is Node3D and bare is Node3D and Slots3.art(bare) != null:      # the empty slot's marker lies under the cannon: its open base would show it
+				Slots3.art(bare).visible = false
 			if not r["cannon"]:
 				p.scale = Vector3.ONE * LAUNCHER_SCALE
 			(r["pad"] as Node3D).visible = false
@@ -519,6 +524,7 @@ func _cannon_retier(n: Dictionary, r: Dictionary) -> void:
 	old.queue_free()
 	r["v3"] = p
 	r["head"] = p.find_child("Head", true, false)
+	r["barrel"] = p.find_child("barrel", true, false)
 	r["head_rest"] = (r["head"] as Node3D).position if r["head"] is Node3D else Vector3.ZERO
 	r["arm"] = p.find_child("Arm", true, false)
 	r["grow"] = 1.0
@@ -1280,15 +1286,20 @@ func _launcher(n: Dictionary, r: Dictionary, top: Vector3, phase: String, blink:
 				var fill: float = clampf(Sim.launcher_loaded(n) / maxf(Sim.launcher_load(n), 0.001), 0.0, 1.0) if armed and not misfire else 0.0
 				r["grow"] = maxf(0.0, float(r.get("grow", 0.0)) - _dt * 2.5)
 				var g := float(r["grow"])
-				v3n.scale = Vector3.ONE * (1.0 + 0.12 * fill + (0.035 * sin(sim.time * (8.0 + 10.0 * fill)) if armed and not misfire else 0.0)
+				var bar = r.get("barrel")
+				var tn: Node3D = v3n.find_child("Turret", true, false) if bar is Node3D else v3n   # (the number screen stays with the player)
+				tn.scale = Vector3.ONE * (1.0 + 0.12 * fill + (0.035 * sin(sim.time * (8.0 + 10.0 * fill)) if armed and not misfire else 0.0)
 						+ 0.25 * g * (1.0 - g) * 4.0)
-				v3n.rotation = Vector3(0.1 * sin(sim.time * 9.0), float(r["orbit"]), 0.1 * cos(sim.time * 7.0)) if misfire 						else Vector3(0.0, float(r["orbit"]), 0.0)
+				tn.rotation = Vector3(0.1 * sin(sim.time * 9.0), float(r["orbit"]), 0.1 * cos(sim.time * 7.0)) if misfire 						else Vector3(0.0, float(r["orbit"]), 0.0)
 				var hd = r.get("head")
 				if hd is Node3D:
 					var sw2 := clampf(float(r["swing"]), 0.0, 1.0)
 					var lift := deg_to_rad(28.0) if locked else deg_to_rad(8.0)
 					(hd as Node3D).rotation.z = lerp_angle((hd as Node3D).rotation.z, lift, minf(1.0, _dt * 4.0)) + deg_to_rad(10.0) * sw2
-					(hd as Node3D).position = (r["head_rest"] as Vector3) + Vector3(-0.7 * sw2 * sw2, 0.0, 0.0)
+					if bar is Node3D:
+						(bar as Node3D).position = Vector3(cos(BARREL_UP), sin(BARREL_UP), 0.0) * -0.45 * sw2 * sw2
+					else:
+						(hd as Node3D).position = (r["head_rest"] as Vector3) + Vector3(-0.7 * sw2 * sw2, 0.0, 0.0)
 		elif not gone:                                  # (once the node collapses, Fx._collapse's fall owns it)
 			var face := Vector3(cos(float(r["orbit"])), 0.0, -sin(float(r["orbit"])))   # (inverse of Rules.heading)
 			v3n.position = (n["pos"] as Vector3) - face * LAUNCHER_OFF
@@ -1336,6 +1347,9 @@ func _launcher(n: Dictionary, r: Dictionary, top: Vector3, phase: String, blink:
 			lab.modulate = Rules.state_color("warn")
 		_aim(r["pointer"], top, (sim.nodes[tgt]["pos"] as Vector3) - (n["pos"] as Vector3))
 		_aim(r["ghost_pointer"], top + Vector3(0, 0.6, 0), (sim.nodes[tgt]["pos"] as Vector3) - (n["pos"] as Vector3))
+		if r.get("barrel") is Node3D:                    # the Dynamo cannon's barrel stands where they float, and aims itself
+			(r["pointer"] as Node3D).visible = false
+			(r["ghost_pointer"] as Node3D).visible = false
 
 
 func _flight_stream() -> void:

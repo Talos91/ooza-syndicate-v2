@@ -186,12 +186,12 @@ func _on_deck(sim: Sim, n: Dictionary, p: Vector3) -> bool:
 				if (Sim.sample(h, float(s))[0] as Vector3).distance_to(p) < 3.2: return true
 	return false
 func _clips(cloud: Dictionary, p: Vector3, r: float, machine: String) -> bool:
-	var tanks: Array = FamilyData.M[machine]["tanks"] if FamilyData.M.has(machine) else []
+	var tanks: Array = Family.data(machine)["tanks"] if FamilyData.M.has(machine) or DynamoData.M.has(machine) else []
 	for t in tanks:
 		var d := Vector2(p.x - t[0], p.z - t[1]).length()
 		if d < float(t[2]) and p.y > 0.0 and p.y < float(t[4]) - 0.3: return true
 		if d < float(t[2]) - 0.1 and p.y >= float(t[4]) - 0.3: return false    # over its opening, going down
-	var bowl = FamilyData.M[machine]["bowl"] if FamilyData.M.has(machine) else null
+	var bowl = Family.data(machine)["bowl"] if FamilyData.M.has(machine) or DynamoData.M.has(machine) else null
 	if bowl != null and Vector2(p.x - bowl[0], p.z - bowl[2]).length() < float(bowl[3]) * 0.5 and p.y > float(bowl[1]) - 0.3: return false
 	var lo := Vector3i(((p - Vector3(r, 0.0, r)) / CELL).floor())
 	var hi := Vector3i(((p + Vector3(r, HIGH, r)) / CELL).floor())

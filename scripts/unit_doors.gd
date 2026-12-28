@@ -121,7 +121,7 @@ static func _read(node: Node3D, key: String) -> Array:
 	if fam != null:
 		for i in range(fam.mouths(node)):
 			out.append(fam.mouth(node, i))
-		if out.is_empty() and fam.machine(node) == "Juicer":           # its bowl: they land on the goo
+		if out.is_empty() and fam.is_juicer(node):           # its bowl: they land on the goo
 			var b: Array = fam.bowl()
 			var p: Vector3 = Slots3.art(node).global_transform * Vector3(b[0], float(b[1]) + 0.45, b[2])
 			out.append(Vector4(p.x, p.y, p.z, b[3]))
