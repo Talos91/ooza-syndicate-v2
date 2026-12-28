@@ -47,7 +47,7 @@ func _salvos() -> void:                                       # shown units one 
 			h["speed"] = 1.0
 			sim.step(DT)
 			g["cannon_cd"] = 99.0
-			_steps(sim, 1.7)
+			_steps(sim, 2.0)
 			out.append((300.0 - float(h["units"])) / 5.0)
 		print("SALVO T%d %s" % [tier, out])
 

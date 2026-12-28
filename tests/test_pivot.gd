@@ -137,6 +137,7 @@ func _table() -> void:
 					var h := _line(sim, "B", ways[i % ways.size()], gun, gun, 20.0 - (i / ways.size()) * 1.5, c[1] * 5.0)
 					h["speed"] = 1.0
 				var salvo := {}
+				var first := -9.0
 				for k in range(int(15.0 / DT)):
 					n["units"] = 5000.0
 					sim.step(DT)
@@ -144,7 +145,8 @@ func _table() -> void:
 				for e in sim.events:
 					if e["type"] == "rocket_hit":
 						sum += e["kills"] / 5.0
-						var at := int(float(e["t"]) / 1.5)
-						salvo[at] = float(salvo.get(at, 0.0)) + e["kills"] / 5.0
+						if float(e["t"]) - first > 0.8:      # one salvo lands within 0.6 s, the next one 3 s later
+							first = float(e["t"])
+						salvo[first] = float(salvo.get(first, 0.0)) + e["kills"] / 5.0
 				row.append("%dx%d: %.0f / %.0f" % [c[0], c[1], salvo.values().max() if not salvo.is_empty() else 0.0, sum])
 			print("TABLE %s T%d | %s" % [fac, t, " | ".join(row)])
