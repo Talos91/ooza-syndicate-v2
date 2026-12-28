@@ -152,10 +152,11 @@ static func window(p: PageI5, hole: Rect2, f: String, jump := false) -> void:
 	p.art.calls.append(func(ci):
 		HudI5.smooth(ci)
 		_water(ci, pool, f, goo))
-	var unit := HomeUnit.boxed(p.st, p.at(Rect2(c - Vector2(222, 222) * k, Vector2(444, 444) * k)), f, Vector2(0.5, 0.93), 0.50 * p.u * k)
+	var unit := HomeUnit.boxed(p.st, p.at(Rect2(c - Vector2(222, 222) * k, Vector2(444, 444) * k)), f, Vector2(0.5, 0.90), 0.49 * p.u * k)
 	if jump:
 		unit.chosen()
 	p.over()
+	p.art.calls.append(func(ci): _front(ci, pool, f))
 	var q := p.at(Rect2(c - Vector2(228, 228) * k, Vector2(456, 456) * k))
 	p.art.calls.append(func(ci):
 		HudI5.smooth(ci)
@@ -183,10 +184,16 @@ static func _grad(id: String, stops: Array, from: Vector2, to: Vector2, round :=
 	return _soft[id]
 
 
+static var _waters := {}                             # kept: a drawing does not hold its picture, and it would be drawn white
+
+
 static func _painted(f: String) -> Texture2D:
 	## Astra's water (round 13) for that army, or nothing yet. Named by the army's name: AEGIS is "solar" in the rules.
+	if _waters.has(f):
+		return _waters[f]
 	var path := HudI5.DIR + "water-%s.jpg" % ("aegis" if f == "solar" else f)
-	return load(path) if ResourceLoader.exists(path) else null
+	_waters[f] = load(path) if ResourceLoader.exists(path) else null
+	return _waters[f]
 
 
 static func _water(ci: CanvasItem, r: Rect2, f: String, goo: Color) -> void:
@@ -204,6 +211,26 @@ static func _water(ci: CanvasItem, r: Rect2, f: String, goo: Color) -> void:
 	for b in [[-0.61, -0.29, 7.0], [-0.52, -0.23, 4.0], [-0.70, 0.02, 10.5], [-0.68, 0.23, 8.0], [-0.67, 0.31, 4.5], [-0.75, 0.21, 3.5], [-0.18, -0.65, 5.0], [0.56, -0.29, 4.0], [0.62, -0.21, 5.0], [0.59, -0.04, 8.5], [0.60, 0.04, 4.0], [0.57, 0.11, 4.0], [0.57, 0.33, 7.5], [0.50, 0.44, 5.5]]:
 		var br: float = b[2] * r.size.x / 464.0
 		_bubble(ci, r.get_center() + Vector2(b[0], b[1]) * r.size.x / 2.0, br, goo.lightened(0.55))
+
+
+static func _front(ci: CanvasItem, r: Rect2, f: String) -> void:
+	## The water in front of the unit: the same picture again over its lowest goo, coming in softly, so that it stands IN the ripples.
+	var art := _painted(f)
+	if art == null:
+		return
+	HudI5.smooth(ci)
+	var steps := [[0.76, 0.0], [0.80, 0.10], [0.84, 0.34], [0.88, 0.62], [0.92, 0.8], [0.98, 0.9]]   # height in the window, strength
+	for i in range(steps.size() - 1):
+		var pts := PackedVector2Array()
+		var cols := PackedColorArray()
+		for e in [[i, -1.0], [i, 1.0], [i + 1, 1.0], [i + 1, -1.0]]:
+			var y: float = steps[e[0]][0]
+			pts.append(Vector2(0.5 + float(e[1]) * sqrt(maxf(0.25 - (y - 0.5) * (y - 0.5), 0.0)), y))
+			cols.append(Color(1, 1, 1, float(steps[e[0]][1])))
+		var at := PackedVector2Array()
+		for q in pts:
+			at.append(r.position + q * r.size)
+		ci.draw_polygon(at, cols, pts, art)
 
 
 static func _bubble(ci: CanvasItem, c: Vector2, rad: float, col: Color) -> void:

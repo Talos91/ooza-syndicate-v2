@@ -132,6 +132,20 @@ func tab_words(plate_r: Rect2, small: String, big: String) -> float:
 	var fl := Kit45.floor_px(m) / u
 	var w1 := UiKit.BODY.get_string_size(small, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0 * maxf(39.0, fl)
 	var w2 := UiKit.HEAD.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0 * maxf(51.0, fl)
+	if 46.0 + w1 + 12.0 + w2 + 36.0 > 500.0:              # two long words (PEOPLE & CULTURE BLOOM): the head goes over the whole width, no tab and no screws
+		var full := plate_r.size.x
+		var at0 := plate_r.position
+		w1 *= maxf(37.5, fl) / maxf(39.0, fl)
+		w2 *= maxf(46.0, fl) / maxf(51.0, fl)
+		put("machine-card", plate_r)
+		var ln := at(Rect2(at0.x + 10.0, at0.y + 70.0, full - 20.0, 4.0))
+		art.calls.append(func(ci): ci.draw_rect(ln, HudI5.METAL))
+		if 34.0 + w1 + 20.0 + w2 + 34.0 > full:            # (a small phone: the name alone)
+			say(big, Rect2(at0.x + 56.0, at0.y + 10.0, full - 112.0, 56), 17.0, Kit45.INK44, true, -1)
+		else:
+			say(small, Rect2(at0.x + 36.0, at0.y + 14.0, w1 + 2, 48), 12.5, Kit45.TEAL44, false, -1)
+			say(big, Rect2(at0.x + full - 36.0 - w2, at0.y + 10.0, w2 + 2, 56), 46.0 / 3.0, Kit45.INK44, true, -1)
+		return at0.y + 82.0
 	var tab := clampf(56.0 + w1 + 24.0 + w2 + 46.0, 408.0, 500.0)
 	var pad := maxf((tab - 102.0 - w1 - w2) / 3.0, 0.0) if tab == 408.0 else 0.0
 	var x := plate_r.position.x
