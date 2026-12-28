@@ -62,7 +62,7 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 		if face != null:
 			p.art.calls.append(func(ci): _round(ci, face, fw))
 		p.key("key-picture", r, tf == f, Rules.FACTIONS[tf][1])
-		p.say(str(UiKit.NAMES[tf]), Rect2(r.position + Vector2(98 if p.tight else 107, 42), Vector2(154 if p.tight else 138, 48)), 12.5, Kit45.INK44, true, 0, tf == f)
+		p.say(str(UiKit.NAMES[tf]), Rect2(r.position + Vector2(98 if p.tight else 107, 42), Vector2(154 if p.tight else 138, 48)), 12.5, Kit45.INK44, not p.tight, 0, tf == f)
 		p.hit(r, str(UiKit.NAMES[tf]), func():
 			m._skill_tip = ""
 			m.show_armies(tf))
@@ -70,7 +70,7 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 		var r := Rect2(it[1], 164, 258, 132)
 		var id: String = it[2]
 		p.key("key-oval", r, (id == "skills") == skills, seat)
-		p.say(it[0], Rect2(r.position + Vector2(24, 42), Vector2(210, 48)), 13.5, Kit45.INK44, true, 0, (id == "skills") == skills)
+		p.say(it[0], Rect2(r.position + Vector2(24, 42), Vector2(210, 48)), 13.5, Kit45.INK44, not p.tight, 0, (id == "skills") == skills)
 		p.hit(r, it[0], func():
 			m._army_tab = id
 			m.show_armies())
@@ -124,7 +124,7 @@ static func _skills(m, p: PageI5, f: String, seat: Color, rlock: bool, rects: Di
 			var nm := ArmyPresets.skill_name(sid).to_upper()
 			var ic := Life44.skill_tex(sid)
 			p.pic(ic if ic != null else ArmyPresets.icon(sid), Rect2(r.position + Vector2(117 - 31, 54 - 31), Vector2(62, 62)), ink)
-			p.say(str(m.SKILL_SHORT44.get(nm, nm.split(" ")[0])), Rect2(r.position + Vector2(12, 98), Vector2(210, 42)), 12.5 if nm.length() > 7 else 13.0, ink, true, 0, lo.get(slot, "") == sid)
+			p.say(str(m.SKILL_SHORT44.get(nm, nm.split(" ")[0])), Rect2(r.position + Vector2(12, 98), Vector2(210, 42)), 12.5 if nm.length() > 7 else 13.0, ink, not p.tight, 0, lo.get(slot, "") == sid)
 			rects[sid] = p.at(r)
 			p.hit(r, "", func():
 				if Progression.is_unlocked("skill:" + sid) and not rlock:   # (READY: the tip shows, nothing changes)

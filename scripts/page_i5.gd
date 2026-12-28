@@ -71,10 +71,19 @@ func wrap(t: String, pt: float, w: float, head := false) -> Array:
 	return out + [cur] if cur != "" else out
 
 
+func bold(words: Array, w: float) -> bool:
+	## A row of keys has ONE kind of letters: the bold ones only when every word fits w at its smallest size.
+	var px := int(round(Kit45.floor_px(m)))
+	return words.all(func(t): return UiKit.HEAD.get_string_size(str(t), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= w * u + 1.0)
+
+
 func btn(n: String, r: Rect2, word: String, call: Callable, lit := false, off := false, pt := 14.0) -> Button:
 	## A key with its word and its touch.
-	if off:
-		put(n, r, Color(0.66, 0.66, 0.66) if n != "key-gold" else Color(0.5, 0.48, 0.46))
+	if n == "key-gold":                                  # (never lower than painted: its two halves would meet in a hard line)
+		var q := at(r)
+		art.calls.append(func(ci): HudI5.piece(ci, n, q, minf(u, q.size.y / 204.0), Color(0.5, 0.48, 0.46) if off else Color.WHITE))
+	elif off:
+		put(n, r, Color(0.66, 0.66, 0.66))
 	else:
 		key(n, r, lit, PINK)
 	var col := Color("2a1608") if n == "key-gold" else (Kit45.INK44_OFF if off else Kit45.INK44)
@@ -374,12 +383,13 @@ func bar(sel: String) -> void:
 	put("housing-middle", Rect2(426, 996, 1680, 153))
 	put("housing-right", Rect2(2105, 996, 108, 153))
 	var seat := PINK
+	var head := bold(TABS.map(func(t): return t[0]), 196)
 	for it in TABS:
 		var r := Rect2(it[1], 1006.5, 330, 132)
 		var id: String = it[2]
 		key("key-bottom", r, id == sel, seat)
 		pic(HomeI5._house() if id == "home" else Kit45.art("NAV-%s-INK" % it[0]), Rect2(r.position.x + 40, 1042.5, 60, 60))
-		say(it[0], Rect2(r.position.x + 108, 1047, 196, 50), 14.0, Kit45.INK44, true, 0, id == sel)
+		say(it[0], Rect2(r.position.x + 108, 1047, 196, 50), 14.0, Kit45.INK44, head, 0, id == sel)
 		if not (id == "home" and m._is_main):
 			hit(r, it[0], func(): m._on_tab(id))
 	put("play-raised", Rect2(1029, 960, 474, 204))

@@ -311,7 +311,7 @@ static func gold(b: Kit45.Btn, phase := -1.0) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = _shim_shader()
 	mat.set_shader_parameter("box_px", b.art.size)
-	mat.set_shader_parameter("radius_px", 6.0 * b.u)
+	mat.set_shader_parameter("radius_px", 80.0 * minf(b.u / 3.0, b.art.size.y / 204.0) if HudI5.on() else 6.0 * b.u)   # (the painted key is rounder)
 	mat.set_shader_parameter("pt_px", b.u)
 	mat.set_shader_parameter("phase_override", phase)
 	c.material = mat
