@@ -599,7 +599,7 @@ func _on_skill(e: Dictionary) -> void:
 	var hit := []
 	var t = e.get("target")
 	var kind := str(Rules.SKILLS.get(id, {}).get("target", ""))
-	var on_node := kind.find("node") >= 0 or kind.find("vat") >= 0 or kind.find("relay") >= 0 or kind.find("structure") >= 0 			or kind == "platform"
+	var on_node := kind.find("node") >= 0 or kind.find("vat") >= 0 or kind.find("relay") >= 0 or kind.find("structure") >= 0 			or kind == "own_platform"
 	if on_node and (t is int or t is float) and int(t) >= 0 and int(t) < sim.nodes.size():
 		hit.append(int(t))
 	if hit.is_empty() and e.get("pos") is Vector3:

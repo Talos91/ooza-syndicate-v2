@@ -217,6 +217,30 @@ static func picture(ci: CanvasItem, t: Texture2D, r: Rect2, rad: float, mod := C
 	ci.draw_colored_polygon(pts, mod, uvs, t)
 
 
+static func goo_strip(c: Vector2, rr: float, wave: PackedVector2Array) -> Array:
+	## [points, triangle indices] of the part of a circle that lies under a wave (left to right), or [] when none does.
+	var pts := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var n := 32
+	var x0 := wave[0].x
+	var dx := (wave[wave.size() - 1].x - x0) / (wave.size() - 1)
+	var any := false
+	for i in range(n + 1):
+		var a := PI * i / n
+		var x := c.x - rr * cos(a)
+		var half := rr * sin(a)
+		var u := clampf((x - x0) / dx, 0.0, wave.size() - 1.001)
+		var y := lerpf(wave[int(u)].y, wave[int(u) + 1].y, u - int(u))
+		var top := clampf(y, c.y - half, c.y + half)
+		any = any or c.y + half - top > 0.01
+		pts.append(Vector2(x, top))
+		pts.append(Vector2(x, c.y + half))
+		if i > 0:
+			var k := i * 2
+			idx.append_array([k - 2, k - 1, k, k, k - 1, k + 1])
+	return [pts, idx] if any else []
+
+
 static func goo_socket(ci: CanvasItem, c: Vector2, rr: float, frac: float, col: Color, t: float, k: float) -> void:
 	## A round glass socket: dark glass, the goo up to frac with a wavy lit meniscus, a soft glow, a glass highlight (hud_pop.py).
 	if frac > 0.0:
@@ -230,12 +254,16 @@ static func goo_socket(ci: CanvasItem, c: Vector2, rr: float, frac: float, col: 
 		for i in range(steps + 1):
 			var x := c.x - rr - 1.0 + (2.0 * rr + 2.0) * i / steps
 			wave.append(Vector2(x, lvl + 1.6 * k * sin((x - c.x) / (3.2 * k) + 0.8 + t * 2.0)))
-		var below := wave.duplicate()
-		below.append(Vector2(c.x + rr + 1.0, c.y + rr + 2.0))
-		below.append(Vector2(c.x - rr - 1.0, c.y + rr + 2.0))
+		# The goo is a strip of triangles under the wave, laid out by hand. (It was the circle cut by the wave with
+		# intersect_polygons: the cut left hair-thin slivers and doubled points that draw_colored_polygon could not
+		# triangulate - "Invalid polygon data" - mostly at a low level.)
 		var body := Color(col.r * 0.85, col.g * 0.85, col.b * 0.85, 1.0)
-		for part in Geometry2D.intersect_polygons(circle_pts(c, rr), below):
-			ci.draw_colored_polygon(part, body)
+		var strip := goo_strip(c, rr, wave)
+		if not strip.is_empty():
+			var cols := PackedColorArray()
+			cols.resize(strip[0].size())
+			cols.fill(body)
+			RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), strip[1], strip[0], cols)
 		if frac < 0.999:                               # the lit surface
 			var lit := PackedVector2Array()
 			for q in wave:

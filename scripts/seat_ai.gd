@@ -653,6 +653,37 @@ func _on_decks(sim: Sim, edges: Array, ahead: float) -> Array:
 	return [enemy, own]
 
 
+func _moat_toll(sim: Sim, node_id: int, warn: float, down: float) -> Array:
+	## [enemy units, own units] a Tremor on this platform would drop: who is on its bridges when they go, and who walks up
+	## to the gap while it is open. Enemy lines count only when they come FOR this platform.
+	var decks: Array = sim._quake_decks(node_id)
+	var enemy := 0.0
+	var own := 0.0
+	for h in sim.hordes:
+		if h["state"] == "absorb" or h.get("retreat", false):
+			continue
+		var ours: bool = sim.allied(h["owner"], seat)
+		if not ours and int(h["target"]) != node_id:
+			continue
+		var v: float = Rules.move_speed() * sim.stat(h["owner"], "speed") * h.get("speed", 1.0) * Sim.carry_mult(h)
+		var head: float = minf(float(h["s"]) + v * warn, float(h["L"]))
+		var length := maxf(Sim.chain_length(h), 0.001)
+		for sp in h["spans"]:
+			if not sp["edge"] in decks:
+				continue
+			var lo: float = float(sp["s0"]) - v * down
+			var on: float = maxf(0.0, minf(head, float(sp["s1"])) - maxf(head - length, lo))
+			if head <= float(sp["s0"]) - v * down or on <= 0.0:
+				continue
+			var u: float = float(h["units"]) * clampf(on / length, 0.0, 1.0)
+			if ours:
+				own += u
+			else:
+				enemy += u
+			break
+	return [enemy, own]
+
+
 func _fling_toll(sim: Sim, edges: Array, ahead: float) -> Array:
 	## [enemy units, own or allied units] that a rotation turning `ahead` seconds from now would
 	## fling: only the part of each line that is on these decks then.
@@ -1681,23 +1712,20 @@ func _pick(sim: Sim, id: String) -> Array:
 func _pick_power(sim: Sim, id: String) -> Array:
 	var slot: String = Rules.SKILLS[id]["slot"]
 	match id:
-		"quake":                                      # the platform whose decks will carry the most enemy (and none of its own)
-			var warn: float = Rules.SKILLS["quake"]["warn"]
+		"quake":                                      # THREE MOMENTS (2026-12-27): its own platform under attack, when the
+			var sk: Dictionary = Rules.SKILLS["quake"]    # drop catches the most attackers at the door (and none of its own)
 			var best := -1
-			var best_u := 12.0 * Rules.SCALE
-			for n in sim.nodes:
-				if n["id"] in sim.homes.values() or sim.collapsed.get(n["id"], false):
+			var best_u := 10.0 * Rules.SCALE
+			for n in _mine(sim):
+				if not sim.node_under_attack(n["id"], seat):
 					continue
-				var decks: Array = sim._quake_decks(n["id"])
-				if decks.is_empty():
-					continue
-				var toll := _on_decks(sim, decks, warn)
+				var toll := _moat_toll(sim, n["id"], float(sk["warn"]), float(sk["down"]))
 				if toll[0] > best_u and toll[1] <= 0.5 and sim.can_cast(seat, slot, n["id"]):
 					best_u = toll[0]
 					best = n["id"]
 			return [best] if best >= 0 else []
-		"sever":                                      # the deck that will hold the most enemy when it goes
-			var warn: float = Rules.SKILLS["sever"]["warn"]
+		"sever":                                      # THREE MOMENTS: the bridge with the most enemy ON it as it goes, only
+			var warn: float = Rules.SKILLS["sever"]["warn"]   # while enemies are on it now (the quick trap)
 			var best := -1
 			var best_u := 8.0 * Rules.SCALE
 			var seen := {}
@@ -1706,11 +1734,11 @@ func _pick_power(sim: Sim, id: String) -> Array:
 					continue
 				for sp in h["spans"]:
 					var ei: int = sp["edge"]
-					if seen.has(ei) or sp["s1"] < h["s"] - Sim.chain_length(h):
+					if seen.has(ei) or sim._overlap(h, sp["s0"], sp["s1"]) <= 0.0:
 						continue
 					seen[ei] = true
-					var toll := _on_decks(sim, [ei], warn)
-					if toll[0] > best_u and toll[1] <= 0.5 and not _own_route_uses(sim, ei) and sim.can_cast(seat, slot, ei):
+					var toll := _fling_toll(sim, [ei], warn)
+					if toll[0] > best_u and toll[1] <= 0.5 and sim.can_cast(seat, slot, ei):
 						best_u = toll[0]
 						best = ei
 			return [best] if best >= 0 else []
