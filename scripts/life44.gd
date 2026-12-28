@@ -259,8 +259,9 @@ static func chosen_frame(st: Kit45.Stage, x: float, y: float, w: float, h: float
 static func avatar(st: Kit45.Stage, f: String, x: float, y: float, d: float) -> void:
 	## A faction avatar (d pt square) with its ring in the faction colour (lifepass.py life_profile()).
 	var col: Color = UiKit.accent(f)
-	inset(st, avatar_tex(f), x, y, d, d, 6.0)
-	ring(st, st.R(x, y, d, d), st.u, Color(col, 0.92), Color(col.darkened(0.5), 0.92))
+	var rad := d / 2.0 if HudI5.on() else 6.0            # TEST (--hud-i5): round, as in ARMIES
+	inset(st, avatar_tex(f), x, y, d, d, rad)
+	ring(st, st.R(x, y, d, d), st.u, Color(col, 0.92), Color(col.darkened(0.5), 0.92), rad)
 
 
 static func glow_dot(st: Kit45.Stage, cx: float, cy: float, r: float, col: Color) -> void:

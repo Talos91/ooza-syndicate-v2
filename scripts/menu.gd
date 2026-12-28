@@ -502,6 +502,14 @@ func shell_open(crumb: String, tab: String, back := Callable(), f := "") -> Rect
 	shell_back = back
 	shell_slim = mobile and back.is_valid()
 	scene.show_room("pages")
+	if HudI5.on():                                     # TEST (--hud-i5): header and bottom bar in the painted parts
+		var ps := PageI5.open(self, MenuBits.stage(self, content, content.size))
+		ps.o.y = maxf((ps.need() - 132.0) / 2.0 - 13.0, 0.0) * ps.u      # (a small phone: its keys take touches on 44 pt, all of it on the screen)
+		ps.top(hdr44_title if hdr44_title != "" else _tele_page.to_upper(), hdr44_sub, back, "BACK")
+		ps.bar(tab)
+		hdr44_title = ""
+		hdr44_sub = ""
+		return Rect2(0, 156.0 * ps.u, content.size.x, content.size.y - (156.0 + 214.0) * ps.u)
 	top_bar = TopBar.make(self, crumb, shell_f, shell_slim)
 	hdr44_title = ""                                   # (menu44: a page sets its header title right before shell_open)
 	hdr44_sub = ""
@@ -574,6 +582,8 @@ func shell_raise() -> void:
 		content.move_child(nav_bar, -1)                # (ARMIES SPLIT) the tab bar is never under a page's controls
 	if is_instance_valid(nav_bar):
 		content.move_child(nav_bar, -1)
+	if HudI5.on():
+		MenuBits.tap44(self)
 
 
 func _on_tab(id: String) -> void:
@@ -768,6 +778,9 @@ func _join_sheet() -> void:
 	## JOIN = the remake (45B sizes.json JOIN, a page of its own): ONLINE, the cabinet with JOIN A ROOM, the four letter
 	## boxes (CHAT-FIELD, the next one FOCUS), the error / status line, BACK and JOIN ROOM. Web: the native code field
 	## (OozeRoom.placeCode, phone keyboards) sits on the boxes' row (_code_box); the boxes show what was typed.
+	if HudI5.on():
+		PagesI5.join(self)
+		return
 	var st := _page44("OOZE / JOIN", "home", "ONLINE", "JOIN WITH A CODE", _close_join, faction)
 	_page = "online"
 	var web := OS.has_feature("web")
@@ -824,6 +837,10 @@ func show_help() -> void:
 	## GUIDE = menu44 06 (Daniele "Yes, lock and build" 2026-12-03): BASICS / FACTIONS / SKILLS / MAPS tabs (44 pt, full width),
 	## one panel: the picture at the left, the page's title (teal) and four numbered steps at the right; the pager centred in
 	## the bottom row; TRAINING · SOON (disabled while the tutorial is remade) or ARMIES at the right.
+	if HudI5.on():
+		PagesI5.guide(self)
+		_page = "guide"
+		return
 	var st := _page44("OOZE / GUIDE", "guide", "GUIDE", "HOW TO PLAY", Callable(), faction)
 	_page = "guide"
 	var R := st.W - 22.0
@@ -882,12 +899,15 @@ func _pager44(st: Kit45.Stage, page: String, n_pages: int, redraw: Callable, x: 
 	## for more (history).
 	var p := clampi(int(_pg.get(page, 0)), 0, maxi(0, n_pages - 1))
 	_pg[page] = p
-	st.key("KEY44", x, y, 44, 44, "<", func():
+	var kk := _k44(st)                                 # (bigger keys grow up and out, the count stays)
+	y -= kk - 44.0
+	x -= kk - 44.0
+	st.key("KEY44", x, y, kk, kk, "<", func():
 		_pg[page] = p - 1
 		redraw.call(), false, p <= 0)
-	_t44(st, x + 66.0, y + 22.0, 44, "%d / %d" % [p + 1, maxi(1, n_pages)], 14.0, Kit45.INK44, true, 1, true)
+	_t44(st, x + kk + 22.0, y + kk / 2.0, 44, "%d / %d" % [p + 1, maxi(1, n_pages)], 14.0, Kit45.INK44, true, 1, true)
 	var last := p >= n_pages - 1
-	st.key("KEY44", x + 88.0, y, 44, 44, ">", func():
+	st.key("KEY44", x + kk + 44.0, y, kk, kk, ">", func():
 		if last and more.is_valid():
 			more.call()
 		else:
@@ -900,6 +920,9 @@ func show_settings() -> void:
 	## SETTINGS (the header's gear): the same list as PAUSE > SETTINGS (SettingsRows), every value a 44 pt key, applied and saved at once.
 	_last_show = show_settings
 	_meta_open("settings", show_main)
+	if HudI5.on():
+		PagesI5.settings(self)
+		return
 	var st := _page44("OOZE / SETTINGS", "home", "SETTINGS", "APPLY AT ONCE", func(): _meta_back("settings", show_main), faction)
 	_page = "settings"
 	var R := st.W - 22.0
@@ -1120,24 +1143,27 @@ func show_factions() -> void:
 	var st := _page44("OOZE / ARMY", "home", "ARMIES", "PICK YOUR ARMY · SEAT " + str(seat), _cancel_pick, faction)
 	var R := st.W - 22.0
 	var cw := (R - 22.0 - 32.0) / 5.0
+	var kk := _k44(st)
+	var by := st.H - 66.0 - kk
+	var ch := by - 6.0 - 62.0 if HudI5.on() else 196.0
+	var fl := maxf(Kit45.floor_px(self) / st.u, 10.0)    # the smallest letters, in the stage's points
 	for i in range(FACTIONS.size()):
 		var f: String = FACTIONS[i]
 		var kx := 22.0 + i * (cw + 8.0)
-		var k := st.key("KEY44", kx, 62, cw, 196, "", func():
+		var k := st.key("KEY44", kx, 62, cw, ch, "", func():
 			faction = f
 			main.SEAT_FACTIONS[main.HUMAN] = f
 			show_factions(), f == faction)
 		k.text = str(UiKit.NAMES[f])                   # (tests find the keys by their text)
 		Life44.unit_card(k, f, 0.165, Vector2(0.5, 0.68), f == faction and _picked != "" and _picked != f, f == faction)
-		_t44(st, kx + 12.0, 62.0 + 136.0, cw - 24.0, str(UiKit.SUBS[f]), 10.0, UiKit.accent(f))
-		_t44(st, kx + 12.0, 62.0 + 148.0, cw - 24.0, str(UiKit.NAMES[f]), 18.0, Kit45.INK44, true)
-	if faction in FACTIONS:
-		Life44.chosen_frame(st, 22.0 + FACTIONS.find(faction) * (cw + 8.0), 62, cw, 196, faction)
+		_t44(st, kx + (12.0 if fl < 13.0 else 6.0), 62.0 + ch - 50.0 - fl, cw - (24.0 if fl < 13.0 else 8.0), str(UiKit.SUBS[f]), 10.0, UiKit.accent(f))
+		_t44(st, kx + 12.0, 62.0 + ch - 48.0, cw - 24.0, str(UiKit.NAMES[f]), 18.0, Kit45.INK44, true)
+	if faction in FACTIONS and not HudI5.on():
+		Life44.chosen_frame(st, 22.0 + FACTIONS.find(faction) * (cw + 8.0), 62, cw, ch, faction)
 	_picked = faction
-	var by := st.H - 110.0
-	st.key("KEY44", 22, by, 110, 44, "BACK", _cancel_pick)
+	st.key("KEY44", 22, by, 110, kk, "BACK", _cancel_pick)
 	Life44.vesk(self, st, 148, by, R - 148.0 - 148.0 - 16.0, "factions")
-	Life44.gold(st.key("GOLD44", R - 148.0, by, 148, 44, "CONFIRM", _choose_faction))
+	Life44.gold(st.key("GOLD44", R - 148.0, by, 148, kk, "CONFIRM", _choose_faction))
 	shell_raise()
 
 
@@ -1441,6 +1467,10 @@ func show_profile() -> void:
 	_last_show = show_profile                  # a resize that changes the phone sizing rebuilds it (_fit)
 	## PROFILE > OVERVIEW = menu44 07: the level panel (name / YOUR LEVEL, LEVEL n, XP to the next level on the S1 track, SCRAP
 	## and CHIPS with where they come from) and the factions panel (a row per faction: played / won, its vat's progress).
+	if HudI5.on():
+		PagesI5.profile(self)
+		_page = "profile"
+		return
 	var st := _profile_tabs("", "OOZE / PROFILE")
 	_page = "profile"
 	var a := _account()
@@ -1495,23 +1525,26 @@ func show_challenges(just_claimed := "") -> void:
 	var st := _profile_tabs("CHALLENGES", "OOZE / CHALLENGES", func(): _meta_back("challenges", show_main), "CHALLENGES")
 	_page = "challenges"
 	var R := st.W - 22.0
-	_panel44(st, 22, 114, R - 22.0, 195)
-	_t44(st, 34, 136, 420, "DAILY RESET %s  ·  WEEKLY %s" % [Progression.duration_text(Progression.seconds_to_reset("daily")).to_upper(),
+	var kk := _k44(st)
+	var per := 3 if kk < 45.0 else 2                   # (a small phone: two rows a page, their keys 44 real points high)
+	var pitch := 50.0 if per == 3 else minf(kk + 8.0, (st.H - 66.0 - 114.0 - kk - 6.0) / 2.0)
+	_panel44(st, 22, 114, R - 22.0, 195.0 if per == 3 else kk + 6.0 + pitch * 2.0)
+	_t44(st, 34, 114.0 + kk / 2.0, 420, "DAILY RESET %s  ·  WEEKLY %s" % [Progression.duration_text(Progression.seconds_to_reset("daily")).to_upper(),
 			Progression.duration_text(Progression.seconds_to_reset("weekly")).to_upper()], 13.0, Kit45.INK44_OFF, false, 0, true)
 	var rerolled: bool = Progression.challenges.get("daily", {}).get("rerolled", false)
 	var list := []
 	for kind in ["daily", "weekly"]:
 		for c in Progression.current_challenges(kind):
 			list.append([kind, c])
-	var n_pages := maxi(1, ceili(list.size() / 3.0))
+	var n_pages := maxi(1, ceili(list.size() / float(per)))
 	var p := 0
 	if n_pages > 1:                                    # more than three: the pager on the reset line, over the bars (the rows stay clear)
-		p = _pager44(st, "challenges", n_pages, func(): show_challenges(), R - 330.0, 115)
-	for k in range(3):
-		var i := p * 3 + k
+		p = _pager44(st, "challenges", n_pages, func(): show_challenges(), R - 330.0 + kk - 44.0, 115.0 + kk - 44.0)
+	for k in range(per):
+		var i := p * per + k
 		if i >= list.size():
 			break
-		_challenge_row44(st, str(list[i][0]), list[i][1], 158.0 + 50.0 * k, R, just_claimed, rerolled)
+		_challenge_row44(st, str(list[i][0]), list[i][1], (158.0 if per == 3 else 117.0 + kk + (pitch - kk) / 2.0 + (kk - 44.0) / 2.0) + pitch * k, R, just_claimed, rerolled)
 	if list.is_empty():
 		_t44(st, 34, 180, R - 46.0, "No challenges right now - they come back at the next reset.", 13.0, Kit45.INK44_OFF)
 	shell_raise()
@@ -1561,11 +1594,11 @@ func _challenge_row44(st: Kit45.Stage, kind: String, c: Dictionary, y: float, R:
 		else:
 			_t44(st, kx + 55.0, y + 22.0, 110, "DONE", 13.0, Kit45.INK44_OFF, true, 1, true)
 	elif done:
-		st.key("KEY44", kx, y, 110, 44, "CLAIM", func():
+		st.key("KEY44", kx, y - (_k44(st) - 44.0) / 2.0, 110, _k44(st), "CLAIM", func():
 			if not Progression.claim(kind, id).is_empty():
 				show_challenges(id), true).size_pt = 14.0
 	elif kind == "daily" and not rerolled:
-		st.key("KEY44", kx, y, 110, 44, "REROLL", func():
+		st.key("KEY44", kx, y - (_k44(st) - 44.0) / 2.0, 110, _k44(st), "REROLL", func():
 			Progression.reroll(id)
 			show_challenges()).size_pt = 14.0
 	else:
@@ -2118,7 +2151,7 @@ func show_leaderboard() -> void:
 		_board_state = "idle"
 		_meta_back("leaderboard", show_profile), "SEASON %s %d · ONLINE WINS" % [MONTHS[int(now["month"]) - 1], int(now["year"])])
 	_page = "leaderboard"
-	st.key("KEY44", st.W - 22.0 - 120.0, st.H - 110.0, 120, 44, "REFRESH", func():
+	st.key("KEY44", st.W - 22.0 - 120.0, st.H - 66.0 - _k44(st), 120, _k44(st), "REFRESH", func():
 		_board_state = "idle"
 		show_leaderboard()).size_pt = 14.0
 	if _board_state == "idle":
@@ -3502,8 +3535,11 @@ func show_maps() -> void:
 		sub += " · THE ROOM SEES IT AFTER CHOOSE"
 	var st := _page44("OOZE / MATCH SETUP / MAP", "home", "CHOOSE A MAP", sub, _cancel_pick, faction)
 	var R := st.W - 22.0
-	var by := st.H - 110.0
-	_panel44(st, 22, 62, R - 22.0, 196)
+	var kk := _k44(st)
+	var by := st.H - 66.0 - kk
+	var ch := (by - 6.0 - 62.0 - 22.0) / 2.0 if HudI5.on() else 86.0
+	var small := maxf(Kit45.floor_px(self) / st.u, 12.0)
+	_panel44(st, 22, 62, R - 22.0, ch * 2.0 + 24.0)
 	var per := 10
 	var pages := maxi(1, ceili(shown.size() / float(per)))
 	var sel_i := shown.map(func(e): return e["path"]).find(map_path)
@@ -3522,9 +3558,9 @@ func show_maps() -> void:
 		var code: String = m.get("code", "")
 		var picked := mp == map_path
 		var x := 30.0 + (k % 5) * (cw + 8.0)
-		var y := 70.0 + 92.0 * (k / 5)
+		var y := 70.0 + (ch + 6.0) * (k / 5)
 		var nm := str(m.get("name", "")).replace("*", "").to_upper()
-		var b := st.key("KEY44", x, y, cw, 86, "", func():
+		var b := st.key("KEY44", x, y, cw, ch, "", func():
 			map_path = mp
 			show_maps(), picked)
 		b.tooltip_text = nm
@@ -3535,11 +3571,10 @@ func show_maps() -> void:
 		var pc := Life44.card(b, UiKit.map_thumb(tp) if UiKit.cached(tp) else null)
 		if not UiKit.cached(tp):
 			_thumb_queue.append([pc, tp])               # a picture not loaded yet fills in later (its crop is set again then)
-		_t44(st, x + 10.0, y + 54.0, cw - 20.0, "%d NODES" % (m.get("nodes", []) as Array).size(), 10.0, Kit45.TEAL44)
-		_t44(st, x + 10.0, y + 66.0, cw - 20.0, nm, 12.0, Kit45.INK44, true)
+		_t44(st, x + 10.0, y + ch - 8.0 - small * 2.0, cw - 20.0, "%d NODES" % (m.get("nodes", []) as Array).size(), 10.0, Kit45.TEAL44)
+		_t44(st, x + 10.0, y + ch - 8.0 - small, cw - 20.0, nm, 12.0, Kit45.INK44, true)
 		if mp in UiKit.map_list("favourites"):
 			_t44(st, x + cw - 12.0, y + 14.0, 40, "FAV", 9.0, UiKit.STAR, true, 2, true)
-	st.key("KEY44", 22, by, 90, 44, "CANCEL", _cancel_pick)
 	var keys := []
 	if Net.in_room():                                  # a room keeps its mode; its RULES are here (the lobby's screen holds map and code)
 		keys.append(["rules", ""])
@@ -3547,10 +3582,16 @@ func show_maps() -> void:
 		for md in _pool_modes():
 			keys.append(["mode", md])
 	keys += [["list", "recent"], ["list", "favourites"], ["random", ""]]
-	var kx := 120.0
-	for kk in keys:
-		var kind: String = kk[0]
-		var val: String = kk[1]
+	var gap := 8.0 if kk < 45.0 else 5.0
+	var cw0 := 90.0 if kk < 45.0 else 80.0
+	var gw := 148.0 if kk < 45.0 else 126.0            # (a small phone: the gold key and the gaps give the room)
+	var px := R - gw - 8.0 - kk * 2.0 - 44.0
+	st.key("KEY44", 22, by, cw0, kk, "CANCEL", _cancel_pick)
+	var kx := 22.0 + cw0 + gap
+	var fw := 66.0 if kk < 45.0 else minf(80.0, (px - gap - kk - kx) / keys.size() - gap)
+	for it in keys:
+		var kind: String = it[0]
+		var val: String = it[1]
 		var label := ""
 		var lit := false
 		var off := false
@@ -3587,12 +3628,11 @@ func show_maps() -> void:
 						map_path = pool[randi() % pool.size()]["path"]
 					_map_page = -1
 					show_maps()
-		st.key("KEY44", kx, by, 66, 44, label, call, lit, off).size_pt = 13.0
-		kx += 74.0
-	var px := R - 148.0 - 8.0 - 132.0
-	if kx + 44.0 <= px - 8.0:                          # the picked map's favourite star (FAV n lists them)
+		st.key("KEY44", kx, by, fw, kk, label, call, lit, off).size_pt = 13.0
+		kx += fw + gap
+	if kx + kk <= px - gap + 1.0:                          # the picked map's favourite star (FAV n lists them)
 		var is_fav := map_path in UiKit.map_list("favourites")
-		var fv := st.key("KEY44", kx, by, 44, 44, "★" if is_fav else "☆", func():
+		var fv := st.key("KEY44", kx, by, kk, kk, "★" if is_fav else "☆", func():
 			var fl := UiKit.map_list("favourites")
 			if map_path in fl:
 				fl.erase(map_path)
@@ -3602,14 +3642,14 @@ func show_maps() -> void:
 			show_maps(), is_fav)
 		fv.size_pt = 18.0
 		fv.tooltip_text = "FAVOURITE"
-	st.key("KEY44", px, by, 44, 44, "<", func():
+	st.key("KEY44", px, by, kk, kk, "<", func():
 		_map_page -= 1
 		show_maps(), false, _map_page <= 0).size_pt = 17.0
-	_t44(st, px + 66.0, by + 22.0, 44, "%d / %d" % [_map_page + 1, pages], 14.0, Kit45.INK44, true, 1, true)
-	st.key("KEY44", px + 88.0, by, 44, 44, ">", func():
+	_t44(st, px + kk + 22.0, by + kk / 2.0, 44, "%d / %d" % [_map_page + 1, pages], 14.0, Kit45.INK44, true, 1, true)
+	st.key("KEY44", px + kk + 44.0, by, kk, kk, ">", func():
 		_map_page += 1
 		show_maps(), false, _map_page >= pages - 1).size_pt = 17.0
-	Life44.gold(st.key("GOLD44", R - 148.0, by, 148, 44, "CHOOSE", _choose_map))   # life pass rule 5: clean S3 gold + shimmer
+	Life44.gold(st.key("GOLD44", R - gw, by, gw, kk, "CHOOSE", _choose_map))   # life pass rule 5: clean S3 gold + shimmer
 	shell_raise()
 
 
@@ -3841,9 +3881,19 @@ func _page44(crumb: String, tab: String, title: String, sub: String, back := Cal
 	shell_back = back
 	var st := Kit45.Stage.new()
 	st.setup(self, content.size, true)
+	if HudI5.on():
+		st.H -= 5.0                                    # (PLAY stands higher than the old bar)
 	content.add_child(st)
 	_stage = st
 	return st
+
+
+func _k44(st: Kit45.Stage) -> float:
+	## The height of a key in the stage's points: 44, or more on a small phone, where the stage is drawn smaller and 44 of its points are not 44 real ones.
+	if not HudI5.on():
+		return 44.0
+	var k := 44.3 / maxf(UiKit.pt_per_px(get_viewport().get_visible_rect().size) * content.scale.y * st.u, 0.001)
+	return k if k > 45.5 else 44.0
 
 
 func _panel44(st: Kit45.Stage, x: float, y: float, w: float, h: float) -> Kit45.Piece:
@@ -3896,6 +3946,12 @@ func _s44(title: String, sub: String, w: float, h: float, y: float, on_back: Cal
 	st.setup(self, content.size, true)
 	content.add_child(st)
 	_stage = st
+	var grow := _k44(st) / 44.0                         # a small phone: the whole sheet bigger, so its keys are 44 real points
+	if grow > 1.0:
+		st.u *= grow
+		st.W /= grow
+		st.H /= grow
+		y = clampf(st.H - 46.0 - 6.0 - h, 2.0, y)
 	var x := floorf((st.W - w) / 2.0)
 	var box := Control.new()                           # the panel swallows its own taps (only the dim closes)
 	box.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -3908,11 +3964,12 @@ func _s44(title: String, sub: String, w: float, h: float, y: float, on_back: Cal
 	if sub != "":
 		_t44(st, x + 16.0, y + 34.0, w - 32.0, sub, 12.0, Kit45.TEAL44)
 	if bottom:
-		var by := st.H - 110.0
+		var by := st.H - (110.0 if grow <= 1.0 else 48.0)
+		var bx := 22.0 if grow <= 1.0 else 8.0
 		if on_back.is_valid():
-			st.key("KEY44", 22, by, 90, 44, "BACK", on_back)
+			st.key("KEY44", bx, by, 90, 44, "BACK", on_back)
 		if on_done.is_valid():
-			Life44.gold(st.key("GOLD44", st.W - 22.0 - 148.0, by, 148, 44, gold, on_done))
+			Life44.gold(st.key("GOLD44", st.W - bx - 148.0, by, 148, 44, gold, on_done))
 	Juice.enter_sheet(dim, st, title)                 # J4 slice 4: the dim fades in, the sheet rises 10 pt (not on a redraw)
 	return [st, x, y]
 
@@ -3958,8 +4015,8 @@ func _s44_ai(title: String, cur_f: String, cur_lv: String, on_f: Callable, on_lv
 		var kx := x + 116.0 + i * 90.0
 		var k := _s44_key(st, kx, y + 132.0, 84, 52, "", func(): on_f.call(f), f == cur_f, not enabled)
 		k.text = str(UiKit.NAMES[f])
-		Life44.avatar(st, f, kx + 27.0, y + 136.0, 30)
-		_t44(st, kx + 42.0, y + 176.0, 80, str(UiKit.NAMES[f]), 10.0, UiKit.accent(f), true, 1, true)
+		Life44.avatar(st, f, kx + (28.0 if HudI5.on() else 27.0), y + (135.0 if HudI5.on() else 136.0), 28.0 if HudI5.on() else 30.0)
+		_t44(st, kx + 42.0, y + (172.0 if HudI5.on() else 176.0), 80, str(UiKit.NAMES[f]), 10.0, Kit45.INK44 if HudI5.on() else UiKit.accent(f), true, 1, true)
 
 
 func _s44_colour(sub: String, opts: Array, cur: String, on_pick: Callable, on_back: Callable, on_done: Callable, wide_keys: Array,
@@ -4010,7 +4067,7 @@ func _s44_rules(sub: String, rows: Array, on_back: Callable, on_done: Callable, 
 		if i < rows.size() - 1:
 			_rule44(st, x + 16.0, x + 512.0 - 16.0, yy + pitch - 7.0)
 	if defaults.is_valid():
-		st.key("KEY44", 120, st.H - 110.0, 150, 44, "DEFAULTS", defaults).size_pt = 14.0
+		st.key("KEY44", 120, st.H - (110.0 if _k44(st) <= 44.0 and st.H > 340.0 else 48.0), 150, 44, "DEFAULTS", defaults).size_pt = 14.0
 
 
 func _s44_setting(sub: String, cur: String, on_pick: Callable, on_back: Callable, on_done: Callable, enabled := true) -> void:
@@ -5360,6 +5417,14 @@ func _profile_tabs(sel: String, crumb: String, back := Callable(), sub := "YOUR 
 	var tabs := [["OVERVIEW", show_profile], ["CHALLENGES", func(): show_challenges()], ["LEADERBOARD", show_leaderboard],
 			["MATCH HISTORY", show_history], ["ACCOUNT", show_account]]
 	var cur := sel if sel != "" else "OVERVIEW"
+	if HudI5.on():                                       # the same row of keys as OVERVIEW's, so nothing jumps from tab to tab
+		var ps := PageI5.open(self, MenuBits.stage(self, content, content.size))
+		PagesI5.tabs(ps, PagesI5.profile_tabs(self), cur)
+		content.move_child(st, -1)
+		var under := (ps.at(Rect2(0, 230, 1, 1)).position.y + maxf(ps.need(), 132.0) / 2.0 * ps.u) / st.u + 8.0 - 114.0
+		st.o.y += under * st.u                             # (what is under the tabs starts right below them)
+		st.H -= under
+		return st
 	var w := (st.W - 44.0 - 32.0) / 5.0
 	for i in range(5):
 		var t: String = tabs[i][0]
@@ -5419,11 +5484,12 @@ func _table44(st: Kit45.Stage, cols: Array, rows: Array, page: String, redraw: C
 	## pager centred in the bottom row. cols = [[head, x]] (x from the panel's text inset); a row = [cells] or [cells, colours].
 	var R := st.W - 22.0
 	var by := st.H - 110.0
-	_panel44(st, 22, 114, R - 22.0, by - 6.0 - 114.0)
+	_panel44(st, 22, 114, R - 22.0, by - (_k44(st) - 44.0) - 6.0 - 114.0)
+	var rh := minf(28.0, (by - (_k44(st) - 44.0) - 6.0 - 144.0) / 4.0)
 	for j in range(cols.size()):
 		_t44(st, 34.0 + float(cols[j][1]), 126, _col_w(cols, j, R), str(cols[j][0]), 11.0, Kit45.TEAL44)
 	for i in range(5):
-		_rule44(st, 34, R - 12.0, 140.0 + 28.0 * i)
+		_rule44(st, 34, R - 12.0, 140.0 + rh * i)
 	var n_pages := maxi(1, ceili(rows.size() / 4.0))
 	var p := _pager44(st, page, n_pages, redraw, (st.W - 132.0) / 2.0, by, more)
 	if rows.is_empty():
@@ -5437,11 +5503,11 @@ func _table44(st: Kit45.Stage, cols: Array, rows: Array, page: String, redraw: C
 		var cells: Array = r[0]
 		var cc: Array = r[1] if r.size() > 1 else []
 		if deco.is_valid():                            # life pass Part 2: the row's pictures (medals, avatars, map shots, chips)
-			deco.call(st, i, 154.0 + 28.0 * k)
+			deco.call(st, i, 140.0 + rh * (k + 0.5))
 		for j in range(mini(cells.size(), cols.size())):
 			var col: Color = cc[j] if j < cc.size() and cc[j] is Color else Kit45.INK44
 			var dx := float(cell_dx.get(j, 0.0))
-			_t44(st, 34.0 + float(cols[j][1]) + dx, 154.0 + 28.0 * k, _col_w(cols, j, R) - dx, str(cells[j]), 13.0, col, j <= 1, 0, true)
+			_t44(st, 34.0 + float(cols[j][1]) + dx, 140.0 + rh * (k + 0.5), _col_w(cols, j, R) - dx, str(cells[j]), 13.0, col, j <= 1, 0, true)
 
 
 func _col_w(cols: Array, j: int, R: float) -> float:

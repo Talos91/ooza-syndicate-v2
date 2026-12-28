@@ -5,6 +5,7 @@ extends RefCounted
 ## is the mirror of what is right of it. The game draws words, icons, goo and the player's colour; the parts are neutral.
 
 const S := Vector2(2532, 1170)
+const PINK := Color("f72586")                         # the menus' lit keys (B6-1); the match keeps the players' colours
 const TABS := [["HOME", 363.0, "home"], ["ARMIES", 699.0, "armies"], ["PROFILE", 1503.0, "profile"], ["GUIDE", 1839.0, "guide"]]
 var m
 var st: Kit45.Stage
@@ -14,6 +15,7 @@ var o: Vector2                                       # the page's 0, 0: centred
 var size: Vector2
 var page: Vector2                                    # the content's offset on the screen (notch)
 var full: Vector2
+var tight := false                                   # a small phone: 12.5 pt letters are larger here than the painted places were made for
 
 
 static func open(menu, stage: Kit45.Stage, wide := 2440.0) -> PageI5:
@@ -25,6 +27,7 @@ static func open(menu, stage: Kit45.Stage, wide := 2440.0) -> PageI5:
 	p.page = menu.content.position / menu.content.scale
 	p.full = menu.get_viewport().get_visible_rect().size / menu.content.scale
 	p.u = minf(stage.H * stage.u / S.y if stage.H <= 376.0 else stage.u * 375.0 / S.y, p.size.x / wide)
+	p.tight = Kit45.floor_px(menu) / p.u > 41.0
 	p.o = Vector2((p.size.x - S.x * p.u) / 2.0, (p.size.y - S.y * p.u) / 2.0)
 	p.over()
 	return p
@@ -41,6 +44,89 @@ func row(i: int) -> void:
 func need() -> float:
 	## 44 pt in shape px.
 	return 44.2 / (UiKit.pt_per_px(m.get_viewport().get_visible_rect().size) * m.content.scale.y) / u
+
+
+func foot() -> float:
+	## Where a panel ends over the bottom bar, in the open row's y (928 on a 2532 x 1170 page).
+	return (size.y - o.y) / u - 242.0
+
+
+func line_px(pt: float) -> float:
+	## The height of a line of words in shape px, never under the text floor.
+	return maxf(pt * 3.0, Kit45.floor_px(m) / u) * 1.22
+
+
+func wrap(t: String, pt: float, w: float, head := false) -> Array:
+	var f: Font = UiKit.HEAD if head else UiKit.BODY
+	var k := maxf(pt * 3.0, Kit45.floor_px(m) / u) / 100.0
+	var out := []
+	var cur := ""
+	for word in t.split(" ", false):
+		var next := word if cur == "" else cur + " " + word
+		if cur != "" and f.get_string_size(next, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x * k > w:
+			out.append(cur)
+			cur = word
+		else:
+			cur = next
+	return out + [cur] if cur != "" else out
+
+
+func btn(n: String, r: Rect2, word: String, call: Callable, lit := false, off := false, pt := 14.0) -> Button:
+	## A key with its word and its touch.
+	if off:
+		put(n, r, Color(0.66, 0.66, 0.66) if n != "key-gold" else Color(0.5, 0.48, 0.46))
+	else:
+		key(n, r, lit, PINK)
+	var col := Color("2a1608") if n == "key-gold" else (Kit45.INK44_OFF if off else Kit45.INK44)
+	say(word, Rect2(r.position + Vector2(24, r.size.y * 0.2), r.size - Vector2(48, r.size.y * 0.4)), pt, col, true, 0, lit and not off)
+	return hit(r, word, call, off)
+
+
+func stroke(r: Rect2, col := HudI5.METAL) -> void:
+	var q := at(r)
+	art.calls.append(func(ci): ci.draw_rect(q, col))
+
+
+func line(x0: float, x1: float, y: float) -> void:
+	stroke(Rect2(x0, y - 1.5, x1 - x0, 3))
+
+
+func edge(r: Rect2, rad: float, col := HudI5.METAL) -> void:
+	## A round rim over a picture.
+	var q := at(r)
+	art.calls.append(func(ci):
+		var sb := StyleBoxFlat.new()
+		sb.draw_center = false
+		sb.set_corner_radius_all(int(rad * u))
+		sb.set_border_width_all(maxi(1, int(round(5.0 * u))))
+		sb.border_color = col
+		ci.draw_style_box(sb, q))
+
+
+func face(f: String, r: Rect2) -> void:
+	## An army's face in a round window with its brass ring.
+	var q := at(r)
+	var t := Life44.avatar_tex(f)
+	art.calls.append(func(ci):
+		ci.draw_colored_polygon(pill(q), Color(0.02, 0.05, 0.07))
+		if t != null:
+			ArmiesI5._round(ci, t, q)
+		ci.draw_arc(q.get_center(), q.size.x / 2.0, 0.0, TAU, 64, HudI5.METAL.lightened(0.15), 5.0 * u, true))
+
+
+func tab_words(plate_r: Rect2, small: String, big: String) -> float:
+	## The tabbed plate, its tab as wide as its two words (teal, white). Returns the y where its content starts.
+	var fl := Kit45.floor_px(m) / u
+	var w1 := UiKit.BODY.get_string_size(small, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0 * maxf(39.0, fl)
+	var w2 := UiKit.HEAD.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0 * maxf(51.0, fl)
+	var tab := clampf(56.0 + w1 + 24.0 + w2 + 46.0, 408.0, 500.0)
+	var pad := maxf((tab - 102.0 - w1 - w2) / 3.0, 0.0) if tab == 408.0 else 0.0
+	var x := plate_r.position.x
+	var y := plate_r.position.y
+	tabbed("quote-box", plate_r, tab)
+	say(small, Rect2(x + 56 + pad, y + 14, w1 + 2, 48), 13.0, Kit45.TEAL44, false, -1)
+	say(big, Rect2(x + tab - 46 - pad - w2, y + 10, w2 + 2, 56), 17.0, Kit45.INK44, true, -1)
+	return y + 82.0
 
 
 func over() -> void:
@@ -112,21 +198,131 @@ func key(n: String, r: Rect2, lit := false, col := Color.WHITE) -> void:
 	if not lit:
 		return
 	var q := at(r)
-	var rad := minf(q.size.y, q.size.x) * 0.45
-	art.calls.append(func(ci):
-		var sb := StyleBoxFlat.new()
-		sb.draw_center = false
-		sb.set_corner_radius_all(int(rad))
-		sb.shadow_color = Color(col, 0.55)
-		sb.shadow_size = int(18.0 * u)
-		ci.draw_style_box(sb, q.grow(-2.0 * u))
-		HudI5.piece(ci, n + "-lit", q, u, lamp(col))
-		var ln := StyleBoxFlat.new()                       # the light's edge along the rim
-		ln.draw_center = false
-		ln.set_corner_radius_all(int((minf(r.size.y, 132.0) / 2.0 - 7.0) * u))
-		ln.set_border_width_all(maxi(1, int(round(4.0 * u))))
-		ln.border_color = Color(col.lightened(0.35), 0.9)
-		ci.draw_style_box(ln, q.grow(-7.0 * u)))
+	art.calls.append(func(ci): light(ci, n, q, u, col))
+
+
+static func light(ci: CanvasItem, n: String, q: Rect2, k: float, col: Color, glass := true) -> void:
+	## Key n in q lit in `col`: the glow round it, the glass, the light's edge along the rim. k = units per shape px.
+	var sb := StyleBoxFlat.new()
+	sb.draw_center = false
+	sb.set_corner_radius_all(int(minf(q.size.y, q.size.x) * 0.45))
+	sb.shadow_color = Color(col, 0.55)
+	sb.shadow_size = int(18.0 * k)
+	ci.draw_style_box(sb, q.grow(-2.0 * k))
+	if glass:
+		HudI5.piece(ci, n + "-lit", q, k, lamp(col))
+	var ln := StyleBoxFlat.new()
+	ln.draw_center = false
+	ln.set_corner_radius_all(int((minf(q.size.y / k, 132.0) / 2.0 - 7.0) * k))
+	ln.set_border_width_all(maxi(1, int(round(4.0 * k))))
+	ln.border_color = Color(col.lightened(0.35), 0.9)
+	ci.draw_style_box(ln, q.grow(-7.0 * k))
+
+
+static func skin(ci: CanvasItem, fam: String, state: String, r: Rect2, pt_u: float, tints: Dictionary, fill: float, over_only: bool) -> bool:
+	## The older pages' pieces (Kit45, pt_u units per pt) in the painted parts. False = this family has none.
+	var k := pt_u / 3.0
+	var fit := func(w: float, h: float) -> float: return minf(k, minf(r.size.x / w, r.size.y / h))
+	HudI5.smooth(ci)
+	match fam:
+		"KEY44":
+			k = fit.call(132.0, 132.0)
+			if r.size.y > 200.0 * k:                       # a card with a picture: a frame, not a key
+				k = fit.call(110.0, 110.0)
+				if not over_only:
+					HudI5.piece(ci, "panel", r, k)
+				if state == "SELECTED":
+					frame(ci, r, k, PINK)
+				return true
+			if not over_only:
+				HudI5.piece(ci, "key-oval", r, k, {"DISABLED": Color(0.66, 0.66, 0.66), "PRESSED": Color(0.72, 0.72, 0.72)}.get(state, Color.WHITE))
+			if state == "SELECTED":
+				light(ci, "key-oval", r, k, PINK, not over_only)
+		"GOLD44":
+			k = fit.call(204.0, 204.0)                       # (never lower than painted: its screws would go flat)
+			if not over_only:
+				HudI5.piece(ci, "key-gold", r, k, {"DISABLED": Color(0.5, 0.48, 0.46), "PRESSED": Color(0.8, 0.8, 0.8)}.get(state, Color.WHITE))
+		"PANEL44", "CONSOLE44", "NAV44":
+			HudI5.piece(ci, "panel", r, fit.call(110.0, 110.0))
+		"HEADER44":
+			HudI5.piece(ci, "header", r, fit.call(100.0, 100.0))
+		"WELL44", "FIELD44", "LEVEL44":
+			k = fit.call(48.0, 48.0)
+			HudI5.piece(ci, "chat-field", r, k)
+			if state == "FOCUSED":
+				var ln := StyleBoxFlat.new()
+				ln.draw_center = false
+				ln.set_corner_radius_all(int(18.0 * k))
+				ln.set_border_width_all(maxi(1, int(round(4.0 * k))))
+				ln.border_color = PINK
+				ci.draw_style_box(ln, r.grow(-3.0 * k))
+		"PROGRESS44":
+			track(ci, r, fit.call(48.0, 24.0), fill, tints.get("fill", Kit45.seat()))
+		"DIVIDER-H44", "DIVIDER-V44":
+			ci.draw_rect(Rect2(r.position, Vector2(maxf(r.size.x, 1.0), maxf(r.size.y, 1.0))), HudI5.METAL)
+		_:
+			return false
+	return true
+
+
+static func frame(ci: CanvasItem, r: Rect2, k: float, col: Color) -> void:
+	## The chosen card: a bright line round it with its glow.
+	var ln := StyleBoxFlat.new()
+	ln.draw_center = false
+	ln.set_corner_radius_all(int(24.0 * k))
+	ln.set_border_width_all(maxi(1, int(round(8.0 * k))))
+	ln.border_color = col.lightened(0.15)
+	ln.shadow_color = Color(col, 0.5)
+	ln.shadow_size = int(16.0 * k)
+	ci.draw_style_box(ln, r)
+
+
+static func track(ci: CanvasItem, r: Rect2, k: float, fill: float, col: Color) -> void:
+	## A progress bar, filled 0..1.
+	HudI5.piece(ci, "progress", r, k)
+	var b := Rect2(r.position + Vector2(8, 6.5) * k, Vector2((r.size.x - 16.0 * k) * clampf(fill, 0.0, 1.0), r.size.y - 13.0 * k))
+	if b.size.x >= b.size.y:
+		ci.draw_colored_polygon(pill(b), col)
+
+
+func bars(r: Rect2, fill: float, col: Color) -> void:
+	var q := at(r)
+	art.calls.append(func(ci): track(ci, q, u, fill, col))
+
+
+static func symbol(ci: CanvasItem, id: String, r: Rect2, col := Kit45.INK44) -> void:
+	## SPD / HP / ATK / GAR, bold as in B6-1, on a 42-unit square.
+	var k := r.size.x / 42.0
+	var c := r.get_center()
+	var w := 4.2 * k
+	var line := func(a: Vector2, b: Vector2) -> void:
+		ci.draw_line(c + a * k, c + b * k, col, w, true)
+		for e in [a, b]:
+			ci.draw_circle(c + e * k, w / 2.0, col, true, -1.0, true)
+	match id:
+		"speed":
+			ci.draw_arc(c + Vector2(0, 8) * k, 16.0 * k, PI, TAU, 40, col, w, true)
+			line.call(Vector2(-16, 8), Vector2(-13.5, 10))
+			line.call(Vector2(16, 8), Vector2(13.5, 10))
+			line.call(Vector2(0, 8), Vector2(8, -4))
+			ci.draw_circle(c + Vector2(0, 8) * k, 3.6 * k, col, true, -1.0, true)
+		"health":
+			ci.draw_circle(c, 16.5 * k, col, true, -1.0, true)
+			for d in [Vector2(9, 0), Vector2(0, 9)]:
+				ci.draw_line(c - d * k, c + d * k, Color("0b1218"), 4.6 * k, true)
+		"attack":
+			line.call(Vector2(-11, -9), Vector2(15, 14))
+			line.call(Vector2(-11, 9), Vector2(15, -14))
+			for y in [-11.5, 11.5]:
+				ci.draw_arc(c + Vector2(-13.5, y) * k, 4.2 * k, 0.0, TAU, 24, col, 3.6 * k, true)
+			line.call(Vector2(8, 0), Vector2(16, 0))
+		"garrison":
+			var pts := PackedVector2Array()
+			for v in [Vector2(-14.5, -16), Vector2(14.5, -16), Vector2(13.5, 0), Vector2(10.5, 7), Vector2(0, 16.5), Vector2(-10.5, 7), Vector2(-13.5, 0)]:
+				pts.append(c + v * k)
+			ci.draw_colored_polygon(pts, col)
+			pts.append(pts[0])
+			ci.draw_polyline(pts, col, 1.2 * k, true)
 
 
 static func pill(r: Rect2) -> PackedVector2Array:
@@ -177,14 +373,14 @@ func bar(sel: String) -> void:
 	put("housing-left", Rect2(319, 996, 108, 153))
 	put("housing-middle", Rect2(426, 996, 1680, 153))
 	put("housing-right", Rect2(2105, 996, 108, 153))
-	var seat: Color = UiKit.accent(m.faction)
+	var seat := PINK
 	for it in TABS:
 		var r := Rect2(it[1], 1006.5, 330, 132)
 		var id: String = it[2]
 		key("key-bottom", r, id == sel, seat)
 		pic(HomeI5._house() if id == "home" else Kit45.art("NAV-%s-INK" % it[0]), Rect2(r.position.x + 40, 1042.5, 60, 60))
 		say(it[0], Rect2(r.position.x + 108, 1047, 196, 50), 14.0, Kit45.INK44, true, 0, id == sel)
-		if id != sel or id != "home":
+		if not (id == "home" and m._is_main):
 			hit(r, it[0], func(): m._on_tab(id))
 	put("play-raised", Rect2(1029, 960, 474, 204))
 	say("PLAY", Rect2(1107, 1020, 318, 84), 24.0, Color("2a1608"))
@@ -231,3 +427,24 @@ func top(title: String, sub: String, back := Callable(), back_word := "") -> voi
 	var gear := hit(Rect2(2235, 13, 144, 132), "", m.show_settings)
 	gear.name = "SettingsGear"
 	gear.tooltip_text = "SETTINGS"
+
+
+static func plate(ci: Control, pt_u: float, rim: Color) -> void:
+	## MenuBits.plate in the painted parts: a panel, or a round key for a small square (a skill's symbol).
+	var r := Rect2(Vector2.ZERO, ci.size)
+	HudI5.smooth(ci)
+	if r.size.x <= 34.0 * pt_u and absf(r.size.x - r.size.y) < 1.0:
+		ci.draw_texture_rect(HudI5.tex("key-round"), r, false)
+		return
+	var low := r.size.y < 60.0 * pt_u                      # (low plates: the plain frame, there is no room for screws)
+	var k := minf(pt_u / 3.0, minf(r.size.x, r.size.y) / (48.0 if low else 110.0))
+	HudI5.piece(ci, "chat-field" if low else "panel", r, k)
+	if rim.s > 0.72 and rim.v > 0.72 or not rim in [Color("96623a"), Color("b07a42"), Color("6e523a"), Color("60787c")]:
+		var ln := StyleBoxFlat.new()
+		ln.draw_center = false
+		ln.set_corner_radius_all(int(20.0 * k))
+		ln.set_border_width_all(maxi(1, int(round(4.5 * k))))
+		ln.border_color = rim
+		ln.shadow_color = Color(rim, 0.35)
+		ln.shadow_size = int(8.0 * k)
+		ci.draw_style_box(ln, r.grow((-6.0 if low else -12.0) * k))

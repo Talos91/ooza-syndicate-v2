@@ -14,7 +14,7 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 	var p := PageI5.open(m, st)
 	var f: String = m._army
 	var goo: Color = Rules.FACTIONS[f][1]
-	var seat: Color = UiKit.accent(m.faction)
+	var seat := PageI5.PINK
 	var skills: bool = m._army_tab != "customize"
 	var x0 := (-p.page.x - p.o.x) / p.u
 	# --- the pipes behind the page
@@ -23,43 +23,29 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 	p.pipe(2300, x0 + p.full.x / p.u, 383, 114, true)
 	p.both(func(x: Callable, fl: bool): p.sleeve(x.call(38.0), 440.0, 136, fl))
 	# --- the round window: water of its goo, the living unit, the glass, the ring
-	var c: Vector2 = p.at(HOLE).get_center()
-	var rad := 232.0 * p.u
-	p.art.calls.append(func(ci): _water(ci, c, rad, goo))
-	var box := p.at(Rect2(HOLE.get_center() - Vector2(222, 222), Vector2(444, 444)))
-	var unit := HomeUnit.boxed(st, box, f, Vector2(0.5, 0.93), 0.50 * p.u)
-	if m._picked != "" and m._picked != f:
-		unit.chosen()
+	window(p, HOLE, f, m._picked != "" and m._picked != f)
 	m._picked = f
-	p.over()
-	var q := p.at(Rect2(HOLE.get_center() - Vector2(228, 228), Vector2(456, 456)))
-	p.art.calls.append(func(ci):
-		HudI5.smooth(ci)
-		ci.draw_texture_rect(HudI5.tex("porthole-glass"), q, false))
-	p.put("porthole", HOLE)
 	# --- the plate under it: one frame, tab and all
 	var plate := Rect2(90, 690, 552, 303)
 	var subn := str(UiKit.SUBS.get(f, ""))
 	subn = subn if subn != "" else "OOZE"
-	var nm := str(UiKit.NAMES[f])
-	var floor_u := Kit45.floor_px(m) / p.u                 # the tab is as wide as its two words
-	var w1 := UiKit.BODY.get_string_size(subn, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0 * maxf(39.0, floor_u)
-	var w2 := UiKit.HEAD.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0 * maxf(51.0, floor_u)
-	var tab := clampf(56.0 + w1 + 24.0 + w2 + 46.0, 408.0, 500.0)
-	var pad := maxf((tab - 102.0 - w1 - w2) / 3.0, 0.0) if tab == 408.0 else 0.0
-	p.tabbed("quote-box", plate, tab)
-	p.say(subn, Rect2(146 + pad, 704, w1 + 2, 48), 13.0, Kit45.TEAL44, false, -1)
-	p.say(nm, Rect2(90 + tab - 46 - pad - w2, 700, w2 + 2, 56), 17.0, Kit45.INK44, true, -1)
+	p.tab_words(plate, subn, str(UiKit.NAMES[f]))
 	p.say(str(Rules.faction_trait(f)[0]).to_upper(), Rect2(146, 772, 460, 42), 13.0, Kit45.INK44, true, -1)
 	var stats := [["speed", "SPD"], ["health", "HP"], ["attack", "ATK"], ["garrison", "GAR"]]
 	for j in range(4):
 		var y := 832.0 + 38.0 * j
 		var v := Rules.stat(f, str(stats[j][0]))
-		p.pic(UiKit.tex("res://assets/icons/%s.png" % str(stats[j][0])), Rect2(146, y - 21, 42, 42))
+		var ics := str(stats[j][0])
+		if p.tight:                                      # a small phone: two and two, no bars (the letters are taller than the painted lines)
+			var x := 140.0 + 240.0 * (j % 2)
+			y = 856.0 + 62.0 * (j / 2)
+			p.say(str(stats[j][1]), Rect2(x, y - 28, 100, 56), 12.5, Kit45.TEAL44, false, -1)
+			p.say("%d%%" % roundi(v * 100.0), Rect2(x + 98, y - 28, 124, 56), 12.5, Kit45.INK44, false, -1)
+			continue
+		var icq := p.at(Rect2(144, y - 20, 40, 40))
+		p.art.calls.append(func(ci): PageI5.symbol(ci, ics, icq))
 		p.say(str(stats[j][1]), Rect2(200, y - 20, 84, 40), 12.5, Kit45.INK44, false, -1)
-		p.put("progress", Rect2(290, y - 12, 208, 24))
-		var b := p.at(Rect2(298, y - 5.5, 192.0 * minf(1.0, v / 1.2), 11))
-		p.art.calls.append(func(ci): ci.draw_colored_polygon(PageI5.pill(b), goo))
+		p.bars(Rect2(290, y - 12, 208, 24), v / 1.2, goo)
 		p.say("%d%%" % roundi(v * 100.0), Rect2(500, y - 20, 100, 40), 12.5, Kit45.INK44, false, 1)
 	# --- header
 	p.row(0)
@@ -76,7 +62,7 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 		if face != null:
 			p.art.calls.append(func(ci): _round(ci, face, fw))
 		p.key("key-picture", r, tf == f, Rules.FACTIONS[tf][1])
-		p.say(str(UiKit.NAMES[tf]), Rect2(r.position + Vector2(107, 42), Vector2(138, 48)), 12.5, Kit45.INK44, true, 0, tf == f)
+		p.say(str(UiKit.NAMES[tf]), Rect2(r.position + Vector2(98 if p.tight else 107, 42), Vector2(154 if p.tight else 138, 48)), 12.5, Kit45.INK44, true, 0, tf == f)
 		p.hit(r, str(UiKit.NAMES[tf]), func():
 			m._skill_tip = ""
 			m.show_armies(tf))
@@ -124,8 +110,8 @@ static func _skills(m, p: PageI5, f: String, seat: Color, rlock: bool, rects: Di
 	for row in rows:
 		var y: float = row[3]
 		var slot: String = row[2]
-		p.say(row[0], Rect2(728, y - 24, 450, 46), 13.0, Kit45.TEAL44, false, -1)
-		var ln := p.at(Rect2(1190, y - 1, 1204, 3))
+		p.say(row[0], Rect2(728, y - 24, 540 if p.tight else 450, 46), 13.0, Kit45.TEAL44, false, -1)
+		var ln := p.at(Rect2(1290 if p.tight else 1190, y - 1, 1104 if p.tight else 1204, 3))
 		p.art.calls.append(func(ci): ci.draw_rect(ln, HudI5.METAL))
 		var ids: Array = row[1]
 		var step := 1692.0 / ids.size()
@@ -157,18 +143,76 @@ static func _round(ci: CanvasItem, t: Texture2D, r: Rect2) -> void:
 	ci.draw_colored_polygon(pts, Color.WHITE, uv, t)
 
 
-static func _water(ci: CanvasItem, c: Vector2, rad: float, goo: Color) -> void:
-	## The tank behind the glass: dark at the rim, its goo's light in the middle, a pool at the foot, bubbles.
-	for i in range(14):
-		var k := 1.0 - i / 14.0
-		ci.draw_circle(c + Vector2(0, rad * 0.10 * (1.0 - k)), rad * k, goo.darkened(0.86 - 0.50 * (1.0 - k)).lerp(Color(0.01, 0.05, 0.07), 0.28), true, -1.0, true)
-	var pool := PackedVector2Array()
-	for i in range(33):
-		var a := lerpf(0.62, PI - 0.62, i / 32.0)
-		pool.append(c + Vector2(cos(a), sin(a)) * rad)
-	ci.draw_colored_polygon(pool, Color(goo.darkened(0.15), 0.32))
-	for b in [[-0.62, -0.18, 5.0], [-0.66, 0.06, 9.0], [-0.60, 0.22, 4.0], [-0.64, 0.33, 7.0], [0.62, -0.10, 6.0], [0.66, 0.12, 9.0], [0.60, 0.27, 5.0], [-0.18, -0.66, 5.0], [0.55, -0.34, 4.0]]:
-		var q := c + Vector2(b[0], b[1]) * rad
-		var br: float = b[2] * rad / 232.0
-		ci.draw_circle(q, br, Color(goo.lightened(0.4), 0.25), true, -1.0, true)
-		ci.draw_arc(q, br, 0.0, TAU, 20, Color(goo.lightened(0.6), 0.75), maxf(1.0, rad / 160.0), true)
+static func window(p: PageI5, hole: Rect2, f: String, jump := false) -> void:
+	## The round window: Astra's water of that army, bubbles, the living unit, the glass, the ring. `hole` = the ring's square.
+	var k := hole.size.x / 576.0
+	var c := hole.get_center()
+	var pool := p.at(Rect2(c - Vector2(232, 232) * k, Vector2(464, 464) * k))
+	var goo: Color = Rules.FACTIONS[f][1]
+	p.art.calls.append(func(ci):
+		HudI5.smooth(ci)
+		_water(ci, pool, f, goo))
+	var unit := HomeUnit.boxed(p.st, p.at(Rect2(c - Vector2(222, 222) * k, Vector2(444, 444) * k)), f, Vector2(0.5, 0.93), 0.50 * p.u * k)
+	if jump:
+		unit.chosen()
+	p.over()
+	var q := p.at(Rect2(c - Vector2(228, 228) * k, Vector2(456, 456) * k))
+	p.art.calls.append(func(ci):
+		HudI5.smooth(ci)
+		ci.draw_texture_rect(HudI5.tex("porthole-glass"), q, false))
+	p.put("porthole", hole)
+
+
+static var _soft := {}                               # gradients: no steps, no edges
+
+
+static func _grad(id: String, stops: Array, from: Vector2, to: Vector2, round := false) -> Texture2D:
+	if not _soft.has(id):
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array(stops.map(func(s): return s[0]))
+		g.colors = PackedColorArray(stops.map(func(s): return s[1]))
+		g.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CUBIC
+		var t := GradientTexture2D.new()
+		t.width = 256
+		t.height = 256
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL if round else GradientTexture2D.FILL_LINEAR
+		t.fill_from = from
+		t.fill_to = to
+		_soft[id] = t
+	return _soft[id]
+
+
+static func _painted(f: String) -> Texture2D:
+	## Astra's water (round 13) for that army, or nothing yet. Named by the army's name: AEGIS is "solar" in the rules.
+	var path := HudI5.DIR + "water-%s.jpg" % ("aegis" if f == "solar" else f)
+	return load(path) if ResourceLoader.exists(path) else null
+
+
+static func _water(ci: CanvasItem, r: Rect2, f: String, goo: Color) -> void:
+	var art := _painted(f)
+	if art != null:
+		_round(ci, art, r)
+	else:                                                # until round 13 is here: soft light only
+		var lit := goo.lightened(0.25)
+		_round(ci, _grad("deep" + f, [[0.0, goo.darkened(0.50).lerp(Color("04262b"), 0.35)], [0.55, goo.darkened(0.70).lerp(Color("03181d"), 0.4)], [1.0, goo.darkened(0.90).lerp(Color("010a0e"), 0.5)]], Vector2(0.5, 0.45), Vector2(0.5, 1.02), true), r)
+		_round(ci, _grad("floor" + f, [[0.0, Color(lit, 0.0)], [0.3, Color(lit, 0.16)], [0.75, Color(lit, 0.55)], [1.0, Color(lit, 0.85)]], Vector2(0.5, 0.56), Vector2(0.5, 1.0)), r)
+		_round(ci, _grad("sky" + f, [[0.0, Color(lit, 0.55)], [1.0, Color(lit, 0.0)]], Vector2(0.38, -0.05), Vector2(0.38, 0.55), true), r)
+		var g := _grad("glint", [[0.0, Color(1, 1, 1, 0.85)], [0.35, Color(1, 1, 1, 0.22)], [1.0, Color(1, 1, 1, 0.0)]], Vector2(0.5, 0.5), Vector2(0.5, 1.0), true)
+		var s := r.size.x
+		ci.draw_texture_rect(g, Rect2(r.position + Vector2(0.36, 0.90) * s, Vector2(0.28, 0.085) * s), false, lit.lightened(0.3))
+	for b in [[-0.61, -0.29, 7.0], [-0.52, -0.23, 4.0], [-0.70, 0.02, 10.5], [-0.68, 0.23, 8.0], [-0.67, 0.31, 4.5], [-0.75, 0.21, 3.5], [-0.18, -0.65, 5.0], [0.56, -0.29, 4.0], [0.62, -0.21, 5.0], [0.59, -0.04, 8.5], [0.60, 0.04, 4.0], [0.57, 0.11, 4.0], [0.57, 0.33, 7.5], [0.50, 0.44, 5.5]]:
+		var br: float = b[2] * r.size.x / 464.0
+		_bubble(ci, r.get_center() + Vector2(b[0], b[1]) * r.size.x / 2.0, br, goo.lightened(0.55))
+
+
+static func _bubble(ci: CanvasItem, c: Vector2, rad: float, col: Color) -> void:
+	## Small and soft: clear in the middle, a lit skin that fades both ways, a highlight at the upper left, a weak light opposite.
+	var skin := _grad("bubble", [[0.0, Color(1, 1, 1, 0.05)], [0.55, Color(1, 1, 1, 0.12)], [0.78, Color(1, 1, 1, 0.62)], [0.88, Color(1, 1, 1, 0.42)], [1.0, Color(1, 1, 1, 0.0)]], Vector2(0.5, 0.5), Vector2(0.5, 1.0), true)
+	var spot := _grad("glint", [[0.0, Color(1, 1, 1, 0.85)], [0.35, Color(1, 1, 1, 0.22)], [1.0, Color(1, 1, 1, 0.0)]], Vector2(0.5, 0.5), Vector2(0.5, 1.0), true)
+	var o := Vector2.ONE * rad * 1.15
+	ci.draw_texture_rect(skin, Rect2(c - o, o * 2.0), false, Color(col, 0.8))
+	var h := Vector2.ONE * rad * 0.62
+	ci.draw_texture_rect(spot, Rect2(c + Vector2(-0.38, -0.40) * rad - h, h * 2.0), false)
+	h *= 0.7
+	ci.draw_texture_rect(spot, Rect2(c + Vector2(0.42, 0.45) * rad - h, h * 2.0), false, Color(col, 0.55))

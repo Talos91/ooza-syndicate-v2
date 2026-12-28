@@ -23,6 +23,14 @@ static func stage(m, parent: Control, area: Vector2) -> Kit45.Stage:
 static func plate(st: Kit45.Stage, x: float, y: float, w: float, h: float, rim := Color("96623a"), alpha := 0.84) -> Panel:
 	var p := Panel.new()
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if HudI5.on() and rim.a > 0.0 and alpha > 0.0:       # TEST (--hud-i5): the painted panel; a player's colour = a neon line inside its rim
+		var q := st.R(x, y, w, h)
+		p.position = q.position
+		p.size = q.size
+		p.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		p.draw.connect(func(): PageI5.plate(p, st.u, rim))
+		st.add_child(p)
+		return p
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.078, 0.063, 0.059, alpha)
 	sb.border_color = rim
@@ -35,6 +43,35 @@ static func plate(st: Kit45.Stage, x: float, y: float, w: float, h: float, rim :
 	p.size = r.size
 	st.add_child(p)
 	return p
+
+
+static func tabbed(st: Kit45.Stage, x: float, y: float, w: float, h: float, tab: float, part := "quote-box") -> void:
+	## TEST (--hud-i5): the painted plate with its tab, one frame; tab = the tab's width in points.
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var r := st.R(x, y, w, h)
+	c.position = r.position
+	c.size = r.size
+	c.draw.connect(func():
+		HudI5.smooth(c)
+		HudI5.tabbed(c, part, Rect2(Vector2.ZERO, c.size), tab * 3.0, st.u / 3.0))
+	st.add_child(c)
+
+
+static func stub(st: Kit45.Stage, x: float, y: float, left: bool, out: float) -> void:
+	## TEST (--hud-i5): the pipe that holds a plate, from the plate's edge x out through the screen's side (`out` points past the stage), a brass band on it.
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var r := st.R(-out if left else x - 6.0, y - 9.0, x + out + 6.0 if left else st.W + out - x + 6.0, 18.0)
+	c.position = r.position
+	c.size = r.size
+	c.draw.connect(func():
+		var k := st.u / 3.0
+		HudI5.smooth(c)
+		HudI5.piece(c, "menu-tube-straight", Rect2(0, 2.0 * st.u, c.size.x, 14.0 * st.u), k * 42.0 / 93.0, Color.WHITE, false, not left)
+		var w := 27.0 * k
+		HudI5.piece(c, "menu-sleeve", Rect2(c.size.x - 6.0 * st.u - w - 1.0 * k if left else 6.0 * st.u + 1.0 * k, 0, w, 18.0 * st.u), k, Color.WHITE, false, not left))
+	st.add_child(c)
 
 
 static func shade(st: Kit45.Stage, r: Rect2, from: Vector2, to: Vector2, a: float) -> void:

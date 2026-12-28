@@ -167,6 +167,8 @@ static func draw_part(ci: CanvasItem, fam: String, key: String, st: String, r: R
 	## One part into r (canvas units; u = canvas units per pt). tints: mask channel -> colour (seat defaults to the
 	## viewer's seat colour, edge / letter to the seat too); fill: 0..1 of the "fill" mask shown (left to right in its slot).
 	## a6: the A6 HOME master for its nine families. A key bigger than its native size: caps3.
+	if HudI5.on() and is44(fam) and PageI5.skin(ci, fam, st, r, u, tints, fill, masks_only):   # TEST (--hud-i5): the painted parts
+		return
 	var a := use_a6(fam, a6)
 	var v := variant(fam, key, a)
 	if v.is_empty():
@@ -625,6 +627,8 @@ static func draw_text(ci: CanvasItem, m, t: String, r: Rect2, size_cu: float, co
 		return
 	var f: Font = UiKit.HEAD if head else UiKit.BODY
 	var lo := maxf(floor_px(m) * lo_frac, 1.0)
+	if head and max_lines == 1 and HudI5.on() and not t.contains("\n") and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(round(lo))).x > r.size.x:
+		f = UiKit.BODY                                 # TEST (--hud-i5): too long at the smallest size = the narrow letters, never cut
 	if max_lines > 1:                                  # round 04: a box of several lines wraps before it shrinks (never tiny)
 		lo = maxf(lo, size_cu * 0.85)
 	var fs := maxf(size_cu, lo)

@@ -198,8 +198,9 @@ func _ready() -> void:
 			await _snap("lobby-choose-" + f)
 		m._lobby_sheet = ""
 		Net.leave()
-		for p in [["armies", func(): m.show_armies("vex", m.show_main)], ["armies-aegis", func(): m.show_armies("solar", m.show_main)], ["armies-null", func(): m.faction = "null"; m.show_armies("vex", m.show_main)], ["armies-lobby", func(): m.show_armies("vex", m.show_factions)], ["army-pick", m.show_factions], ["profile", m.show_profile], ["guide", m.show_help], ["settings", m.show_settings], ["maps", m._open_maps], ["challenges", m.show_challenges]]:
+		for p in [["armies", func(): m.show_armies("vex", m.show_main)], ["armies-aegis", func(): m.show_armies("solar", m.show_main)], ["armies-null", func(): m.faction = "null"; m.show_armies("vex", m.show_main)], ["armies-lobby", func(): m.show_armies("vex", m.show_factions)], ["army-pick", m.show_factions], ["profile", m.show_profile], ["guide", m.show_help], ["settings", m.show_settings], ["maps", m._open_maps], ["challenges", m.show_challenges], ["leaderboard", m.show_board_demo], ["history", m.show_history_demo], ["account", m.show_account], ["join", m.show_join_demo]]:
 			p[1].call()
 			await _snap(p[0])
+		m._join_open = false
 	print("menu_scenes_shots: ", "PASS" if bad == 0 else "%d FAILED" % bad)
 	get_tree().quit(1 if bad > 0 else 0)

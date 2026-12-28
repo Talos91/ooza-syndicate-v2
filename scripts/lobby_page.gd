@@ -364,6 +364,17 @@ static func _chat(m, st: Kit45.Stage, x: float, y: float, w: float) -> void:
 
 # ------------------------------------------------------------------ your unit: army, colour, skills
 static func _lit(st: Kit45.Stage, x: float, y: float, w: float, h: float) -> void:
+	if HudI5.on():                                       # TEST (--hud-i5): the key's own lit glass
+		var c := Control.new()
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var r := st.R(x, y, w, h)
+		c.position = r.position
+		c.size = r.size
+		c.draw.connect(func():
+			HudI5.smooth(c)
+			PageI5.light(c, "key-oval", Rect2(Vector2.ZERO, c.size), minf(st.u / 3.0, minf(c.size.x, c.size.y) / 132.0), PageI5.PINK))
+		st.add_child(c)
+		return
 	var p := MenuBits.plate(st, x, y, w, h, Kit45.TEAL44, 0.0)
 	(p.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color(Kit45.TEAL44, 0.17)
 
@@ -394,9 +405,10 @@ static func _choose(m, st: Kit45.Stage, mine: Dictionary, locked: bool, lw: floa
 	var stop := st.tap(px, 8, pw, st.H - 16.0, Callable())
 	stop.name = "ChoosePanel"
 	MenuBits.plate(st, px, 8, pw, st.H - 16.0, Color("96623a"), 0.93)
-	var ix := px + 10.0
-	var iw := pw - 20.0
-	var y0 := 8.0 + maxf(0.0, (st.H - 375.0) * 0.42)   # (a taller page: the rows in its middle)
+	var rim := 6.0 if HudI5.on() else 0.0                  # (the painted panel's rim and screws)
+	var ix := px + 10.0 + rim
+	var iw := pw - 20.0 - rim * 2.0
+	var y0 := 8.0 + rim + maxf(0.0, (st.H - 375.0) * 0.42)   # (a taller page: the rows in its middle)
 	var cap := func(y: float, a: String, b: String) -> void:
 		st.txt(a, ix + 1, y, 160, 18, 12.5, Kit45.TEAL44, false)
 		st.txt(b, ix + 120, y, iw - 121, 18, 12.5, Kit45.MUTED44, false, 2)
