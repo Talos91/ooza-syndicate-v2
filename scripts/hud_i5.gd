@@ -544,14 +544,15 @@ static func layout_menu(hud, vp: Vector2) -> void:
 	if lay.get("key") != key:
 		lay = {"key": key, "relay": relay}
 		var best := INF
-		for q in range(72):
-			var b := home + (q / 2 + q % 2) * 5.0 * (1.0 if q % 2 == 0 else -1.0)
-			var st := step                                  # slanting, two keys would touch at the painted step: open it a little
+		for q in range(72 * (4 if n == 2 else 1)):          # every turn; two keys also try opening wider, round a number between them
+			var wide := (q / 72) * 8.0
+			var b := home + (q % 72 / 2 + q % 2) * 5.0 * (1.0 if q % 2 == 0 else -1.0)
+			var st := step + wide                                  # slanting, two keys would touch at the painted step: open it a little
 			var rects := _key_rects(at, n, b, st, dist, ksz)
 			while n == 2 and st < 70.0 and (rects[0] as Rect2).grow(3.0 * u).intersects(rects[1]):
 				st += 1.0
 				rects = _key_rects(at, n, b, st, dist, ksz)
-			var cost := absf(b - home) * 0.4
+			var cost := absf(b - home) * 0.4 + wide
 			for r: Rect2 in rects:
 				var lost := 1.0 - r.intersection(area).get_area() / r.get_area()
 				cost += 90.0 + 600.0 * lost if lost > 0.001 else 0.0
