@@ -292,10 +292,10 @@ static func draw_pipes(ci: CanvasItem, vp: Vector2, keys: int) -> void:
 	var x0 := mid + 531.0 * u
 	var tee := right + 2391.0 * u
 	var foot := rail_shape(2, u).y + 3.0 * u              # the bend starts inside the last collar
-	put.call("tube-straight", 456, 0, 36, 39, mid, true)
+	put.call("tube-upright", 456, 0, 36, 39, mid, true)
 	put.call("tube-bend-90", 456, 39, 75, 75, mid)
 	piece(ci, "tube-straight", Rect2(x0, y - 18.0 * u, vp.x - x0, 36.0 * u), u)
-	put.call("tube-straight", 2373, 114, 36, foot / u - 114.0, right, true)
+	put.call("tube-upright", 2373, 114, 36, foot / u - 114.0, right, true)
 	put.call("tube-tee", 2340, 78, 102, 66, right)
 	put.call("tube-bend-90", 2373, foot / u, 75, 75, right)
 	piece(ci, "tube-straight", Rect2(right + 2448.0 * u, foot + 39.0 * u, maxf(vp.x - right - 2448.0 * u, 2.0), 36.0 * u), u)
@@ -313,7 +313,7 @@ static func rail_shape(i: int, u: float) -> Vector2:
 
 static func collars(vp: Vector2, keys: int) -> Array:
 	## Every connector of the tube: [centre, true = on an upright tube]. Rule (Daniele 2026-12-28): one kind, one size, touching the part, wherever
-	## the tube enters or leaves one; one in the middle of the small gaps between the keys; none loose, none at the screen's edge.
+	## the tube enters or leaves one; one in the middle of the small gaps between the keys, one over the open joint of each bend (Daniele, later that day); none at the screen's edge.
 	var u := Hud12.px(vp) / 3.0
 	var mid := vp.x / 2.0 - SCREEN.x / 2.0 * u
 	var right := vp.x - UiKit.safe_insets(vp).z - SCREEN.x * u
@@ -325,6 +325,8 @@ static func collars(vp: Vector2, keys: int) -> Array:
 	out.append([Vector2(right + (edge - maxi(keys, 2) * 144.0 + 12.0 - h) * u, KEYS_Y * u), false])
 	if vp.x - right - edge * u > 30.0 * u:                 # (a notch at the right: the tube is seen again behind SOUND)
 		out.append([Vector2(right + (edge + h) * u, KEYS_Y * u), false])
+	out.append([Vector2(mid + 474.0 * u, 39.0 * u), true])     # the joints of the two bends: the tube in from the top, the tube out at the foot
+	out.append([Vector2(right + 2448.0 * u, rail_shape(2, u).y + 60.0 * u), false])
 	out.append([Vector2(right + 2391.0 * u, 143.0 * u), true])   # the T's foot
 	for i in range(3):
 		var r := rail_shape(i, u)
