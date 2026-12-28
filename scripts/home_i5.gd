@@ -38,7 +38,7 @@ static func draw(m) -> void:
 	var k := u * 3.0                                      # stage units per pt
 	var at := func(r: Rect2, ox: float, oy: float) -> Rect2: return Rect2(ox + r.position.x * u, oy + r.position.y * u, r.size.x * u, r.size.y * u)
 	MenuBits.shade(st, Rect2(-page.x, -page.y, size.x * 0.42 + page.x, size.y * 0.30 + page.y), Vector2(0, 0), Vector2(0.7, 0.9), 0.72)
-	MenuBits.shade(st, Rect2(-page.x, size.y * 0.76, full.x, full.y - size.y * 0.76), Vector2(0, 0.8), Vector2(0, 0), 0.6)
+	MenuBits.shade(MenuBits.stage(m, m.under, size), Rect2(-page.x, size.y * 0.76, full.x, full.y - size.y * 0.76), Vector2(0, 0.8), Vector2(0, 0), 0.6)   # (under the bottom bar)
 	var art := Art.new()
 	art.name = "HomeArt"
 	art.size = size
@@ -169,14 +169,10 @@ static func draw(m) -> void:
 		hit.call(camp, R, P, "CAMPAIGN SOON", Callable(), true)
 	_match(m, art, st, put, say, hit, at, R, P, u, ky.call(3))
 	# --- the foot: the tube across the whole screen, the housing, PLAY
-	var pg := PageI5.open(m, st, 0.001)
-	pg.u = u
-	pg.o = Vector2(M, B)
-	pg.art.queue_free()                                   # (HOME draws on its own layer)
-	pg.art = art
+	var pg := PageI5.open(m, st)                          # (the bar as on every page: the same size at the same place, so it never jumps)
 	pg.bar("home")
-	var low := size.x / u < 2480.0                        # a narrow page: the housing reaches the corner, the version goes above it
-	var ver := st.txt(Rules.version_label(), st.W - 126.0, st.pt_of(at.call(Rect2(0, 940, 10, 10), 0.0, B)).position.y if low else st.H - 18.0, 120.0, 17.0, 12.5, Kit45.MUTED44, false, 2)
+	var low := size.x / pg.u < 2480.0                     # a narrow page: the housing reaches the corner, the version goes above it
+	var ver := st.txt(Rules.version_label(), st.W - 126.0, st.pt_of(Rect2(0, size.y - 230.0 * pg.u, 10, 10)).position.y if low else st.H - 18.0, 120.0, 17.0, 12.5, Kit45.MUTED44, false, 2)
 	ver.name = "HomeVersionText"
 	if m._online_open and not back:
 		_online(m, st, R, P, u, web)

@@ -477,6 +477,54 @@ func both(call: Callable) -> void:
 
 
 func bar(sel: String) -> void:
+	## The bottom bar, in the frame that stands while pages change (MenuFrame).
+	var f: MenuFrame = m.frame_i5()
+	f.part("bar", self, "%s|%s|%s" % [sel, lit(), m._is_main], func(p): p.bar(sel))
+	var q := f.page_of("bar")
+	if q != null:
+		q._bar(sel)
+
+
+func top(title: String, sub: String, back := Callable(), back_word := "") -> void:
+	var f: MenuFrame = m.frame_i5()
+	Progression.level()
+	var sig := "%s|%s|%s|%s|%s|%s|%s" % [title, sub, back, back_word, Progression.balance("soft"), Progression.balance("premium"), Progression.xp]
+	f.part("top", self, sig, func(p): p.top(title, sub, back, back_word))
+	var q := f.page_of("top")
+	if q != null:
+		q._top(title, sub, back, back_word)
+
+
+func sides(reach := 200.0) -> void:
+	## The pipes from the screen's sides to the page's panel.
+	var f: MenuFrame = m.frame_i5()
+	f.part("side", self, str(reach), func(p): p.sides(reach))
+	var q := f.page_of("side")
+	if q == null:
+		return
+	var x0 := (-page.x - o.x) / u
+	q.pipe(x0, reach, 383, 114)
+	q.pipe(2500.0 - reach if reach <= 200.0 else 2532.0 - reach, x0 + full.x / u, 383, 114, true)
+	q.both(func(x: Callable, fl: bool): q.sleeve(x.call(38.0), 440.0, 136, fl))
+
+
+static var _ink := {}
+
+
+static func ink_box(t: Texture2D, side: float) -> Rect2:
+	## The painted part of an icon drawn `side` large (its clear border left out).
+	if t == null:
+		return Rect2(0, 0, side, side)
+	if not _ink.has(t):
+		var img := t.get_image()
+		if img.is_compressed():
+			img.decompress()
+		var b := img.get_used_rect()
+		_ink[t] = Rect2(Vector2(b.position) / Vector2(img.get_size()), Vector2(b.size) / Vector2(img.get_size()))
+	return Rect2(_ink[t].position * side, _ink[t].size * side)
+
+
+func _bar(sel: String) -> void:
 	## The bottom bar: pipe, two sleeves a side, housing, four keys, PLAY. It stays at the foot, also of a taller page.
 	var keep := o
 	o.y = size.y - S.y * u
@@ -496,8 +544,12 @@ func bar(sel: String) -> void:
 		var r := Rect2(it[1], 1006.5, 330, 132)
 		var id: String = it[2]
 		key("key-bottom", r, id == sel, seat)
-		pic(HomeI5._house() if id == "home" else Kit45.art("NAV-%s-INK" % it[0]), Rect2(r.position.x + 40, 1041.5, 60, 60))
-		say(it[0], Rect2(r.position.x + 108, 1046.5, 196, 50), 14.0, Kit45.INK44, head, 0, id == sel)
+		var t: Texture2D = HomeI5._house() if id == "home" else Kit45.art("NAV-%s-INK" % it[0])
+		var ink := ink_box(t, 60.0)                          # icon and word = one group in the middle of the key, the same gap in every key (what is seen counts)
+		var w := minf((UiKit.HEAD if head else UiKit.BODY).get_string_size(it[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0 * maxf(42.0, Kit45.floor_px(m) / u), 196.0)
+		var gx := r.get_center().x - (ink.size.x + 15.0 + w) / 2.0
+		pic(t, Rect2(gx - ink.position.x, 1041.5, 60, 60))
+		say(it[0], Rect2(gx + ink.size.x + 15.0, 1046.5, w, 50), 14.0, Kit45.INK44, head, 0, id == sel)
 		if not (id == "home" and m._is_main):
 			hit(r, it[0], func(): m._on_tab(id))
 	put("play-raised", Rect2(1029, 960, 474, 204))
@@ -506,7 +558,7 @@ func bar(sel: String) -> void:
 	o = keep
 
 
-func top(title: String, sub: String, back := Callable(), back_word := "") -> void:
+func _top(title: String, sub: String, back := Callable(), back_word := "") -> void:
 	## The page header on its pipe: name and what to do, SCRAP, CHIPS, LEVEL (-> PROFILE), sound, settings.
 	var x0 := (-page.x - o.x) / u
 	pipe(x0, 160, 49, 60)

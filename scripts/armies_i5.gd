@@ -16,12 +16,9 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 	var goo: Color = Rules.FACTIONS[f][1]
 	var seat := PageI5.lit(f)
 	var skills: bool = m._army_tab != "customize"
-	var x0 := (-p.page.x - p.o.x) / p.u
 	# --- the pipes behind the page
 	p.row(2)
-	p.pipe(x0, 200, 383, 114)
-	p.pipe(2300, x0 + p.full.x / p.u, 383, 114, true)
-	p.both(func(x: Callable, fl: bool): p.sleeve(x.call(38.0), 440.0, 136, fl))
+	p.sides()
 	# --- the round window: water of its goo, the living unit, the glass, the ring
 	window(p, HOLE, f, m._picked != "" and m._picked != f)
 	m._picked = f

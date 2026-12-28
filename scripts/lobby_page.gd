@@ -102,17 +102,16 @@ static func draw(m, host: bool, locked: bool, hint: String, kind := "room", op :
 			var lo = Net.roster[id].get("loadout", {})
 			var eff := ArmyPresets.effective(str(list[i]["f"]), lo if lo is Dictionary else {}, ArmyPresets.map_has_relays(m._selected_map()))
 			list[i]["ids"] = [eff["active"], eff["map"], eff["ultimate"]]
+	m.room("lobby")
 	var scene: MenuRoom = m.scene
 	if m._lobby_sheet == "choose" and not mine.is_empty():
 		var lw := 206.0 if st.W > 700.0 else (166.0 if HudI5.on() else 176.0)
 		var o: Vector2 = m.content.position + st.P(10.0, 0.0) * m.content.scale
 		var px: float = lw * st.u * m.content.scale.x
 		var foot: float = m.content.position.y + st.P(0.0, st.H - 53.0 - 36.0 - 10.0).y * m.content.scale.y
-		scene.show_room("lobby")
 		scene.seats([{"f": mine["f"], "col": mine["col"]}], Rect2(o.x, foot - px * MenuRoom.STAND_H * 0.66, px, 0))
 		_choose(m, st, mine, locked, lw, kind)
 		return
-	scene.show_room("lobby")
 	scene.seats(list.map(func(s): return {"f": s["f"], "col": s["col"]}))
 	var L := 10.0
 	var R := st.W - 10.0

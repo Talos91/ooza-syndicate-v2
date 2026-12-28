@@ -204,7 +204,9 @@ func skin() -> String:
 
 # ------------------------------------------------------------------ Alpha 11's widgets
 func clear_page(art: String) -> void:
-	if is_instance_valid(content):
+	if HudI5.on():
+		_put_by()
+	elif is_instance_valid(content):
 		remove_child(content)
 		content.queue_free()
 	if is_instance_valid(_tut_page):
@@ -216,6 +218,13 @@ func clear_page(art: String) -> void:
 	_stage = null
 	nav_bar = null
 	content = Control.new()
+	if HudI5.on():
+		content.mouse_filter = Control.MOUSE_FILTER_IGNORE   # (the frame's keys lie under the page)
+		under = Control.new()
+		under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(under)
+		move_child(under, frame_i5().get_index())
+		_frame.begin()
 	add_child(content)
 	_fit()
 	_built_pt = _pt_factor()
@@ -223,11 +232,16 @@ func clear_page(art: String) -> void:
 	_is_main = art == "ui-main"
 	_page = ""
 	_tele_page = ""                                   # PROGRESSION: the page name for the menu perf sample
+	if _warming:
+		return
 	Juice.page_cleared()                              # J4 slice 4: a new page fades in and rises (a redraw of the same page does not)
 	_juice_page.call_deferred()
 
 
 func _juice_page() -> void:
+	if HudI5.on():
+		_page_in()
+		return
 	Juice.enter_page(content, "%s|%s|%s" % [_last_show.get_method() if _last_show.is_valid() else "", _page, hdr44_title])
 
 
@@ -491,6 +505,284 @@ func map_preview(pos: Vector2, dims: Vector2) -> void:
 
 # ------------------------------------------------------------------ pages
 # ------------------------------------------------------------------ UI: the app shell (Alpha 21 UI pass)
+# ------------------------------------------------------------------ changing pages (Daniele 2026-12-28: "it seems the whole page reloads")
+## The frame (header, bottom bar, side pipes) stands; only what is between them changes: the old page goes while the new one comes, 0.15 s, no empty
+## frame. HOME, ARMIES, PROFILE and GUIDE are kept ready and come back as they are while nothing they show has changed (_page_sig); the rooms of
+## HOME and of the pages both stay loaded. The lobby and a match let go of them.
+const PAGE_FADE := 0.15
+var under: Control                                 # what a page draws under the frame (HOME: the shade at the foot)
+var _frame: MenuFrame
+var _shell_low := false
+var _kept := {}                                    # page id -> the page, off the tree
+var _keep_next := ""                               # the page being built is kept under this id
+var _now := {}                                     # the page on screen: {id, sig, key, calls}
+var _old := {}                                     # the page that goes
+var _fade := -1.0
+var _rooms := {}                                   # "main" / "pages" / "other" -> MenuRoom
+var _room_old: MenuRoom
+
+
+func frame_i5() -> MenuFrame:
+	if not is_instance_valid(_frame):
+		_frame = MenuFrame.new()
+		add_child(_frame)
+	return _frame
+
+
+func room(which: String) -> void:
+	## The room behind the page; another one comes softly over the last.
+	if not HudI5.on():
+		scene.show_room(which)
+		return
+	if _warming:
+		return
+	var id := which if which in ["main", "pages"] else "other"
+	if _rooms.is_empty():
+		_rooms[id] = scene
+	if not _rooms.has(id):
+		var r := MenuRoom.new()
+		add_child(r)
+		move_child(r, scene.get_index() + 1)
+		_rooms[id] = r
+	var next: MenuRoom = _rooms[id]
+	next.show_room(which)
+	if next == scene:
+		return
+	if is_instance_valid(_room_old) and _room_old != next:
+		_room_off(_room_old)
+	_room_old = scene
+	scene = next
+	move_child(_room_old, 1)                           # (0 is the dark behind every room)
+	move_child(scene, 2)
+	scene.modulate.a = 0.0
+
+
+func _room_off(r: MenuRoom) -> void:
+	r.visible = false
+	r.set_process(false)
+	r.modulate.a = 1.0
+	if scene == _rooms.get("other"):                   # the lobby needs the memory: HOME and the pages load their rooms again after it
+		for id in ["main", "pages"]:
+			if _rooms.has(id):
+				_rooms[id].hide_room()
+	elif r == _rooms.get("other"):
+		r.hide_room()
+
+
+func _page_sig(id: String) -> String:
+	## Everything the kept page `id` shows. The same words = the same page.
+	var vp := get_viewport().get_visible_rect().size
+	var s := [vp, UiKit.safe_insets(vp), _pt_factor(), faction, Net.in_room(), Net.rejoin, Juice.reduced(), Progression.wallet, Progression.xp]
+	match id:
+		"home": s.append_array([map_path, mode, ai_level, colour, rival_picks, _online_open, _install_guide_open, _install_available(), Progression.claimable(),
+				Progression.challenges, _hub_faction()])
+		"armies": s.append_array([_army, _army_tab, _skill_tip, _skills_slot, ArmyPresets.picks, Progression.unlocks, Progression.unlock_all])
+		"profile": s.append_array([Progression.factions, Progression.unlocks, Progression.unlock_all, _account().player_name, _fav_army()])
+		"guide": s.append_array([_guide_tab, _pg, map_path])
+	return str(s)
+
+
+func _keep(id: String) -> bool:
+	## True: page `id` was ready and is on the screen again. False: build it now (it is kept when you leave it).
+	if not HudI5.on():
+		return false
+	_keep_next = id
+	if _now.get("id", "") == id:                       # (a redraw of the page you are on is always built)
+		return false
+	if _fade >= 0.0:
+		_page_step(1.0)
+	var d: Dictionary = _kept.get(id, {})
+	if d.is_empty():
+		return false
+	_kept.erase(id)
+	if d["sig"] != _page_sig(id):
+		_free_page(d)
+		return false
+	_put_by()
+	_keep_next = ""
+	content = d["content"]
+	under = d["under"]
+	for k in d["vars"]:
+		set(k, d["vars"][k])
+	add_child(under)
+	move_child(under, frame_i5().get_index())
+	add_child(content)
+	content.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
+	_now = d
+	room("main" if id == "home" else "pages")
+	_fit()
+	_frame.begin()
+	for c in d["calls"]:
+		c.call()
+	Juice.page_cleared()
+	_page_in.call_deferred()
+	return true
+
+
+func _warm_step(dt: float) -> void:
+	## HOME stands and nobody touches it: the pages' room and then the pages themselves are made ready, one at a time, so the first visit is quick too.
+	if _page != "home" or _now.get("id", "") != "home" or _fade >= 0.0 or Net.in_room() or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_warm_t = 0.8
+		return
+	_warm_t -= dt
+	if _warm_t > 0.0:
+		return
+	_warm_t = 0.5
+	if not _rooms.has("pages") or _rooms["pages"].kind != "pages":
+		if not _rooms.has("pages"):
+			_rooms["pages"] = MenuRoom.new()
+			add_child(_rooms["pages"])
+		var r: MenuRoom = _rooms["pages"]
+		move_child(r, 1)                               # (drawn once, under HOME's room)
+		r.show_room("pages")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if scene != r and _room_old != r:
+			_room_off(r)
+		return
+	for it in [["armies", func(): show_armies(faction, show_main)], ["profile", show_profile], ["guide", show_help]]:
+		if _kept.has(it[0]) and _kept[it[0]]["sig"] == _page_sig(it[0]) or _warmed.has(it[0]):
+			continue
+		_warmed[it[0]] = true                          # (once each: what changes later is built when it is opened)
+		_warm_page(it[0], it[1])
+		return
+	_warm_done = true
+
+
+var _warming := false
+var _warm_done := false
+var _warmed := {}
+var _warm_t := 0.8
+
+
+func _warm_page(id: String, build: Callable) -> void:
+	## Page `id` built beside the one on screen, drawn once (almost clear) so its pictures and letters are ready, then kept off the tree.
+	var had := {}
+	for k in WARM_VARS + PAGE_VARS:
+		had[k] = get(k)
+	var real := _frame
+	_warming = true
+	_frame = MenuFrame.new()
+	add_child(_frame)
+	content = null
+	under = null
+	_now = {}
+	build.call()
+	var d := {"id": id, "sig": _page_sig(id), "key": "", "calls": _frame.calls, "parts": _frame.asked, "content": content, "under": under, "vars": {}}
+	for k in PAGE_VARS:
+		d["vars"][k] = get(k)
+	var spare := _frame
+	for k in WARM_VARS + PAGE_VARS:
+		set(k, had[k])
+	_frame = real
+	_warming = false
+	_keep_next = ""
+	for n in [d["content"], d["under"], spare]:
+		n.modulate.a = 0.004
+		n.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+		move_child(n, _frame.get_index())
+	await get_tree().process_frame
+	await get_tree().process_frame
+	spare.queue_free()
+	for n in [d["content"], d["under"]]:
+		if n.get_parent() == self:
+			remove_child(n)
+		n.modulate.a = 1.0
+	if _kept.has(id) or _now.get("id", "") == id:      # (opened meanwhile)
+		_free_page(d)
+	else:
+		_kept[id] = d
+
+
+const PAGE_VARS := ["_shell", "_stage", "_built_pt", "_built_w", "_is_main", "_page", "_tele_page", "shell_f", "shell_back", "shell_slim"]
+const WARM_VARS := ["content", "under", "_now", "_last_show", "_prev_show", "_army", "_army_back", "_picked", "top_bar", "nav_bar", "_keep_next"]
+
+
+func _put_by() -> void:
+	## The page on screen makes room for the next: it stays to be seen until that one has come.
+	if _fade >= 0.0:
+		_page_step(1.0)
+	if not _old.is_empty():                            # (built twice in one frame)
+		_free_page({"content": content, "under": under})
+		content = null
+		return
+	if is_instance_valid(content):
+		_now["content"] = content
+		_now["under"] = under
+		_now["vars"] = {}
+		for k in PAGE_VARS:
+			_now["vars"][k] = get(k)
+		content.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+		_old = _now
+		_now = {}
+		content = null
+
+
+func _page_in() -> void:
+	## The new page stands: start its entrance, or just show it when it is the same page drawn anew.
+	if not is_instance_valid(content):
+		return
+	var key := "%s|%s|%s|%s|%s" % [_last_show.get_method() if _last_show.is_valid() else "", _page, _tele_page, _guide_tab if _page == "guide" else "", _army_tab if _page == "armies" else ""]
+	if _keep_next != "":
+		_now = {"id": _keep_next, "sig": _page_sig(_keep_next)}
+	_keep_next = ""
+	_now["key"] = key
+	_now["calls"] = _frame.calls
+	_frame.enter(_old.get("parts", {}))
+	_now["parts"] = _frame.asked
+	if _old.is_empty() or _old.get("key", "") == key or Juice.reduced():
+		_page_step(1.0)
+		return
+	Juice.pages += 1
+	_fade = 0.0
+	_page_step(0.034)
+
+
+func _page_step(dt: float) -> void:
+	## Both pages together never show less than one whole page.
+	_fade = maxf(_fade, 0.0) + dt / PAGE_FADE
+	var x := clampf(_fade, 0.0, 1.0)
+	var a := smoothstep(0.0, 0.7, x)
+	if is_instance_valid(content):
+		content.modulate.a = a
+		under.modulate.a = a
+	if not _old.is_empty():
+		_old["content"].modulate.a = 1.0 - smoothstep(0.3, 1.0, x)
+		_old["under"].modulate.a = _old["content"].modulate.a
+	if is_instance_valid(_frame):
+		_frame.step(x)
+	scene.modulate.a = x if is_instance_valid(_room_old) else 1.0
+	if x < 1.0:
+		return
+	_fade = -1.0
+	if is_instance_valid(_room_old):
+		_room_off(_room_old)
+	_room_old = null
+	var d := _old
+	_old = {}
+	if d.is_empty():
+		return
+	var id := str(d.get("id", ""))
+	if id == "" or id == _now.get("id", "") or d.get("sig", "") != _page_sig(id):
+		_free_page(d)
+		return
+	for n in [d["content"], d["under"]]:
+		remove_child(n)
+		n.modulate.a = 1.0
+	if _kept.has(id):
+		_free_page(_kept[id])
+	_kept[id] = d
+
+
+func _free_page(d: Dictionary) -> void:
+	for k in ["content", "under"]:
+		var n = d.get(k)
+		if is_instance_valid(n):
+			if n.get_parent() != null:
+				n.get_parent().remove_child(n)
+			n.queue_free()
+
+
 func shell_open(crumb: String, tab: String, back := Callable(), f := "") -> Rect2:
 	## Clears to a shell page (Alpha 21 UI pass): the faction's environment behind it, TopBar (breadcrumb,
 	## balances, level -> PROFILE, gear -> OPTIONS, "?" -> HELP) and NavBar (HOME / PLAY / ARMIES / CAMPAIGN,
@@ -503,10 +795,14 @@ func shell_open(crumb: String, tab: String, back := Callable(), f := "") -> Rect
 	shell_f = f if f != "" else faction
 	shell_back = back
 	shell_slim = mobile and back.is_valid()
-	scene.show_room("pages")
+	room("pages")
 	if HudI5.on():                                     # TEST (--hud-i5): header and bottom bar in the painted parts
 		var ps := PageI5.open(self, MenuBits.stage(self, content, content.size))
 		ps.o.y = maxf((ps.need() - 132.0) / 2.0 - 13.0, 0.0) * ps.u      # (a small phone: its keys take touches on 44 pt, all of it on the screen)
+		if _shell_low:                                 # (the PROFILE family: its header and pipes where OVERVIEW has them)
+			ps.row(2)
+			ps.sides()
+			ps.row(0)
 		ps.top(hdr44_title if hdr44_title != "" else _tele_page.to_upper(), hdr44_sub, back, "BACK")
 		if shell_bar:
 			ps.bar(tab)
@@ -736,10 +1032,12 @@ func show_main() -> void:
 		_code_box = null
 		_join_sheet()
 		return
+	_code_box = null
+	if _keep("home"):
+		return
 	bare_open("OOZE / HOME", "home")
 	_is_main = true
-	_code_box = null
-	scene.show_room("main")
+	room("main")
 	HomePage.draw(self)
 	if _install_guide_open:
 		_install_guide_panel()
@@ -841,6 +1139,8 @@ func show_help() -> void:
 	## one panel: the picture at the left, the page's title (teal) and four numbered steps at the right; the pager centred in
 	## the bottom row; TRAINING · SOON (disabled while the tutorial is remade) or ARMIES at the right.
 	if HudI5.on():
+		if _keep("guide"):
+			return
 		PagesI5.guide(self)
 		_page = "guide"
 		return
@@ -1473,6 +1773,8 @@ func show_profile() -> void:
 	## PROFILE > OVERVIEW = menu44 07: the level panel (name / YOUR LEVEL, LEVEL n, XP to the next level on the S1 track, SCRAP
 	## and CHIPS with where they come from) and the factions panel (a row per faction: played / won, its vat's progress).
 	if HudI5.on():
+		if _keep("profile"):
+			return
 		PagesI5.profile(self)
 		_page = "profile"
 		return
@@ -2668,8 +2970,10 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 	var rlock := Net.in_room() and Net.ready_locked()  # READY in a room: the room keeps your skills until you UN-READY
 	var sub := _army_back != show_main
 	if HudI5.on():                                     # TEST (--hud-i5): Astra's painted page
+		if not sub and _keep("armies"):
+			return
 		bare_open("OOZE / ARMIES", "armies", (func(): _leave_armies()) if sub else Callable())
-		scene.show_room("pages")
+		room("pages")
 		ArmiesI5.draw(self, sub, rlock)
 		return
 	## menu44 03 / 04 (Daniele "Yes, lock and build" 2026-12-03): ARMIES + its sub-line; the faction row (five 104 pt keys,
@@ -5329,6 +5633,10 @@ func _poll_code(dt: float) -> void:
 func _process(dt: float) -> void:
 	## The room code comes from the native DOM field (phone keyboards: web/room-ui.js, Alpha 11's).
 	_speed_step()
+	if _fade >= 0.0:
+		_page_step(minf(dt, 0.034))                    # (the long frame a page is built in does not eat the move)
+	elif not _warm_done and HudI5.on():
+		_warm_step(dt)
 	if _page == "lobby" and _room_try != "" and not Net.connected and Net.bridge != null and (Net._elapsed > OPEN_SLOW) != _open_slow:
 		show_lobby()                                   # (the server is slow: say so)
 	if _page == "lobby" and _lobby_sheet == "":              # ROUND 4: the room chat panel shows a new line
@@ -5362,6 +5670,9 @@ func _process(dt: float) -> void:
 
 
 func _exit_tree() -> void:
+	for d in _kept.values():                           # (pages kept ready are off the tree: nobody else frees them)
+		_free_page(d)
+	_kept = {}
 	if OS.has_feature("web"):
 		var ui = JavaScriptBridge.get_interface("OozeRoom")
 		if ui != null:
@@ -5378,8 +5689,9 @@ func _fit() -> void:
 	if not is_instance_valid(content):
 		return
 	var vp := get_viewport().get_visible_rect().size
-	if scene.visible:
-		scene.fit()
+	for r in [scene, _room_old]:
+		if is_instance_valid(r) and r.visible:
+			r.fit()
 	var s := minf(vp.x / 1280.0, vp.y / 720.0)
 	content.size = Vector2(1280, 720)
 	content.scale = Vector2(s, s)
@@ -5389,6 +5701,11 @@ func _fit() -> void:
 		safe = ins / s                                # (in page units: the bars paint their backs out into them)
 		content.size = (vp - Vector2(ins.x + ins.z, ins.y + ins.w)) / s
 		content.position = Vector2(ins.x, ins.y)
+		if is_instance_valid(_frame):
+			for c in [_frame, under]:
+				c.position = content.position
+				c.scale = content.scale
+				c.size = content.size
 		if _built_w > 0.0 and _last_show.is_valid() and absf(content.size.x / _built_w - 1.0) > 0.02:
 			_built_w = 0.0
 			_last_show.call_deferred()
@@ -5479,7 +5796,9 @@ func _profile_tabs(sel: String, crumb: String, back := Callable(), sub := "YOUR 
 	## The PROFILE family = menu44 07-11 (Daniele "Yes, lock and build" 2026-12-03, UX #11): ONE page, PROFILE + its sub-line in
 	## the header, five 44 pt tabs OVERVIEW / CHALLENGES / LEADERBOARD / HISTORY / ACCOUNT (no page hops, no BACK); `sel` lit
 	## ("" = OVERVIEW). The nav keeps PROFILE lit.
+	_shell_low = HudI5.on()
 	var st := _page44(crumb, "profile", "PROFILE", sub, back, faction)
+	_shell_low = false
 	var tabs := [["OVERVIEW", show_profile], ["CHALLENGES", func(): show_challenges()], ["LEADERBOARD", show_leaderboard],
 			["MATCH HISTORY", show_history], ["ACCOUNT", show_account]]
 	var cur := sel if sel != "" else "OVERVIEW"

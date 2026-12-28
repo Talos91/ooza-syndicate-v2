@@ -10,22 +10,15 @@ const R := 2438.0
 static func open(m, crumb: String, tab: String, title: String, sub: String, back := Callable(), reach := 200.0) -> PageI5:
 	## reach: where the pipe from the screen's side ends (under the page's panel).
 	m.bare_open(crumb, tab, back)
-	m.scene.show_room("pages")
+	m.room("pages")
 	var st := MenuBits.stage(m, m.content, m.content.size)
 	m._stage = st
 	var p := PageI5.open(m, st)
 	p.row(2)
-	pipes(p, reach)
+	p.sides(reach)
 	p.row(0)
 	p.top(title, sub, back if reach <= 200.0 else Callable(), "BACK")      # (JOIN has its own BACK beside the gold key)
 	return p
-
-
-static func pipes(p: PageI5, reach := 200.0) -> void:
-	var x0 := (-p.page.x - p.o.x) / p.u
-	p.pipe(x0, reach, 383, 114)
-	p.pipe(2500.0 - reach if reach <= 200.0 else 2532.0 - reach, x0 + p.full.x / p.u, 383, 114, true)
-	p.both(func(x: Callable, fl: bool): p.sleeve(x.call(38.0), 440.0, 136, fl))
 
 
 static func tabs(p: PageI5, list: Array, sel: String) -> void:
