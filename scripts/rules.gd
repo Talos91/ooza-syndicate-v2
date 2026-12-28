@@ -292,9 +292,13 @@ const RELAY_COOLDOWN := 7.5        # Daniele 2026-12-25: +50 % ("increase relays
 # Daniele (2026-11-03): rotor cooldown up by 7/5 ("5 -> 7" quoted on the base; rotors were at 10).
 # Daniele (2026-12-25): +50 % here too, 14 -> 21.
 const RELAY_COOLDOWN_BY_KIND := {"rotation": 21.0}
+# ROTOR TEST MAPS X-01..X-03 (Daniele 2026-12-28): the running map's own rotor wait ("rotorWait": 11), 0 = the rule above. Set by Sim.setup.
+static var rotor_wait := 0.0
 
 
 static func relay_cooldown(kind: String) -> float:
+	if kind == "rotation" and rotor_wait > 0.0:
+		return rotor_wait
 	if RELAYS_PROTO.has(kind):
 		return float(RELAYS_PROTO[kind]["cooldown"])
 	return float(RELAY_COOLDOWN_BY_KIND.get(kind, RELAY_COOLDOWN))
