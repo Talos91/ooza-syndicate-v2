@@ -127,8 +127,27 @@ IN_MATCH = ("attack", "lost", "capture", "ready", "win")         # the moments t
 VOICE_GAP = 8.0      # s: the goo speaks at most this often; in between the same moment is plain goo
 
 
+# Round 5 (Daniele: "the bass in the back of the voice is too in your face and covers the music too much ... fit without making the
+# music more silent and overpowering it"): the lows belong to the music, the music is never turned down.
+GOO_LOW = 260        # Hz: goo without a voice starts here (order 4: the thump is gone, its slap stays)
+UNDER_LOW = 500      # Hz: goo under a voice, only its wet top ...
+UNDER_LEN = 0.30     # s ... and only this long
+UNDER = 0.22         # its level under the voice
+VOICE_LOW = 220      # Hz: the voice
+MATCH_DB = -12.5     # dB on every sound in the match (was -5)
+
+
+def thin(x, lo, length=None):
+    x = filt(x, lo, order=4)
+    if length:
+        x = x[:int(length * SR)].copy()
+        k = int(0.15 * SR)
+        x[-k:] *= np.linspace(1, 0, k)[:, None]
+    return x
+
+
 def clean(x, d=-15):
-    x = filt(x, 90, 12000)
+    x = filt(x, VOICE_LOW, 12000, order=4)
     x = x * (10 ** (d / 20) / r3.loud(x))
     lim = 10 ** (-1 / 20)
     x = lim * np.tanh(x / lim)
@@ -144,6 +163,8 @@ def main(folder, demo, out, *matches):
         vox = {(c[0], k, i): pool.submit(c[3], line, 3 + 7 * i) for c in CAST for k, takes in LINES.items() for i, (_, line) in enumerate(takes)}
         goo = {k: r3.finish(x) for k, x in base.result().items()}
         vox = {k: clean(v.result()) for k, v in vox.items()}
+    body = {k: 0.8 * thin(x, GOO_LOW) for k, x in goo.items()}
+    under = {k: thin(x, UNDER_LOW, UNDER_LEN) for k, x in goo.items()}
     raw = subprocess.run([r3.FF, "-v", "error", "-ss", "30", "-t", "62", "-i", os.path.join(folder, "Suno Battle Fight.ogg"), "-ac", "2", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout
     music = np.frombuffer(raw, np.float32).reshape(-1, 2).astype(float)
 
@@ -151,9 +172,9 @@ def main(folder, demo, out, *matches):
         """The moment: the goo sound underneath, the voice on top a touch later."""
         v = vox[(who, k, i % len(LINES[k]))] if k in LINES and voice else None
         if v is None:
-            return goo[k]
+            return body[k]
         at = {"capture": 0.10, "skill": 0.05, "win": 0.12, "gooket": 0.0}.get(k, 0.03)
-        x = lay(max(len(goo[k]) / SR, at + len(v) / SR) + 0.01, (goo[k], 0, 0.42), (v, at, 0.95))
+        x = lay(max(len(under[k]) / SR, at + len(v) / SR) + 0.01, (under[k], 0, UNDER), (v, at, 0.95))
         return np.tanh(x)
 
     jobs, secs = {}, []
@@ -162,21 +183,22 @@ def main(folder, demo, out, *matches):
         here = [p for p in styles.lean(mix.read(matches[i])) if t0 <= p[0] < t0 + 60]
         btn, n = "", 60 * SR
         for who, name, _, _ in CAST:
-            g, fx, turn, spoke, last = np.ones(n), np.zeros((n, 2)), {}, 0, -99.0
-            for t, k, rank in here:
-                if k == "last_stand":
-                    a = mix.load("digital/lowThreeTone")
-                    x = r3.st(np.interp(np.arange(int(len(a) * SR / mix.SR)) * mix.SR / SR, np.arange(len(a)), a))
+            fx, fit, bed, turn, spoke, last = np.zeros((n, 2)), [], music[:n] * 10 ** (-16.5 / 20), {}, 0, -99.0
+            for t, k, _ in here:
+                if k == "last_stand":                 # (the old alarm was nearly all bass)
+                    x, last, spoke = full(who, "leaving", 0), t, spoke + 1
                 else:
                     talk = k in IN_MATCH and t - last >= VOICE_GAP
                     x = full(who, k, turn.get(k, 0), talk)
                     if talk:
                         turn[k], last, spoke = turn.get(k, 0) + 1, t, spoke + 1
-                put(fx, x, t - t0, 10 ** ((styles.LEAN[k][0] - 5) / 20))
-                if rank >= 5:
-                    p, q = int((t - t0) * SR), int((t - t0 + max(0.5, len(x) / SR)) * SR)
-                    g = np.minimum(g, np.interp(np.arange(n), [p, p + 0.1 * SR, q, q + 0.8 * SR], [1, 0.56, 0.56, 1]))
-            y = music[:n] * 10 ** (-16.5 / 20) * g[:, None] + fx
+                put(fx, x, t - t0, 10 ** ((styles.LEAN[k][0] + MATCH_DB - (2 if k == "lost" else 0)) / 20))
+                w = slice(int((t - t0) * SR), int((t - t0) * SR) + int(0.6 * SR))
+                fit.append([10 * np.log10((filt(fx[w], lo, hi) ** 2).mean() / (filt(bed[w], lo, hi) ** 2).mean()) for lo, hi in ((None, 250), (250, 1000), (1000, 4000))])
+            print(who, "sound against music while it plays, dB (lows / middle / upper):", np.median(fit, 0).round(1).tolist(), "highest", np.max(fit, 0).round(1).tolist())
+            if who == "baby":
+                print("   ", [(round(t - t0), k, *np.round(f).astype(int).tolist()) for (t, k, _), f in zip(here, fit)], "music alone, lows dB", [round(10 * np.log10((filt(bed[int((t - t0) * SR):int((t - t0 + .6) * SR)], None, 250) ** 2).mean())) for t, _, _ in here])
+            y = bed + fx
             assert np.abs(y).max() < 0.99, (who, np.abs(y).max())
             jobs[f"{who}{i}"] = y
             btn += f'<button data-a="{who}{i}"><b>▶</b>{name}</button>'
@@ -199,8 +221,8 @@ def main(folder, demo, out, *matches):
 <style>body{{background:#14110f;color:#efe6d8;font:17px/1.35 system-ui,sans-serif;margin:0 auto;max-width:820px;padding:20px}}h1{{margin:0 0 4px;font-size:27px}}h2{{font-size:21px;margin:26px 0 6px}}h3{{margin:18px 0 2px;color:#e0a765}}
 p{{margin:2px 0 10px;color:#c9bda9}}.g{{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}}button{{font:inherit;color:inherit;background:#2b241e;border:1px solid #5b4630;border-radius:10px;padding:10px 4px;min-height:48px;width:100%;cursor:pointer}}
 button b{{color:#e0a765;margin:0 6px}}button.on{{background:#5b3f1f;border-color:#e0a765}}table{{border-collapse:collapse;width:100%}}td,th{{padding:5px;border-bottom:1px solid #3a2e22;width:22%}}td:first-child{{width:34%}}small{{font-weight:400;color:#c9bda9}}</style>
-<h1>The goo speaks</h1><p>Three characters. Under each voice is the goo sound with notes from your soundtrack.</p>
-<h2>What it says</h2><table><tr><th></th>{head}</tr>{rows}</table><h2>In a real match, with music, 60 seconds</h2>{''.join(secs)}{audio}
+<h1>The goo speaks, the music leads</h1><p>No bass under the voices any more, and the music is never turned down.</p>
+<h2>In a real match, with music, 60 seconds</h2>{''.join(secs)}<h2>What it says</h2><table><tr><th></th>{head}</tr>{rows}</table>{audio}
 <script>const all=[...document.querySelectorAll('audio')];document.querySelectorAll('button').forEach(b=>{{const a=document.getElementById(b.dataset.a);
 b.onclick=()=>{{const was=!a.paused;all.forEach(x=>{{x.pause();x.currentTime=0}});if(!was)a.play()}};a.onplay=()=>b.classList.add('on');a.onpause=a.onended=()=>b.classList.remove('on')}})</script></html>""")
     print(out, round(os.path.getsize(out) / 1e6, 1), "MB")
