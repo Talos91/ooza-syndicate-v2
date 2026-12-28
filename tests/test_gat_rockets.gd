@@ -86,19 +86,128 @@ func _lost(sim: Sim, seat: String) -> float:
 	return float(sim.combat_losses.get(seat, 0.0))
 
 
-func _outside(sim: Sim, at: Vector3, s: float, front: bool) -> float:
-	## Units of B standing outside the rocket's circle, past `s` of the path (front) or before it.
-	var sum := 0.0
-	for h in sim.hordes:
-		if h["owner"] != "B":
-			continue
-		var l := Sim.chain_length(h)
-		var k := 400
-		for i in range(k):
-			var x: float = h["s"] - l * (i + 0.5) / k
-			if (x > s) == front and (Sim.sample(h, x)[0] as Vector3).distance_to(at) > Rules.GAT_ROCKET_RADIUS:
-				sum += float(h["units"]) / k
-	return sum
+func _salvo(sim: Sim, what: String, want: int) -> void:
+	## The aims of the salvo in the air: on the line, in reach, and as far apart as the part in reach allows (6 m = circles side by side).
+	var c: Vector3 = sim.nodes[gun]["pos"]
+	var by := {}
+	for r in sim.rockets:
+		by[r["hid"]] = by.get(r["hid"], []) + [r["at"]]
+	check(sim.rockets.size() == want, "%s: %d rockets" % [what, sim.rockets.size()])
+	for hid in by:
+		var h: Dictionary = sim._horde(hid)
+		var part := sim._near_stretch(h, 0.0, INF, c, Sim.gat_reach())
+		var each: float = float(sim.rockets[0]["load"]) * Rules.metres_per_unit()
+		var wide: float = maxf(part[1] - part[0], minf(each * by[hid].size(), Sim.chain_length(h)))
+		var on := true
+		for at in by[hid]:
+			var d := INF
+			for i in range(401):
+				d = minf(d, (at as Vector3).distance_to(Sim.sample(h, lerpf(h["s"] - Sim.chain_length(h), h["s"], i / 400.0))[0]))
+			on = on and d < 0.1 and (at as Vector3).distance_to(c) < Sim.gat_reach() + (0.05 if by[hid].size() == 1 else each * by[hid].size())
+		var least := INF
+		for i in range(1, by[hid].size()):
+			least = minf(least, (by[hid][i] as Vector3).distance_to(by[hid][i - 1]))
+		var share: float = (wide - minf(each, wide)) / maxf(1.0, by[hid].size() - 1.0)
+		check(on and (by[hid].size() == 1 or least > minf(share * 0.8, 5.9)), "   %d over %.1f m of a line: on its bodies%s" % [by[hid].size(), wide,
+				"" if by[hid].size() == 1 else ", at least %.1f m apart (straight across)" % least])
+
+
+func _split_checks() -> void:
+	# several lines: one each, nearest first, the rest where the most units stand in reach
+	var f := _fresh(3)
+	var sim: Sim = f[0]
+	var big := _line(sim, "B", ways[0], gun, gun, 7.6, 200.0)
+	var small := _line(sim, "B", ways[1], gun, gun, 7.0, 16.0)
+	sim.step(DT)
+	_salvo(sim, "T3, a long and a short line", 4)
+	var to := sim.rockets.map(func(r): return r["hid"])
+	check(to[0] == small["id"] and to[1] == big["id"] and to.count(big["id"]) == 3, "   the nearest line first, those left over to the bigger one")
+	f = _fresh(3)                                     # four lines
+	sim = f[0]
+	for k in range(4):
+		_line(sim, "B", ways[k % ways.size()], gun, gun, 6.0 + k * 0.7, 60.0)
+	sim.step(DT)
+	_salvo(sim, "T3, four lines", 4)
+	var ids := {}
+	for r in sim.rockets: ids[r["hid"]] = true
+	check(ids.size() == 4, "   one rocket each")
+	f = _fresh(3)                                     # a long line passing the platform: far more of it in reach
+	sim = f[0]
+	var thru := sim._new_horde("B", 300.0, [ways[0], gun, ways[1]])
+	thru["units"] = 300.0
+	thru["streaming"] = false
+	thru["speed"] = 0.0
+	thru["s"] = thru["L"]
+	thru["state"] = "move"
+	sim.hordes.append(thru)
+	sim._bodies.clear()
+	sim._fire_battery(f[1], DT)
+	_salvo(sim, "T3, a long line right across the platform", 4)
+	f = _fresh(2)
+	sim = f[0]
+	_line(sim, "B", ways[0], gun, gun, 7.0, 30.0)
+	sim.step(DT)
+	_salvo(sim, "T2 on a short line", 2)
+
+
+func _hit_checks() -> void:
+	## A walking line hit at its first, middle and last columns, in a fight and at a platform's edge: never back, never slower, never two.
+	for c in [["first", 0.0], ["middle", 0.5], ["last", 1.0]]:
+		var runs := []
+		for hit in [false, true]:
+			var f := _fresh(1)
+			var sim: Sim = f[0]
+			f[1]["owner"] = "B"                           # (no salvo of its own)
+			var h := _line(sim, "B", ways[0], gun, gun, 9.0, 100.0)
+			h["speed"] = 1.0
+			if hit:
+				var at: Vector3 = Sim.sample(h, h["s"] - Sim.chain_length(h) * c[1])[0]
+				sim._rocket_land({"id": 1, "node": gun, "seat": "A", "tier": 1, "hid": h["id"], "slot": 0, "tube": 0, "load": 20.0, "t0": 0.0, "land": 0.0, "at": at})
+			var back := false
+			var path := []
+			for i in range(16):
+				var s0: float = h["s"]
+				sim.step(DT)
+				back = back or h["s"] < s0 - 0.0001
+				path.append(h["s"])
+			runs.append([path, h["units"], sim.hordes.size(), back])
+		check(runs[0][0] == runs[1][0] and not runs[1][3] and runs[1][2] == 1 and absf(runs[0][1] - runs[1][1] - 20.0) < 0.01,
+				"hit on the %s columns: the head walks as if nothing happened, %.0f units fewer, one line" % [c[0], runs[0][1] - runs[1][1]])
+	# in a clash: lines do not fight on the way (Alpha 11), they fight where they pour into an enemy platform - hit while it storms one
+	var left := []
+	for hit in [false, true]:
+		var ff := _fresh(1)
+		var fs: Sim = ff[0]
+		ff[1]["structure"] = "vat"
+		ff[1]["units"] = 60.0
+		var e := _line(fs, "B", ways[0], gun, gun, 1.0, 100.0)
+		var o := _line(fs, "A", ways[1], gun, gun, 6.0, 40.0)   # the other side's help on its way
+		e["speed"] = 1.0
+		e["s"] = e["L"] - 0.01
+		_steps(fs, 0.5)
+		var was: float = e["units"]
+		var storm: bool = e["state"] == "absorb"
+		var s1: float = e["s"]
+		if hit:
+			fs._rocket_land({"id": 1, "node": gun, "seat": "A", "tier": 1, "hid": e["id"], "slot": 0, "tube": 0, "load": 20.0, "t0": 0.0, "land": 0.0, "at": Sim.sample(e, s1 - 0.5)[0]})
+			check(storm and absf(was - e["units"] - 20.0) < 0.01 and e["s"] == s1 and e["state"] == "absorb" and o["units"] == 40.0,
+					"hit while it storms a platform: 20 fewer, still at the door, the other line untouched")
+		_steps(fs, 0.5)
+		left.append([was - float(e["units"]) - (20.0 if hit else 0.0), ff[1]["units"]])
+	check(left[1][0] > 1.0 and absf(left[0][0] - left[1][0]) < 0.8, "...and the clash goes on with those left (%.1f went in, %.1f without the hit)" % [left[1][0], left[0][0]])
+	# at a platform's edge: half of the circle on the deck, half on the slab
+	var pf := _fresh(1)
+	var ps: Sim = pf[0]
+	pf[1]["owner"] = "B"
+	var p := _line(ps, "B", ways[0], gun, gun, 5.0, 100.0)
+	var rim: float = p["spans"][-1]["s1"]
+	ps._rocket_land({"id": 1, "node": gun, "seat": "A", "tier": 1, "hid": p["id"], "slot": 0, "tube": 0, "load": 20.0, "t0": 0.0, "land": 0.0, "at": Sim.sample(p, rim)[0]})
+	check(p["s"] > rim and absf(p["units"] - 80.0) < 0.01 and ps.hordes.size() == 1, "hit at the platform's edge: 20 fewer, one line, its head still on the platform")
+	# the whole line dies
+	p["units"] = 12.0
+	ps._bodies.clear()
+	ps._rocket_land({"id": 1, "node": gun, "seat": "A", "tier": 1, "hid": p["id"], "slot": 0, "tube": 0, "load": 20.0, "t0": 0.0, "land": 0.0, "at": Sim.sample(p, p["s"])[0]})
+	check(ps.hordes.is_empty(), "a line of 12 hit by 20 is gone")
 
 
 func _fresh(tier: int, seat := "A") -> Array:
@@ -186,8 +295,9 @@ func _run() -> void:
 	_line(ls, "B", ways[0], gun, gun, 7.0, 200.0)
 	ls.step(DT)
 	ls.step(DT)
-	var gap: float = (ls.rockets[0]["at"] as Vector3).distance_to(ls.rockets[1]["at"])
-	check(gap > 1.3 and gap < 1.9, "T3: the rockets of a salvo land %.1f m apart along the column" % gap)
+	_salvo(ls, "T3 on one long line", 4)
+	_split_checks()
+	_hit_checks()
 	# reach
 	for c in [[11.0, true], [11.9, false]]:
 		var f := _fresh(1)
@@ -244,16 +354,13 @@ func _run() -> void:
 		var hs: float = lg["s"]
 		var hit_s: float = hs - ln * (0.7 if tail_side else 0.3)
 		var hit: Vector3 = Sim.sample(lg, hit_s)[0]
-		var front0 := _outside(ms, hit, hit_s, true)
-		var back0 := _outside(ms, hit, hit_s, false)
 		r["at"] = hit
 		r["load"] = 20.0
 		ms._bodies.clear()
 		var lost0 := _lost(ms, "B")
 		ms._rocket_land(r)
-		check(ln > 14.0 and front0 > 5.0 and back0 > 5.0 and absf(_lost(ms, "B") - lost0 - 20.0) < 0.01, "a hit in a %.1f m line's middle kills its 20 (%.1f)" % [ln, _lost(ms, "B") - lost0])
-		check(absf(_outside(ms, hit, hit_s, true) - front0) < 0.3 and absf(_outside(ms, hit, hit_s, false) - back0) < 0.3,
-				"...all of them in the circle: before it %.1f -> %.1f, past it %.1f -> %.1f" % [back0, _outside(ms, hit, hit_s, false), front0, _outside(ms, hit, hit_s, true)])
+		check(ln > 14.0 and absf(_lost(ms, "B") - lost0 - 20.0) < 0.01, "a hit in a %.1f m line's middle kills its 20 (%.1f)" % [ln, _lost(ms, "B") - lost0])
+		check(ms.hordes.size() == 1 and lg["s"] == hs and absf(lg["units"] - 150.0) < 0.01, "...the line stays one line, its head where it was, %.0f units left" % lg["units"])
 	r["load"] = 16.0
 	# follows a walking line
 	f = _fresh(1)
@@ -353,6 +460,10 @@ func _run() -> void:
 	var guest := _sim()
 	net.apply_snapshot(guest, bytes_to_var(wire.decompress(1 << 22, FileAccess.COMPRESSION_DEFLATE)))
 	check(guest.rockets.size() == 4 and guest.rockets[3]["land"] == sim.rockets[3]["land"] and guest.rockets[0]["at"] == sim.rockets[0]["at"], "a guest gets the four rockets as they are (+%d bytes)" % (wire.size() - plain.size()))
+	_steps(sim, 1.7)
+	net.apply_snapshot(guest, bytes_to_var(var_to_bytes(net.snapshot(sim, true))))
+	check(guest.hordes[0]["units"] == sim.hordes[0]["units"] and guest.hordes[0]["s"] == sim.hordes[0]["s"] and (guest.hordes[0]["hits"] as Array).size() == 4 \
+			and guest.hordes[0]["hits"] == sim.hordes[0]["hits"], "...and the line after the four hits: same head, same units, same holes")
 	# determinism
 	var hashes := []
 	var hits := 0

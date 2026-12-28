@@ -208,6 +208,7 @@ static var GAT_LOAD_S := _gat_arg("--gat-load=", GAT_LOAD)   # s of the stream's
 static var GAT_ROCKET_FLIGHT := 1.2                       # s from launch to landing, whatever the distance
 static var GAT_ROCKET_RADIUS := 3.0                       # m: the circle a landing rocket hits (6 m of column in it = 50 sim units, over any load here)
 static var GAT_ROCKET_STAGGER := 0.12                     # s between the rockets of one salvo
+const GAT_HIT_SEEN := 1.5                               # s a line remembers where a rocket hit it (for the view: UnitView closes the gap)
 static func _gat_arg(key: String, def: float) -> float:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with(key):

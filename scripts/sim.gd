@@ -930,8 +930,12 @@ static func gat_reach() -> float:
 # - TARGET GONE in flight: the rocket keeps flying to where the line last was and hits whoever is in the circle; it never picks a new line.
 # - EMPTY GARRISON: a rocket leaves only when the garrison holds its whole price; short of that the tubes wait (the regrowing garrison
 #   then pays one rocket at a time, the stream's trickle).
-# - SEVERAL ROCKETS ON ONE LINE: rockets go to the nearest line until those in the air cover its units, then to the next line; tubes with
-#   nothing left to hit stay loaded (no ammo wasted). On one line each rocket of a salvo takes the next stretch of the column.
+# - A SALVO SPLITS (Daniele 2026-12-28: "make sure they all don't land in the same spot ... missiles try when possible to split"): one rocket
+#   per line in reach, the nearest first; those left over go to the lines with the most units in reach. A line whose units are covered by the
+#   rockets in the air gets no more; tubes with nothing left to hit stay loaded (no ammo wasted). Rockets on ONE line spread over the part of
+#   it in reach: circles side by side where it is long enough, else as far apart as it allows.
+# - A HIT NEVER MOVES A LINE BACK (Daniele 2026-12-28: "the line should continue just with diminished power"): the head keeps its place and
+#   marches on, the units hit are gone and those behind close up (h["hits"], drawn by UnitView). The laser still cuts as before.
 # - RELOAD: it runs after every salvo, however few rockets left, with or without targets, through a capture and an upgrade.
 # - ECHO JAM: no launch and no reloading; rockets in the air still land. CAPTURED / SWAPPED / FALLEN battery: the same, for the seat that fired.
 # - ANCHOR: half kills on the caster's lines, checked where they stand at the landing. DECOYS draw rockets like real lines (nothing real dies).
@@ -963,8 +967,8 @@ func _fire_battery(n: Dictionary, dt: float) -> void:
 		var da := _body_dist2(a, c)
 		var db := _body_dist2(b, c)
 		return int(a["id"]) < int(b["id"]) if da == db else da < db)
-	var tubes := rocket_count(n)
-	var k := 0
+	var left := mini(rocket_count(n), int((float(n["units"]) + 0.0001) / price))
+	var lines := []                                       # nearest first: {h, need, near, got}
 	for h in targets:
 		var mult := _cannon_mult(h)
 		if mult <= 0.0:
@@ -973,35 +977,68 @@ func _fire_battery(n: Dictionary, dt: float) -> void:
 		for r in rockets:
 			if int(r["hid"]) == int(h["id"]) and str(r["seat"]) == str(n["owner"]):
 				need -= float(r["load"]) * mult
-		var slot := 0
-		while k < tubes and need > 0.0001 and float(n["units"]) + 0.0001 >= price:
-			n["units"] = maxf(0.0, float(n["units"]) - price)
-			var t0 := time + k * Rules.GAT_ROCKET_STAGGER
-			rockets.append({"id": _next_rocket, "node": n["id"], "seat": n["owner"], "tier": clampi(int(n["tier"]), 1, 3), "hid": h["id"],
-					"slot": slot, "tube": k, "load": kills, "t0": t0, "land": t0 + Rules.GAT_ROCKET_FLIGHT, "at": _rocket_aim(n, h, kills, slot)})
-			_next_rocket += 1
-			need -= kills * mult
-			slot += 1
-			k += 1
+		var part := _near_stretch(h, 0.0, INF, c, gat_reach())
+		var near: float = 0.0 if part.is_empty() else float(h["units"]) * (float(part[1]) - float(part[0])) / maxf(chain_length(h), 0.001)
+		lines.append({"h": h, "need": need, "near": near, "kill": kills * mult, "got": 0})
+	var picks := []
+	for l in lines:                                       # one each, the nearest line first
+		if left > 0 and l["need"] > 0.0001:
+			picks.append(l)
+			l["got"] = 1
+			left -= 1
+	while left > 0:                                       # the rest: where the most units in reach are still uncovered
+		var best := {}
+		for l in lines:
+			if l["need"] - l["got"] * l["kill"] > 0.0001 and (best.is_empty() \
+					or l["near"] - l["got"] * l["kill"] > best["near"] - best["got"] * best["kill"] + 0.0001):
+				best = l
+		if best.is_empty():
+			break
+		picks.append(best)
+		best["got"] += 1
+		left -= 1
+	var k := 0
+	var slots := {}
+	for l in picks:
+		var h: Dictionary = l["h"]
+		var slot: int = slots.get(h["id"], 0)
+		slots[h["id"]] = slot + 1
+		n["units"] = maxf(0.0, float(n["units"]) - price)
+		var t0 := time + k * Rules.GAT_ROCKET_STAGGER
+		rockets.append({"id": _next_rocket, "node": n["id"], "seat": n["owner"], "tier": clampi(int(n["tier"]), 1, 3), "hid": h["id"],
+				"slot": slot, "of": l["got"], "tube": k, "load": kills, "t0": t0, "land": t0 + Rules.GAT_ROCKET_FLIGHT,
+				"at": _rocket_aim(n, h, kills, slot, l["got"])})
+		_next_rocket += 1
+		k += 1
 	if k == 0:
 		return
 	n["cannon_cd"] = Rules.GAT_SALVO_S + minf(0.0, float(n["cannon_cd"]))
 	n["shot"] = {"t": time, "target_horde": int(rockets[-k]["hid"]), "kills": 0.0, "pos": rockets[-k]["at"], "trickle": false}
 
 
-func _rocket_aim(n: Dictionary, h: Dictionary, kills: float, ahead: int) -> Vector3:
-	## Where a rocket following this line would land now: the middle of the stretch it will kill, from the line's end nearest the
-	## battery, behind the stretches of the `ahead` rockets landing before it;
-	## a line only passing by is hit at its nearest point.
+func _rocket_aim(n: Dictionary, h: Dictionary, kills: float, slot: int, of: int) -> Vector3:
+	## Where rocket `slot` of the `of` a salvo sent at this line would land now. One rocket: the middle of the stretch it will kill, at the
+	## line's end nearest the battery (a line only passing by: its nearest point). Several: spread evenly over the part of the line in reach.
 	var length := chain_length(h)
 	var head := _hit_head(n, h)
 	var c: Vector3 = n["pos"]
+	var part: float = kills * length / maxf(float(h["units"]), 0.001)
+	var reach := [] if of <= 1 else _near_stretch(h, 0.0, INF, c, gat_reach())
+	if not reach.is_empty():
+		var lo: float = reach[0]
+		var hi: float = reach[1]
+		if head:                                      # a line just coming in: at least over the stretch the salvo kills, as before
+			lo = minf(lo, maxf(h["s"] - length, hi - part * of))
+		else:
+			hi = maxf(hi, minf(h["s"], lo + part * of))
+		var edge: float = minf(part, hi - lo) * 0.5
+		var off: float = edge + (hi - lo - 2.0 * edge) * slot / (of - 1)
+		return sample(h, hi - off if head else lo + off)[0]
 	var end: Vector3 = sample(h, h["s"] if head else h["s"] - length)[0]
 	if end.distance_to(c) > gat_reach():
 		return sample(h, _body_nearest_s(h, c))[0]
-	var part: float = minf(kills * length / maxf(float(h["units"]), 0.001), length)
-	var off: float = minf(part * (ahead + 0.5), length - part * 0.5)
-	return sample(h, h["s"] - off if head else h["s"] - length + off)[0]
+	part = minf(part, length)
+	return sample(h, h["s"] - part * 0.5 if head else h["s"] - length + part * 0.5)[0]
 
 
 func _step_rockets() -> void:
@@ -1011,11 +1048,7 @@ func _step_rockets() -> void:
 		if h.is_empty() or h["units"] <= 0.0:
 			r["hid"] = -1                                 # target gone: it falls where the line last was
 		else:
-			var ahead := 0                             # the salvo's earlier rockets still in the air on this line
-			for q in rockets:
-				if int(q["hid"]) == int(r["hid"]) and int(q["node"]) == int(r["node"]) and int(q["id"]) < int(r["id"]):
-					ahead += 1
-			r["at"] = _rocket_aim(nodes[int(r["node"])], h, float(r["load"]), ahead)
+			r["at"] = _rocket_aim(nodes[int(r["node"])], h, float(r["load"]), int(r["slot"]), int(r.get("of", 1)))
 		if time >= float(r["land"]) - 0.0001:
 			rockets.erase(r)
 			_rocket_land(r)
@@ -1051,19 +1084,28 @@ func _rocket_kill(r: Dictionary, h: Dictionary, want: float) -> float:
 	var rad: float = Rules.GAT_ROCKET_RADIUS
 	var length := chain_length(h)
 	var kill: float
+	var from_head := 0.0                               # metres behind the head where the hole begins
 	if length < 0.05:                                  # a line just leaving its door: all in one spot
 		if (sample(h, h["s"])[0] as Vector3).distance_to(at) > rad:
 			return 0.0
 		kill = minf(want, h["units"])
-		_cut_front(h, kill)
-		_bodies.erase(h["id"])
 	else:
 		var blast := _near_stretch(h, 0.0, INF, at, rad)
 		if blast.is_empty():
 			return 0.0
-		var head: Vector3 = sample(h, h["s"])[0]
-		var tail: Vector3 = sample(h, h["s"] - length)[0]
-		kill = _kill_stretch(h, blast, want, head.distance_squared_to(at) <= tail.distance_squared_to(at) + 0.01)[0]
+		var dense: float = float(h["units"]) / length      # units per metre
+		var lo: float = blast[0]
+		var hi: float = blast[1]
+		kill = minf(minf(want, (hi - lo) * dense), h["units"])
+		from_head = float(h["s"]) - minf(float(blast[2]) + kill / dense * 0.5, hi)
+	# the head stays where it is and marches on (its fight, its door, its lip too); the line is shorter by the units lost, from its tail
+	h["units"] = maxf(0.0, float(h["units"]) - kill)
+	var hits := [[time, maxf(0.0, from_head), kill]]       # (a new array: the online base snapshot holds the old one)
+	for x in h.get("hits", []):
+		if time - float(x[0]) < Rules.GAT_HIT_SEEN:
+			hits.append(x)
+	h["hits"] = hits
+	_bodies.erase(h["id"])
 	if not h.get("decoy", false):
 		combat_losses[h["owner"]] = combat_losses.get(h["owner"], 0.0) + kill
 		_credit(r["seat"], h["owner"], kill)
@@ -1852,6 +1894,7 @@ func _split_front(h: Dictionary, units_front: float) -> void:
 	f["start_units"] = maxf(units_front, 1.0)
 	f["streaming"] = false
 	f["fcut"] = 0.0
+	f["hits"] = []
 	f["pour"] = false
 	f["pour_lip"] = -1.0
 	f["pour_k"] = 0.0

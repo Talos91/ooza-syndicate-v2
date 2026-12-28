@@ -106,7 +106,7 @@ func _draw(h: Dictionary, viewer: String, time: float, dt: float, drop := {}) ->
 	if not pools.has(h["id"]):
 		# 0.20.6 declutter (Daniele: "remove the number on top of units line"): no Label3D any more -
 		# the node badges (hud.gd) still show counts.
-		pools[h["id"]] = {"vis": float(h["units"]), "fc": h.get("fcut", 0.0)}
+		pools[h["id"]] = {"vis": float(h["units"]), "fc": h.get("fcut", 0.0), "hit": time}
 	var pool: Dictionary = pools[h["id"]]
 	# the drawn count trails the real one a little, so losses read as the line receding, not popping -
 	# except what was cut off its FRONT (0.18.7: a cannon hit at the head, walking off a lip): that is
@@ -114,6 +114,11 @@ func _draw(h: Dictionary, viewer: String, time: float, dt: float, drop := {}) ->
 	var fcut: float = h.get("fcut", 0.0)
 	var vis: float = pool["vis"]
 	vis -= maxf(fcut - float(pool["fc"]), 0.0) / Rules.metres_per_unit()
+	for x in h.get("hits", []):                       # a rocket's hole: those bodies are gone at once too (UnitView._holes)
+		if float(x[0]) > float(pool.get("hit", -1.0)) + 0.0001:
+			vis -= float(x[2])
+	if not (h.get("hits", []) as Array).is_empty():
+		pool["hit"] = maxf(float(pool.get("hit", -1.0)), float(h["hits"][0][0]))
 	if h["units"] > vis:
 		vis = h["units"]
 	else:
