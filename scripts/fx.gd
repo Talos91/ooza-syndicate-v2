@@ -37,6 +37,7 @@ var _frag_names := ["girder_l", "girder_r", "plate_a", "plate_b", "plate_c", "tr
 var _body := {}             # faction -> [Mesh, scale to UnitView.UNIT_SIZE, albedo Texture2D]: BRAWL fling bodies
 var _body_mat := {}         # "faction|seat" -> Material (UnitView's creature look)
 var _fall_debt := {}        # seat -> shown units lost to BRAWL falls not yet drawn as a body
+var depart: DepartFx         # LAST STAND DEPARTURE: lamps, clamps, engines, shake, wave (depart_fx.gd)
 var _goo: GooTerritory      # TERRITORY: GOO (Rules.goo_territory) - replaces the BRAWL neon below
 
 
@@ -45,6 +46,9 @@ func setup(w: Node3D, s: Sim, v: Dictionary, hv: HordeView) -> void:
 	sim = s
 	vis = v
 	hordes = hv
+	depart = DepartFx.new()
+	add_child(depart)
+	depart.setup(sim, vis)
 	_ring_mesh = TorusMesh.new()
 	_ring_mesh.inner_radius = 0.82
 	_ring_mesh.outer_radius = 1.0
@@ -85,7 +89,7 @@ func setup(w: Node3D, s: Sim, v: Dictionary, hv: HordeView) -> void:
 func handle(ev: Dictionary) -> void:
 	match ev["type"]:
 		"capture":
-			_pulse(sim.nodes[ev["node"]]["pos"], Rules.seat_color(ev["seat"]), Rules.R + 1.0, 1.0)
+			pass                                      # (no ring flying out since 2026-12-28: Scenery.flip, Juice's rim sweep and thump say it)
 		"build_done":
 			var n: Dictionary = sim.nodes[ev["node"]]
 			_pulse(n["pos"], Rules.state_color("build"), 4.0, 0.6)
@@ -1212,10 +1216,11 @@ func _collapse(node_id: int, from := "", launch := false) -> void:
 	## the kit's fragment pieces, goo pours over the rim all the way round (waterfall board E).
 	## `from` is the owner before the drop (the sim has already cleared it): the goo's colour.
 	var n: Dictionary = sim.nodes[node_id]
+	var along: Array = depart.launched(node_id, from) if launch else []
 	var falling: Array = vis[node_id]["parts"].duplicate()
 	var rising := []                                   # LAST STAND = QUOTA: the platform flies to orbit instead
 	if launch:
-		rising = falling
+		rising = falling + along
 		falling = []
 	for i in _pier_neon:
 		for end in range(2):
@@ -1301,17 +1306,17 @@ func _launch(pos: Vector3, rising: Array, seat: String) -> void:
 	rocket.add_child(flame)
 	var trail := CPUParticles3D.new()                  # world-space smoke: it stays behind as the platform climbs
 	var puff := SphereMesh.new()
-	puff.radius = 0.35
-	puff.height = 0.7
-	puff.radial_segments = 6
-	puff.rings = 3
+	puff.radius = 0.6
+	puff.height = 1.2
+	puff.radial_segments = 8
+	puff.rings = 4
 	puff.material = Mats.glow(col.lerp(Color.WHITE, 0.25), 0.32)
 	trail.mesh = puff
 	trail.local_coords = false
-	trail.amount = 40
+	trail.amount = 70
 	trail.lifetime = 0.8
 	trail.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	trail.emission_sphere_radius = Rules.R * 0.18
+	trail.emission_sphere_radius = Rules.R * 0.5
 	trail.direction = Vector3.DOWN
 	trail.spread = 10.0
 	trail.initial_velocity_min = 2.0
@@ -1331,7 +1336,6 @@ func _launch(pos: Vector3, rising: Array, seat: String) -> void:
 		trail.emitting = false
 		flame.visible = false)
 	get_tree().create_timer(dur + 1.4).timeout.connect(rocket.queue_free)
-	_pulse(pos, col, Rules.R * 1.5, 0.7)               # the pad's shock ring, ~1.5x the platform
 
 
 func _deck_frags(deck: Node3D, per: int, falling: Array, frags: Array) -> void:

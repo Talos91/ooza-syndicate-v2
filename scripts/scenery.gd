@@ -28,6 +28,9 @@ const VOID_LAYERS := [[-9.0, 0.26, 0.010], [-21.0, 0.36, 0.006]]   # [height, pe
 const RESIDENT_SIZE := 0.62          # metres across a resident (a tank is ~1.7 m wide)
 const RESIDENT_MAX_H := 0.58         # tallest resident before the v3 creatures (Bloom 0.57 m): a taller one sinks by the excess
 const MAX_PER_TANK := 2
+## CAPTURE (Daniele, 2026-12-28): the old goo drains out of the tanks, the new one shoots up to the lids and settles at the garrison's level.
+## About 1 s, looks only: the platform has its new owner at once; taken again meanwhile, it starts over from what is seen.
+const FLIP := {"drain": 0.34, "shoot": 0.18, "settle": 0.5, "peak": 0.97}
 const EASE := 1.8                    # liquid level easing, 1/s
 
 var main: Node3D
@@ -320,7 +323,74 @@ static func glass_tint(owner: String) -> Color:
 	return Rules.seat_color(owner) if owner != "" and not Calm.colour() else Rules.NEUTRAL   # calm-pass C: neutral glass
 
 
+var _flips := {}                     # node id -> {"t", "from": the colour that drains, "level": where it stood, "now"}
+
+
+func flip(id: int, old_owner: String) -> void:
+	var from: Color = GooTone.liquid(old_owner, Rules.seat_color(old_owner)) if old_owner != "" else GooTone.NEUTRAL_LIQUID
+	var level := float(_vats[id]["fill"]) if _vats.has(id) else 1.0
+	if _flips.has(id):                                # taken again: what stands in the tanks now drains
+		level = _flips[id]["now"][0]
+		from = _flips[id]["now"][1]
+	_flips[id] = {"t": 0.0, "from": from, "level": level, "now": [level, from]}
+
+
+func _flip(id: int, fill: float, col: Color) -> Array:
+	## [share of the tank, colour] to show for a node, given its true ones.
+	if not _flips.has(id):
+		return [fill, col]
+	var f: Dictionary = _flips[id]
+	var t: float = f["t"]
+	var a: float = t / float(FLIP["drain"])
+	var b: float = (t - float(FLIP["drain"])) / float(FLIP["shoot"])
+	var c: float = (t - float(FLIP["drain"]) - float(FLIP["shoot"])) / float(FLIP["settle"])
+	if a < 1.0:
+		f["now"] = [lerpf(f["level"], 0.0, a * a), f["from"]]
+	elif b < 1.0:
+		f["now"] = [lerpf(0.0, FLIP["peak"], 1.0 - (1.0 - b) * (1.0 - b)), col]
+	else:
+		f["now"] = [lerpf(FLIP["peak"], fill, smoothstep(0.0, 1.0, c)), col]
+	return f["now"]
+
+
+func _flip_machine(id: int, entry: Dictionary, owner: String) -> void:
+	## A Gooket, laser, juicer or cannon: its goo material is shared by colour, so it gets one of its own while it changes.
+	var vn = entry.get("vat_node")
+	if not is_instance_valid(vn) or Family.machine(vn) == "":
+		return
+	var col: Color = GooTone.liquid(owner, Rules.seat_color(owner)) if owner != "" else GooTone.NEUTRAL_LIQUID
+	var now := _flip(id, 1.0, col)
+	var last: bool = float(_flips[id]["t"]) >= float(FLIP["drain"]) + float(FLIP["shoot"]) + float(FLIP["settle"])
+	for mi in (vn as Node).find_children("*", "MeshInstance3D", true, false):
+		var mesh := (mi as MeshInstance3D).mesh
+		for s in range(mesh.get_surface_count()):
+			var src := mesh.surface_get_material(s)
+			if src == null or not src.resource_name.contains("VAT_Goo_family"):
+				continue
+			var m := (mi as MeshInstance3D).get_surface_override_material(s) as ShaderMaterial
+			if last:
+				(mi as MeshInstance3D).set_surface_override_material(s, Family.goo(owner, mi))
+				if mi.has_meta("charge"):
+					mi.remove_meta("charge")       # (the laser makes its own again, at its charge)
+				continue
+			if m == null or not (m.has_meta("flip") or m.has_meta("pool")):
+				m = Family.goo(owner, mi).duplicate() as ShaderMaterial
+				m.set_meta("flip", true)
+				(mi as MeshInstance3D).set_surface_override_material(s, m)
+			m.set_shader_parameter("level", now[0])
+			m.set_shader_parameter("liquid_color", now[1])
+
+
 func sync(dt: float) -> void:
+	for id in _flips.keys():
+		_flips[id]["t"] += dt
+	_sync(dt)
+	for id in _flips.keys():
+		if float(_flips[id]["t"]) >= float(FLIP["drain"]) + float(FLIP["shoot"]) + float(FLIP["settle"]):
+			_flips.erase(id)
+
+
+func _sync(dt: float) -> void:
 	var _pt := Time.get_ticks_usec()                 # perf pass: PerfProfile.lap (off in play)
 	var t := Time.get_ticks_msec() / 1000.0
 	for n in sim.nodes:
@@ -331,6 +401,8 @@ func sync(dt: float) -> void:
 		if sim.collapsed.get(id, false) or not is_vat:
 			if n["structure"] == "laser" and is_instance_valid(entry.get("vat_node")):
 				Family.laser(entry["vat_node"], n, dt)
+			if _flips.has(id) and not sim.collapsed.get(id, false):
+				_flip_machine(id, entry, str(n["owner"]))
 			if not rec.is_empty():
 				_clear_residents(rec)
 				_vats.erase(id)
@@ -347,9 +419,11 @@ func sync(dt: float) -> void:
 		var target := clampf(seen / maxf(cap, 1.0), 0.06, 1.0)
 		rec["fill"] = target if rec["fill"] < 0.0 else lerpf(rec["fill"], target, minf(1.0, EASE * dt))
 		var info: Dictionary = rec["info"]
-		var level: float = lerpf(info["y0"], info["y1"], rec["fill"])
 		var owner: String = n["owner"]
 		var col: Color = GooTone.liquid(owner, Rules.seat_color(owner)) if owner != "" else GooTone.NEUTRAL_LIQUID   # (body tone, GooTone) neutral = the light grey (0.30.6; was NATIVE_GRAY, before that NEUTRAL x 0.55)
+		var seen_goo := _flip(id, rec["fill"], col)
+		col = seen_goo[1]
+		var level: float = lerpf(info["y0"], info["y1"], seen_goo[0])
 		var mat: ShaderMaterial = rec["mat"]
 		if absf(level - float(rec["last_level"])) > 0.0005:   # uniforms only when they change
 			mat.set_shader_parameter("level", level)
