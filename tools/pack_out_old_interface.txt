@@ -889,7 +889,6 @@ assets/ui/round3/icons/D23_chips.png
 assets/ui/round3/icons/D24_host.png
 assets/ui/round3/icons/D2_play.png
 assets/ui/round3/icons/D3_armies.png
-assets/ui/round3/icons/D4_campaign.png
 assets/ui/round3/icons/D5_profile.png
 assets/ui/round3/icons/D6_settings.png
 assets/ui/round3/icons/D8_music.png

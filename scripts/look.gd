@@ -52,7 +52,7 @@ static func kit_key(key: String) -> String:
 	## The lab twin of a kit key when --look=lab and the file exists; logs each key without a twin once.
 	if Rules.kit2 and key in KIT2:                   # KIT2 size D (staging 0.25.1): the baked copper punk platform + vats
 		return "kit2/" + key
-	if not lab or key.begins_with("skins/") or key in ["Relay_Mount", "Relay_Retract"]:   # fx / goo_territory match those paths
+	if not lab or key in ["Relay_Mount", "Relay_Retract"]:   # fx / goo_territory match those paths
 		return key
 	if v2:
 		var lk := ("labkit/%s_capneon" % key) if key.begins_with("Vat_T") else "labkit/" + key

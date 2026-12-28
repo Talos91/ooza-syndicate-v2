@@ -1438,49 +1438,9 @@ const PROGRESSION := {
 	"level_premium_every": 5, "level_premium": 25, # every 5th level also pays a few chips
 	"daily_count": 3, "daily_soft": 50, "daily_xp": 150,
 	"weekly_count": 3, "weekly_soft": 250, "weekly_xp": 500, "weekly_premium": 10,
-	"tutorial_lesson": 140,                       # fallback for a tutorial missing from tutorial_scrap
-	# per tutorial, first completion (Daniele 2026-10-27, Ooze Desk: "quick start 460 + 4 x 200"): 1 = quick start, 2-5 the
-	# advanced ones (TutorialDirector.IDS); 460 + 4 x 200 = 1 260 = a 3rd skill, as before
-	"tutorial_scrap": {1: 460, 2: 200, 3: 200, 4: 200, 5: 200},
-	# a campaign mission's one-off SCRAP (3 stars + its optional objective in one run), by mission kind (proposal,
-	# CAMPAIGN-DESIGN §5a; was Campaign.REWARD)
-	"campaign_reward": {"main": 150, "duel": 200, "side": 200, "finale": 300},
 	"faction_vat_wins": 25,
 	"free_skills": ["surge", "demolish"],         # the two the tutorial teaches; every other shared skill is bought
 	"ledger_keep": 200,                           # recent wallet entries kept on the device (the PROFILE history)
-}
-# TUTORIAL (tutorial.gd, coach_overlay.gd): L9's scripted relay-kill push (TutorialDirector._tick_match) - the opening
-# card closes itself after card_close s; the push waits for the rival to hold push_min_shown units (shown); every rival
-# garrison of muster_min_shown+ gathers on the muster node, which launches after muster_wait s at the latest (the push
-# is given up after launch_wait s); a push not decided after push_wait s is a miss.
-const L9_MATCH := {"card_close": 12.0, "push_min_shown": 20.0, "muster_min_shown": 3.0, "muster_wait": 25.0,
-		"launch_wait": 40.0, "push_wait": 45.0}
-const TUTORIAL_HANDLER_FPS := 20.0   # the coach card's 3D handler renders this often (its own SubViewport; audit B4)
-# TUTORIAL REWRITE (TUTORIAL-REWRITE-DESIGN.md, Daniele 2026-09-30): the QUICK START's timings and staging numbers (tutorial.gd).
-# Times are match seconds; "shown" numbers are at Alpha 11 scale (x SCALE in the Sim). The relay push and the machinegoon probe
-# are scripted rival lines; everything else is the Training AI's own match.
-const QUICK_START := {
-	"home_shown": 40, "rival_home_shown": 25,      # the staged start: both homes hold this many units (50 % of 40 takes a T1 node)
-	"take_send_after": 6.0,                         # s into the take step before its card also explains the SEND panel
-	"free_play": 45.0,                              # s of free play (chapter 2); the rival stays passive
-	"free_nudge": 10.0,                             # s idle in free play before Dr. Vesk nudges (and the hand shows a move)
-	"ls_grace": 6.0,                                # s the first ring's countdown still waits once the move card is up
-	"ls_rival_cap_shown": 5,                        # the rival's nodes hold at most this many units from the Last Stand on
-	"ls_neutral_cap_shown": 6,                      # ... and a neutral node of the kept ring at most this many (an evacuation can take it)
-	"idle_hand": 8.0,                               # free play: s without an order before the hand and spotlight show
-	"wrong_hand": 10.0,                             # s the hand stays after a wrong action (a refused order, a short send)
-	"note": 3.0,                                    # a transient handler line stays this long on the card
-	"tick_note": 2.5,                               # ... a step's "done" line (then the next card)
-	"relay_min_drop": 3,                            # shown units the relay must drop to count
-	"relay_tries": 3,                               # scripted pushes before "timing takes practice" passes the step
-	"relay_retry": 12.0,                            # s between a missed push and the next one
-	"push_shown": 22,                               # the scripted push's size (shown units)
-	"probe_shown": 16, "probe_delay": 3.0, "probe_gap": 15.0, "probe_tries": 4,   # the rival line that walks onto the Machinegoon
-	"mg_salvos": 2,                                 # ... and the salvos it must fire: the second one shows the reload
-	"mg_kill_shown": 1,                             # rival units the Machinegoon must kill to count
-	"assist_margin": 6.0,                           # shown units a topped-up send wins by
-	"slow": 0.25, "slow_lead": 2.0, "slow_max": 18.0,   # the relay moment's slow motion (x speed, s before the deck, real-s cap)
-	"line_speed": 0.7,                              # the scripted push walks slower: a generous window
 }
 # Prices by item kind ({} or a missing currency = not sold for it). Skills never for chips (no power for money).
 const PRICES := {

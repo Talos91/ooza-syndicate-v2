@@ -1,9 +1,9 @@
 class_name ArmiesI5
 extends RefCounted
 ## ARMIES "B6-1" (Astra's interface round 6 in the painting of round 12), behind `--hud-i5`: the unit in the round window, its numbers in the tabbed
-## plate, the five armies, SKILLS / CUSTOM, the fixed skill with RESET, seven active and seven map skills. Same calls as Menu.show_armies.
+## plate, the five armies, the fixed skill with RESET, seven active and seven map skills. Same calls as Menu.show_armies.
 
-const KEY_X := [579.0, 846.0, 1113.0, 1380.0, 1647.0]
+const KEY_X := [676.0, 1052.0, 1428.0, 1804.0, 2180.0]   # the five armies across the panel under them
 const HOLE := Rect2(90, 158, 576, 576)
 
 
@@ -15,7 +15,6 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 	var f: String = m._army
 	var goo: Color = Rules.FACTIONS[f][1]
 	var seat := PageI5.lit(f)
-	var skills: bool = m._army_tab != "customize"
 	# --- the pipes behind the page
 	p.row(2)
 	p.sides()
@@ -46,7 +45,7 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 		p.say("%d%%" % roundi(v * 100.0), Rect2(500, y - 20, 100, 40), 12.5, Kit45.INK44, false, 1)
 	# --- header
 	p.row(0)
-	p.top("ARMIES", ("YOU'RE READY · UN-READY TO CHANGE" if rlock else "SKILLS · PICK ONE OF EACH") if skills else "CUSTOMIZE · COMING SOON",
+	p.top("ARMIES", "YOU'RE READY · UN-READY TO CHANGE" if rlock else "SKILLS · PICK ONE OF EACH",
 			m._save_armies if sub else Callable(), "SAVE · LOBBY" if HudI5.net().in_room() or m._army_back == m.show_factions or m._army_back == m.show_setup else "SAVE · BACK")
 	# --- the armies
 	p.row(1)
@@ -63,25 +62,13 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 		p.hit(r, str(UiKit.NAMES[tf]), func():
 			m._skill_tip = ""
 			m.show_armies(tf))
-	for it in [["SKILLS", 1914.0, "skills"], ["CUSTOM", 2178.0, "customize"]]:
-		var r := Rect2(it[1], 164, 258, 132)
-		var id: String = it[2]
-		p.key("key-oval", r, (id == "skills") == skills, seat)
-		p.say(it[0], Rect2(r.position + Vector2(24, 41), Vector2(210, 48)), 13.5, Kit45.INK44, not p.tight, 0, (id == "skills") == skills)
-		p.hit(r, it[0], func():
-			m._army_tab = id
-			m.show_armies())
 	# --- the skills
 	p.row(2)
 	p.put("panel", Rect2(672, 308, 1766, 620))
 	var rects := {}
-	if skills:
-		_skills(m, p, f, seat, rlock, rects)
-	else:
-		p.say("COMING SOON", Rect2(772, 530, 1566, 90), 22.0)
-		p.say("Skins for your syndicate. First delivery overdue.", Rect2(772, 630, 1566, 50), 14.0, Kit45.MUTED44, false)
+	_skills(m, p, f, seat, rlock, rects)
 	p.bar("armies")
-	if skills and m._skill_tip != "" and rects.has(m._skill_tip):
+	if m._skill_tip != "" and rects.has(m._skill_tip):
 		m._skill_popup(m._skill_tip, rects[m._skill_tip], m._skills_slot)
 
 

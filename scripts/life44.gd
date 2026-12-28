@@ -45,10 +45,6 @@ static func skill_tex(id: String) -> Texture2D:
 	return UiKit.tex(p) if ResourceLoader.exists(p) else null
 
 
-static func campaign_tex() -> Texture2D:
-	return UiKit.tex(DIR + "campaign_vex.webp")
-
-
 static func hero_tex(f: String) -> Texture2D:
 	return UiKit.tex(DIR + "hero_%s.webp" % (f if UiKit.ACCENTS.has(f) else "vex"))
 

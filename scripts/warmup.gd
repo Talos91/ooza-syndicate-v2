@@ -137,7 +137,7 @@ func _loads(sim: Sim) -> Array[Callable]:
 	for seat in seats:
 		for spec in [["vat", 1], ["vat", 2], ["vat", 3], ["machinegoon", 1], ["laser", 1], ["forge", 1], ["monster_hub", 1]]:
 			var key := Cosmetics.key_for(str(spec[0]), str(seat), int(spec[1]))
-			if key != "" and not key.begins_with("skins/"):   # (a skin is Cosmetics' own threaded load)
+			if key != "":
 				if Slots3.kit3_piece(Slots3.slot_of(key), key) != "":
 					continue                            # KIT3 (0.30.4): the slot shows kit3 art; the old kit piece is not in the Web pack
 				keys[key] = str(seat)

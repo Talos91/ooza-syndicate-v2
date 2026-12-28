@@ -9,7 +9,7 @@ extends CanvasLayer
 ## Last Stand status line and drop order, the results panel with match stats, and the debug panel. A human seat
 ## is named by the player's name wherever a seat shows (main.seat_who), an AI seat by faction and AI level.
 ## TUTORIAL (TUTORIAL-DESIGN.md §6, reveal as you go): reveal(keys) hides every part a lesson has not reached
-## yet (TutorialDirector.ALL_KEYS) - by not showing it, never by disabling a control; outside the tutorial
+## yet - by not showing it, never by disabling a control; outside the tutorial
 ## nothing is gated. Rect getters for the coach's spotlight: action_rect, send_button_rect,
 ## dock_slot_rect; extra_ui_rects (the coach card) count as UI for pointer_over_ui.
 
@@ -2016,7 +2016,7 @@ func shows(key: String) -> bool:
 
 
 func reveal(keys: Array, glow: Array = []) -> void:
-	## A lesson's reveal set (TutorialDirector.reveal_for): everything else hides. `glow`: the keys this lesson
+	## A lesson's reveal set (the new tutorial's to give): everything else hides. `glow`: the keys this lesson
 	## or step adds - those parts appear with a short glow-in.
 	gated = true
 	revealed = {}
@@ -2140,7 +2140,7 @@ func show_out_panel() -> void:
 			"actions": [["SPECTATE  →", func():
 				out_panel.visible = false
 				spectate_button.visible = true],
-			["LEAVE ROOM" if main.online else ("CAMPAIGN" if main.get("mission") != null else "MAIN MENU"), main.to_menu]]})   # CAMPAIGN
+			["LEAVE ROOM" if main.online else "MAIN MENU", main.to_menu]]})
 	_show_screen(out_panel)
 
 
@@ -3054,15 +3054,9 @@ func pause_menu() -> void:
 		return
 	main.paused = true
 	var resume := ["RESUME  →", func(): main.paused = false; pause_panel.visible = false]
-	if main.get("director") != null:                  # TUTORIAL: PAUSE keeps working and gains LESSONS (§6)
-		s.card({"kicker": where, "headline": "PAUSED.", "players": _pause_players(),
-				"actions": [resume, [TutorialDirector.line("paused_lessons"), main.to_lessons], ["RESTART MATCH", main.restart],
-				["SETTINGS", _pause_settings], ["MAIN MENU", main.to_menu, "secondary"]]})   # UI (0.22.1): framed
-		_show_screen(pause_panel)
-		return
 	s.card({"kicker": where, "headline": "PAUSED.", "players": _pause_players(),
 			"actions": [resume, ["RESTART MATCH", main.restart], ["SETTINGS", _pause_settings],
-			["CAMPAIGN" if main.get("mission") != null else "EXIT MATCH", main.to_menu, "secondary"]]})   # CAMPAIGN: a mission leaves to its page (UI 0.22.1: framed)
+			["EXIT MATCH", main.to_menu, "secondary"]]})   # UI (0.22.1): framed
 	_show_screen(pause_panel)
 
 
@@ -3521,8 +3515,7 @@ func _debug_proto_refresh() -> void:
 	var ok: bool = main.debug_allowed()
 	_debug_proto.visible = ok
 	_debug_off_note.visible = not ok
-	_debug_off_note.text = "Off in online rooms (every player's sim must stay in sync)" if main.online \
-			else "Off in lessons and campaign missions (they run on their own clocks)"
+	_debug_off_note.text = "Off in online rooms (every player's sim must stay in sync)"
 	if _debug_add_button:
 		var mine: bool = _debug_last_node >= 0 and _debug_last_node < sim.nodes.size() and sim.nodes[_debug_last_node]["owner"] == human
 		_debug_add_button.text = ("+%d ON NODE %d" % [Rules.DEBUG_ADD_UNITS, _debug_last_node]) if mine \

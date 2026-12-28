@@ -112,23 +112,10 @@ static func piece(name: String) -> Node3D:
 	## is the cache key, so a profile/HD-pack change mid-session never hands back the wrong quality.
 	if Rules.kit2 and not _kit2_warm:
 		_warm_kit2()
-	var scene: PackedScene
-	if name.begins_with("skins/"):                  # 0.19.0 cosmetics: loaded on demand, never kept here
-		scene = Cosmetics.cached(name)
-		if scene == null:
-			scene = load(Cosmetics.kit_path(name)) as PackedScene   # (a tier-down ghost of a skin already dropped)
-	else:
-		var path := Cosmetics.kit_path(name)
-		if not _scenes.has(path):
-			_scenes[path] = load(path)
-		scene = _scenes[path]
-	var node: Node3D = scene.instantiate()
-	var fit := Cosmetics.fit(name)                  # 0.19.2: the Machinegoon looks at a vat's size, sunk into the socket
-	if not fit.is_empty():
-		for c in node.get_children():
-			if c is Node3D:
-				(c as Node3D).scale *= float(fit["scale"])
-				(c as Node3D).position = (c as Node3D).position * float(fit["scale"]) - Vector3(0, float(fit["drop"]), 0)
+	var path := Cosmetics.kit_path(name)
+	if not _scenes.has(path):
+		_scenes[path] = load(path)
+	var node: Node3D = (_scenes[path] as PackedScene).instantiate()
 	Mats.apply_detail(node)                         # Alpha 16: surface detail on the flat kit colours
 	return node
 
@@ -179,7 +166,7 @@ static func widen(n: Node3D) -> Node3D:
 	return n
 
 
-# LEGACY (before RELAY V2): the relay towers and their ledge - only campaign_page.gd's diorama and tests/kit_sheet.gd
+# LEGACY (before RELAY V2): the relay towers and their ledge - only tests/kit_sheet.gd
 const RELAY_HOUSING := {"rotation": "Relay_Rotation_Tower", "retract": "Relay_Retract",
 		"switch": "Relay_Switch_Hub", "remote": "Relay_Remote"}
 const MOUNT_DIST := 7.15             # the tower's centre on the Relay_Mount ledge (kit: 4.6..9.63 m)

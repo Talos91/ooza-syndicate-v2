@@ -825,8 +825,8 @@ static func _clean_loadout(lo) -> Dictionary:
 	return out
 
 
-# --- 0.19.0 cosmetics (HUD agent, spec I): the local ARMIES > COSMETICS pick rides in the roster like
-# the skill loadout, so every screen can call Cosmetics.set_loadout for a remote seat too. ---
+# --- 0.19.0 cosmetics: a look pick rides in the roster like the skill loadout. SKINS OUT: nothing sends or wears one now; the
+# field stays so that the rooms' messages are unchanged. ---
 func set_cosmetic(c: Dictionary) -> void:
 	## Your COSMETICS pick for the next round: {family: id} (Cosmetics.OPTIONS).
 	var clean := _clean_cosmetic(c)

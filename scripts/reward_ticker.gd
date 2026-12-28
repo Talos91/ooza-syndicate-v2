@@ -2,7 +2,7 @@ class_name RewardTicker
 extends Control
 ## A currency reward that counts up: "+140 SCRAP" with the currency's mark (PROGRESSION-DESIGN §8). For the tutorial's
 ## LESSON COMPLETE card, the match result's rewards strip and challenge claims. At most 280 x 44 pt; sized through a pt
-## helper (the caller's, e.g. CoachOverlay._pt, or n * visible height / 390). No dependency on who shows it.
+## helper (the caller's, or n * visible height / 390). No dependency on who shows it.
 ##   var t := RewardTicker.make(Rules.PROGRESSION["tutorial_lesson"], "soft", _pt)
 ##   card.add_child(t); t.play(); await t.finished
 ## The marks are drawn here (a hex nut for SCRAP, a chip for SYNDICATE CHIPS) until approved icons exist.

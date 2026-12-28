@@ -1,13 +1,13 @@
 class_name VersusScreen
 extends CanvasLayer
-## VERSUS (Alpha 21 UI pass, screen system 15): the card between DEPLOY (or a campaign mission's START) and the
+## VERSUS (Alpha 21 UI pass, screen system 15): the card between DEPLOY and the
 ## battle - your side left (YOU / SEAT A; you by your name), the rivals right (RIVAL / SEAT B; free-for-alls:
 ## every rival's faction, compact), VS between them, the map / mode / difficulty line, ENTER BATTLE. A tap
 ## anywhere, a key, or AUTO_SECONDS goes on. It sits over the freshly built match, which is held paused until then
-## (hold_match / hold_mission), so the match's own set-up and clock are untouched - it only starts a moment later.
+## (hold_match), so the match's own set-up and clock are untouched - it only starts a moment later.
 ## Never shown for lessons, the dedicated host, headless runs or command-line match / screenshot runs (wanted());
 ## a RESTART / REMATCH relaunches straight into the match (main._ready -> _start_map), so it never slows repeated
-## play; a campaign RETRY (the same mission again, relaunched) skips it too. Canvas units like the menu's shell
+## play. Canvas units like the menu's shell
 ## pages (UiKit), >= 44 pt / 12.5 pt on phones.
 ## ONLINE (0.22.3, Daniele 2026-09-29: "every time you press DEPLOY you can see the map loading"): a room's round
 ## shows the card too (hold_online, from main._start_online), as a loading screen: it covers the map build and the
@@ -20,15 +20,12 @@ extends CanvasLayer
 signal finished
 
 const AUTO_SECONDS := 3.0
-const SKIP_ARGS := ["--map=", "--demo", "--shots=", "--ff=", "--menu-", "--mission", "--tutorial=", "--scenario=",
+const SKIP_ARGS := ["--map=", "--demo", "--shots=", "--ff=", "--menu-", "--scenario=",
 		"--thumb=", "--focus="]
-static var last_mission := ""                      # the mission the card was last offered for (its RETRY skips it)
-static var _mission_ok := false                    # start_mission's verdict, used by the next _mission_start
 
 var main: Node
 var mobile := false
 var content: Control
-var mission_key := ""
 var _t := 0.0
 var _left := 0.0                                   # seconds before AUTO continues (the countdown line)
 var _count: Label
@@ -93,7 +90,7 @@ static func wanted(m) -> bool:
 		if a.begins_with("--versus-shot="):              # the screenshot helper asks for it
 			return true
 	var nt := _net_node()
-	if (nt != null and bool(nt.dedicated)) or m.online or m.director != null or DisplayServer.get_name() == "headless":
+	if (nt != null and bool(nt.dedicated)) or m.online or DisplayServer.get_name() == "headless":
 		return false
 	for a in OS.get_cmdline_user_args():
 		for p in SKIP_ARGS:
@@ -117,7 +114,7 @@ static func hold_online(m) -> bool:
 	## main._start_online, after _start_map: the card over a room's round while it loads (never the room server's
 	## match host, a lesson, a headless run). The match is not paused: Net's barrier and the host's clock run as before.
 	var nt := _net_node()
-	if (nt != null and bool(nt.dedicated)) or m.director != null or DisplayServer.get_name() == "headless":
+	if (nt != null and bool(nt.dedicated)) or DisplayServer.get_name() == "headless":
 		return false
 	for a in OS.get_cmdline_user_args():
 		for p in SKIP_ARGS:
@@ -225,30 +222,9 @@ func online_wait_text() -> String:
 	return "ENTERING BATTLE…"
 
 
-static func note_mission(key: String, from_menu: bool) -> void:
-	## main.start_mission: the card for a mission started from the campaign page or a new one (NEXT MISSION), not for
-	## a RETRY of the same mission.
-	_mission_ok = from_menu or key != last_mission
-	last_mission = key
-
-
-static func hold_mission(m) -> bool:
-	## main._mission_start (the briefing's START): true = the card is up and calls _mission_start again when it ends.
-	if not _mission_ok or not wanted(m):
-		return false
-	_mission_ok = false
-	m.paused = true                                   # (--mission-start comes here unpaused)
-	var v := VersusScreen.new()
-	v.main = m
-	v.mission_key = str(m.mission.key) if m.mission != null else ""
-	v.finished.connect(func(): m._mission_start())
-	m.add_child(v)
-	return true
-
-
 # ------------------------------------------------------------------ the card
 func _ready() -> void:
-	layer = 6                                        # over the HUD (1) and the mission overlay (3)
+	layer = 6                                        # over the HUD (1)
 	if lobby:
 		layer = 120                                  # 0.23.2: over the lobby's menus too
 	mobile = bool(main.mobile)
@@ -613,12 +589,9 @@ func _side(seats: Array, pos: Vector2, dims: Vector2, mine: bool) -> float:
 func _title_of(seat: String, f: String) -> Array:
 	## [name, caption] under a character. HUD pass (Daniele: "if the user is a human his name needs to be shown ...
 	## instead of his faction only"): a human by the player's name over the faction; an AI by its faction over its
-	## level ("MAW  ·  VETERAN AI"); a mission's rival by its name.
+	## level ("MAW  ·  VETERAN AI").
 	var nm: String = UiKit.NAMES.get(f, f.to_upper())
 	var sub: String = UiKit.SUBS.get(f, "")
-	if mission_key != "" and seat != str(main.HUMAN):
-		var r := Campaign.rival_of(Campaign.mission(mission_key))
-		return [str(r.get("name", nm)), "%s  ·  %s" % [nm, sub]]
 	var w: Dictionary = main.seat_who(seat) if main.has_method("seat_who") else {}
 	if bool(w.get("human", false)):
 		return [str(w["name"]) if str(w["name"]) != "" else "PLAYER", "%s  ·  %s" % [nm, sub]]
@@ -640,8 +613,6 @@ func _compact_of(seat: String, f: String) -> String:
 
 func _info_line() -> String:
 	var mp := str(main.map.get("name", "")).replace("*", "").to_upper()
-	if mission_key != "":
-		return "%s  ·  CAMPAIGN  ·  %s" % [mp, str(main.ai_level).to_upper()]
 	if online and net != null:
 		return "%s  ·  %s  ·  ROOM %s  ·  ROUND %d" % [mp, _mode_names().get(str(main.mode), str(main.mode)), str(net.room_code), int(net.match_round) + (1 if lobby else 0)]   # (a lobby card: the round about to start)
 	return "%s  ·  %s  ·  %s" % [mp, _mode_names().get(str(main.mode), str(main.mode)), str(main.ai_level).to_upper()]

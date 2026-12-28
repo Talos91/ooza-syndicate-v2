@@ -144,10 +144,7 @@ static func guide(m) -> void:
 		p.say("%d / %d" % [n + 1, pages.size()], Rect2(x + 180, ky + 35, 150, 60), 15.0)
 		p.btn("key-oval", Rect2(x + 340, ky, 170, 132), ">", turn.call(1), false, n >= pages.size() - 1, 18.0)
 	var rk := Rect2(R - 44.0 - 522.0, ky, 522, 132)
-	if m._guide_tab in ["factions", "skills"]:
-		p.btn("key-oval", rk, "ARMIES", func(): m.show_armies(), false, false, 15.0)
-	else:
-		p.btn("key-oval", rk, "TRAINING" if TutorialDirector.ENABLED else "TRAINING · SOON", m.show_tutorial, false, not TutorialDirector.ENABLED, 15.0)
+	p.btn("key-oval", rk, "ARMIES", func(): m.show_armies(), false, false, 15.0)
 	p.bar("guide")
 
 

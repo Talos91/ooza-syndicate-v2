@@ -120,8 +120,7 @@ static func draw(m) -> void:
 	var back: bool = not HudI5.net().rejoin.is_empty()                 # dropped out of a room: back into the same seat
 	var least: float = 44.2 / (UiKit.pt_per_px(m.get_viewport().get_visible_rect().size) * m.content.scale.y) / u
 	var step := maxf(140.0, least + 1.0)                  # a small phone: further apart, so that no touch meets the next
-	var camp_on := true                                   # (goes with the campaign)
-	var n_keys := 2 + (1 if back else 0) + (1 if camp_on else 0)   # ONLINE is behind PLAY (PlayPick); here only the way back into a room
+	var n_keys := 2 + (1 if back else 0)   # ONLINE is behind PLAY (PlayPick); here only the way back into a room
 	var y0 := 576.0 - (step * n_keys + 34.0) / 2.0
 	var ky := func(i: int) -> float: return y0 + 21.0 + step * i + (step - 140.0) / 2.0
 	put.call("panel", Rect2(1932, y0, 570, step * n_keys + 34.0), R, P)
@@ -129,7 +128,6 @@ static func draw(m) -> void:
 		put.call(HudI5.menu("key-oval"), Rect2(1956, ky.call(i), 522, 132), R, P)
 	var k0: float = ky.call(0)
 	var k1: float = ky.call(1 if back else 0)
-	var k2: float = ky.call(n_keys - 2)
 	if back:
 		_light(art, at.call(Rect2(1956, k0, 522, 132), R, P), u)
 		say.call("RECONNECT", Rect2(2014, k0 + 18.5, 406, 50), R, P, 15.0, Kit45.INK44)
@@ -149,20 +147,6 @@ static func draw(m) -> void:
 	if bar.size.x > bar.size.y:
 		art.calls.append(func(ci): ci.draw_colored_polygon(HudP1.round_rect_pts(bar, bar.size.y / 2.0), Kit45.TEAL44))
 	hit.call(Rect2(1956, k1, 522, 132), R, P, "CHALLENGES", m.show_challenges).tooltip_text = "%d TO CLAIM" % n if n > 0 else ""
-	var cf: String = m._hub_faction()
-	var camp := Rect2(1956, k2, 522, 132)
-	if Campaign.ENABLED and cf != "":
-		say.call("CAMPAIGN", Rect2(2014, k2 + 37, 406, 56), R, P, 15.0, Kit45.INK44)
-		hit.call(camp, R, P, "CAMPAIGN", func():
-			m._hub_f = cf
-			m.show_campaign())
-	elif TutorialDirector.ENABLED:
-		say.call("TRAINING", Rect2(2014, k2 + 37, 406, 56), R, P, 15.0, Kit45.INK44)
-		hit.call(camp, R, P, "TRAINING", m.show_tutorial)
-	else:
-		say.call("CAMPAIGN", Rect2(2014, k2 + 19, 406, 48), R, P, 15.0, Kit45.MUTED44)
-		say.call("SOON", Rect2(2109, k2 + 70, 216, 42), R, P, 12.5, Kit45.MUTED44, false)
-		hit.call(camp, R, P, "CAMPAIGN SOON", Callable(), true)
 	_match(m, art, st, put, say, hit, at, R, P, u, ky.call(n_keys - 1))
 	# --- the foot: the tube across the whole screen, the housing, PLAY
 	var pg := PageI5.open(m, st)                          # (the bar as on every page: the same size at the same place, so it never jumps)

@@ -144,8 +144,8 @@ static func is_unlocked(item: String) -> bool:
 	var p := item.split(":")
 	if p.size() < 2:
 		return false
-	if item == "vat:graduate":                    # the tutorial's reward, locked even while testing
-		return unlocks.has(item) or TutorialDirector.all_done()
+	if item == "vat:graduate":                    # the old tutorial's reward, locked even while testing
+		return unlocks.has(item) or OldProgress.tutorial_done()
 	if p[1] == "default" or unlock_all or unlocks.has(item):
 		return true
 	if p[0] == "skill":
@@ -657,11 +657,6 @@ static func duration_text(seconds: int) -> String:
 	if m >= 24 * 60:
 		return "%d d %d h" % [m / (24 * 60), (m / 60) % 24]
 	return "%d h %02d min" % [m / 60, m % 60] if m >= 60 else "%d min" % maxi(m, 1)
-
-
-static func third_skill_line() -> String:
-	## The tutorial's final screen: said only when the SCRAP really covers a skill.
-	return "Enough SCRAP for a 3rd skill - ARMIES" if balance("soft") >= int(Rules.PRICES["skill"]["soft"]) else ""
 
 
 static func _now() -> int:
