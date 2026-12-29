@@ -26,7 +26,7 @@ static func tabs(p: PageI5, list: Array, sel: String) -> void:
 	p.row(1)
 	var w := (R - L - 14.0 * (list.size() - 1)) / list.size()
 	for i in range(list.size()):
-		p.btn("key-oval", Rect2(L + i * (w + 14.0), 164, w, 132), str(list[i][1]), list[i][2], str(list[i][0]) == sel, false, 14.0)
+		Sfx.mark(p.btn("key-oval", Rect2(L + i * (w + 14.0), 164, w, 132), str(list[i][1]), list[i][2], str(list[i][0]) == sel, false, 14.0), "page")
 
 
 # ------------------------------------------------------------------ PROFILE

@@ -175,11 +175,12 @@ func _show() -> void:
 				(b2 as Button).disabled = (b2.get_meta("d") < 0 and page == 0) or (b2.get_meta("d") > 0 and page == pages.size() - 1)
 
 
-func flip(d: int) -> void:
+func flip(d: int, say := true) -> void:                # say: false from a key that sounded already
 	if pages.size() < 2:
 		return
 	page = clampi(page + d, 0, pages.size() - 1)
-	Sfx.play_ui("tap")
+	if say:
+		Sfx.play_ui("page")
 	_show()
 
 
@@ -194,8 +195,8 @@ func _make_pager(m, ph: float) -> void:
 	var prev: Button
 	var next: Button
 	if m != null:
-		prev = UiKit.make_btn(m, "‹", Vector2(bw, ph), func(): flip(-1), "secondary", f, 22)
-		next = UiKit.make_btn(m, "›", Vector2(bw, ph), func(): flip(1), "secondary", f, 22)
+		prev = UiKit.make_btn(m, "‹", Vector2(bw, ph), func(): flip(-1, false), "secondary", f, 22)
+		next = UiKit.make_btn(m, "›", Vector2(bw, ph), func(): flip(1, false), "secondary", f, 22)
 	else:                                          # a list outside a menu page: plain buttons
 		prev = Button.new()
 		prev.text = "‹"

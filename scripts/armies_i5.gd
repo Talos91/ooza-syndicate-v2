@@ -59,9 +59,9 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 			p.art.calls.append(func(ci): _round(ci, face, fw))
 		p.key("key-picture", r, tf == f, PageI5.lit(tf))
 		p.say(str(UiKit.NAMES[tf]), Rect2(r.position + Vector2(98 if p.tight else 107, 41), Vector2(154 if p.tight else 138, 48)), 12.5, Kit45.INK44, not p.tight, 0, tf == f)
-		p.hit(r, str(UiKit.NAMES[tf]), func():
+		Sfx.mark(p.hit(r, str(UiKit.NAMES[tf]), func():
 			m._skill_tip = ""
-			m.show_armies(tf))
+			m.show_armies(tf)), "select")
 	# --- the skills
 	p.row(2)
 	p.put("panel", Rect2(672, 308, 1766, 620))
@@ -110,12 +110,14 @@ static func _skills(m, p: PageI5, f: String, seat: Color, rlock: bool, rects: Di
 			p.pic(ic if ic != null else ArmyPresets.icon(sid), Rect2(r.position + Vector2(117 - 31, 54 - 31), Vector2(62, 62)), ink)
 			p.say(str(m.SKILL_SHORT44.get(nm, nm.split(" ")[0])), Rect2(r.position + Vector2(12, 98), Vector2(210, 42)), 12.5 if nm.length() > 7 else 13.0, ink, not p.tight, 0, lo.get(slot, "") == sid)
 			rects[sid] = p.at(r)
-			p.hit(r, "", func():
+			var sb := p.hit(r, "", func():
 				if Progression.is_unlocked("skill:" + sid) and not rlock:   # (READY: the tip shows, nothing changes)
 					ArmyPresets.set_pick(f, slot, sid)
 					m._preset_changed()
 				m._skill_tip = sid
-				m.show_skills(slot)).tooltip_text = nm
+				m.show_skills(slot))
+			sb.tooltip_text = nm
+			Sfx.mark(sb, "select")
 
 
 static func _round(ci: CanvasItem, t: Texture2D, r: Rect2) -> void:

@@ -189,6 +189,7 @@ func _rebuild() -> void:
 		b.pressed.connect(func():
 			if _drag():
 				return
+			Sfx.press(b)
 			if state == "locked" and buyable:
 				unlock_pressed.emit()
 			else:

@@ -98,7 +98,10 @@ func btn(n: String, r: Rect2, word: String, call: Callable, lit := false, off :=
 	var col := Color("2a1608") if n == "key-gold" else (Kit45.INK44_OFF if off else Kit45.INK44)
 	var g := HudI5.glass(n, r, 1.0)
 	say(word, Rect2(g.position + Vector2(24, g.size.y * 0.2), g.size - Vector2(48, g.size.y * 0.4)), pt, col, true, 0, lit and not off)
-	return hit(r, word, call, off)
+	var b := hit(r, word, call, off)
+	if n == "key-gold" and Sfx.kind_of(b) == "tap":
+		Sfx.mark(b, "confirm")
+	return b
 
 
 func stroke(r: Rect2, col := HudI5.METAL) -> void:
@@ -552,7 +555,7 @@ func _bar(sel: String) -> void:
 		pic(t, Rect2(gx - ink.position.x, 1041.5, 60, 60))
 		say(it[0], Rect2(gx + ink.size.x + 15.0, 1046.5, w, 50), 14.0, Kit45.INK44, head, 0, id == sel)
 		if not (id == "home" and m._is_main):
-			hit(r, it[0], func(): m._on_tab(id))
+			Sfx.mark(hit(r, it[0], func(): m._on_tab(id)), "page")
 	put("play-raised", Rect2(1029, 960, 474, 204))
 	say("PLAY", Rect2(1107, 1018, 318, 84), 24.0, Color("2a1608"))
 	hit(Rect2(1041, 966, 450, 183), "PLAY", func(): PlayPick.toggle(m))
@@ -573,7 +576,7 @@ func _top(title: String, sub: String, back := Callable(), back_word := "") -> vo
 	if back.is_valid():
 		key("key-oval", Rect2(860, 11, 390, 132))
 		say(back_word, Rect2(890, 48, 330, 56), 13.0)
-		hit(Rect2(860, 13, 390, 132), back_word, back)
+		Sfx.mark(hit(Rect2(860, 13, 390, 132), back_word, back), "back")
 	var sx := 2235.0 - maxf(150.0, need() + 1.0)            # (a small phone: SOUND steps aside, so the two touches never meet)
 	Progression.level()
 	for it in [["CUR-1", "soft", 1300.0], ["CUR-2", "premium", 1558.0]]:

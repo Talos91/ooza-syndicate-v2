@@ -144,6 +144,7 @@ func _draw_all() -> void:
 	out.size = p.full
 	out.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed:
+			Sfx.play_ui("back")
 			close.call_deferred())
 	add_child(out)
 	plate = Control.new()
@@ -184,6 +185,9 @@ func _draw_all() -> void:
 	p.st = MenuBits.stage(m, foot, size)
 	p.over()
 	p._bar(m._bar_sel)
+	for b in foot.find_children("*", "Button", true, false):
+		if b.text == "PLAY":                             # (open: PLAY closes it again)
+			Sfx.mark(b, "back")
 	_place()
 
 

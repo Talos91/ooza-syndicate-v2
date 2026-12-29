@@ -69,6 +69,7 @@ func _button(text: String, call: Callable, primary: bool) -> Button:
 	b.add_theme_font_override("font", UI_FONT)
 	b.add_theme_font_size_override("font_size", 34)
 	UiSkin.button(b, "vex", primary)
+	b.pressed.connect(func(): Sfx.press(b))
 	b.pressed.connect(call)
 	return b
 

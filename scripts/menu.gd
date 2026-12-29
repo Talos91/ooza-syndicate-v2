@@ -274,7 +274,9 @@ func button(text: String, call: Callable, width: float = 130.0) -> Button:
 	b.add_theme_stylebox_override("pressed", pressed)
 	b.add_theme_color_override("font_disabled_color", Color("a6b2bb"))
 	b.add_theme_font_size_override("font_size", int(round(fsz(19) * K)))
-	b.pressed.connect(func(): call.call_deferred())
+	b.pressed.connect(func():
+		Sfx.press(b)
+		call.call_deferred())
 	UiSkin.button(b, skin())
 	return b
 
@@ -305,7 +307,9 @@ func hex_chip(pos: Vector2, dims: Vector2, fill: Color, wedges: Array, picked: b
 	b.fill = fill
 	b.wedges = wedges
 	b.tooltip_text = tip
-	b.pressed.connect(func(): call.call_deferred())
+	b.pressed.connect(func():
+		Sfx.press(b)
+		call.call_deferred())
 	content.add_child(b)
 	b.picked = picked                                 # after add_child: picked's setter needs `size` set
 	return b
@@ -1190,6 +1194,7 @@ func _tabs44(st: Kit45.Stage, tabs: Array, sel: String, pick: Callable, y := 62.
 		var id: String = tabs[i][0]
 		var b := st.key("KEY44", 22.0 + i * (w + 8.0), y, w, 44, str(tabs[i][1]), func(): pick.call(id), id == sel)
 		b.size_pt = 14.0
+		Sfx.mark(b, "page")
 
 
 func _pager44(st: Kit45.Stage, page: String, n_pages: int, redraw: Callable, x: float, y: float, more := Callable()) -> int:
@@ -1453,6 +1458,7 @@ func show_factions() -> void:
 			main.SEAT_FACTIONS[main.HUMAN] = f
 			show_factions(), f == faction)
 		k.text = str(UiKit.NAMES[f])                   # (tests find the keys by their text)
+		Sfx.mark(k, "select")
 		Life44.unit_card(k, f, 0.165 if not HudI5.on() else 0.205 * cw / 151.0, Vector2(0.5, 0.68 if not HudI5.on() else 0.72), f == faction and _picked != "" and _picked != f, f == faction and not HudI5.on())
 		var tx := 12.0 if fl < 13.0 else (7.0 if HudI5.on() else 6.0)
 		var ty := 62.0 + ch - (39.0 if HudI5.on() else 48.0)          # (the two lines stand midway between the unit's foot and the rim)
@@ -1517,6 +1523,7 @@ func _roster_tile(f: String, pos: Vector2, dims: Vector2) -> void:
 		faction = f
 		main.SEAT_FACTIONS[main.HUMAN] = f
 		show_factions(), "selected" if picked else "secondary", f)
+	Sfx.mark(b, "select")
 	var hs := b.size.y - 10.0
 	var nh := UiKit.line_h(self, 15, true)
 	# iOS: the name keeps its letters on a narrow tile ("EMBEI") - the emblem goes first, then the character shrinks
@@ -2653,6 +2660,7 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 			_skill_tip = ""
 			show_armies(tf), tf == _army)
 		fb.left44 = true
+		Sfx.mark(fb, "select")
 		fb.size_pt = 13.0
 		fb.label_box44 = Rect2(44, 0, 58, 44)          # life pass Part 2: the 32 pt avatar at the left, the name beside it
 		Life44.avatar(st, tf, 22.0 + 112.0 * i + 6.0, 68, 32)
@@ -2722,6 +2730,7 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 				show_skills(slot), lo.get(slot, "") == sid)
 			var nm := ArmyPresets.skill_name(sid).to_upper()
 			kb.tooltip_text = nm
+			Sfx.mark(kb, "select")
 			rects[sid] = st.R(kx, y + 14.0, w, 50)
 			var ink := Kit45.INK44 if open else Kit45.INK44_OFF
 			var sic := Life44.skill_tex(sid)                # life pass Part 2: the armies43 skill art (26 pt), dimmed while locked
@@ -3000,6 +3009,7 @@ func show_maps() -> void:
 		var b := st.key("KEY44", x, y, cw, ch, "", func():
 			map_path = mp
 			show_maps(), picked)
+		Sfx.mark(b, "select")
 		b.tooltip_text = nm
 		b.text = nm
 		if MapPool.is_test(mp):                        # TEST MAPS (2026-12-28)
@@ -3093,6 +3103,7 @@ func show_maps() -> void:
 					show_maps()
 		row.append(st.key("KEY44", kx, by, fw, kk, label, call, lit, off))
 		row[-1].size_pt = 13.0
+		Sfx.mark(row[-1], "select" if kind == "random" else ("tap" if kind == "rules" else "page"))   # (a list = another page of maps)
 		kx += fw + gap
 	PageI5.letters(self, row)
 	if kx + kk <= px - gap + 1.0:                          # the picked map's favourite star (FAV n lists them)
@@ -3192,6 +3203,7 @@ func _setting_sheet(_sel: Dictionary) -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed:
+			Sfx.play_ui("back")
 			_bg_sheet = false
 			_redraw.call_deferred())
 	content.add_child(dim)
@@ -3407,6 +3419,7 @@ func _s44(title: String, sub: String, w: float, h: float, y: float, on_back: Cal
 	if tap_out.is_valid():
 		dim.gui_input.connect(func(e):
 			if e is InputEventMouseButton and e.pressed:
+				Sfx.play_ui("back")
 				tap_out.call_deferred())
 	content.add_child(dim)
 	var st := Kit45.Stage.new()
@@ -3489,6 +3502,7 @@ func _s44_ai(title: String, cur_f: String, cur_lv: String, on_f: Callable, on_lv
 	_t44(st, x + 16.0, y + 118.0, 200, "ARMY", 11.0, Kit45.TEAL44)
 	var rk := _s44_key(st, x + 16.0, y + 132.0, 92, 52, "", func(): on_f.call("random"), cur_f == "random" or not UiKit.NAMES.has(cur_f), not enabled)
 	rk.text = "RANDOM"
+	Sfx.mark(rk, "select")
 	rk.tints["lit"] = PageI5.lit(cur_f)
 	_t44(st, x + 62.0, y + 149.0, 86, "RANDOM", 12.0, Kit45.INK44, true, 1, true)
 	Life44.dots(st, x + 34.0, y + 167.0, FACTIONS.map(func(f): return UiKit.accent(f)), 4.0, 12.0)
@@ -3497,6 +3511,7 @@ func _s44_ai(title: String, cur_f: String, cur_lv: String, on_f: Callable, on_lv
 		var kx := x + 116.0 + i * 90.0
 		var k := _s44_key(st, kx, y + 132.0, 84, 52, "", func(): on_f.call(f), f == cur_f, not enabled)
 		k.text = str(UiKit.NAMES[f])
+		Sfx.mark(k, "select")
 		k.tints["lit"] = PageI5.lit(f)              # (the army's own colour, as in ARMIES)
 		Life44.avatar(st, f, kx + (28.0 if HudI5.on() else 27.0), y + (137.0 if HudI5.on() else 136.0), 28.0 if HudI5.on() else 30.0)
 		_t44(st, kx + 42.0, y + (174.0 if HudI5.on() else 176.0), 80, str(UiKit.NAMES[f]), 10.0, Kit45.INK44 if HudI5.on() else UiKit.accent(f), true, 1, true)
@@ -3798,7 +3813,7 @@ func _setup_map(pos: Vector2, dims: Vector2) -> void:
 	hit.focus_mode = Control.FOCUS_NONE
 	hit.size = pd
 	hit.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-	hit.pressed.connect(_open_maps)
+	hit.pressed.connect(func(): UiKit.acknowledge(hit, _open_maps))
 	_shell_add(hit, Vector2(pos.x + pad, py))
 	var tx := pos.x + pad
 	var tags := [MODE_NAMES.get(mode, mode), "%d NODES" % sel["nodes"].size()]
@@ -4385,6 +4400,7 @@ func _sheet_frame(kicker: String, headline: String, dims: Vector2) -> Rect2:
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed:
+			Sfx.play_ui("back")
 			_close_lobby_sheet.call_deferred())
 	content.add_child(dim)
 	dims = Vector2(content.size.x - 2.0 * maxf(60.0, shell_x() * 2.5), minf(dims.y, content.size.y - 20.0))   # ROUND 2b: wide sheets, big controls
@@ -4711,13 +4727,16 @@ func _join_from_field() -> void:
 	if not OS.has_feature("web"):
 		return
 	if not _code_field_ready():
+		Sfx.play_ui("tap")
 		_open_code()
 		return
 	var code := str(JavaScriptBridge.eval("OozeRoom.codeValue()", true)).strip_edges().to_upper()
 	if not _valid_code(code):
+		Sfx.play_ui("error")
 		_code_error = "Enter all four characters from the host." if code != "" else "Type the host's four-character code first."
 		show_main()
 		return
+	Sfx.play_ui("confirm")
 	_code_error = ""
 	_code_value = code
 	ArmyPresets.send_to(Net, faction)                         # the register carries your ARMIES preset
@@ -4950,6 +4969,7 @@ func _profile_tabs(sel: String, crumb: String, back := Callable(), sub := "YOUR 
 		var t: String = tabs[i][0]
 		var b := st.key("KEY44", 22.0 + i * (w + 8.0), 62, w, 44, "HISTORY" if t == "MATCH HISTORY" else t, tabs[i][1] if t != cur else Callable(), t == cur)
 		b.size_pt = 14.0
+		Sfx.mark(b, "page")
 	return st
 
 

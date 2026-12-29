@@ -159,6 +159,7 @@ static func tap_out(st: Kit45.Stage, page: Control, call: Callable) -> void:
 	c.size = page.get_viewport_rect().size / page.scale
 	c.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed:
+			Sfx.play_ui("back")
 			call.call_deferred())
 	st.add_child(c)
 

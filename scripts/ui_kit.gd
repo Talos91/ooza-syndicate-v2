@@ -252,12 +252,11 @@ static func make_btn(m, text: String, dims: Vector2, call: Callable, kind := "se
 	dims.y = tap_h(m, dims.y)
 	b.custom_minimum_size = dims
 	b.size = dims
+	if kind == "primary" and Sfx.kind_of(b) == "tap":
+		Sfx.mark(b, "confirm")                        # SOUND: the primary action confirms (PLAY AGAIN keeps its own)
 	_shrink_btn(b, dims.x - 24.0)                     # designer 10 (11-18): "PLA" / "COMING SOO" - the words shrink to fit their key
 	if call.is_valid():
-		var ui := "confirm" if kind == "primary" else "tap"   # SOUND: the primary action confirms, the rest tap (sfx.gd)
-		b.pressed.connect(func():
-			Sfx.play_ui(ui)
-			acknowledge(b, call))
+		b.pressed.connect(func(): acknowledge(b, call))
 	return b
 
 
@@ -288,6 +287,9 @@ static func shrink_label(l: Label, room: float) -> void:
 	l.add_theme_font_size_override("font_size", fs)
 
 
+static var dry := false                               # tests/sound_keys.gd: a tap answers and sounds, its call is left out
+
+
 static func acknowledge(b: Control, call: Callable) -> void:
 	## A tap is answered at once (Daniele's phone test, 2026-09-28: "you need to double or triple click any menu item" -
 	## the tap worked, but a phone builds the next page for a few tenths of a second with nothing on screen saying so,
@@ -295,6 +297,8 @@ static func acknowledge(b: Control, call: Callable) -> void:
 	if b.get_meta("busy", false):
 		return
 	b.set_meta("busy", true)
+	var quiet := not Sfx.sound_on()
+	Sfx.press(b)                                      # SOUND: the one place where a menu key sounds
 	b.modulate = Color(1.45, 1.45, 1.45)
 	Juice.punch(b)                                    # J4: a squeeze with the flash (a wired key squeezed on its press)
 	var tree := b.get_tree()
@@ -302,7 +306,10 @@ static func acknowledge(b: Control, call: Callable) -> void:
 		await tree.process_frame
 		if DisplayServer.get_name() != "headless":    # headless (the suites) draws nothing, so frame_post_draw never comes
 			await RenderingServer.frame_post_draw
-	call.call()
+	if not dry:
+		call.call()
+	if quiet and Sfx.sound_on():                      # (SETTINGS > SOUND ON: heard now, it was silent above)
+		Sfx.play_ui("tap")
 	if is_instance_valid(b):                          # a pick that stays on the page (a toggle): back to normal
 		b.modulate = Color.WHITE
 		b.set_meta("busy", false)
@@ -371,9 +378,8 @@ static func back_link(m, right_x: float, y: float, call: Callable, text := "← 
 	## (Daniele, 0.22.0: "the LEAVE ROOM button needs to be like other buttons, right now it's invisible").
 	var w := text_w(m, text, 15, true) + 40.0
 	var b := make_btn(m, text, Vector2(w, 42.0), Callable(), "secondary", m.shell_f if "shell_f" in m else "vex", 15)
-	b.pressed.connect(func():
-		Sfx.play_ui("back")                                 # SOUND
-		acknowledge(b, call))
+	Sfx.mark(b, "back")
+	b.pressed.connect(func(): acknowledge(b, call))
 	return add(m, b, Vector2(right_x - w, y)) as Button
 
 

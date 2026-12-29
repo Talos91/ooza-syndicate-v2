@@ -12,7 +12,8 @@ extends Node
 ## moving, (Very) Last Stand, your own Gooket / laser now and then, your vat turning into a Gooket and back, the end. Everything else is silent.
 ## Of sounds that clash the higher rank plays and the other is dropped (_decide). The goo speaks on some of them, at most every
 ## Rules.SOUND_SAY_GAP s, its takes in turn. The music is never turned down. No positional audio.
-## Menus: Sfx.play_ui("tap" | "page" | "select" | "confirm" | "play" | "back" | "error") - UiKit's shared button factory calls it.
+## Menus: every key sounds in ONE place, Sfx.press(key), called by UiKit.acknowledge (all menu keys answer their tap there), so no key can
+## sound twice. Which sound: what the page said with Sfx.mark(key, kind), else its word (kind_of). play_ui(kind) = the sound itself.
 ## SETTINGS > DISPLAY > AUDIO (and PAUSE > SETTINGS): SOUND ON / OFF (Daniele 2026-09-28: "don't forget a sound
 ## on/off in the options"; OFF = silent, menus and matches alike) and VOLUME (Rules.SOUND_VOLUME_STEPS, %), saved in
 ## user://settings.cfg [audio] and applied to the Sfx bus at once (MUSIC / MUSIC VOLUME drive the Music bus the same way,
@@ -468,8 +469,35 @@ func _fade_out(i: int) -> void:
 	envelopes[i] = tw
 
 
+static func mark(b: Object, kind: String) -> void:
+	## This key's sound, where its word does not tell it ("page" a tab, "select" a map / army / skill, "none" its call sounds itself).
+	b.set_meta("sound", kind)
+
+
+static func kind_of(b: Object) -> String:
+	if b.has_meta("sound"):
+		return str(b.get_meta("sound"))
+	var w := str(b.get("label")) if b is Kit45.Btn and str(b.get("label")) != "" else str(b.get("text"))
+	w = w.replace("→", "").replace("←", "").strip_edges()
+	if w in ["<", ">", "‹", "›"]:
+		return "page"
+	if w in ["TEST", "TEST SOUND", "JOIN ROOM"]:        # (they sound themselves: the test sound; confirm or error)
+		return "none"
+	if w in ["PLAY", "PLAY AGAIN"]:
+		return "play"
+	if w in ["BACK", "CLOSE", "CANCEL", "LEAVE ROOM", "LEAVE MATCH", "EXIT MATCH", "HOME", "NO THANKS"]:
+		return "back"
+	return "confirm" if w == "DONE" or b is Kit45.Btn and str(b.get("fam")).begins_with("GOLD") else "tap"
+
+
+static func press(b: Object) -> void:
+	var kind := kind_of(b)
+	if kind != "none":
+		play_ui(kind)
+
+
 static func play_ui(kind: String, force := false) -> void:
-	## A menu sound (UI_FILES); UiKit's buttons call it. Its players live under the tree
+	## A menu sound (UI_FILES). Its players live under the tree
 	## root, so a button that reloads the scene (DEPLOY, PLAY AGAIN) still finishes its sound.
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null or tree.root == null or not _can_play(tree.root):

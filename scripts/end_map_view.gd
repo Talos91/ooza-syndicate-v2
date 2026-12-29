@@ -80,4 +80,5 @@ func _word(t: String, base: float, pt: float, col: Color, head: bool) -> void:
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		accept_event()
+		Sfx.play_ui("back")
 		queue_free()

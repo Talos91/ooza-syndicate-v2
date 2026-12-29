@@ -446,6 +446,7 @@ static func _choose(m, st: Kit45.Stage, mine: Dictionary, locked: bool, lw: floa
 		var r: Vector2 = row.call(i, 5)
 		var b := st.key("KEY44", r.x, y0 + 19, r.y, 44, "", func(): m._choose_army(g), false, locked and g != f)
 		b.text = "ARMY " + str(UiKit.NAMES[g])
+		Sfx.mark(b, "select")
 		if g == f:
 			_lit(st, r.x, y0 + 19, r.y, 44, PageI5.lit(g))      # (the army's own colour, as in ARMIES)
 		var d := 30.0 if r.y > 85.0 else 25.0
@@ -488,6 +489,7 @@ static func _choose(m, st: Kit45.Stage, mine: Dictionary, locked: bool, lw: floa
 			var nm := ArmyPresets.skill_name(id).to_upper()
 			b.text = nm
 			b.tooltip_text = nm
+			Sfx.mark(b, "select")
 			var dimmed := b.disabled or not skills
 			if HudI5.on():
 				_skill_key(m, st, b, id, nm, r, y + 18.0, sel, dimmed, bold)
