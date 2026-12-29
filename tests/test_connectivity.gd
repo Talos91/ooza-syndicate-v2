@@ -104,7 +104,7 @@ func reachable_rests(sim: Sim) -> Array:
 		if n["relay"] != "" and not sim.collapsed.get(n["id"], false) and sim.relay_states(n).size() > 1 and not sim.relay_fixed(n["id"]) \
 				and not Rules.is_proto(n["relay"]):
 			ids.append(n["id"])
-	var keys := ["relay_index", "relay_phase", "relay_cd", "relay_t", "relay_pending", "owner", "moving_edges"]
+	var keys := ["relay_index", "relay_phase", "relay_cd", "relay_t", "relay_pending", "owner", "moving_edges", "relay_home"]
 	var saved := {}
 	for id in ids:
 		saved[id] = {}
@@ -124,10 +124,12 @@ func reachable_rests(sim: Sim) -> Array:
 				n["relay_phase"] = ""
 				n["relay_cd"] = 0.0
 				n["moving_edges"] = []
+				n["relay_home"] = -1
 			if not sim._fire_relay_by(sim.nodes[id], "A"):
 				continue
 			var nxt: Dictionary = cur.duplicate()
-			nxt[id] = int(sim.nodes[id]["relay_pending"])
+			var home := int(sim.nodes[id].get("relay_home", -1))   # (12-28: a switch out for a moment comes back by itself: it rests at home)
+			nxt[id] = home if home >= 0 else int(sim.nodes[id]["relay_pending"])
 			if not seen.has(str(nxt)):
 				seen[str(nxt)] = nxt
 				open.append(nxt)
