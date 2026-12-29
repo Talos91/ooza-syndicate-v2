@@ -1,6 +1,6 @@
 extends "res://tests/relay_look_shot.gd"
 ## UNITS OUT OF A RELAY'S PORTALS: real sends from a relay before, in the warning of, during and after its move; prints where the first body is seen (metres from the nearest portal)
-##   and shoots it. Windowed --fixed-fps 30 -s res://tests/relay_ports_shot.gd -- --no-telemetry --no-account --mobile --pt-height=390 map=X-02 kind=rotation shots=<dir> tag=<name> --relays=new
+##   and shoots it. Windowed --fixed-fps 30 -s res://tests/relay_ports_shot.gd -- --no-telemetry --no-account --mobile --pt-height=390 map=X-02 kind=rotation shots=<dir> tag=<name>
 func _send(n: Dictionary, name: String) -> void:
 	var sim: Sim = m.sim
 	n["owner"] = "A"

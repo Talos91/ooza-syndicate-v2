@@ -1,5 +1,5 @@
 extends "res://tests/relay_look_shot.gd"
-## THE HOVER BRIDGE in a real match: safe, about to leave, leaving, away, coming back. Windowed --fixed-fps 30 -s res://tests/relay_hover_shot.gd -- --no-telemetry --no-account --mobile --pt-height=390 map=X-02 shots=<dir> tag=<name> --relays=new
+## THE HOVER BRIDGE in a real match: safe, about to leave, leaving, away, coming back. Windowed --fixed-fps 30 -s res://tests/relay_hover_shot.gd -- --no-telemetry --no-account --mobile --pt-height=390 map=X-02 shots=<dir> tag=<name>
 func _run() -> void:
 	root.size = Vector2i(2532, 1170)
 	await _frames(3)

@@ -186,7 +186,7 @@ def today(set_, file, node, pick=lambda n, lo, hi: True, off=0):
         add(set_, None, (T[k], np.where(warm, PAINT.index('copper'), PAINT.index('dark'))), old=uv[k])
 for t in (1, 2, 3): today(f'yaw{t}', f'Rocket_T{t}', 'turret_yaw'); today(f'rack{t}', f'Rocket_T{t}', 'rack')
 # the juicer's jet engine (Daniele 2026-12-28: "resembles a jet engine"): one twisted, swept blade per version (machines.py stands it round the hub), the pointed spinner with its light spiral, a still ring of guide blades below
-JC = np.array([0, 0, -1.02]); FANS = {'fanA': dict(n=16, pitch=(60, 31), cover=(1.0, .84), sweep=15, th=(.06, .03), edge=.13), 'fanB': dict(n=9, pitch=(50, 22), cover=(.92, .80), sweep=22, th=(.08, .04), edge=.10)}; FY, FR = 3.46, (.675, 2.54)
+JC = np.array([0, 0, -1.02]); FANS = {'fanB': dict(n=9, pitch=(50, 22), cover=(.92, .80), sweep=22, th=(.08, .04), edge=.10)}; FY, FR = 3.46, (.675, 2.54)
 def blade(n, pitch, cover, sweep, th, edge, y=FY, R=FR, rows=8, camber=.07):
     S = np.array([-.5, -.25, .05, .5 - edge, .5]); up, lo = [], []                 # along the chord, back edge to front edge; the front edge stands up and leads the turn
     for q in np.linspace(0, 1, rows):
