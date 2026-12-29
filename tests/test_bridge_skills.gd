@@ -144,7 +144,14 @@ func _run() -> void:
 			_steps(s3, 1.6)
 			check(decks.all(func(ei): return s3.demolished.has(ei)) and joints.all(func(ei): return s3.is_edge_open(ei) and not s3.demolished.has(ei)),
 					"its %d bridges are gone, its %d joins stay" % [decks.size(), joints.size()])
-	var hm: Dictionary = best["m"]                     # (some homes only touch other platforms: nothing to drop there)
+	var hm: Dictionary = best["m"]                     # (some homes only touch other platforms: nothing to drop there, so a map whose home has a bridge)
+	for p in MapPool.battlefield():
+		var mm := MapBuilder.load_map(p)
+		if mm["seats"].has("1v1"):
+			var sm := _sim(mm, "quake")
+			if not sm._quake_decks(sm.homes["A"]).is_empty():
+				hm = mm
+				break
 	var s4 := _sim(hm, "quake")
 	home = s4.homes["A"]
 	var hd: Array = s4._quake_decks(home)
