@@ -2688,8 +2688,8 @@ func _skills_tests() -> void:
 		s.nodes[id]["owner"] = "A"
 	_charged(s, "A")
 	check(s.cast("A", "ultimate", 1), "Relay Aegis on node 1")
-	check(s.garrison_div(s.nodes[3]) == 2.5 and s.garrison_div(s.nodes[0]) == 2.5 and s.garrison_div(s.nodes[2]) == 1.0 and [3, 1, 0].all(func(i): return Sim.turned(s.nodes[i]) and s.production(s.nodes[i]) == 0.0) and not Sim.turned(s.nodes[2]),
-			"the node and its own neighbours: 2.5x less garrison damage, their vats are Gookets and make no units (Halo 2026-12-28, was +50 % production)")
+	check(s.garrison_div(s.nodes[3]) == 2.5 and s.garrison_div(s.nodes[0]) == 2.5 and s.garrison_div(s.nodes[2]) == 1.0 and [3, 1, 0].all(func(i): return Sim.turned(s.nodes[i]) and is_equal_approx(s.production(s.nodes[i]), Rules.PROD[s.nodes[i]["tier"]] * Rules.stat("solar", "production"))) and not Sim.turned(s.nodes[2]),
+			"the node and its own neighbours: 2.5x less garrison damage, their vats are Gookets and make units at the normal rate (Halo 2026-12-29, was +50 % production)")
 	check(s.anchor_state(s._edge_index(1, 3)) == true and s.anchor_state(s._edge_index(1, 0)) == true and s.anchor_state(s._edge_index(0, 2)) == null,
 			"the decks between them are anchored")
 	s.nodes[3]["units"] = 100.0

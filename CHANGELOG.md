@@ -1,5 +1,10 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.36.2 "Halo keeps producing" - 2026-12-29 (for STAGING and LAB; live stays 0.31.21)
+
+- Release = 0.36.1 + pivot-capture 62f3eaff. A rule changed, so the room pack is re-keyed to 0.36.2 (protocol unchanged).
+  - AEGIS's ultimate HALO: the vats it turns into Gooket Launchers keep making units at their normal rate. PIVOT is unchanged: its vat makes none while it is turned.
+
 ## 0.36.1 "everything new" - 2026-12-29 (for STAGING and LAB; live stays 0.31.21)
 
 - Release = 0.36.0 (4f7721a5, only ever on the lab) + pivot-capture 0fb49161 + vat-window 32084f0c + vats-dynamo 1a36659e + relay-bridges a9366ec3 (with arena-clean). Maps and rules changed, so the room pack is re-keyed to 0.36.1 (protocol unchanged). No balance number was changed in the last merges.
