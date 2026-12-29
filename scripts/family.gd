@@ -17,7 +17,6 @@ const FAN_Y := -0.34                       # the blades' middle in the rotor's o
 const GAUGED := ["Dynamo_T1", "Dynamo_T2", "Dynamo_T3", "Dynamo_T4"]                    # those with a dial
 static var six := "--launcher=6" in OS.get_cmdline_user_args()              # the big launcher with six barrels, a try (view only: it still fires four, Rules.GAT_ROCKET_COUNT)
 static var four := "--laser=4" in OS.get_cmdline_user_args()               # the laser between four tanks instead of in one wide vat (Daniele's drawing, 2026-12-28)
-static var engine_b := "--juicer=B" in OS.get_cmdline_user_args()          # the juicer's jet engine with nine broad blades instead of sixteen slim ones, a try (Daniele 2026-12-28)
 static var _mat := {}
 
 
@@ -27,7 +26,7 @@ static func name_of(piece: String) -> String:
 		return ""
 	if piece.begins_with("GooGatling") and not rockets() or piece.begins_with("Launcher_") and not dynamo:
 		return ""
-	return PIECE[piece] if not dynamo else "Dynamo_" + (PIECE[piece] as String).trim_prefix("Vat_") + ("x6" if six and piece == "GooGatling_T3" else "_Vat" if piece == "Laser" and not four else "_B" if piece == "Juicer" and engine_b else "")
+	return PIECE[piece] if not dynamo else "Dynamo_" + (PIECE[piece] as String).trim_prefix("Vat_") + ("x6" if six and piece == "GooGatling_T3" else "_Vat" if piece == "Laser" and not four else "")
 
 
 static func rockets() -> bool:

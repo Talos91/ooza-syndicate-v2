@@ -67,8 +67,6 @@ for p in D.parts:
 parts = D.parts; SETS = list(dict.fromkeys(p['g'] for p in parts)); cat = lambda f: np.concatenate([f(p) for p in parts]); os.makedirs(W, exist_ok=True); from paint import corner_normals
 if __name__ == '__main__':
     np.savez(f'{W}/shape.npz', sets=np.array(SETS), hinge=0, air=1, T=cat(lambda p: p['T']), paint=cat(lambda p: p['p']), group=cat(lambda p: np.full(len(p['T']), SETS.index(p['g']))), zone=cat(lambda p: np.full(len(p['T']), SETS.index(p['g']))), part=np.concatenate([np.full(len(p['T']), i) for i, p in enumerate(parts)]), move=cat(lambda p: p['mv']), old=cat(lambda p: p['old']))
-    lean = lambda p: D.PAINT[p['p'][0]] == 'copper' and (p['g'] in ('base', 'gear') and len(p['T']) > 700 or p['g'] in ('hRail', 'hEnd') and p['T'][..., 1].max() > -.2)      # LESS BRONZE: the broad hoops, the gear's ring and the rails' tops in steel; ribs, teeth, sockets, claws and bands stay bronze
-    np.save(f'{W}/paint_lean.npy', cat(lambda p: np.full(len(p['T']), D.PAINT.index('steel')) if lean(p) else p['p'])); print('LEAN', [(p['g'], len(p['T'])) for p in parts if lean(p)])
     np.save(f'{W}/normals.npy', np.concatenate([corner_normals(p['T'], 38) for p in parts])); print('RELAY', {s: sum(len(p['T']) for p in parts if p['g'] == s) for s in SETS}, 'lamps', {k: sum(len(t) for t, _ in v) for k, v in LAMPS.items()})
     for p in parts:
         e = open_edges(p['T'])

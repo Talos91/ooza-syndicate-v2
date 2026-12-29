@@ -1,7 +1,7 @@
 class_name RelayLook
 extends Node3D
-## RELAYS IN THE DYNAMO STYLE (sample, Daniele 2026-12-28 "Yes, build the sample"; the plan: PLAN-relay-bridges-look). VIEW ONLY: it reads the relay's
-## state every frame and never drives it, so an online guest sees the same. Off unless --relays=new (other maps wait for Daniele's yes).
+## RELAYS IN THE DYNAMO STYLE (approved by Daniele 2026-12-29, on every map; the plan: PLAN-relay-bridges-look). VIEW ONLY: it reads the relay's
+## state every frame and never drives it, so an online guest sees the same.
 ##  - BASE: a skirt in dark metal and bronze under the platform's edge, eleven lamps in its front half: green = ready, red blinking = the bridges
 ##    are about to move or moving, yellow one by one = recharging. A lamp beside every bridge it moves says the same.
 ##  - SWITCH: the going bridge breaks into hexagons from the relay outwards, the coming one is built the same way. The real deck stands until
@@ -17,7 +17,7 @@ const CLAMP_X := 8.34                # where a clamp's foot begins
 const DOCK_Z := 2.98                 # a dock from its bridge's middle line
 const DOCK_DOWN := 2.35              # and how far it sinks
 const ARM_R := 7.77                  # and where its arms end, just outside the platform
-static var on := "--relays=new" in OS.get_cmdline_user_args() and Family.dynamo
+static var on := Family.dynamo
 static var _paint: ShaderMaterial
 static var _hexes := {}              # "tile" / "outline" -> ArrayMesh
 
@@ -86,7 +86,7 @@ static func paint() -> ShaderMaterial:
 	if _paint == null:
 		_paint = ShaderMaterial.new()
 		_paint.shader = load("res://shaders/relay_body.gdshader")
-		_paint.set_shader_parameter("paint", load("res://assets/dynamo/dynamo_relay_paint%s.png" % ("_lean" if "--relay-bronze=less" in OS.get_cmdline_user_args() else "")))
+		_paint.set_shader_parameter("paint", load("res://assets/dynamo/dynamo_relay_paint.png"))
 		ArenaA.tone(_paint)
 	return _paint
 
