@@ -87,6 +87,7 @@ func _ready() -> void:
 	check(fp._pulses.is_empty() and said.size() == 1, "juicer: captured, no wave and no words before the thump")
 	await _frames(6)
 	check(waves.call(false) == ["A"] and waves.call(true) == ["B"] and said.size() == 2 and said[1] == ["A", j["id"], true], "juicer: at the thump the winner's wave, the loser's ash and the words")
+	check(range(fp._pulses.size()).all(func(i): return (fp._waves[i]["ring"].material_override.shader == ForgePulse.ASH_SHADER) == fp._pulses[i].get("lost", false) and not (fp._pulses[i].get("lost", false) and fp._waves[i]["edge"].visible)), "juicer: the loser's wave is dull ash, the winner's is light")
 	check(fp._pulses.any(func(p): return p.get("lost", false) and p["origin"] == fp._heart("B", j["pos"])) , "juicer: the ash starts from the loser's own side")
 	await _frames(70)
 	j2["structure"] = "forge"

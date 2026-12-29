@@ -938,7 +938,7 @@ const FACTION_TAGLINES := {"vex": "ADAPT. CONNECT. REDIRECT.", "null": "SAME SIG
 # ARMIES trait (Daniele 2026-10-27, Ooze Desk: "faction trait text rewritten to describe the real stat leans (no new
 # passives)"): the name here, the line written from FACTION_STATS by faction_trait(), so it follows every balance pass.
 const FACTION_TRAIT_NAMES := {"vex": "Swift lines", "null": "Steady vats", "bloom": "Rich vats", "ember": "Hard hitters",
-		"solar": "Tough shells"}
+		"solar": "Long reach"}   # (AEGIS: AEGIS_GAT_REACH; was "Tough shells", Daniele 2026-12-29)
 
 
 static func faction_trait(faction: String) -> Array:
@@ -966,6 +966,9 @@ static func faction_trait(faction: String) -> Array:
 	for g in [good, bad]:
 		if not g.is_empty():
 			parts.append(", ".join(g))
+	if faction == "solar":                             # its passive first, whatever the reach is now
+		var far := AEGIS_GAT_REACH.values().map(func(v): return roundi((float(v) - 1.0) * 100.0))
+		parts.push_front("%ss reach %d-%d %% further" % [GAT_NAME, far.min(), far.max()])
 	var line := "; ".join(parts)
 	line = (line.substr(0, 1).to_upper() + line.substr(1) + ".") if line != "" else "No stat leans."
 	return [FACTION_TRAIT_NAMES.get(faction, ""), line]
@@ -974,7 +977,7 @@ const FACTION_ULTIMATE := {"vex": ["Blitz", "every line 2x speed, fire any 3 rel
 		"null": ["Echoes", "moving lines spawn jamming decoys"],
 		"bloom": ["Bonanza", "every vat 2x for 12 s"],
 		"ember": ["Burnout", "sacrifice part of a line to gut a garrison"],
-		"solar": ["Halo", "a node and its neighbours shielded"]}
+		"solar": ["Halo", "vats around a node become " + GAT_NAME + "s for 15 s"]}
 
 # ------------------------------------------------------------------ SKILLS 2.0 (0.18.7)
 # Daniele (0.18.7): "time to add armies presets and skills (its own new menu item where you select

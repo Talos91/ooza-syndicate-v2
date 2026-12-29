@@ -25,6 +25,7 @@ signal online(seat: String, node_id: int, first: bool)   # main.gd: the toast
 
 const FLARE_SHADER := preload("res://shaders/flare.gdshader")
 const SPARK_SHADER := preload("res://shaders/spark.gdshader")
+const ASH_SHADER := preload("res://shaders/ash_ring.gdshader")
 
 const TIME := 2.0                 # s: the whole pulse
 const WAVE_TIME := 1.1            # s: the wave crosses to the farthest thing the player owns
@@ -40,6 +41,7 @@ const MAX_GLOWS := 1024
 const MAX_PULSES := 4
 const ASH := Color(0.42, 0.13, 0.09)       # forge lost: the glow draining away
 const AFTER_CAPTURE := 0.52                # s from a capture to its waves: Juice.THUMP_AT, the new goo hitting the lids
+const ASH_GREY := Color(0.44, 0.44, 0.44)   # captured: the loser's wave is grey dust with a little of its colour (Daniele's look, 2026-12-29: a loss, no glow)
 const LOST_SAG := 0.35                     # a lost pulse's hit lowers units / pumps structures down by this share
 
 static var ash_home := not "--ash=same" in OS.get_cmdline_user_args()  # captured: the loser's ash wave starts from its home; from the lost machine the two run as one near-white ring
@@ -141,6 +143,8 @@ func _boost(seat: String, pos: Vector3, glow: float) -> float:
 			b = k
 			col = p["hot"]
 			lost = p.get("lost", false)
+			if lost and p.get("taken", false):        # (grey dust passes: the unit sinks, nothing lights up)
+				glow = 0.0
 	if b > 0.001 and glow > 0.0 and _gl_n < MAX_GLOWS:
 		_gl_pos[_gl_n] = pos + Vector3(0, glow * 0.3, 0)
 		_gl_col[_gl_n] = Color(col.r, col.g, col.b, minf(1.0, (0.8 if lost else 1.3) * b))
@@ -294,7 +298,7 @@ func _start_lost(seat: String, n: Dictionary, taken := false) -> void:
 			reach = maxf(reach, Vector2(m["pos"].x - origin.x, m["pos"].z - origin.z).length())
 	var col := Rules.seat_color(seat)
 	_pulses.append({"seat": seat, "node": n["id"], "origin": origin, "t": 0.0, "reach": reach,
-			"col": col.lerp(ASH, 0.65), "hot": ASH.lerp(FORGE_HOT, 0.25), "lost": true, "taken": taken})
+			"col": _ashen(col) if taken else col.lerp(ASH, 0.65), "hot": ASH.lerp(FORGE_HOT, 0.25), "lost": true, "taken": taken})
 	live = true
 	if combat and not taken:                          # the forge coughs out its last embers, falling
 		var top := origin + Vector3(0, 4.5, 0)
@@ -303,6 +307,27 @@ func _start_lost(seat: String, n: Dictionary, taken := false) -> void:
 			var v := Vector3(cos(a), randf_range(0.2, 0.9), sin(a)).normalized()
 			combat._spark(top + Vector3(randf_range(-1, 1), randf_range(-1.0, 0.5), randf_range(-1, 1)),
 					v * randf_range(2.0, 5.0), (FORGE_HOT if randf() < 0.4 else ASH) * 1.1, randf_range(0.14, 0.3), randf_range(0.8, 1.4), 9.0)
+
+
+static func _ashen(col: Color) -> Color:
+	return ASH_GREY.lerp(col, 0.08)
+
+
+func _ash(ring: MeshInstance3D, on: bool, col: Color, strength: float, thickness: float) -> void:
+	## A ring drawn as dull dust (on) or as light again.
+	var lit: Material = ring.get_meta("lit")
+	if not on:
+		ring.material_override = lit
+		return
+	if not ring.has_meta("ash"):
+		var m := ShaderMaterial.new()
+		m.shader = ASH_SHADER
+		ring.set_meta("ash", m)
+	var am: ShaderMaterial = ring.get_meta("ash")
+	am.set_shader_parameter("color", col)
+	am.set_shader_parameter("strength", strength)
+	am.set_shader_parameter("thickness", thickness)
+	ring.material_override = am
 
 
 func _heart(seat: String, from: Vector3) -> Vector3:
@@ -359,6 +384,9 @@ func _draw_waves() -> void:
 		rmat.set_shader_parameter("thickness", clampf(1.5 / (rsize * 0.5), 0.015, 0.25))
 		rmat.set_shader_parameter("color", col)
 		rmat.set_shader_parameter("intensity", (0.6 if taken and not lost else 0.75) * fade * (1.0 - 0.3 * k))
+		_ash(ring, lost and taken, col, 0.95 * fade, clampf(0.9 / (rsize * 0.5), 0.008, 0.12))       # half the winner's width
+		if lost and taken:
+			edge.visible = false
 		# the ignition flare over the forge
 		var ig := 1.0 - smoothstep(0.0, 0.7, t)
 		core.visible = ig > 0.0 and not taken
@@ -406,7 +434,7 @@ func _draw_structures() -> void:
 			v["hit"] = true
 			if combat:
 				var etop := centre + Vector3(0, FLASH_Y, 0)
-				for i in range(6 if not Rules.low_detail else 3):
+				for i in range(0 if taken else (6 if not Rules.low_detail else 3)):
 					combat._spark(etop + Vector3(randf_range(-1, 1), randf_range(-1.0, 0.3), randf_range(-1, 1)),
 							Vector3(randf_range(-1, 1), randf_range(0.0, 1.0), randf_range(-1, 1)) * 2.0, (ASH if randf() < 0.6 else FORGE_HOT) * 1.1,
 							randf_range(0.12, 0.22), randf_range(0.6, 1.0), 9.0)
@@ -427,7 +455,7 @@ func _draw_structures() -> void:
 			var pump := sin(PI * clampf(u / 0.45, 0.0, 1.0)) - 0.3 * sin(PI * clampf((u - 0.45) / 0.35, 0.0, 1.0))
 			model.scale *= 1.0 + PUMP * pump * (-LOST_SAG if lost else 1.0)   # lost: it sags instead
 		var flash: MeshInstance3D = v["flash"]
-		flash.visible = b > 0.001
+		flash.visible = b > 0.001 and not (lost and taken)
 		var fp := centre + Vector3(0, FLASH_Y, 0)
 		flash.position = fp + _to_cam(fp) * 3.0           # in front of the model, or the model hides it
 		flash.scale = Vector3.ONE * (4.0 + 3.5 * b)
@@ -444,6 +472,7 @@ func _draw_structures() -> void:
 		var rmat: ShaderMaterial = v["rmat"]
 		rmat.set_shader_parameter("color", col)
 		rmat.set_shader_parameter("intensity", 1.1 * (1.0 - rk) * smoothstep(0.0, 0.08, u))
+		_ash(ring, lost and taken, col, 0.9 * (1.0 - rk) * smoothstep(0.0, 0.08, u), 0.045)
 
 
 func _node_fx(id: int) -> Dictionary:
@@ -494,6 +523,7 @@ func _flat(mode: int) -> MeshInstance3D:
 	m.shader = FLARE_SHADER
 	m.set_shader_parameter("mode", mode)
 	mi.material_override = m
+	mi.set_meta("lit", m)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visible = false
 	add_child(mi)

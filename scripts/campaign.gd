@@ -204,7 +204,7 @@ const CAMPAIGNS := {
 	"null": {"title": "NULL DATA CARTEL", "episode": "OFF THE BOOKS", "tagline": "Coming later.", "rival": "solar", "districts": []},
 	"bloom": {"title": "BLOOM", "episode": "GROWTH MINDSET", "tagline": "Coming later.", "rival": "ember", "districts": []},
 	"ember": {"title": "EMBER MAW", "episode": "SCORCHED EARNINGS", "tagline": "Coming later.", "rival": "vex", "districts": []},
-	"solar": {"title": "SOLAR SHELLS", "episode": "TERMS & CONDITIONS", "tagline": "Coming later.", "rival": "null", "districts": []},
+	"solar": {"title": "AEGIS", "episode": "TERMS & CONDITIONS", "tagline": "Coming later.", "rival": "null", "districts": []},
 }
 
 static var path := "user://campaign.cfg"             # tests point this elsewhere

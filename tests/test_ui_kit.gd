@@ -44,6 +44,9 @@ func _initialize() -> void:
 		check(str(tr[0]) != "" and str(tr[1]).ends_with(".") and not str(tr[1]).contains("No stat"), "ARMIES trait of " + f + " names its stat leans")
 	check(Rules.faction_trait("vex")[1].contains("10 % faster") and Rules.faction_trait("vex")[1].contains("8 % more damage"),
 			"VEX's trait reads its speed 1.10 / garrison 0.93 (%s)" % Rules.faction_trait("vex")[1])
+	var far := Rules.AEGIS_GAT_REACH.values().map(func(v): return roundi((float(v) - 1.0) * 100.0))
+	check(Rules.faction_trait("solar")[0] == "Long reach" and Rules.faction_trait("solar")[1].begins_with("%ss reach %d-%d %% further; " % [Rules.GAT_NAME, far.min(), far.max()]),
+			"AEGIS's trait: the Gooket reach first, as the rules have it (%s)" % Rules.faction_trait("solar")[1])
 	# FrameCard / TouchScroll are loaded at runtime, never named: their dependencies reach hud.gd, which names the Net autoload,
 	# and under --script a static reference compiles hud.gd before Net exists (5 SCRIPT ERRORs; same trick as test_net's Hud probe).
 	var card = load("res://scripts/frame_card.gd").new()
