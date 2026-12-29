@@ -1,0 +1,39 @@
+# The structures and relay parts from before the Dynamo family (2026-12-29): no offered map and no page loads them. tools/pack_out.py puts these
+# patterns into both Web presets of export_presets.cfg (again after a merge; it adds only what is missing). The files stay in the repo; tag before-old-structures-out.
+# the family of 2026-12-26 (Astra's nine machines); Rocket_missile.glb and unit_shapes.res stay
+assets/family/Vat_T*
+assets/family/Rocket_T*
+assets/family/Laser*
+assets/family/Juicer*
+assets/family/family_paint*
+# the machines of 0.30 - 0.33: kit3, their repaints, the low laser and juicer, the painted trial
+assets/kit3/VatT?.glb
+assets/kit3/Laser.glb
+assets/kit3/Juicer.glb
+assets/kit3/GooGatling_T?.glb
+assets/kit3/Launcher_T?.glb
+assets/kit3/tex/*VAT_T?_BODY*
+assets/kit3/tex/*JUICER_ATLAS*
+assets/kit3/tex/*GOOGAT_*
+assets/kit3/tex/googat_*
+assets/kit3/tex/*LAUNCHER_*
+assets/kit3/tex/launcher_*
+assets/kit3/tex/KIT_steel_*
+assets/kit3/tex/crisp-1_6*
+assets/kit3/tex/digits_tinted*
+assets/repaint/*
+assets/low_structures/*
+assets/painted_trial/*
+assets/rocket_battery/*
+# the crane bridge (retract), the old rotor and the relay pedestal; RelaySwitch stays (the honeycomb in a switch's road)
+assets/kit3/RelayRetract.glb
+assets/kit3/RelayRotor.glb
+assets/kit3/RelayPedestal.glb
+assets/kit3/tex/*rbram_*
+assets/kit3/tex/*RBRAM_*
+assets/kit3/tex/*rbrot_*
+assets/kit3/tex/*RBROT_*
+assets/kit3/tex/*relayped_*
+assets/kit3/tex/*RELAYPED_*
+# the laser between four tanks, not chosen
+assets/dynamo/Dynamo_Laser.glb

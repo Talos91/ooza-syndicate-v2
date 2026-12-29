@@ -1,6 +1,6 @@
 extends "res://tests/relay_look_shot.gd"
 ## THE JUICER'S JET ENGINE in a real match (MILL): idle, two frames of the slow turning, then a crowd really sent in: spin-up, blur, bodies sucked in, spin-down. Windowed, only through hd.ps1:
-##   --fixed-fps 30 -s res://tests/dynamo_engine_shot.gd -- --no-telemetry --no-account --mobile --pt-height=390 map=X-02 shots=<dir> tag=<name> [seat=B] [--juicer=B]
+##   --fixed-fps 30 -s res://tests/dynamo_engine_shot.gd -- --no-telemetry --no-account --mobile --pt-height=390 map=X-02 shots=<dir> tag=<name> [seat=B]
 func _run() -> void:
 	root.size = Vector2i(2532, 1170)
 	await _frames(3)

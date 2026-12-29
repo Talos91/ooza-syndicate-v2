@@ -1,7 +1,7 @@
 class_name RelayLook
 extends Node3D
-## RELAYS IN THE DYNAMO STYLE (sample, Daniele 2026-12-28 "Yes, build the sample"; the plan: PLAN-relay-bridges-look). VIEW ONLY: it reads the relay's
-## state every frame and never drives it, so an online guest sees the same. Off unless --relays=new (other maps wait for Daniele's yes).
+## RELAYS IN THE DYNAMO STYLE (approved by Daniele 2026-12-29, on every map; the plan: PLAN-relay-bridges-look). VIEW ONLY: it reads the relay's
+## state every frame and never drives it, so an online guest sees the same.
 ##  - BASE: a skirt in dark metal and bronze under the platform's edge, eleven lamps in its front half: green = ready, red blinking = the bridges
 ##    are about to move or moving, yellow one by one = recharging. A lamp beside every bridge it moves says the same.
 ##  - SWITCH: the going bridge breaks into hexagons from the relay outwards, the coming one is built the same way. The real deck stands until
@@ -15,9 +15,11 @@ const HEX_W := 1.0739                # and across its flats
 const SPARKS := 26
 const CLAMP_X := 8.34                # where a clamp's foot begins
 const DOCK_Z := 2.98                 # a dock from its bridge's middle line
+const POST_Z := 2.69                 # a switch's pylon from its bridge's middle line
+const POST_GAP := 1.3                # nearer than this two pylons would touch
 const DOCK_DOWN := 2.35              # and how far it sinks
 const ARM_R := 7.77                  # and where its arms end, just outside the platform
-static var on := "--relays=new" in OS.get_cmdline_user_args() and Family.dynamo
+static var on := Family.dynamo
 static var _paint: ShaderMaterial
 static var _hexes := {}              # "tile" / "outline" -> ArrayMesh
 
@@ -51,6 +53,7 @@ static func bare(sim_: Sim, ei: int) -> bool:
 
 
 static func build(parent: Node3D, sim_: Sim, vis_: Dictionary, rotors: Dictionary) -> void:
+	parent.set_meta("relay_posts", [])
 	for n in sim_.nodes:
 		if handles(n) and vis_[n["id"]].has("relay_button"):
 			var r := RelayLook.new()
@@ -86,7 +89,7 @@ static func paint() -> ShaderMaterial:
 	if _paint == null:
 		_paint = ShaderMaterial.new()
 		_paint.shader = load("res://shaders/relay_body.gdshader")
-		_paint.set_shader_parameter("paint", load("res://assets/dynamo/dynamo_relay_paint%s.png" % ("_lean" if "--relay-bronze=less" in OS.get_cmdline_user_args() else "")))
+		_paint.set_shader_parameter("paint", load("res://assets/dynamo/dynamo_relay_paint.png"))
 		ArenaA.tone(_paint)
 	return _paint
 
@@ -131,9 +134,6 @@ func _make(n: Dictionary) -> void:
 			_part(src, "clamp_lamps", lamp, c)
 			c.set_meta("arms", [_part(src, "armL", paint(), c), _part(src, "armR", paint(), c)])
 			clamps.append(c)
-		for m in vis[id]["parts"]:                       # the old clamps give way
-			if m is Kit3Relay:
-				_hide(m, "")
 		for sw in swings:                                # and so do the old posts at the bridges' roots
 			for d in sw[0]:
 				if (d as Node).has_meta("deck_len"): road(d)
@@ -288,7 +288,7 @@ func _make_marks(src: Node, ctrl: Array, part: String) -> void:
 	## What says "a bridge arrives here". Switch: a pylon each side of both ends of every bridge. Rotor: a dock each side of the end on the other platform.
 	## Their lamps speak for their own bridge: green = it stands, red = it is not here, blinking = about to move or moving.
 	var inv := global_transform.affine_inverse()
-	var all := []
+	var all := {}                                          # side -> [[Transform3D, platform]]; side 0 = both pylons, else only the one on that side
 	for ei in ctrl:
 		var line := _line(ei)
 		if line["len"] <= 1.0:
@@ -300,6 +300,7 @@ func _make_marks(src: Node, ctrl: Array, part: String) -> void:
 			for end: Array in [[0.0, 0.0, id], [line["len"], PI, other]]:       # each pylon's foot holds on to the platform's side
 				var t := inv * (line["at"].call(end[0]) as Transform3D)
 				xs.append([Transform3D(Basis(Vector3.UP, Rules.heading(Vector3(t.basis.x.x, 0, t.basis.x.z).normalized()) + float(end[1])), t.origin), end[2]])
+				xs[-1].append(_free_side(global_transform * (xs[-1][0] as Transform3D)))
 		else:
 			var t: Transform3D = line["at"].call(line["len"])
 			var c: Vector3 = sim.nodes[other]["pos"]
@@ -309,18 +310,52 @@ func _make_marks(src: Node, ctrl: Array, part: String) -> void:
 			for s: float in [-DOCK_Z, DOCK_Z]:
 				var a := asin(clampf((off + s) / 7.6, -1.0, 1.0))
 				var dir := out * cos(a) + side * sin(a)
-				xs.append([inv * Transform3D(Basis(Vector3.UP, Rules.heading(dir)), c), other])
-		all.append_array(xs)
+				xs.append([inv * Transform3D(Basis(Vector3.UP, Rules.heading(dir)), c), other, 0])
 		var mat := _light(false)
 		signs.append([mat, ei])
-		_mark_mesh(src, part + "_lamps", mat, xs)
-	_mark_mesh(src, part, paint(), all)
+		for side: int in [0, -1, 1]:
+			var l := xs.filter(func(x): return x[2] == side)
+			if not l.is_empty():
+				all.get_or_add(side, []).append_array(l)
+				_mark_mesh(src, part + "_lamps", mat, l, side)
+	for side in all:
+		_mark_mesh(src, part, paint(), all[side], side)
 
 
-func _mark_mesh(src: Node, nm: String, mat: Material, xs: Array) -> void:
+func _free_side(t: Transform3D) -> int:
+	## Two bridges may leave a platform so close together that their pylons would stand in each other: the later one leaves out the pylon on that side.
+	var res := 0
+	var posts: Array = get_parent().get_meta("relay_posts", [])
+	var mine := []
+	for s: int in [-1, 1]:
+		var p := t * Vector3(0.13, 0.0, s * POST_Z)
+		if posts.any(func(q): return (q as Vector3).distance_to(p) < POST_GAP): res = -s
+		else: mine.append(p)
+	posts.append_array(mine)
+	get_parent().set_meta("relay_posts", posts)
+	return res
+
+
+static func _half(mesh: Mesh, side: int) -> Mesh:
+	## The part of a mark on one side of its bridge's middle line.
+	if side == 0: return mesh
+	var out := ArrayMesh.new()
+	for k in range(mesh.get_surface_count()):
+		var a := mesh.surface_get_arrays(k)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var keep := PackedInt32Array()
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
+		for i in range(0, ix.size(), 3):
+			if v[ix[i]].z * side > 0.0: keep.append_array([ix[i], ix[i + 1], ix[i + 2]])
+		a[Mesh.ARRAY_INDEX] = keep
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return out
+
+
+func _mark_mesh(src: Node, nm: String, mat: Material, xs: Array, side: int) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = (src.find_child(nm, true, false) as MeshInstance3D).mesh
+	mm.mesh = _half((src.find_child(nm, true, false) as MeshInstance3D).mesh, side)
 	mm.instance_count = xs.size()
 	for k in range(xs.size()):
 		mm.set_instance_transform(k, xs[k][0])
