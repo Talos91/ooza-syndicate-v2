@@ -37,6 +37,7 @@ var _frag_names := ["girder_l", "girder_r", "plate_a", "plate_b", "plate_c", "tr
 var _body := {}             # faction -> [Mesh, scale to UnitView.UNIT_SIZE, albedo Texture2D]: BRAWL fling bodies
 var _body_mat := {}         # "faction|seat" -> Material (UnitView's creature look)
 var _fall_debt := {}        # seat -> shown units lost to BRAWL falls not yet drawn as a body
+var depart: DepartFx         # LAST STAND DEPARTURE: lamps, clamps, engines, shake, wave (depart_fx.gd)
 var _goo: GooTerritory      # TERRITORY: GOO (Rules.goo_territory) - replaces the BRAWL neon below
 
 
@@ -45,6 +46,9 @@ func setup(w: Node3D, s: Sim, v: Dictionary, hv: HordeView) -> void:
 	sim = s
 	vis = v
 	hordes = hv
+	depart = DepartFx.new()
+	add_child(depart)
+	depart.setup(sim, vis)
 	_ring_mesh = TorusMesh.new()
 	_ring_mesh.inner_radius = 0.82
 	_ring_mesh.outer_radius = 1.0
@@ -85,7 +89,7 @@ func setup(w: Node3D, s: Sim, v: Dictionary, hv: HordeView) -> void:
 func handle(ev: Dictionary) -> void:
 	match ev["type"]:
 		"capture":
-			_pulse(sim.nodes[ev["node"]]["pos"], Rules.seat_color(ev["seat"]), Rules.R + 1.0, 1.0)
+			pass                                      # (no ring flying out since 2026-12-28: Scenery.flip, Juice's rim sweep and thump say it)
 		"build_done":
 			var n: Dictionary = sim.nodes[ev["node"]]
 			_pulse(n["pos"], Rules.state_color("build"), 4.0, 0.6)
@@ -799,7 +803,9 @@ func _last_stand_warning(n: Dictionary) -> void:
 	## toward the drop on every warned node, every warned deck flashing.
 	var id: int = n["id"]
 	var warned: bool = sim.is_warned(id)
-	var shown := warned and (Rules.ls_ring_loud or ls_next(id))
+	# 2026-12-28 (Daniele: "make the platform neon blink, not adding new lights not on the model"): DepartFx blinks the platform's own
+	# neon instead; the ring stays only for reduced motion, where nothing blinks
+	var shown := warned and (Rules.ls_ring_loud or (ls_next(id) and Juice.reduced()))
 	var loud := Rules.ls_ring_loud
 	if not _warn_rings.has(id):
 		if not shown:
@@ -1218,6 +1224,8 @@ func _collapse(node_id: int, from := "", launch := false) -> void:
 	## the kit's fragment pieces, goo pours over the rim all the way round (waterfall board E).
 	## `from` is the owner before the drop (the sim has already cleared it): the goo's colour.
 	var n: Dictionary = sim.nodes[node_id]
+	if launch:
+		depart.launched(node_id, from)
 	var falling: Array = vis[node_id]["parts"].duplicate()
 	var rising := []                                   # LAST STAND = QUOTA: the platform flies to orbit instead
 	if launch:
@@ -1245,6 +1253,11 @@ func _collapse(node_id: int, from := "", launch := false) -> void:
 			if _collapsed.has(i):
 				continue
 			_collapsed[i] = true
+			var mech = vis.get("edge_mech", {}).get(i)     # the relay bridge's posts and signs go with the bridge, whichever end left
+			if is_instance_valid(mech):
+				rising.erase(mech)
+				falling.erase(mech)
+				_drop_mech(mech)
 			for g in _ghosts.get(i, []):
 				(g as Node3D).visible = false
 			if vis["conduits"].has(i):
@@ -1293,39 +1306,17 @@ func _launch(pos: Vector3, rising: Array, seat: String) -> void:
 	var rocket := Node3D.new()                         # the thruster rides under the platform
 	rocket.position = pos + Vector3(0, -0.6, 0)
 	add_child(rocket)
-	var flame := MeshInstance3D.new()
-	var cone := CylinderMesh.new()
-	cone.top_radius = Rules.R * 0.55
-	cone.bottom_radius = 0.05
-	cone.height = 3.2
-	cone.radial_segments = 10
-	cone.rings = 1
-	flame.mesh = cone
-	flame.material_override = Mats.glow(col, 1.0)
-	flame.position = Vector3(0, -1.6, 0)
+	var flame := DepartFx.flame(col)
 	flame.scale = Vector3(1, 0.2, 1)
 	rocket.add_child(flame)
-	var trail := CPUParticles3D.new()                  # world-space smoke: it stays behind as the platform climbs
-	var puff := SphereMesh.new()
-	puff.radius = 0.35
-	puff.height = 0.7
-	puff.radial_segments = 6
-	puff.rings = 3
-	puff.material = Mats.glow(col.lerp(Color.WHITE, 0.25), 0.32)
-	trail.mesh = puff
-	trail.local_coords = false
-	trail.amount = 40
-	trail.lifetime = 0.8
+	var trail := DepartFx.puffs(130, 1.3, col.lerp(Color(0.66, 0.68, 0.72), 0.88), 0.24)   # world-space smoke: it stays behind
 	trail.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	trail.emission_sphere_radius = Rules.R * 0.18
+	trail.emission_sphere_radius = Rules.R * 0.22
 	trail.direction = Vector3.DOWN
-	trail.spread = 10.0
+	trail.spread = 14.0
 	trail.initial_velocity_min = 2.0
 	trail.initial_velocity_max = 5.0
-	trail.gravity = Vector3.ZERO
-	trail.scale_amount_min = 0.7
-	trail.scale_amount_max = 1.8
-	trail.position = Vector3(0, -3.6, 0)
+	trail.position = Vector3(0, -11.0, 0)
 	trail.emitting = true
 	rocket.add_child(trail)
 	tw.tween_property(flame, "scale", Vector3(1, 1, 1), 0.15)
@@ -1337,7 +1328,6 @@ func _launch(pos: Vector3, rising: Array, seat: String) -> void:
 		trail.emitting = false
 		flame.visible = false)
 	get_tree().create_timer(dur + 1.4).timeout.connect(rocket.queue_free)
-	_pulse(pos, col, Rules.R * 1.5, 0.7)               # the pad's shock ring, ~1.5x the platform
 
 
 func _deck_frags(deck: Node3D, per: int, falling: Array, frags: Array) -> void:
@@ -1347,6 +1337,26 @@ func _deck_frags(deck: Node3D, per: int, falling: Array, frags: Array) -> void:
 		var piece := MapBuilder.put(world, "Deck_S_Frag_" + frag, deck.position, deck.rotation.y, deck.scale.x)
 		falling.append(piece)
 		frags.append(piece)
+		if ArenaA.has("road"):                         # the old kit's cream pieces in the new roads' steel (2026-12-28)
+			for mi in piece.find_children("*", "MeshInstance3D", true, false):
+				(mi as MeshInstance3D).material_override = _frag_steel()
+
+
+static var _steel_mat: StandardMaterial3D
+
+
+static func _frag_steel() -> StandardMaterial3D:
+	if _steel_mat == null:
+		_steel_mat = ArenaA.grey(0.2, "frag_steel")
+		_steel_mat.albedo_color = Color(0.17, 0.19, 0.22)
+	return _steel_mat
+
+
+func _drop_mech(mech: Node3D) -> void:
+	MapBatch.release([mech])
+	var tw := create_tween()
+	tw.tween_property(mech, "position:y", mech.position.y - 26.0, 1.5).set_delay(0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_callback(mech.hide)
 
 
 func _fall_pieces(falling: Array, frags: Array) -> void:

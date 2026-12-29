@@ -42,6 +42,8 @@ const PRESS_DOWN := 0.92
 const PRESS_IN := 0.06
 const PRESS_OUT := 0.16
 const CAPTURE := {"amp": 0.16, "dur": 0.25}
+const THUMP := {"amp": 0.2, "dur": 0.34}      # CAPTURE (2026-12-28): the new goo hits the lids
+const THUMP_AT := 0.52                         # s after the capture (Scenery.FLIP: drained, then shot up)
 const LAUNCH := {"amp": -0.07, "dur": 0.18}    # negative: stretch first (the vat pushes the line out)
 const ARRIVE := {"amp": 0.10, "dur": 0.20}
 const GULP := {"amp": 0.035, "dur": 0.16, "every": 0.45}
@@ -202,6 +204,7 @@ static var entered := 0           # probes: result entrances played
 var sim: Sim
 var vis: Dictionary
 var combat: CombatFx
+var _thumps := {}        # node id -> {"t": s left, "owner"}
 var _pops := {}          # node id -> {"t", "amp", "dur"}: the running squash (a newer, bigger one replaces it)
 var _wrote := {}         # node id -> [model, scale written, factor]: undo our factor if nobody reset the scale
 var _lines := {}         # horde id -> {"arrived": bool, "gulp": s to the next gulp}
@@ -229,8 +232,31 @@ func capture(node_id: int, new_owner: String) -> void:
 	if node_id < 0 or node_id >= sim.nodes.size() or sim.collapsed.get(node_id, false):
 		return
 	_pop(node_id, CAPTURE, "capture")
-	capture_sparks(node_id, new_owner)
 	sweep(node_id, new_owner)
+	_thumps[node_id] = {"t": THUMP_AT, "owner": new_owner}      # (taken again meanwhile: it starts over)
+
+
+func _thumps_step(dt: float) -> void:
+	## The heavy end of a capture: the machine squats, sparks in the new colour, dust all round the platform.
+	for id in _thumps.keys():
+		_thumps[id]["t"] -= dt
+		if float(_thumps[id]["t"]) > 0.0:
+			continue
+		var who: String = _thumps[id]["owner"]
+		_thumps.erase(id)
+		if sim.collapsed.get(id, false) or str(sim.nodes[id]["owner"]) != who:
+			continue
+		_pop(id, THUMP, "thump")
+		capture_sparks(id, who)
+		if combat == null or reduced() or not _seen_by_viewer(id):
+			continue
+		var c: Vector3 = sim.nodes[id]["pos"]
+		var n := 12 if Rules.low_detail else 22
+		for k in range(n):
+			var a := TAU * (k + randf() * 0.6) / n
+			var o := Vector3(cos(a), 0.0, sin(a))
+			combat._spark(c + o * (Rules.R - 0.6) + Vector3(0, 0.35, 0), (o + Vector3.UP * randf_range(0.15, 0.4)) * randf_range(2.2, 3.6),
+					DUST["col"], randf_range(1.0, 1.5), randf_range(0.35, 0.5), DUST["grav"])
 
 
 func capture_sparks(node_id: int, new_owner: String) -> int:
@@ -349,6 +375,7 @@ func sync(dt: float) -> void:
 		return
 	_lines_step(dt)
 	_hits_step(dt)
+	_thumps_step(dt)
 	_btns_step(dt)
 	_sweeps_step(dt)
 	_embers_step(dt)

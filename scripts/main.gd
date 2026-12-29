@@ -2090,6 +2090,10 @@ func _process(delta: float) -> void:
 		_relay_pose_frames += 1
 		if _relay_pose_frames >= 40 and not shots.is_empty():
 			_take_shot(shots.pop_front(), shots.is_empty())
+	if world_layer:
+		fx.depart.floor_y = world_layer.floor_y
+		fx.depart.world_layer = world_layer
+	fx.depart.sync(dt)
 	fx.sync(dt)
 	if world_layer:
 		world_layer.sync(dt)
@@ -2282,6 +2286,8 @@ func _on_captured(node_id: int, new_owner: String, _old: String) -> void:
 		hud.ai_event(new_owner, _old, node_id)
 	MapBuilder.apply_owner(vis[node_id]["parts"], new_owner)
 	if juice:
+		if scenery and not Juice.reduced():
+			scenery.flip(node_id, _old)            # CAPTURE: the old goo drains, the new one shoots up (looks only)
 		juice.capture(node_id, new_owner)              # J4: the vat squashes as it changes hands (host and guest)
 	# 0.20.6 declutter (Daniele: "remove all notices of things like send and capture"), WP4b (11-27: "no more conquest ... as
 	# it's on screen"): TAKEN / LOST on the node's own screen, no label rising over the map.
