@@ -1115,7 +1115,7 @@ const SKILLS := {
 	# ULTIMATES REWORK (proposal, 2026-10-27; was div 1.8, prod 1.2, 12 s). "rings" = how many bridges out it reaches (1; 2 rings
 	# was measured and lost value: it also locks more of your own relays and decks)
 	"relay_aegis": {"name": "Halo", "slot": "ultimate", "faction": "solar", "cd": 120.0, "target": "own_node",
-			"desc": "A node and its neighbours for 15 s: vats become " + GAT_NAME + "s, 2.5x less garrison damage, decks locked.",
+			"desc": "A node and its neighbours for 15 s: vats become " + GAT_NAME + "s and keep making units, 2.5x less garrison damage, decks locked.",
 			"div": 2.5, "dur": 15.0, "rings": 1},
 }
 const ACTIVE_SKILLS := ["surge", "spore_burst", "pivot", "scorch", "ghost_line", "sinkhole", "evac"]   # POWERS: 5 -> 7

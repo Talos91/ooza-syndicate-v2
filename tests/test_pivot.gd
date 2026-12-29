@@ -102,11 +102,19 @@ func _run() -> void:
 	check(h.cast("A", "ultimate", gun), "Halo cast: %s" % h.cast_check("A", "ultimate", gun))
 	check(h.nodes[gun]["structure"] == "machinegoon" and mine["structure"] == "machinegoon" and his["structure"] == "vat", "Halo: the own vats in it are Gookets, the rival's is not")
 	check(is_equal_approx(h.skill_div(h.nodes[gun]), 2.5), "Halo: 2.5x less damage stays")
+	var rate: float = Rules.PROD[2] * Rules.stat("solar", "production")
+	var had: float = h.nodes[gun]["units"]
+	check(is_equal_approx(h.production(h.nodes[gun]), rate) and is_equal_approx(h.gat_rate(h.nodes[gun]), rate), "Halo: its vats keep the normal rate, no bonus (%.2f)" % rate)
 	h.skill_cd["A"] = {}
 	_steps(h, 5.0)
+	check(absf(h.nodes[gun]["units"] - had - rate * 5.0) < rate * 0.2 and h.nodes[gun]["structure"] == "machinegoon", "Halo: the units are in its count (%.0f + %.0f)" % [had, h.nodes[gun]["units"] - had])
+	var lines: int = h.hordes.size()
+	var kept: float = h.nodes[ways[0]]["units"]
+	check(h.send(ways[0], gun, 1.0) and h.hordes.size() == lines + 1 and kept > 0.0, "Halo: they can be sent from a turned vat")
 	h.cast("A", "active", gun)
 	_steps(h, 10.2)
 	check(h.nodes[gun]["structure"] == "machinegoon" and mine["structure"] == "vat", "Halo then Pivot: the longer time counts")
+	check(h.production(h.nodes[gun]) == 0.0, "Pivot alone after the Halo: no units again")
 	_steps(h, 5.0)
 	check(h.nodes[gun]["structure"] == "vat", "... then a vat again")
 	# the snapshot carries it

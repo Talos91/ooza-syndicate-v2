@@ -495,7 +495,7 @@ static func gat_cap(n: Dictionary) -> float:
 func gat_rate(n: Dictionary) -> float:
 	## GOOGAT: ammo (garrison units) made per second now: Rules.GOOGATLING_PROD x the same-tier vat's rate - an owned one
 	## through production() (faction stat, production skills, an Echo jam stops it), a neutral one at the plain half rate.
-	if n["structure"] != "machinegoon" or turned(n):
+	if n["structure"] != "machinegoon":
 		return 0.0
 	if n["owner"] != "":
 		return production(n)
@@ -519,11 +519,12 @@ static func gat_ammo() -> float:
 
 
 func _base_production(n: Dictionary) -> float:
-	if turned(n):                                          # PIVOT / HALO: no units made while the vat is a Gooket
+	var held := turned(n)
+	if held and not _in_halo(n):                           # PIVOT: no units made while the vat is a Gooket; HALO: its vats go on as vats
 		return 0.0
-	if n["owner"] != "" and n["structure"] == "machinegoon":   # GOOGAT: its ammo = its garrison, grown at half the vat rate
+	if n["owner"] != "" and n["structure"] == "machinegoon" and not held:   # GOOGAT: its ammo = its garrison, grown at half the vat rate
 		return Rules.PROD[clampi(int(n["tier"]), 1, 3)] * stat(n["owner"], "production") * Rules.GOOGATLING_PROD
-	if n["owner"] == "" or not has_vat(n):
+	if n["owner"] == "" or not (held or has_vat(n)):
 		return 0.0
 	if vat_paused(n):                                      # VAT COLUMN: paused while the blueprint fills
 		return 0.0
@@ -944,10 +945,16 @@ func reach_of(n: Dictionary) -> float:
 
 
 # ------------------------------------------------------------------ a vat turned into a Gooket (Pivot, Halo; Daniele 2026-12-28)
-# The node keeps owner, garrison and tier; only its structure changes, until "gat_until". No production, no build, no upgrade meanwhile.
+# The node keeps owner, garrison and tier; only its structure changes, until "gat_until". No build, no upgrade meanwhile.
+# Units: none under Pivot; under Halo at the vat's normal rate (Daniele 2026-12-29: "production should continue in aegis ulti"), as long as the Halo lasts.
 # Captured, or fallen: a vat again at once (then the usual tier loss). Demoted: a tier less, still a Gooket. Cast twice: the longer time counts.
 static func turned(n: Dictionary) -> bool:
 	return float(n.get("gat_until", 0.0)) > 0.0
+
+
+func _in_halo(n: Dictionary) -> bool:
+	## A Halo of the owner's side covers this node now (from the effects, so a guest reads the same).
+	return _fx_node.get(n["id"], []).any(func(e): return e["id"] == "relay_aegis" and allied(e["seat"], n["owner"]))
 
 
 func turned_left(n: Dictionary) -> int:
