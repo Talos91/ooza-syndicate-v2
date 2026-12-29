@@ -35,7 +35,9 @@ static func load_all() -> void:
 		var one := {}
 		for slot in ["active", "map"]:
 			var id := str(cf.get_value(f, slot, ""))
-			if id in (Rules.ACTIVE_SKILLS if slot == "active" else Rules.map_pool()):   # an archived pick plays as the default
+			if slot == "active":
+				id = Rules.active_id(id)                  # (Brace -> Pivot)
+			if id in (Rules.active_pool() if slot == "active" else Rules.map_pool()):   # an archived pick plays as the default
 				one[slot] = id
 		if not one.is_empty():
 			picks[f] = one
@@ -100,7 +102,7 @@ static func set_pick(faction: String, slot: String, id: String) -> bool:
 	_ensure()
 	if not Rules.FACTION_LOADOUT.has(faction) or not slot in ["active", "map"]:
 		return false
-	if not id in (Rules.ACTIVE_SKILLS if slot == "active" else Rules.map_pool()):
+	if not id in (Rules.active_pool() if slot == "active" else Rules.map_pool()):
 		return false
 	var p: Dictionary = picks.get(faction, {})
 	p[slot] = id
@@ -233,6 +235,8 @@ static func line(id: String) -> String:
 			return "A line of yours +%d %% speed for %d s" % [_pct(s["mult"]), int(s["dur"])]
 		"spore_burst":
 			return "A vat makes %sx for %d s, within its cap" % [_x(s["mult"]), int(s["dur"])]
+		"pivot":
+			return "A vat is a %s of its level for %d s" % [Rules.GAT_NAME, int(s["dur"])]
 		"fortify":
 			return "A garrison takes %sx less damage for %d s" % [_x(s["div"]), int(s["dur"])]
 		"scorch":
@@ -260,7 +264,7 @@ static func line(id: String) -> String:
 		"core_meltdown":                               # POWERS (0.22.2): armed from the start of the trip
 			return "Arm an attacking line: on arrival %d %% melts, %d kills a unit" % [roundi(float(s["share"]) * 100.0), int(s["kills_per"])]
 		"relay_aegis":
-			return "A node + neighbours: %sx less damage, +%d %% production, %d s" % [_x(s["div"]), _pct(s["prod"]), int(s["dur"])]
+			return "A node + neighbours: vats are %ss, %sx less damage, %d s" % [Rules.GAT_NAME, _x(s["div"]), int(s["dur"])]
 		# POWERS (0.22.2)
 		"quake":
 			return "Your platform's bridges fall, back in %d s" % int(s["down"])

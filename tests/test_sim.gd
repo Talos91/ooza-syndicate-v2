@@ -1593,7 +1593,7 @@ func _rules_0_18_10() -> void:
 		check(n["owner"] == "A" and n["tier"] == c[3] and n["structure"] == c[1],
 				"conquest: a %s T%d becomes T%d (a T4 keeps its tier, min 1)" % [c[1], c[2], c[3]])
 	# ---------------------------------------------------------------- machinegoon: 1.6 / 2.8 / 4 kills a second, one line at a time
-	check(Rules.MACHINEGOON_RATE == {1: 10.0, 2: 50.0 / 3.0, 3: 25.0} and Rules.MACHINEGOON_RANGE == 10.0, "machinegoon numbers: 6 / 10 / 15 kills a salvo shown (Daniele 2026-12-28), 10 m")
+	check(Rules.MACHINEGOON_RATE == {1: 10.0, 2: 50.0 / 3.0, 3: 25.0, 4: 100.0 / 3.0} and Rules.MACHINEGOON_RANGE == 10.0, "machinegoon numbers: 6 / 10 / 15 (T4 20) kills a salvo shown (Daniele 2026-12-28), 10 m")
 	for tier in [1, 3]:
 		s = _tp()
 		var gn: Dictionary = s.nodes[1]

@@ -28,7 +28,7 @@ const STRUCTURES := {
 	"structure_vat_t1": ["vat", 1, "normal"], "structure_vat_t2": ["vat", 2, "normal"], "structure_vat_t3": ["vat", 3, "normal"],
 	"structure_vat_t4": ["vat", 4, "special"],
 	"structure_gatling_t1": ["gatling", 1, "normal"], "structure_gatling_t2": ["gatling", 2, "normal"],
-	"structure_gatling_t3": ["gatling", 3, "normal"],
+	"structure_gatling_t3": ["gatling", 3, "normal"], "structure_gatling_t4": ["gatling", 4, "special"],
 	"structure_laser_t1": ["laser", 1, "relay"], "structure_juicer_t1": ["juicer", 1, "relay"],
 	"structure_socket_t1": ["socket", 1, "relay"],
 	"structure_launcher_t1": ["launcher", 1, "relay_special"], "structure_launcher_t2": ["launcher", 2, "relay_special"],
@@ -43,7 +43,7 @@ const KIT3 := "res://assets/kit3/%s.glb"
 const KIT3_ART := {
 	"platform": "Platform", "structure_vat_t1": "VatT1", "structure_vat_t2": "VatT2", "structure_vat_t3": "VatT3",
 	"structure_vat_t4": "VatT4", "structure_gatling_t1": "GooGatling_T1", "structure_gatling_t2": "GooGatling_T2",
-	"structure_gatling_t3": "GooGatling_T3", "structure_laser_t1": "Laser", "structure_juicer_t1": "Juicer",
+	"structure_gatling_t3": "GooGatling_T3", "structure_gatling_t4": "GooGatling_T4", "structure_laser_t1": "Laser", "structure_juicer_t1": "Juicer",
 	"structure_launcher_t1": "Launcher_T1", "structure_launcher_t2": "Launcher_T2", "structure_launcher_t3": "Launcher_T3",
 }
 const KIT3_PLATFORM_R := 7.66          # OOZE3_Platform's deck radius as modelled
@@ -75,6 +75,8 @@ static func kit3_art(piece: String, neon_state := false) -> Node3D:
 		var pa := ArenaA.platform()
 		kit3_mats(pa, false, neon_state)
 		return pa
+	if piece == "GooGatling_T4" and Family.piece(piece) == "":   # the six barrels exist in the machine family only
+		piece = "GooGatling_T3"
 	var path := KIT3 % piece
 	var trial := PaintedTrial.vat_piece(piece)       # PAINTED TRIAL (debug only, --painted=B|C)
 	if trial != "":
@@ -245,7 +247,7 @@ static func slot_of(key: String) -> String:
 	elif bare.contains("Vat_T") and not bare.contains("MonsterVat"):
 		s = "structure_vat_t%d" % clampi(int(bare.substr(bare.find("Vat_T") + 5, 1)), 1, 4)
 	elif bare.contains("Machinegoon_T"):
-		s = "structure_gatling_t%d" % clampi(int(bare.substr(bare.find("Machinegoon_T") + 13, 1)), 1, 3)
+		s = "structure_gatling_t%d" % clampi(int(bare.substr(bare.find("Machinegoon_T") + 13, 1)), 1, 4)
 	elif bare.contains("Laser") and not bare.begins_with("Relay_"):
 		s = "structure_laser_t1"
 	elif bare.contains("Forge") or bare.contains("Juicer"):

@@ -1532,6 +1532,23 @@ func _pick(sim: Sim, id: String) -> Array:
 						and (best.is_empty() or n["tier"] > best["tier"]):
 					best = n
 			return [best["id"]] if not best.is_empty() else []
+		"pivot":                                      # a vat a big enemy line is about to reach: the rockets need it inside the reach
+			var best := {}
+			var best_t := 0.0
+			for n in _mine(sim):
+				if Sim.turned(n) or sim.can_turn(n) != "" or n["units"] < 5.0 * Rules.SCALE:
+					continue
+				var near := 0.0
+				for h in sim.hordes:
+					if h["owner"] == seat or sim.allied(h["owner"], seat) or h["target"] != n["id"] or h.get("retreat", false):
+						continue
+					var d: float = (Sim.sample(h, h["s"])[0] as Vector3).distance_to(n["pos"])
+					if d < Sim.gat_reach() * 1.6:
+						near += maxf(float(h["units"]), float(h["ordered"]) if h["streaming"] else 0.0)
+				if near >= 10.0 * Rules.SCALE and near >= n["units"] * 0.4 and near * float(n["tier"]) > best_t:
+					best = n
+					best_t = near * float(n["tier"])
+			return [best["id"]] if not best.is_empty() else []
 		"fortify":                                    # a node under heavy attack
 			var best := {}
 			var best_t := 0.0

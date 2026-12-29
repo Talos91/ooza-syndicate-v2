@@ -215,7 +215,7 @@ static func key_for(family: String, seat: String, tier: int) -> String:
 
 
 const _VAT := ["Vat_T1", "Vat_T1", "Vat_T2", "Vat_T3", "Vat_T4"]
-const _MG := ["Machinegoon_T1", "Machinegoon_T1", "Machinegoon_T2", "Machinegoon_T3", "Machinegoon_T3"]
+const _MG := ["Machinegoon_T1", "Machinegoon_T1", "Machinegoon_T2", "Machinegoon_T3", "Machinegoon_T4"]   # T4: a T4 vat turned for 15 s, six barrels (Slots3 only)
 const _HUB := {"vex": "MonsterVat_VEX", "null": "MonsterVat_NULL", "bloom": "MonsterVat_BLOOM", "ember": "MonsterVat_EMBER", "solar": "MonsterVat_SOLAR"}
 const _MONSTER := {"vex": "Monster_VEX", "null": "Monster_NULL", "bloom": "Monster_BLOOM", "ember": "Monster_EMBER", "solar": "Monster_SOLAR"}
 
@@ -225,7 +225,7 @@ static func default_key(family: String, faction: String, tier: int) -> String:
 		"vat":
 			return _VAT[clampi(tier, 0, 4)]
 		"machinegoon":
-			return _MG[clampi(tier, 0, 4)]
+			return _MG[clampi(tier, 0, 4 if Slots3.kit3_on else 3)]
 		"laser":
 			return "Laser"
 		"forge":

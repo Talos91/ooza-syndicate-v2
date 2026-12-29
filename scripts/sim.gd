@@ -165,6 +165,7 @@ func setup(map: Dictionary, positions: Dictionary, seats: Dictionary, seat_facti
 			"build_timer": 0.0,     # seconds left on the current build
 			"build_target": {},     # {"kind", "tier"} the view shows growing while build_timer runs
 			"swap_cd": 0.0,         # seconds before the structure may be swapped again
+			"gat_until": 0.0,       # PIVOT / HALO: match time at which this Gooket turns back into its vat (0: a structure of its own)
 			"cannon_cd": 0.0,       # laser: seconds of recharge left after a burst (the cannon's code path)
 			"cannon_burst": 0.0,    # laser: seconds left in the current burst (0 = not firing)
 			"cannon_kill_left": 0.0,
@@ -488,13 +489,13 @@ static func gat_cap(n: Dictionary) -> float:
 	## GOOGAT: the most ammo it makes on its own = the node's cap at its tier (its ammo IS its garrison; 0: no GooGat here).
 	if n["structure"] != "machinegoon":
 		return 0.0
-	return float(Rules.CAPS[clampi(int(n["tier"]), 1, 3)])
+	return float(Rules.CAPS[clampi(int(n["tier"]), 1, 4)])
 
 
 func gat_rate(n: Dictionary) -> float:
 	## GOOGAT: ammo (garrison units) made per second now: Rules.GOOGATLING_PROD x the same-tier vat's rate - an owned one
 	## through production() (faction stat, production skills, an Echo jam stops it), a neutral one at the plain half rate.
-	if n["structure"] != "machinegoon":
+	if n["structure"] != "machinegoon" or turned(n):
 		return 0.0
 	if n["owner"] != "":
 		return production(n)
@@ -506,7 +507,7 @@ func gat_rate(n: Dictionary) -> float:
 static func gat_fire_rate(n: Dictionary) -> float:
 	## GOOGAT: garrison units fired per second while a target is in range (= kills/s before Anchor).
 	## LAB option gat_power (lab4 job 5; Daniele: "feels not powerful enough"): x this rate (1.0 outside the lab).
-	var t: int = clampi(int(n["tier"]), 1, 3)
+	var t: int = clampi(int(n["tier"]), 1, 4)
 	return float(Rules.MACHINEGOON_RATE.get(t, Rules.MACHINEGOON_RATE.get(str(t), 8.0))) * Rules.GAT_POWER
 
 
@@ -518,6 +519,8 @@ static func gat_ammo() -> float:
 
 
 func _base_production(n: Dictionary) -> float:
+	if turned(n):                                          # PIVOT / HALO: no units made while the vat is a Gooket
+		return 0.0
 	if n["owner"] != "" and n["structure"] == "machinegoon":   # GOOGAT: its ammo = its garrison, grown at half the vat rate
 		return Rules.PROD[clampi(int(n["tier"]), 1, 3)] * stat(n["owner"], "production") * Rules.GOOGATLING_PROD
 	if n["owner"] == "" or not has_vat(n):
@@ -611,6 +614,8 @@ func can_build(node_id: int, seat: String, kind: String) -> String:
 		return "Not your node"
 	if n["build_kind"] != "":
 		return "Construction already in progress"
+	if turned(n):
+		return "It turns back into a vat in %d s" % turned_left(n)
 	if not kind in STRUCTURE_NAMES:
 		return "Unknown structure"
 	if not kind in n["buildable"]:
@@ -657,6 +662,8 @@ func can_upgrade(node_id: int, seat: String) -> String:
 		return "Not your node"
 	if n["build_kind"] != "":
 		return "Construction already in progress"
+	if turned(n):
+		return "It turns back into a vat in %d s" % turned_left(n)
 	var st: String = n["structure"]
 	if n["relay"] == "launcher":                       # LAUNCHER TURRET: T1 -> T2 -> T3 (Desk dec-launcher-turret)
 		if n["tier"] >= Rules.LAUNCHER_MAX_TIER:
@@ -811,6 +818,8 @@ func _step_structures(dt: float) -> void:
 	if not rockets.is_empty():
 		_step_rockets()
 	for n in nodes:
+		if turned(n) and time + 0.0001 >= float(n["gat_until"]):
+			_turn_back(n)
 		if n["swap_cd"] > 0.0:
 			n["swap_cd"] = maxf(0.0, n["swap_cd"] - dt)
 		if n["owner"] == "" or n["build_kind"] == "":
@@ -926,6 +935,55 @@ static func gat_reach() -> float:
 	return Rules.GAT_ROCKET_REACH if Rules.GAT_ROCKETS else Rules.GAT_REACH
 
 
+func reach_of(n: Dictionary) -> float:
+	## How far THIS Gooket reaches (what is fired at and what the circle shows): AEGIS's reach further, by tier (Rules.AEGIS_GAT_REACH).
+	var r := gat_reach()
+	if Rules.GAT_ROCKETS and n["structure"] == "machinegoon" and str(factions.get(n["owner"], "")) == "solar":
+		r *= float(Rules.AEGIS_GAT_REACH[clampi(int(n["tier"]), 1, 4)])
+	return r
+
+
+# ------------------------------------------------------------------ a vat turned into a Gooket (Pivot, Halo; Daniele 2026-12-28)
+# The node keeps owner, garrison and tier; only its structure changes, until "gat_until". No production, no build, no upgrade meanwhile.
+# Captured, or fallen: a vat again at once (then the usual tier loss). Demoted: a tier less, still a Gooket. Cast twice: the longer time counts.
+static func turned(n: Dictionary) -> bool:
+	return float(n.get("gat_until", 0.0)) > 0.0
+
+
+func turned_left(n: Dictionary) -> int:
+	## Whole seconds until it is a vat again (the countdown on the machine).
+	return maxi(0, int(ceil(float(n["gat_until"]) - time - 0.001))) if turned(n) else 0
+
+
+func can_turn(n: Dictionary) -> String:
+	## "" if this node's vat may become a Gooket now, else the refusal line.
+	if turned(n):
+		return ""
+	if not has_vat(n):
+		return "Pick one of your vats"
+	return "Wait for the construction to finish" if n["build_kind"] != "" else ""
+
+
+func _turn(n: Dictionary, dur: float) -> void:
+	if not turned(n):
+		n["structure"] = "machinegoon"
+		n["cannon_cd"] = 0.0
+		n["cannon_burst"] = 0.0
+		n["shot"] = {}
+		_sync_legacy(n)
+		fx_events.append({"type": "turned", "node": n["id"], "back": false})
+	n["gat_until"] = maxf(float(n["gat_until"]), time + dur)
+
+
+func _turn_back(n: Dictionary) -> void:
+	n["gat_until"] = 0.0
+	n["structure"] = "vat"
+	n["cannon_cd"] = 0.0
+	n["shot"] = {}
+	_sync_legacy(n)
+	fx_events.append({"type": "turned", "node": n["id"], "back": true})
+
+
 # ------------------------------------------------------------------ goo rockets (Rules.GAT_ROCKETS)
 # Decided for the trial (Daniele 2026-12-25; the open details in the most conservative reading):
 # - TARGET GONE in flight: the rocket keeps flying to where the line last was and hits whoever is in the circle; it never picks a new line.
@@ -942,7 +1000,7 @@ static func gat_reach() -> float:
 # - ANCHOR: half kills on the caster's lines, checked where they stand at the landing. DECOYS draw rockets like real lines (nothing real dies).
 # - NEUTRAL batteries fire at every seat, as the stream does. NO FRIENDLY DAMAGE: only lines the firing seat is not allied with are hit.
 static func rocket_count(n: Dictionary) -> int:
-	return int(Rules.GAT_ROCKET_COUNT[clampi(int(n["tier"]), 1, 3)])
+	return int(Rules.GAT_ROCKET_COUNT[clampi(int(n["tier"]), 1, 4)])
 
 
 static func rocket_load(n: Dictionary) -> float:
@@ -960,7 +1018,7 @@ func _fire_battery(n: Dictionary, dt: float) -> void:
 	var price := kills * gat_ammo()
 	if float(n["units"]) + 0.0001 < price:
 		return
-	var targets := _hordes_in_range(n, gat_reach())
+	var targets := _hordes_in_range(n, reach_of(n))
 	if targets.is_empty():
 		return
 	var c: Vector3 = n["pos"]
@@ -978,7 +1036,7 @@ func _fire_battery(n: Dictionary, dt: float) -> void:
 		for r in rockets:
 			if int(r["hid"]) == int(h["id"]) and str(r["seat"]) == str(n["owner"]):
 				need -= float(r["load"]) * mult
-		var part := _near_stretch(h, 0.0, INF, c, gat_reach())
+		var part := _near_stretch(h, 0.0, INF, c, reach_of(n))
 		var near: float = 0.0 if part.is_empty() else float(h["units"]) * (float(part[1]) - float(part[0])) / maxf(chain_length(h), 0.001)
 		lines.append({"h": h, "need": need, "near": near, "kill": kills * mult, "got": 0})
 	var picks := []
@@ -1006,7 +1064,7 @@ func _fire_battery(n: Dictionary, dt: float) -> void:
 		slots[h["id"]] = slot + 1
 		n["units"] = maxf(0.0, float(n["units"]) - price)
 		var t0 := time + k * Rules.GAT_ROCKET_STAGGER
-		rockets.append({"id": _next_rocket, "node": n["id"], "seat": n["owner"], "tier": clampi(int(n["tier"]), 1, 3), "hid": h["id"],
+		rockets.append({"id": _next_rocket, "node": n["id"], "seat": n["owner"], "tier": clampi(int(n["tier"]), 1, 4), "hid": h["id"],
 				"slot": slot, "of": l["got"], "tube": k, "load": kills, "t0": t0, "land": t0 + Rules.GAT_ROCKET_FLIGHT,
 				"at": _rocket_aim(n, h, kills, slot, l["got"])})
 		_next_rocket += 1
@@ -1024,7 +1082,7 @@ func _rocket_aim(n: Dictionary, h: Dictionary, kills: float, slot: int, of: int)
 	var head := _hit_head(n, h)
 	var c: Vector3 = n["pos"]
 	var part: float = kills * length / maxf(float(h["units"]), 0.001)
-	var reach := [] if of <= 1 else _near_stretch(h, 0.0, INF, c, gat_reach())
+	var reach := [] if of <= 1 else _near_stretch(h, 0.0, INF, c, reach_of(n))
 	if not reach.is_empty():
 		var lo: float = reach[0]
 		var hi: float = reach[1]
@@ -1036,7 +1094,7 @@ func _rocket_aim(n: Dictionary, h: Dictionary, kills: float, slot: int, of: int)
 		var off: float = edge + (hi - lo - 2.0 * edge) * slot / (of - 1)
 		return sample(h, hi - off if head else lo + off)[0]
 	var end: Vector3 = sample(h, h["s"] if head else h["s"] - length)[0]
-	if end.distance_to(c) > gat_reach():
+	if end.distance_to(c) > reach_of(n):
 		return sample(h, _body_nearest_s(h, c))[0]
 	part = minf(part, length)
 	return sample(h, h["s"] - part * 0.5 if head else h["s"] - length + part * 0.5)[0]
@@ -2892,6 +2950,8 @@ func _land_classic(n: Dictionary, seat: String, x: float) -> void:
 
 
 func _capture(n: Dictionary, seat: String, garrison: float) -> void:
+	if turned(n):                                      # PIVOT / HALO: whoever takes it takes a vat
+		_turn_back(n)
 	if not n["streaming"].is_empty():
 		_end_streaming(n, "lost")
 	if n["relay_phase"] == "warning" and not relay_is_away(n):   # capturing a relay during its warning cancels
@@ -4081,6 +4141,7 @@ func _drop_node(id: int) -> void:
 	n["owner"] = ""
 	n["units"] = 0.0
 	n["transit"] = {}
+	n["gat_until"] = 0.0
 	n["structure"] = ""                                 # the structure goes with it
 	n["shot"] = {}
 	_sync_legacy(n)
@@ -5071,7 +5132,7 @@ func _prod_info(n: Dictionary) -> Array:
 		if e["id"] == "spore_burst" and e["seat"] == n["owner"]:
 			m = maxf(m, float(e["mult"]))
 		elif e["id"] == "relay_aegis" and allied(e["seat"], n["owner"]):
-			m = maxf(m, float(e["prod"]))
+			m = maxf(m, float(e.get("prod", 1.0)))
 	var bloom = null
 	for e in _fx_seat.get(n["owner"], []):
 		if e["id"] != "superbloom" or float(e["left"]) == 0.0:
@@ -5286,6 +5347,11 @@ func _target_check(seat: String, id: String, target) -> String:
 			var i := _as_int(target)
 			if not _node_ok(i) or nodes[i]["owner"] != seat or not has_vat(nodes[i]):
 				return "Pick one of your vats"
+		"pivot":
+			var i := _as_int(target)
+			if not _node_ok(i) or nodes[i]["owner"] != seat:
+				return "Pick one of your vats"
+			return can_turn(nodes[i])
 		"fortify", "relay_aegis":
 			var i := _as_int(target)
 			if not _node_ok(i) or nodes[i]["owner"] != seat:
@@ -5416,6 +5482,10 @@ func cast(seat: String, slot: String, target = null) -> bool:
 		"spore_burst":
 			_drop_effects("node", _as_int(target), id)
 			_add_effect(id, seat, "node", _as_int(target), sk["dur"], {"mult": sk["mult"]})
+		"pivot":
+			_drop_effects("node", _as_int(target), id)
+			_add_effect(id, seat, "node", _as_int(target), sk["dur"])
+			_turn(nodes[_as_int(target)], sk["dur"])
 		"fortify":
 			_drop_effects("node", _as_int(target), id)
 			_add_effect(id, seat, "node", _as_int(target), sk["dur"], {"div": sk["div"]})
@@ -5677,6 +5747,8 @@ func _capture_effects(n: Dictionary, seat: String) -> void:
 	effects = effects.filter(func(e):
 		if e["on"] != "node" or e["target"] != id:
 			return true
+		if e["id"] == "pivot":                          # whoever takes it: it is a vat again
+			return false
 		if e["id"] in ["spore_burst", "fortify", "relay_aegis"]:
 			return allied(e["seat"], seat)
 		if e["id"] == "echo_split":
@@ -5723,7 +5795,7 @@ func _meltdown(seat: String, h: Dictionary) -> void:
 
 
 func _aegis(seat: String, id: int) -> void:
-	## Relay Aegis: the node and its adjacent own nodes (over open decks) are shielded and produce more; the
+	## Halo: the node and its adjacent own nodes (over open decks) are shielded and their vats become Gookets; the
 	## decks between them are anchored and the relays among them locked, for `dur` seconds.
 	var sk: Dictionary = Rules.SKILLS["relay_aegis"]
 	var group := [id]
@@ -5739,7 +5811,9 @@ func _aegis(seat: String, id: int) -> void:
 		ring = next
 	for g in group:
 		_drop_effects("node", g, "relay_aegis")
-		_add_effect("relay_aegis", seat, "node", g, sk["dur"], {"div": sk["div"], "prod": sk["prod"], "center": id})
+		_add_effect("relay_aegis", seat, "node", g, sk["dur"], {"div": sk["div"], "center": id})
+		if can_turn(nodes[g]) == "":                       # HALO (12-28): the own vats in it are Gookets for its time
+			_turn(nodes[g], sk["dur"])
 	for ei in range(edges.size()):
 		var e: Dictionary = edges[ei]
 		if e["plaza"] or not (e["a"] in group and e["b"] in group) or _deck_moving(ei):
@@ -6030,7 +6104,7 @@ func _power_check(seat: String, id: String, target) -> String:
 				return "Nothing to sink there"
 			if (n["structure"] in ["vat", "machinegoon"] and n["tier"] >= 4) or is_special(n):   # 3.0 SPECIAL: indestructible
 				return "A T4 holds its ground"
-			if n["structure"] == "vat" and n["tier"] <= 1 and i in homes.values():
+			if (n["structure"] == "vat" or turned(n)) and n["tier"] <= 1 and i in homes.values():
 				return "A home keeps its vat"
 		"fog":
 			if not _node_ok(_as_int(target)):
@@ -6230,6 +6304,7 @@ func _sinkhole(seat: String, n: Dictionary) -> void:
 		destroyed = false
 	else:
 		n["structure"] = ""
+		n["gat_until"] = 0.0
 		n["shot"] = {}
 		if old == "monster_hub":
 			n["hub_monster"] = -1

@@ -26,9 +26,11 @@ const TURN := 6.0                    # 1/s toward a target
 const TURN_BACK := 0.9               # 1/s back to the front
 const HOLD := 1.5                    # s it keeps looking after its last target
 const RISE := 1.6                    # 1/s: the quickest a tube fills on screen (a price paid late in the reload)
-const TUBE := {1: 0.80, 2: 0.66, 3: 0.52}      # tube radius by tier
+const TUBE := {1: 0.80, 2: 0.66, 3: 0.52, 4: 0.46}      # tube radius by tier
 const SEATS := {1: [Vector2.ZERO], 2: [Vector2(-0.74, 0), Vector2(0.74, 0)],
-		3: [Vector2(-0.58, -0.58), Vector2(0.58, -0.58), Vector2(-0.58, 0.58), Vector2(0.58, 0.58)]}
+		3: [Vector2(-0.58, -0.58), Vector2(0.58, -0.58), Vector2(-0.58, 0.58), Vector2(0.58, 0.58)],
+		4: [Vector2(-0.52, -1.02), Vector2(0.52, -1.02), Vector2(-0.52, 0), Vector2(0.52, 0), Vector2(-0.52, 1.02), Vector2(0.52, 1.02)]}
+const COUNT_FONT := preload("res://assets/fonts/Rajdhani-SemiBold.ttf")
 const SHELL := Color(0.80, 0.82, 0.84)
 const FIN := Color(0.25, 0.27, 0.30)        # (not copper: beside a red line it read as the rival's)
 const COPPER := Color(0.62, 0.33, 0.20)
@@ -56,6 +58,7 @@ var _count := 0                       # instances of _mm used this frame (tubes 
 var _air := {}                       # rocket id -> {from, at, seat, tier, t0, land, seen, done}
 var _ring: MeshInstance3D            # the reach of the inspected battery
 var _ring_mat: StandardMaterial3D
+var _changed := {}                   # node id -> {"ring", "label"}: a vat turned into a battery (Pivot, Halo): its reach and the seconds left, for every player
 var probe = null                     # tests: an Array here collects every placement [transform, floor_y] (headless has no MultiMesh data)
 var shown_max := 0                   # probes: the most rockets drawn in one frame
 
@@ -304,7 +307,7 @@ static func rack(vn: Node3D, tier: int) -> Dictionary:
 	var real := vn.find_child("rack", true, false) as Node3D
 	if real != null and vn.find_child("tube_1", true, false) != null:
 		var d := {"yaw": vn.find_child("turret_yaw", true, false), "tilt": real, "rest": real.transform, "tubes": [], "floors": [], "fill": [], "size": 1.0}
-		for i in range(1, maxi(Rules.GAT_ROCKET_COUNT[clampi(tier, 1, 3)], 6 if Family.six and tier >= 3 else 0) + 1):
+		for i in range(1, maxi(Rules.GAT_ROCKET_COUNT[clampi(tier, 1, 4)], 6 if Family.six and tier >= 3 else 0) + 1):
 			var mouth := vn.find_child("tube_%d" % i, true, false) as Node3D
 			var bed := vn.find_child("floor_%d" % i, true, false) as Node3D
 			if mouth == null:
@@ -339,7 +342,7 @@ static func _placeholder(vn: Node3D, tier: int) -> Dictionary:
 	yaw.add_child(tilt)
 	tilt.position = Vector3(0, 1.9, 0)
 	tilt.rotation.x = deg_to_rad(90.0 - REST)          # +Y leans toward +Z, where the rack looks
-	var t: int = clampi(tier, 1, 3)
+	var t: int = clampi(tier, 1, 4)
 	var r: float = TUBE[t]
 	var wide := r + (SEATS[t][-1] as Vector2).x
 	for s in [-1.0, 1.0]:                               # the two side arms
@@ -563,6 +566,7 @@ func sync(dt: float) -> void:
 	_draw_marks(sim)
 	shown_max = maxi(shown_max, k)
 	_reach(sim)
+	_show_turned(sim)
 
 
 func _cut_rings(circles: Array) -> void:
@@ -660,4 +664,49 @@ func _reach(sim: Sim) -> void:
 		return
 	var col := _seat_col(str(sim.nodes[id]["owner"]))
 	_ring_mat.albedo_color = Color(col.r, col.g, col.b, 0.75)
-	_ring.global_transform = Transform3D(Basis().scaled(Vector3(Sim.gat_reach(), 1, Sim.gat_reach())), (sim.nodes[id]["pos"] as Vector3) + Vector3(0, 0.35, 0))
+	_lay_ring(_ring, sim, sim.nodes[id])
+
+
+static func _lay_ring(ring: MeshInstance3D, sim: Sim, n: Dictionary) -> void:
+	var r := sim.reach_of(n)
+	ring.global_transform = Transform3D(Basis().scaled(Vector3(r, 1, r)), (n["pos"] as Vector3) + Vector3(0, 0.35, 0))
+
+
+func _show_turned(sim: Sim) -> void:
+	## Every vat that is a battery for now: its real reach on the ground and when it is a vat again, before the machine.
+	for n in sim.nodes:
+		var id: int = n["id"]
+		var left := sim.turned_left(n)
+		if left <= 0:
+			if _changed.has(id):
+				(_changed[id]["ring"] as Node).queue_free()
+				(_changed[id]["label"] as Node).queue_free()
+				_changed.erase(id)
+			continue
+		if not _changed.has(id):
+			var ring := _ring.duplicate() as MeshInstance3D
+			ring.material_override = _ring_mat.duplicate()
+			add_child(ring)
+			var l := Label3D.new()
+			TopBand.tag(l)
+			l.font = COUNT_FONT
+			l.font_size = 96
+			l.pixel_size = 1.7 / 96.0
+			l.outline_size = 30
+			l.outline_modulate = Color(0.02, 0.02, 0.05, 0.95)
+			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			l.no_depth_test = true
+			l.render_priority = 2
+			l.outline_render_priority = 1
+			add_child(l)
+			_changed[id] = {"ring": ring, "label": l}
+		var col := _seat_col(str(n["owner"]))
+		var r: MeshInstance3D = _changed[id]["ring"]
+		r.visible = true
+		(r.material_override as StandardMaterial3D).albedo_color = Color(col.r, col.g, col.b, 0.75)
+		_lay_ring(r, sim, n)
+		var label: Label3D = _changed[id]["label"]
+		var text := "VAT IN %d" % left
+		if label.text != text:
+			label.text = text
+		label.position = (n["pos"] as Vector3) + Rules.front_dir() * 5.6 + Vector3(0, 0.6, 0)   # the free floor before it: the rockets need the air

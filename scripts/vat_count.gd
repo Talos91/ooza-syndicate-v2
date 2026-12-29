@@ -72,7 +72,7 @@ const REACT := {
 ## POWERS on a node (the catalogue's Powers rows): skill id -> [face state on the nodes it hits, corner symbol, anim]
 const POWER_FACE := {
 	"surge": ["shocked", "", "jitter"], "overdrive": ["shocked", "", "jitter"], "spore_burst": ["happy", "", "hop"],
-	"superbloom": ["happy", "", "hop"], "fortify": ["neutral", "fx_shield", "bob"], "relay_aegis": ["neutral", "fx_shield", "bob"],
+	"superbloom": ["happy", "", "hop"], "fortify": ["neutral", "fx_shield", "bob"], "pivot": ["angry", "", "pop"], "relay_aegis": ["neutral", "fx_shield", "bob"],
 	"scorch": ["shocked", "fx_fire", "jitter"], "mire": ["sleepy", "fx_slow", "bob"], "anchor": ["neutral", "fx_anchor", "bob"],
 	"quake": ["dizzy", "fx_swirl", "spin"], "fog": ["dizzy", "", "spin"], "portal": ["dizzy", "fx_swirl", "spin"],
 	"evac": ["shocked", "", "jitter"], "sinkhole": ["worried", "", "sag"], "relay_hack": ["captured", "", "shake"],
@@ -611,7 +611,7 @@ func _on_skill(e: Dictionary) -> void:
 		if owner == "":
 			continue
 		var friendly: bool = owner == by or sim.allied(owner, by)
-		var good := id in ["surge", "overdrive", "spore_burst", "superbloom", "fortify", "relay_aegis", "anchor", "portal", "evac"]
+		var good := id in ["surge", "overdrive", "spore_burst", "superbloom", "fortify", "pivot", "relay_aegis", "anchor", "portal", "evac"]
 		if friendly and good:
 			react(nid, "POWER_GOOD", {"state": "happy" if pf[0] != "neutral" else "neutral", "symbol": pf[1], "anim": "hop"})
 		elif not friendly:

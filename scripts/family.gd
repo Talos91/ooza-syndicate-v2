@@ -9,6 +9,7 @@ class_name Family
 const DIR := "res://assets/family/"
 const PIECE := {"VatT1": "Vat_T1", "VatT2": "Vat_T2", "VatT3": "Vat_T3", "VatT4": "Vat_T4", "Laser": "Laser", "Juicer": "Juicer",
 		"GooGatling_T1": "Rocket_T1", "GooGatling_T2": "Rocket_T2", "GooGatling_T3": "Rocket_T3",
+		"GooGatling_T4": "Rocket_T3x6",                    # six barrels, a turned T4 vat only (Dynamo only; no file = the T3)
 		"Launcher_T1": "Cannon_T1", "Launcher_T2": "Cannon_T2", "Launcher_T3": "Cannon_T3"}                    # the goo cannon: Dynamo only
 const FILE := {"Vat_T2": "Vat_T2_v2", "Vat_T3": "Vat_T3_v2"}     # a changed machine stands in a new file, the old one stays (tools/family/build.py FILE); v2 = every tank is T1's, T3's close round the silo (Daniele 2026-12-28)
 static var on := ArenaA.all() and not "--machines=old" in OS.get_cmdline_user_args() and not "--grey-machines" in OS.get_cmdline_user_args()

@@ -60,7 +60,7 @@ const UI_FONT := preload("res://assets/fonts/Rajdhani-SemiBold.ttf")   # Hud.UI_
 const POWER_SHADER := preload("res://shaders/skill_powers.gdshader")   # POWERS: quake cracks, portal swirl, Sever's cut, Backwash's wave
 const DARK_SHADER := preload("res://shaders/skill_dark.gdshader")      # POWERS: the fog cloud, the sinkhole pit
 
-const IDS := ["surge", "spore_burst", "fortify", "scorch", "ghost_line", "demolish", "mire", "anchor", "bypass",
+const IDS := ["surge", "spore_burst", "fortify", "pivot", "scorch", "ghost_line", "demolish", "mire", "anchor", "bypass",
 		"relay_hack", "overdrive", "echo_split", "superbloom", "core_meltdown", "relay_aegis",
 		"quake", "sever", "fog", "portal"]         # POWERS: the new powers with a lasting effect (Backwash, Sinkhole, Evac: moments)
 const DECK_DROPS := ["demolish", "quake", "sever"]   # POWERS: Sim.DECK_DROPS - one deck-drop look for all three
@@ -387,6 +387,9 @@ func _on_cast(ev: Dictionary) -> void:
 				_streaks(h, col, 400.0, 0.1)
 		"spore_burst":
 			_burst(p + up * 4.5, SPORE, 28, 5.0, 1.0, -1.0)
+		"pivot":                                      # the vat goes, the battery stands
+			_ring_at(p, col.lerp(Color.WHITE, 0.3), Rules.R * 2.6, 0.5)
+			_burst(p + up * 3.0, col, 40, 9.0, 0.6, 8.0)
 		"scorch":
 			var ei := _int(ev.get("target"))
 			for k in range(30):
@@ -464,6 +467,9 @@ func _on_end(ev: Dictionary) -> void:
 					var d := Vector3(cos(a), 0.0, sin(a))
 					_spark(c + d * (Rules.R + 0.6) + up * randf_range(0.3, WALL_H), d * randf_range(3.0, 7.0) + up * randf_range(0.5, 3.0),
 							col.lerp(Color.WHITE, randf() * 0.5), randf_range(0.2, 0.36), randf_range(0.4, 0.8), 14.0)
+			"pivot":
+				_ring_at(c, col, Rules.R * 2.0, 0.4)
+				_burst(c + up * 3.0, col, 24, 7.0, 0.5, 8.0)
 			"relay_aegis":
 				_ring_at(c, col, Rules.R * 3.0, 0.5)
 				_burst(c + up * (Rules.R * 0.8), col, 24, 7.0, 0.6, 8.0)
@@ -1097,6 +1103,8 @@ func _update(slot: Dictionary, e: Dictionary, dt: float) -> void:
 				var d := Vector3(cos(a), 0.0, sin(a))
 				_spark(n["pos"] + d * 2.0 + up * 4.4, d * randf_range(2.5, 4.5) + up * 2.0, col.lerp(SPORE, 0.4) * 1.3,
 						randf_range(0.4, 0.6), randf_range(0.6, 0.9), 9.0)
+		"pivot":
+			_arc(slot, "b", sim.nodes[_int(e["target"])], col.lerp(Color.WHITE, 0.2), left, 1.6 * life)
 		"fortify":
 			var n: Dictionary = sim.nodes[_int(e["target"])]
 			var w := _part(slot, "a", _wall, FX_SHADER, P_WALL, float(n["id"]))

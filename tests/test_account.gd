@@ -92,7 +92,7 @@ func _fragment() -> void:
 func _save_round_trip() -> void:
 	Progression.grant("tutorial:1", 140)
 	Progression.unlock("vat:faction:vex", "campaign:vex")
-	ArmyPresets.set_pick("vex", "active", "fortify")
+	ArmyPresets.set_pick("vex", "active", "sinkhole")
 	TutorialDirector.mark_complete(2)
 	var pack := Account.pack_save()
 	check(pack.get("v") == 1 and str(pack["files"]["progress"]).contains("tutorial:1"), "the pack carries the progress file")
@@ -102,7 +102,7 @@ func _save_round_trip() -> void:
 	check(Account.restore_save(JSON.parse_string(text)), "a restore from the JSON copy works")
 	check(Progression.balance() == 140 + TutorialDirector.scrap_for(2) and Progression.owns("vat:faction:vex") and Progression.has_granted("tutorial:2"),   # tutorial 2 pays its tutorial_scrap (200 since 0.23.16)
 			"wallet, unlocks and grants come back")
-	check(ArmyPresets.loadout_for("vex", true)["active"] == "fortify", "ARMIES picks come back")
+	check(ArmyPresets.loadout_for("vex", true)["active"] == "sinkhole", "ARMIES picks come back")
 	check(TutorialDirector.is_done(2), "tutorial progress comes back")
 	check(not Account.restore_save({"v": 2}), "an unknown save version is refused")
 
