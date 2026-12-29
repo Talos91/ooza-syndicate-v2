@@ -1,5 +1,19 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.36.1 "everything new" - 2026-12-29 (for STAGING and LAB; live stays 0.31.21)
+
+- Release = 0.36.0 (4f7721a5, only ever on the lab) + pivot-capture 0fb49161 + vat-window 32084f0c + vats-dynamo 1a36659e + relay-bridges a9366ec3 (with arena-clean). Maps and rules changed, so the room pack is re-keyed to 0.36.1 (protocol unchanged). No balance number was changed in the last merges.
+  - New machines: vats, goo cannon, laser and juicer in one bronze family, and new relays on every map. The old machine models are no longer in the download.
+  - Relay bridges are longer and easier to see and tap: 15 maps redrawn (GATE, FORT, CRESCENT, CROSSFIRE, STRAIT 2, FERRY, TILT, SPIRAL, HOURGLASS, OVERPASS, TWIN STARS, LADDER RING, DRAWBRIDGE CROSS, HEX SWITCH, SWITCHYARD), with new map pictures.
+  - The arena floor lies deeper, so platforms and units have a real drop below them.
+  - MILL is a normal map: RANDOM can pick it and it counts for challenges and XP. It is not ranked, and the result says so.
+  - New skill PIVOT: turns one of your vats into a Gooket Launcher for a while. It replaces Brace.
+  - Taking a machine plays the goo wave again; a departing platform takes its bridges' parts with it.
+  - ARMIES shows each army's goo in a round vat window; AEGIS is gold. Armies go by their name only. AEGIS's trait is called "Long reach".
+  - End of a match: tap the small map to see it large; one line says what decided the match when something stood out.
+  - Softer goo sound, 13 new match sounds, sounds on the menu keys.
+  - The old tutorial, the campaign and the skins are out of the game. Wallet, XP and saved picks stay.
+
 ## 0.36.0 "new interface" - 2026-12-28 (for STAGING and LAB; live stays 0.31.21)
 
 - Release = 0.35.1 d58bd24c + maps-switch 1f0d5ff4 + skills-bridges a4b1a6bf + ui-parts 81d740e5 (with ui-lobby 70fd8bd5) + vat-t3 5d55b927 + relay rule 9c9160d1 + Gooket 346ae271 + rotor-medium a64b4cb5. The rules changed, so the room pack is re-keyed to 0.36.0 (protocol unchanged).
