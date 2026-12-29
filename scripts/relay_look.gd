@@ -19,7 +19,7 @@ const POST_Z := 2.69                 # a switch's pylon from its bridge's middle
 const POST_GAP := 1.3                # nearer than this two pylons would touch
 const DOCK_DOWN := 2.35              # and how far it sinks
 const ARM_R := 7.77                  # and where its arms end, just outside the platform
-static var on := Family.dynamo
+static var on := not "--vats=today" in OS.get_cmdline_user_args()     # the same switch as Family.dynamo, read here: in an exported pack this line can run before Family's, and the relays kept their old look (0.36.1)
 static var _paint: ShaderMaterial
 static var _hexes := {}              # "tile" / "outline" -> ArrayMesh
 

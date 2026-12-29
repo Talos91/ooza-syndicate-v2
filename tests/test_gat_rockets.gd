@@ -3,7 +3,7 @@ extends SceneTree
 ## as the stream against one line, tier by tier; reach, ammo, area, following, a lost target, no waste, empty garrison, Echo jam, Anchor,
 ## decoys, neutral batteries, capture in flight, no friendly damage, the snapshot, determinism.
 ##   Godot --headless --path . --script res://tests/test_gat_rockets.gd        Exit code 0 = all passed.
-const MAP := "res://maps4/Y-17-drawbridge-cross.json"
+const MAP := "res://tests/fixtures/y17_before_0361.json"   # Y-17 as it was before 0.36.1: the distances below are measured on its straight bridges
 const DT := 0.05
 var failures := 0
 var gun := -1

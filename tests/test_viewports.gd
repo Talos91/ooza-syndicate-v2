@@ -93,6 +93,7 @@ func _setup_screen(css: Vector2, ins_pt: Vector4) -> Vector2:
 	vp = Vector2(sv.size)
 	UiKit.test_pt_h = css.y                          # off the web: pt per px = test_pt_h / canvas height
 	UiKit._ppp_frame = -1
+	UiKit._hk_frame = -1                             # (a static: the property list below does not show it; one stale factor per aspect until 0.36.1)
 	var uk: Script = load("res://scripts/ui_kit.gd")
 	if uk.get_script_property_list().any(func(p): return p["name"] == "_hk_frame"):
 		uk.set("_hk_frame", -1)

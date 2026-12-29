@@ -634,7 +634,7 @@ func _relay_multi() -> void:
 	for g in rv.groups:
 		if int(g["ctrl"]) == int(nm["RO"]):
 			ro_pier += (g["items"] as Array).filter(func(it): return str(it[0]).begins_with("Pier_Ghost_")).size()
-	check(ro_pier == 6, "relay_multi: every rotation heading has its ghost pier (%d)" % ro_pier)
+	check(ro_pier == (0 if RelayLook.on else 6), "relay_multi: every rotation heading has its ghost pier, none on a Dynamo rotor (%d)" % ro_pier)
 	var rc_links := 0
 	for ei in sim.controlled_edges(int(nm["RC"])):
 		rc_links += 1 if vis["conduits"].has(ei) else 0

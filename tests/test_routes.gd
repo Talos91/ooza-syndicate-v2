@@ -194,8 +194,11 @@ func _view(code: String) -> void:
 			var o: Vector3 = (d as Node3D).position
 			check(_near_path(g["path"], Vector2(o.x, o.z)) < 0.05, "%s: relay deck %d's piece starts on the route" % [code, i])
 		if rv != null:
-			var grp: Array = (rv.groups as Array).filter(func(x): return int(x["edge"]) == i)
-			check(grp.size() == 1 and (grp[0]["items"] as Array).size() == 1 and str(grp[0]["items"][0][0]) == "@route",
+			var look = vis[ctrl].get("relay_look")               # the Dynamo relays (0.36.1): a switch shows its missing road as an outline of hexagons, a rotor none
+			if look != null:
+				check(look.ghosts.has(i) == (str(sim.nodes[ctrl]["relay"]) == "switch"), "%s: relay deck %d has its outline, a rotor's has none" % [code, i])
+			var grp: Array = (rv.groups as Array).filter(func(x): return look == null and int(x["edge"]) == i)
+			check(look != null or grp.size() == 1 and (grp[0]["items"] as Array).size() == 1 and str(grp[0]["items"][0][0]) == "@route",
 					"%s: relay deck %d has ONE ghost bent along its route (smooth bridges 0.31.11)" % [code, i])
 			if grp.size() == 1 and str(grp[0]["items"][0][0]) == "@route":
 				var gh: MeshInstance3D = grp[0]["items"][0][1]

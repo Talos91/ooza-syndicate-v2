@@ -373,7 +373,13 @@ func _anim(code: String, main: Node) -> void:
 						check(md <= 2.0 * BEND_TOL, "%s: the r1 mechanism moves along its route (worst vertex %.2f m off)" % [how, md])
 						if n["relay"] == "switch":
 							var want := eased if i in closing else 1.0 - eased
-							check(absf(float(k3._last) - want) <= 0.1, "%s: the honeycomb dissolves in step with its deck (lift %.2f, deck %.2f)" % [how, k3._last, want])
+							var lift := float(k3._last)
+							var look = vis[int(sim.edge_controller[i])].get("relay_look")   # the Dynamo switch (0.36.1): RelayLook's own hexagons, `share` = how much of the move is done
+							if look != null:
+								check((look.tiles[i] as Node3D).visible, "%s: its hexagons are shown" % how)
+								var share := float(((look.tiles[i] as MultiMeshInstance3D).material_override as ShaderMaterial).get_shader_parameter("share"))
+								lift = share if i in closing else 1.0 - share
+							check(absf(lift - want) <= 0.1, "%s: the honeycomb dissolves in step with its deck (lift %.2f, deck %.2f)" % [how, lift, want])
 		n["relay_phase"] = ""
 		n["relay_anim"] = {"progress": 0.0}
 		n["moving_edges"] = []

@@ -5,7 +5,7 @@ extends SceneTree
 ## between them: latency, jitter and one held-up packet. The host casts on a fixed clock; the guest is read every frame.
 
 const Base := preload("res://tests/test_net9_match.gd")
-const MAP := "res://maps4/Y-07-ferry.json"
+const MAP := "res://tests/fixtures/y07_before_0361.json"   # FERRY before 0.36.1: its home had a bridge for Tremor to drop (now it touches its neighbours)
 
 var failures := 0
 var host: Node
