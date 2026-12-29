@@ -7,7 +7,7 @@ extends SceneTree
 
 var failures := 0
 const PATHS := {"progress": "user://test_account_progress.cfg", "armies": "user://test_account_armies.cfg",
-		"tutorial": "user://test_account_tutorial.cfg", "account": "user://test_account_session.cfg"}
+		"tutorial": "user://test_account_tutorial.cfg", "campaign": "user://test_account_campaign.cfg", "account": "user://test_account_session.cfg"}
 
 
 func check(cond: bool, what: String) -> void:
@@ -25,7 +25,8 @@ func _initialize() -> void:
 func _run() -> void:
 	Progression.path = PATHS["progress"]
 	ArmyPresets.path = PATHS["armies"]
-	TutorialDirector.path = PATHS["tutorial"]
+	OldProgress.tutorial_path = PATHS["tutorial"]
+	OldProgress.campaign_path = PATHS["campaign"]
 	Account.path = PATHS["account"]
 	_wipe()
 	_fragment()
@@ -43,7 +44,6 @@ func _wipe() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 	Progression.reload_all()
 	ArmyPresets.reload_presets()
-	TutorialDirector.reload_progress()
 
 
 func _backoff() -> void:
@@ -93,17 +93,24 @@ func _save_round_trip() -> void:
 	Progression.grant("tutorial:1", 140)
 	Progression.unlock("vat:faction:vex", "campaign:vex")
 	ArmyPresets.set_pick("vex", "active", "sinkhole")
-	TutorialDirector.mark_complete(2)
+	var old := ConfigFile.new()                       # what the old tutorial and campaign left on the device
+	old.set_value("progress", "completed_v2", OldProgress.LESSONS)
+	old.set_value("progress", "offered", true)
+	old.save(OldProgress.tutorial_path)
+	var camp := {"version": 1, "progress": {"vex:01": {"stars": 3, "won": true, "best_time": 81.5}}, "unlocks_pending": {"vat:faction:null": "campaign:null"},
+			"seen": {"collapse:docks": true}}
+	OldProgress.put_campaign(camp)
 	var pack := Account.pack_save()
 	check(pack.get("v") == 1 and str(pack["files"]["progress"]).contains("tutorial:1"), "the pack carries the progress file")
 	var text := JSON.stringify(pack)
 	_wipe()
 	check(Progression.balance() == 0 and not Progression.has_granted("tutorial:1"), "a fresh device has nothing")
 	check(Account.restore_save(JSON.parse_string(text)), "a restore from the JSON copy works")
-	check(Progression.balance() == 140 + TutorialDirector.scrap_for(2) and Progression.owns("vat:faction:vex") and Progression.has_granted("tutorial:2"),   # tutorial 2 pays its tutorial_scrap (200 since 0.23.16)
+	check(Progression.balance() == 140 and Progression.owns("vat:faction:vex") and Progression.has_granted("tutorial:1"),
 			"wallet, unlocks and grants come back")
 	check(ArmyPresets.loadout_for("vex", true)["active"] == "sinkhole", "ARMIES picks come back")
-	check(TutorialDirector.is_done(2), "tutorial progress comes back")
+	check(OldProgress.tutorial_done() and Progression.is_unlocked("vat:graduate"), "the old tutorial's progress comes back")
+	check(JSON.parse_string(JSON.stringify(OldProgress.campaign())) == JSON.parse_string(JSON.stringify(camp)) and pack["campaign"] == camp, "the old campaign's progress travels in the cloud save and comes back")
 	check(not Account.restore_save({"v": 2}), "an unknown save version is refused")
 
 

@@ -96,14 +96,14 @@ static func fit_px(txt: String, px: float, maxw: float, font: Font = UI_FONT, fl
 static func text_c(ci: CanvasItem, txt: String, c: Vector2, fs: int, col: Color, font: Font = UI_FONT, outline := 0, out_col := Color(0, 0, 0, 0.8)) -> void:
 	## A line centred on c.
 	var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var p := Vector2(c.x - w / 2.0, c.y + (font.get_ascent(fs) - font.get_descent(fs)) / 2.0)
+	var p := Vector2(c.x - w / 2.0, c.y + UiKit.cap(font, fs) / 2.0)
 	if outline > 0:
 		ci.draw_string_outline(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, out_col)
 	ci.draw_string(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 
 static func text_l(ci: CanvasItem, txt: String, left_mid: Vector2, fs: int, col: Color, font: Font = UI_FONT) -> void:
-	ci.draw_string(font, Vector2(left_mid.x, left_mid.y + (font.get_ascent(fs) - font.get_descent(fs)) / 2.0), txt,
+	ci.draw_string(font, Vector2(left_mid.x, left_mid.y + UiKit.cap(font, fs) / 2.0), txt,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 

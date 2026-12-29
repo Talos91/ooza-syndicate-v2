@@ -50,8 +50,7 @@ func _build(info: Dictionary, map_name: String) -> void:
 		var k := st.key("KEY44", cx, 24, 200, 234, "", Callable())
 		k.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		Life44.card(k, Life44.hero_tex(f), true, Vector2(0.5, 0.42))
-		Life44.t44(st, cx + 14.0, 24.0 + 178.0, 172, str(UiKit.SUBS.get(f, "")), 11.0, UiKit.accent(f))
-		Life44.t44(st, cx + 14.0, 24.0 + 193.0, 172, str((Rules.FACTION_NAMES.get(f, [f.to_upper()]) as Array)[0]).to_upper(), 16.0, Kit45.INK44, true)
+		Life44.t44(st, cx + 14.0, 24.0 + 189.0, 172, str((Rules.FACTION_NAMES.get(f, [f.to_upper()]) as Array)[0]).to_upper(), 16.0, Kit45.INK44, true)
 	Life44.t44(st, W / 2.0, 104.0, 200, "VS", 54.0, Color("f0c846"), true, 1, true)
 	Life44.t44(st, W / 2.0, 190.0, 300, map_name.to_upper(), 16.0, Kit45.INK44, true, 1, true)
 	st.piece("PROGRESS44", W / 2.0 - 200.0, 318, 400, 8)

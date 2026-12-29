@@ -70,6 +70,8 @@ func _build(_f: String) -> void:
 		b.size = Vector2(TAB_W * u, hit)
 		b.art = Rect2(Vector2(0, (hit - th) / 2.0), Vector2(TAB_W, TAB_H) * u)
 		# UI (0.22.1): through the Menu (it outlives a rebuild during the tap's flash frame), not this bar's signal
+		Sfx.mark(b, "page")
+		b.pressed.connect(func(): Sfx.press(b))
 		b.pressed.connect(Callable(menu, "_on_tab").bind(id))
 		add_child(b)
 		buttons[id] = b

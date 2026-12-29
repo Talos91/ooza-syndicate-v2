@@ -10,6 +10,12 @@ slime/      "40 CC0 water / splash / slime SFX" (OpenGameArt)
 
 Kenney: credit (Kenney or www.kenney.nl) appreciated, not required.
 
+ooze/       THE SET THE GAME PLAYS since the sound pass (2026-12-28), made for the game by script (tools/sound/game_set.py):
+            the goo's voices are synthesized (no recorded person); the goo layers come from the CC0 slime pack above; the
+            notes are single notes cut from Daniele's own soundtrack (Suno, Art/Audio/Suno).
+            digital/ impact/ scifi60/ slime/ (the first set, no longer played) left the project on 2026-12-29:
+            git tag before-old-sounds-out has them; tools/sound needs slime/ back to make the goo sounds again.
+
 MUSIC (not in this folder or in git - a bought pack; tools/copy_music.py, music.pck):
 Music: Cyberpunk Music Pack by SmellyCatCafe (smellycatcafe.itch.io)
     https://smellycatcafe.itch.io/cyberpunk-music-pack - bought by Daniele (2026-09-28); "This song pack can be used in

@@ -9,8 +9,7 @@ extends CanvasLayer
 ## Last Stand) -> DEPLOY. OPTIONS holds the match switches (Last Stand,
 ## enemy counts, detail). ONLINE -> CREATE ROOM / JOIN ROOM ->
 ## the room lobby (players, faction, colour, map, PLAYERS, Last Stand) -> DEPLOY by
-## the host (Net, through the room server). TUTORIAL (TUTORIAL-DESIGN.md §7): the nine lesson rows
-## (TutorialPage, TutorialDirector's table and progress), CONTINUE = the first lesson not done.
+## the host (Net, through the room server).
 ## ARMIES (0.18.7, SKILLS 2.0): the army presets - per faction its fixed ultimate plus 1 active and 1 map skill
 ## picked from the shared pools (ArmyPresets, saved on the device). 01 FACTION shows the preset; 03 SETUP and
 ## the lobby carry ABILITIES ON / OFF; DEPLOY and the room send your preset as the match loadout.
@@ -19,7 +18,6 @@ const UI_FONT := preload("res://assets/fonts/Rajdhani-SemiBold.ttf")
 const HEAD_FONT := preload("res://assets/fonts/RussoOne-Regular.ttf")
 const FACTIONS := ["vex", "null", "bloom", "ember", "solar"]
 const K := 1280.0 / 1672.0
-const NAMES := {"vex": "VEX\nR&D", "null": "NULL\nFINANCE", "bloom": "BLOOM\nPEOPLE & CULTURE", "ember": "EMBER\nOPERATIONS", "solar": "AEGIS\nCOMPLIANCE"}
 
 var main: Node3D
 var content: Control
@@ -46,7 +44,7 @@ var _built_pt := 0.0                             # _pt_factor() the page was bui
 var scene: MenuRoom                                # the moving room behind the page (menu_room.gd, 2026-12-26)
                                                   # lower, so the wallpaper's creature stands above the tab bar)
 # UI: the Alpha 21 app shell (Daniele's navigation mockups, 2026-09-28): a shell page lays out full screen width in
-# canvas units (UiKit) between a TopBar and a NavBar - HOME / PLAY / ARMIES / CAMPAIGN.
+# canvas units (UiKit) between a TopBar and a NavBar - HOME / PLAY / ARMIES.
 var _shell := false
 var _built_w := 0.0                              # the shell page's canvas width when built (a rotation rebuilds it)
 var top_bar: TopBar
@@ -81,7 +79,6 @@ var _lobby_note := ""                              # READY: the host's last noti
 const HUE_NAMES := ["red", "green", "blue", "gold", "purple", "cyan", "rose", "orange"]   # Rules.HUES, lobby order
 var _army := ""                                    # ARMIES: the faction whose preset is open
 var _army_back := Callable()                       # ARMIES: the page it was opened from
-var _tut_page: TutorialPage                        # TUTORIAL: the lesson page (its own canvas, over the backdrop)
 var _join_open := false                            # UX pass: HOME's JOIN WITH CODE sheet is up
 var _draft := {}                                   # UX pass: the setup as it was when a picker opened (its BACK puts it back)
 var _map_list := ""                                # MAP PICKER: "" (every map), "recent" or "favourites"
@@ -204,18 +201,26 @@ func skin() -> String:
 
 # ------------------------------------------------------------------ Alpha 11's widgets
 func clear_page(art: String) -> void:
-	if is_instance_valid(content):
+	if HudI5.on():
+		if not _warming:
+			PlayPick.drop(self)
+		_put_by()
+	elif is_instance_valid(content):
 		remove_child(content)
 		content.queue_free()
-	if is_instance_valid(_tut_page):
-		_tut_page.queue_free()
-		_tut_page = null
 	_built_pt = 0.0                                   # no rebuild check while this page is being built
 	_shell = art == "shell"                           # UI: before _fit(), which sizes a shell page full width
 	top_bar = null
 	_stage = null
 	nav_bar = null
 	content = Control.new()
+	if HudI5.on():
+		content.mouse_filter = Control.MOUSE_FILTER_IGNORE   # (the frame's keys lie under the page)
+		under = Control.new()
+		under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(under)
+		move_child(under, frame_i5().get_index())
+		_frame.begin()
 	add_child(content)
 	_fit()
 	_built_pt = _pt_factor()
@@ -223,11 +228,16 @@ func clear_page(art: String) -> void:
 	_is_main = art == "ui-main"
 	_page = ""
 	_tele_page = ""                                   # PROGRESSION: the page name for the menu perf sample
+	if _warming:
+		return
 	Juice.page_cleared()                              # J4 slice 4: a new page fades in and rises (a redraw of the same page does not)
 	_juice_page.call_deferred()
 
 
 func _juice_page() -> void:
+	if HudI5.on():
+		_page_in()
+		return
 	Juice.enter_page(content, "%s|%s|%s" % [_last_show.get_method() if _last_show.is_valid() else "", _page, hdr44_title])
 
 
@@ -263,7 +273,9 @@ func button(text: String, call: Callable, width: float = 130.0) -> Button:
 	b.add_theme_stylebox_override("pressed", pressed)
 	b.add_theme_color_override("font_disabled_color", Color("a6b2bb"))
 	b.add_theme_font_size_override("font_size", int(round(fsz(19) * K)))
-	b.pressed.connect(func(): call.call_deferred())
+	b.pressed.connect(func():
+		Sfx.press(b)
+		call.call_deferred())
 	UiSkin.button(b, skin())
 	return b
 
@@ -294,7 +306,9 @@ func hex_chip(pos: Vector2, dims: Vector2, fill: Color, wedges: Array, picked: b
 	b.fill = fill
 	b.wedges = wedges
 	b.tooltip_text = tip
-	b.pressed.connect(func(): call.call_deferred())
+	b.pressed.connect(func():
+		Sfx.press(b)
+		call.call_deferred())
 	content.add_child(b)
 	b.picked = picked                                 # after add_child: picked's setter needs `size` set
 	return b
@@ -491,6 +505,289 @@ func map_preview(pos: Vector2, dims: Vector2) -> void:
 
 # ------------------------------------------------------------------ pages
 # ------------------------------------------------------------------ UI: the app shell (Alpha 21 UI pass)
+# ------------------------------------------------------------------ changing pages (Daniele 2026-12-28: "it seems the whole page reloads")
+## The frame (header, bottom bar, side pipes) stands; only what is between them changes: the old page goes while the new one comes, 0.15 s, no empty
+## frame. HOME, ARMIES, PROFILE and GUIDE are kept ready and come back as they are while nothing they show has changed (_page_sig); the rooms of
+## HOME and of the pages both stay loaded. The lobby and a match let go of them.
+const PAGE_FADE := 0.15
+var under: Control                                 # what a page draws under the frame (HOME: the shade at the foot)
+var _frame: MenuFrame
+var _shell_low := false
+var _kept := {}                                    # page id -> the page, off the tree
+var _keep_next := ""                               # the page being built is kept under this id
+var _now := {}                                     # the page on screen: {id, sig, key, calls}
+var _old := {}                                     # the page that goes
+var _fade := -1.0
+var _rooms := {}                                   # "main" / "pages" / "other" -> MenuRoom
+var _room_old: MenuRoom
+
+
+func frame_i5() -> MenuFrame:
+	if not is_instance_valid(_frame):
+		_frame = MenuFrame.new()
+		add_child(_frame)
+	return _frame
+
+
+func room(which: String) -> void:
+	## The room behind the page; another one comes softly over the last.
+	if not HudI5.on():
+		scene.show_room(which)
+		return
+	if _warming:
+		return
+	var id := which if which in ["main", "pages"] else "other"
+	if _rooms.is_empty():
+		_rooms[id] = scene
+	if not _rooms.has(id):
+		var r := MenuRoom.new()
+		add_child(r)
+		move_child(r, scene.get_index() + 1)
+		_rooms[id] = r
+	var next: MenuRoom = _rooms[id]
+	next.show_room(which)
+	if next == scene:
+		return
+	if is_instance_valid(_room_old) and _room_old != next:
+		_room_off(_room_old)
+	_room_old = scene
+	scene = next
+	move_child(_room_old, 1)                           # (0 is the dark behind every room)
+	move_child(scene, 2)
+	scene.modulate.a = 0.0
+
+
+func _room_off(r: MenuRoom) -> void:
+	r.visible = false
+	r.set_process(false)
+	r.modulate.a = 1.0
+	if scene == _rooms.get("other"):                   # the lobby needs the memory: HOME and the pages load their rooms again after it
+		for id in ["main", "pages"]:
+			if _rooms.has(id):
+				_rooms[id].hide_room()
+	elif r == _rooms.get("other"):
+		r.hide_room()
+
+
+func _page_sig(id: String) -> String:
+	## Everything the kept page `id` shows. The same words = the same page.
+	var vp := get_viewport().get_visible_rect().size
+	var s := [vp, UiKit.safe_insets(vp), _pt_factor(), faction, Net.in_room(), Net.rejoin, Juice.reduced(), Progression.wallet, Progression.xp]
+	match id:
+		"home": s.append_array([map_path, mode, ai_level, colour, rival_picks, _online_open, _install_guide_open, _install_available(), Progression.claimable(),
+				Progression.challenges])
+		"armies": s.append_array([_army, _skill_tip, _skills_slot, ArmyPresets.picks, Progression.unlocks, Progression.unlock_all])
+		"profile": s.append_array([Progression.factions, Progression.unlocks, Progression.unlock_all, _account().player_name, _fav_army()])
+		"guide": s.append_array([_guide_tab, _pg, map_path])
+	return str(s)
+
+
+func _keep(id: String) -> bool:
+	## True: page `id` was ready and is on the screen again. False: build it now (it is kept when you leave it).
+	if not HudI5.on():
+		return false
+	_keep_next = id
+	if _now.get("id", "") == id:                       # (a redraw of the page you are on is always built)
+		return false
+	if _fade >= 0.0:
+		_page_step(1.0)
+	var d: Dictionary = _kept.get(id, {})
+	if d.is_empty():
+		return false
+	PlayPick.drop(self)
+	_kept.erase(id)
+	if d["sig"] != _page_sig(id):
+		_free_page(d)
+		return false
+	_put_by()
+	_keep_next = ""
+	content = d["content"]
+	under = d["under"]
+	for k in d["vars"]:
+		set(k, d["vars"][k])
+	add_child(under)
+	move_child(under, frame_i5().get_index())
+	add_child(content)
+	content.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
+	_now = d
+	room("main" if id == "home" else "pages")
+	_fit()
+	_frame.begin()
+	for c in d["calls"]:
+		c.call()
+	Juice.page_cleared()
+	_page_in.call_deferred()
+	return true
+
+
+func _warm_step(dt: float) -> void:
+	## HOME stands and nobody touches it: the pages' room and then the pages themselves are made ready, one at a time, so the first visit is quick too.
+	if is_instance_valid(_play_pick) or _page != "home" or _now.get("id", "") != "home" or _fade >= 0.0 or Net.in_room() or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_warm_t = 0.8
+		return
+	_warm_t -= dt
+	if _warm_t > 0.0:
+		return
+	_warm_t = 0.5
+	if not _rooms.has("pages") or _rooms["pages"].kind != "pages":
+		if not _rooms.has("pages"):
+			_rooms["pages"] = MenuRoom.new()
+			add_child(_rooms["pages"])
+		var r: MenuRoom = _rooms["pages"]
+		move_child(r, 1)                               # (drawn once, under HOME's room)
+		r.show_room("pages")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if scene != r and _room_old != r:
+			_room_off(r)
+		return
+	for it in [["armies", func(): show_armies(faction, show_main)], ["profile", show_profile], ["guide", show_help]]:
+		if _kept.has(it[0]) and _kept[it[0]]["sig"] == _page_sig(it[0]) or _warmed.has(it[0]):
+			continue
+		_warmed[it[0]] = true                          # (once each: what changes later is built when it is opened)
+		_warm_page(it[0], it[1])
+		return
+	_warm_done = true
+
+
+var _play_pick = null                              # PLAY's selector, open over the page (PlayPick)
+var _bar_sel := "home"
+var _sound_seen := false
+var _sound_t := 0.0
+var _warming := false
+var _warm_done := false
+var _warmed := {}
+var _warm_t := 0.8
+
+
+func _warm_page(id: String, build: Callable) -> void:
+	## Page `id` built beside the one on screen, drawn once (almost clear) so its pictures and letters are ready, then kept off the tree.
+	var had := {}
+	for k in WARM_VARS + PAGE_VARS:
+		had[k] = get(k)
+	var real := _frame
+	_warming = true
+	_frame = MenuFrame.new()
+	add_child(_frame)
+	content = null
+	under = null
+	_now = {}
+	build.call()
+	var d := {"id": id, "sig": _page_sig(id), "key": "", "calls": _frame.calls, "parts": _frame.asked, "content": content, "under": under, "vars": {}}
+	for k in PAGE_VARS:
+		d["vars"][k] = get(k)
+	var spare := _frame
+	for k in WARM_VARS + PAGE_VARS:
+		set(k, had[k])
+	_frame = real
+	_warming = false
+	_keep_next = ""
+	for n in [d["content"], d["under"], spare]:
+		n.modulate.a = 0.004
+		n.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+		move_child(n, _frame.get_index())
+	await get_tree().process_frame
+	await get_tree().process_frame
+	spare.queue_free()
+	for n in [d["content"], d["under"]]:
+		if n.get_parent() == self:
+			remove_child(n)
+		n.modulate.a = 1.0
+	if _kept.has(id) or _now.get("id", "") == id:      # (opened meanwhile)
+		_free_page(d)
+	else:
+		_kept[id] = d
+
+
+const PAGE_VARS := ["_shell", "_stage", "_built_pt", "_built_w", "_is_main", "_page", "_tele_page", "shell_f", "shell_back", "shell_slim"]
+const WARM_VARS := ["_bar_sel", "content", "under", "_now", "_last_show", "_prev_show", "_army", "_army_back", "_picked", "top_bar", "nav_bar", "_keep_next"]
+
+
+func _put_by() -> void:
+	## The page on screen makes room for the next: it stays to be seen until that one has come.
+	if _fade >= 0.0:
+		_page_step(1.0)
+	if not _old.is_empty():                            # (built twice in one frame)
+		_free_page({"content": content, "under": under})
+		content = null
+		return
+	if is_instance_valid(content):
+		_now["content"] = content
+		_now["under"] = under
+		_now["vars"] = {}
+		for k in PAGE_VARS:
+			_now["vars"][k] = get(k)
+		content.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+		_old = _now
+		_now = {}
+		content = null
+
+
+func _page_in() -> void:
+	## The new page stands: start its entrance, or just show it when it is the same page drawn anew.
+	if not is_instance_valid(content):
+		return
+	var key := "%s|%s|%s|%s" % [_last_show.get_method() if _last_show.is_valid() else "", _page, _tele_page, _guide_tab if _page == "guide" else ""]
+	if _keep_next != "":
+		_now = {"id": _keep_next, "sig": _page_sig(_keep_next)}
+	_keep_next = ""
+	_now["key"] = key
+	_now["calls"] = _frame.calls
+	_frame.enter(_old.get("parts", {}))
+	_now["parts"] = _frame.asked
+	if _old.is_empty() or _old.get("key", "") == key or Juice.reduced():
+		_page_step(1.0)
+		return
+	Juice.pages += 1
+	_fade = 0.0
+	_page_step(0.034)
+
+
+func _page_step(dt: float) -> void:
+	## Both pages together never show less than one whole page.
+	_fade = maxf(_fade, 0.0) + dt / PAGE_FADE
+	var x := clampf(_fade, 0.0, 1.0)
+	var a := smoothstep(0.0, 0.7, x)
+	if is_instance_valid(content):
+		content.modulate.a = a
+		under.modulate.a = a
+	if not _old.is_empty():
+		_old["content"].modulate.a = 1.0 - smoothstep(0.3, 1.0, x)
+		_old["under"].modulate.a = _old["content"].modulate.a
+	if is_instance_valid(_frame):
+		_frame.step(x)
+	scene.modulate.a = x if is_instance_valid(_room_old) else 1.0
+	if x < 1.0:
+		return
+	_fade = -1.0
+	if is_instance_valid(_room_old):
+		_room_off(_room_old)
+	_room_old = null
+	var d := _old
+	_old = {}
+	if d.is_empty():
+		return
+	var id := str(d.get("id", ""))
+	if id == "" or id == _now.get("id", "") or d.get("sig", "") != _page_sig(id):
+		_free_page(d)
+		return
+	for n in [d["content"], d["under"]]:
+		remove_child(n)
+		n.modulate.a = 1.0
+	if _kept.has(id):
+		_free_page(_kept[id])
+	_kept[id] = d
+
+
+func _free_page(d: Dictionary) -> void:
+	for k in ["content", "under"]:
+		var n = d.get(k)
+		if is_instance_valid(n):
+			if n.get_parent() != null:
+				n.get_parent().remove_child(n)
+			n.queue_free()
+
+
 func shell_open(crumb: String, tab: String, back := Callable(), f := "") -> Rect2:
 	## Clears to a shell page (Alpha 21 UI pass): the faction's environment behind it, TopBar (breadcrumb,
 	## balances, level -> PROFILE, gear -> OPTIONS, "?" -> HELP) and NavBar (HOME / PLAY / ARMIES / CAMPAIGN,
@@ -503,10 +800,14 @@ func shell_open(crumb: String, tab: String, back := Callable(), f := "") -> Rect
 	shell_f = f if f != "" else faction
 	shell_back = back
 	shell_slim = mobile and back.is_valid()
-	scene.show_room("pages")
+	room("pages")
 	if HudI5.on():                                     # TEST (--hud-i5): header and bottom bar in the painted parts
 		var ps := PageI5.open(self, MenuBits.stage(self, content, content.size))
 		ps.o.y = maxf((ps.need() - 132.0) / 2.0 - 13.0, 0.0) * ps.u      # (a small phone: its keys take touches on 44 pt, all of it on the screen)
+		if _shell_low:                                 # (the PROFILE family: its header and pipes where OVERVIEW has them)
+			ps.row(2)
+			ps.sides()
+			ps.row(0)
 		ps.top(hdr44_title if hdr44_title != "" else _tele_page.to_upper(), hdr44_sub, back, "BACK")
 		if shell_bar:
 			ps.bar(tab)
@@ -605,8 +906,6 @@ func _on_tab(id: String) -> void:
 			show_setup()
 		"armies":
 			show_armies(faction, show_main)
-		"campaign":                                    # UI (Daniele, 0.22.0): the tab opens every campaign first; the
-			show_chapters()                            # city map opens once you pick one (show_campaign)
 		"profile":                                     # UI (0.22.x): PROFILE is a tab of its own now, not a meta page
 			show_profile()
 		"guide":                                       # 2026-11-05: the quick guide (HELP) is a tab
@@ -736,10 +1035,12 @@ func show_main() -> void:
 		_code_box = null
 		_join_sheet()
 		return
+	_code_box = null
+	if _keep("home"):
+		return
 	bare_open("OOZE / HOME", "home")
 	_is_main = true
-	_code_box = null
-	scene.show_room("main")
+	room("main")
 	HomePage.draw(self)
 	if _install_guide_open:
 		_install_guide_panel()
@@ -839,8 +1140,10 @@ func show_help() -> void:
 	_last_show = show_help
 	## GUIDE = menu44 06 (Daniele "Yes, lock and build" 2026-12-03): BASICS / FACTIONS / SKILLS / MAPS tabs (44 pt, full width),
 	## one panel: the picture at the left, the page's title (teal) and four numbered steps at the right; the pager centred in
-	## the bottom row; TRAINING · SOON (disabled while the tutorial is remade) or ARMIES at the right.
+	## the bottom row, ARMIES at the right.
 	if HudI5.on():
+		if _keep("guide"):
+			return
 		PagesI5.guide(self)
 		_page = "guide"
 		return
@@ -878,12 +1181,7 @@ func show_help() -> void:
 		Life44.glow_dot(st, 312, 156.5 + step * k, 7.0, UiKit.accent(faction))
 		_t44(st, 312, 156.5 + step * k, 14, str(k + 1), 11.0, Color8(14, 16, 18), true, 1, true)
 		_t44(st, 328, 149.5 + step * k, R - 340.0, str(lines[k]), 14.0, Kit45.INK44)
-	if _guide_tab in ["factions", "skills"]:
-		st.key("KEY44", R - 160.0, by, 160, 44, "ARMIES", func(): show_armies()).size_pt = 14.0
-	else:
-		var tb := st.key("KEY44", R - 160.0, by, 160, 44, "TRAINING" if TutorialDirector.ENABLED else "TRAINING · SOON", show_tutorial, false,
-				not TutorialDirector.ENABLED)               # Daniele 2026-11-15: the tutorial is being remade
-		tb.size_pt = 13.0
+	st.key("KEY44", R - 160.0, by, 160, 44, "ARMIES", func(): show_armies()).size_pt = 14.0
 	shell_raise()
 
 
@@ -895,6 +1193,7 @@ func _tabs44(st: Kit45.Stage, tabs: Array, sel: String, pick: Callable, y := 62.
 		var id: String = tabs[i][0]
 		var b := st.key("KEY44", 22.0 + i * (w + 8.0), y, w, 44, str(tabs[i][1]), func(): pick.call(id), id == sel)
 		b.size_pt = 14.0
+		Sfx.mark(b, "page")
 
 
 func _pager44(st: Kit45.Stage, page: String, n_pages: int, redraw: Callable, x: float, y: float, more := Callable()) -> int:
@@ -1138,7 +1437,7 @@ var _picked := ""                                # the army ARMIES / ARMY PICK s
 
 func show_factions() -> void:
 	## OLD-SCREENS (round 04, OLD-06 ARMY PICK, Daniele LOCKED 2026-12-03): five hero cards at full height (the picture card,
-	## the department line in the faction colour, the name), NO goo pool (Daniele 2026-12-03); selected = the lamp (the
+	## the name), NO goo pool (Daniele 2026-12-03); selected = the lamp (the
 	## card's bottom 7 pt left free); BACK cancels, Dr. Vesk's line, the gold CONFIRM keeps it. (No faction is locked
 	## today, so no level badge shows; the loadout is edited in ARMIES.)
 	_last_show = show_factions                  # a resize that changes the phone sizing rebuilds it (_fit)
@@ -1158,15 +1457,15 @@ func show_factions() -> void:
 			main.SEAT_FACTIONS[main.HUMAN] = f
 			show_factions(), f == faction)
 		k.text = str(UiKit.NAMES[f])                   # (tests find the keys by their text)
+		Sfx.mark(k, "select")
 		Life44.unit_card(k, f, 0.165 if not HudI5.on() else 0.205 * cw / 151.0, Vector2(0.5, 0.68 if not HudI5.on() else 0.72), f == faction and _picked != "" and _picked != f, f == faction and not HudI5.on())
-		var tx := 12.0 if fl < 13.0 else (7.0 if HudI5.on() else 6.0)
-		_t44(st, kx + tx, 62.0 + ch - 50.0 - fl, cw - (24.0 if fl < 13.0 else 8.0), str(UiKit.SUBS[f]), 10.0, UiKit.accent(f))
-		_t44(st, kx + (tx if HudI5.on() else 12.0), 62.0 + ch - 48.0, cw - 24.0, str(UiKit.NAMES[f]), 18.0, Kit45.INK44, true)
+		var ty := 62.0 + ch - (39.0 if HudI5.on() else 48.0) - (2.0 + fl) / 2.0          # (the name stands midway between the unit's foot and the rim)
+		_t44(st, kx + cw / 2.0, ty, cw - 24.0, str(UiKit.NAMES[f]), 18.0, Kit45.INK44, true, 1)
 	if faction in FACTIONS and not HudI5.on():
 		Life44.chosen_frame(st, 22.0 + FACTIONS.find(faction) * (cw + 8.0), 62, cw, ch, faction)
 	_picked = faction
 	st.key("KEY44", 22, by, 110, kk, "BACK", _cancel_pick)
-	Life44.vesk(self, st, 148, by, R - 148.0 - 148.0 - 16.0, "factions")
+	Life44.vesk(self, st, 148, by + (4.0 if HudI5.on() else 0.0), R - 148.0 - 148.0 - 16.0, "factions")
 	Life44.gold(st.key("GOLD44", R - 148.0, by, 148, kk, "CONFIRM", _choose_faction))
 	shell_raise()
 
@@ -1221,6 +1520,7 @@ func _roster_tile(f: String, pos: Vector2, dims: Vector2) -> void:
 		faction = f
 		main.SEAT_FACTIONS[main.HUMAN] = f
 		show_factions(), "selected" if picked else "secondary", f)
+	Sfx.mark(b, "select")
 	var hs := b.size.y - 10.0
 	var nh := UiKit.line_h(self, 15, true)
 	# iOS: the name keeps its letters on a narrow tile ("EMBEI") - the emblem goes first, then the character shrinks
@@ -1228,20 +1528,16 @@ func _roster_tile(f: String, pos: Vector2, dims: Vector2) -> void:
 	var with_em := hs + 14.0 + nh + 6.0 + name_w + 8.0 <= b.size.x
 	hs = clampf(b.size.x - 14.0 - (nh + 6.0 if with_em else 0.0) - name_w - 8.0, hs * 0.55, hs)
 	b.add_child(_cutout_mark(f, Vector2(6, (b.size.y - hs) / 2.0), Vector2(hs, hs)))
-	var two := nh + UiKit.line_h(self, 12) <= b.size.y - 6.0
-	var ty := (b.size.y - (nh + (UiKit.line_h(self, 12) if two else 0.0))) / 2.0
+	var ty := (b.size.y - nh) / 2.0
 	if with_em:
 		b.add_child(UiKit.emblem_node(f, nh, Vector2(hs + 14.0, ty)))   # the race emblem before the name
 	var tx := hs + 14.0 + (nh + 6.0 if with_em else 0.0)
 	var nm := UiKit.label(self, UiKit.NAMES[f], 15, UiKit.accent(f) if picked else UiKit.INK, true)
-	var sl := UiKit.label(self, UiKit.SUBS[f], 12, UiKit.MUTED)
-	for l in ([nm, sl] if two else [nm]):
-		l.clip_text = true
-		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		l.position = Vector2(tx, ty)
-		l.size = Vector2(maxf(10.0, b.size.x - tx - 8.0), l.get_minimum_size().y)
-		b.add_child(l)
-		ty += nh
+	nm.clip_text = true
+	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	nm.position = Vector2(tx, ty)
+	nm.size = Vector2(maxf(10.0, b.size.x - tx - 8.0), nm.get_minimum_size().y)
+	b.add_child(nm)
 
 
 func _faction_card(pos: Vector2, dims: Vector2) -> void:
@@ -1278,7 +1574,7 @@ func _faction_card(pos: Vector2, dims: Vector2) -> void:
 		labels = []
 		hts = []
 		total = 0.0
-		var lines := [[UiKit.SUBS[faction], 12, acc, true, 3], [UiKit.NAMES[faction], 38, acc, true, 0]]
+		var lines := [[UiKit.NAMES[faction], 38, acc, true, 0]]
 		if at[0]:
 			lines.append([Rules.FACTION_TAGLINES[faction], 15, UiKit.MUTED, false, 0])
 		if at[1]:
@@ -1391,43 +1687,6 @@ func _skill_row(pos: Vector2, dims: Vector2, num: String, id: String, kicker: St
 	b.add_child(c)
 
 
-# ------------------------------------------------------------------ TUTORIAL (TUTORIAL-DESIGN.md §7)
-func show_tutorial() -> void:
-	## TRAINING (screen system 11, a PLAY subflow): the shell with "TRAINING / n OF 10", and in its free area the
-	## TutorialPage (host_in) - the ten lesson rows (any order, a tick when done), CONTINUE = the first lesson not
-	## done. BACK (the shell's) goes through the page's back_pressed. A lesson starts with the faction and colour
-	## picked here last (NEW GAME's picks).
-	_last_show = show_tutorial                  # a resize that changes the phone sizing rebuilds it (_fit)
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--tutorial-cfg=") and TutorialDirector.path != arg.substr(15):   # UI: screenshots
-			TutorialDirector.path = arg.substr(15)
-			TutorialDirector.reload_progress()
-	var page := TutorialPage.new()
-	var area := shell_open("OOZE / TRAINING", "home", func(): page.back_pressed.emit())   # BACK: HOME (Daniele), so HOME's tab
-	var top := page_title(area, "%s / %d OF %d" % [TutorialDirector.line("page_title"), TutorialDirector.done_count(),
-			TutorialDirector.TOTAL_LESSONS], "LEARN THE CITY.")
-	_tut_page = page
-	_tut_page.standalone_backdrop = false             # the menu's own backdrop shows through
-	_tut_page.set_faction(shell_f)
-	_tut_page.set_mobile(mobile)
-	_tut_page.set_lessons(TutorialDirector.lesson_rows())
-	_tut_page.set_progress_note("" if TutorialDirector.saved else TutorialDirector.line("no_storage"))
-	_tut_page.host_in(self, Rect2(0, top, content.size.x, area.end.y - top))
-	_tut_page.continue_pressed.connect(func(): _start_lesson(TutorialDirector.first_unfinished()))
-	_tut_page.lesson_pressed.connect(_start_lesson)
-	_tut_page.back_pressed.connect(show_main)
-	content.add_child(_tut_page)
-	if _tut_page.get("content") is Control:            # UI (0.22.x button sweep): its empty area let the desktop BACK
-		(_tut_page.content as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE   # (title row) under it take no tap
-	shell_raise()
-
-
-func _start_lesson(id: int) -> void:
-	UiKit.save_last_faction(faction)                   # UI: HOME's hero is the faction played last
-	main.SEAT_FACTIONS[main.HUMAN] = faction
-	main.start_tutorial(id, false, faction, colour)
-
-
 # ------------------------------------------------------------------ PROGRESSION (0.20.1, PROGRESSION-DESIGN §8)
 func _balance(amount: int, currency: String, pos: Vector2, pt_k: float, named := true) -> RewardTicker:
 	## A currency balance with its mark ("1 260 SCRAP"; named false: "1 260" + the mark), shown at once.
@@ -1472,6 +1731,8 @@ func show_profile() -> void:
 	## PROFILE > OVERVIEW = menu44 07: the level panel (name / YOUR LEVEL, LEVEL n, XP to the next level on the S1 track, SCRAP
 	## and CHIPS with where they come from) and the factions panel (a row per faction: played / won, its vat's progress).
 	if HudI5.on():
+		if _keep("profile"):
+			return
 		PagesI5.profile(self)
 		_page = "profile"
 		return
@@ -1613,7 +1874,7 @@ func _challenge_row44(st: Kit45.Stage, kind: String, c: Dictionary, y: float, R:
 # ------------------------------------------------------------------ UI: parts of the online / progression / settings pages (Alpha 21)
 var _meta_from := {}                               # page -> [the page it was opened from (its BACK), the tab kept lit]
 var _meta_returning := false                       # a BACK is under way: the page it lands on keeps its own record
-const META_TABS := ["home", "play", "armies", "campaign", "profile", "guide"]
+const META_TABS := ["home", "play", "armies", "profile", "guide"]
 
 
 func _meta_open(page: String, fallback: Callable) -> String:
@@ -2342,304 +2603,6 @@ func _buy_prompt(item: String, title: String, line: String, back: Callable) -> v
 	st.key("KEY44", x + 16.0, y + h - 58.0, 150, 44, "CANCEL", back)
 
 
-func _cosmetic_path(family: String, id: String) -> String:
-	## A locked cosmetic's way in, for its row: the faction vat's wins, the tutorial for the Graduate vat.
-	var item := Progression.cosmetic_item(family, id, _army)
-	if item == "vat:graduate":
-		return TutorialDirector.line("locked_cosmetic").to_upper()
-	if family == "vat" and id == "faction":
-		return "%d / %d WINS AS %s OR ITS CAMPAIGN" % [int(Progression.faction_stats(_army)["vat_wins"]),
-				int(Rules.PROGRESSION["faction_vat_wins"]), "BLOOM" if _army == "bloom" else _army.to_upper()]
-	return "UNLOCK WITH SCRAP OR CHIPS"
-
-
-# ------------------------------------------------------------------ CAMPAIGN (CAMPAIGN-DESIGN.md §3)
-# CAMPAIGN (Alpha 21 UI pass, screen system 09 / 28): the hub - one district's missions as image cards (Campaign.hub),
-# district paging, CHAPTERS (the faction picker) and CITY MAP (the 3D district diorama, CampaignPage, its own canvas
-# over the backdrop). The hub is the CAMPAIGN tab and the page a mission returns to (menu_open = "campaign").
-# Screenshot / test args: --campaign-all (every playable mission open), --campaign-cfg=<path> (read progress from
-# another file), --campaign-district=<id> (the district shown), --campaign-card=<key> (opens the CITY MAP on that
-# card); the last two are used once per menu.
-var _camp_page: CampaignPage
-var _hub_f := ""                                   # UI: the campaign the hub shows ("" = yours, else the first with content)
-var _hub_i := -1                                   # UI: its district (-1 = the district of the next mission)
-var _camp_args_used := false
-
-
-func _campaign_args() -> void:
-	for arg in OS.get_cmdline_user_args():
-		if arg == "--campaign-all":
-			Campaign.all_open = true
-		elif arg.begins_with("--campaign-cfg=") and Campaign.path != arg.substr(15):
-			Campaign.path = arg.substr(15)
-			Campaign.reload_all()                      # the top bar may have read the default file already
-
-
-func _hub_faction() -> String:
-	## The campaign on show: the one picked in CHAPTERS, else yours, else the first with content.
-	for f in [_hub_f, faction] + Campaign.FACTION_ORDER:
-		if f != "" and Campaign.has_content(f):
-			return f
-	return ""
-
-
-func show_campaign() -> void:
-	## The CAMPAIGN tab: the view used last - the CITY MAP (the 3D district diorama, the default: Daniele 2026-09-28)
-	## or the mission CARDS (the hub, screen system 09, on the district of the next mission); each has a switch to the
-	## other. A mission's return (main's menu_open "campaign") lands here too, so the city's star / bridge animations play.
-	_campaign_args()
-	_hub_i = -1
-	if not _camp_args_used:
-		_camp_args_used = true
-		for arg in OS.get_cmdline_user_args():
-			if arg.begins_with("--campaign-card="):
-				show_city_map()
-				return
-			if arg.begins_with("--campaign-district="):
-				var ds := Campaign.districts(_hub_faction())
-				for i in range(ds.size()):
-					if str(ds[i]["id"]) == arg.substr(20):
-						_hub_i = i
-	if UiKit.campaign_view() == "cards":
-		_show_hub()
-	else:
-		show_city_map()
-
-
-func _show_hub() -> void:
-	## "CAMPAIGN / VEX BIOENGINEERS", the district's name and blurb; its missions as FrameCards in a row that swipes
-	## sideways (number, the mission's art, title, stars; CONTINUE / PLAY / REPLAY, LOCKED with the reason, IN
-	## DEVELOPMENT with what it needs); district paging and the stars at the foot; CITY MAP and CHAPTERS top right.
-	_last_show = _show_hub
-	var cf := _hub_faction()
-	var h := Campaign.hub(cf, _hub_i) if cf != "" else {}
-	var area := shell_open("OOZE / CAMPAIGN / %s" % str(UiKit.NAMES.get(cf, "")), "campaign", Callable(),
-			cf if cf != "" else faction)                # the campaign's colour; ALL CAMPAIGNS (top right) goes back (0.22.0)
-	var x := shell_x()
-	var w := content.size.x - x * 2.0
-	var bh := 42.0
-	var bw := maxf(UiKit.text_w(self, "ALL CAMPAIGNS", 15, true), UiKit.text_w(self, "CITY MAP", 15, true)) + 40.0
-	var by := area.position.y + 18.0
-	UiKit.btn(self, "ALL CAMPAIGNS", Vector2(content.size.x - x - bw, by), Vector2(bw, bh), show_chapters, "secondary", shell_f, 15)
-	if h.is_empty():                                   # no campaign has content (never in this build)
-		page_title(area, "CAMPAIGN", "COMING LATER.")
-		return
-	_hub_i = int(h["district_index"])
-	UiKit.btn(self, "CITY MAP", Vector2(content.size.x - x - bw * 2.0 - 12.0, by), Vector2(bw, bh), func():
-		UiKit.save_campaign_view("map")                # the view switch: CAMPAIGN reopens on the city map
-		show_city_map(), "secondary", shell_f, 15)
-	var top := page_title(area, "CAMPAIGN / " + str(h["faction_title"]), str(h["district_name"]))
-	var blurb := str(h["district_blurb"])              # "District 1 - where ..." : the foot already says which district
-	if blurb.begins_with("District ") and blurb.find(" - ") > 0:
-		blurb = blurb.substr(blurb.find(" - ") + 3)
-		blurb = blurb.left(1).to_upper() + blurb.substr(1)
-	var bl := UiKit.label(self, blurb, 15, UiKit.MUTED)
-	bl.clip_text = true
-	bl.size = Vector2(w - bw * 2.0 - 24.0, UiKit.line_h(self, 15))
-	_shell_add(bl, Vector2(x, top - 10.0))
-	top += UiKit.line_h(self, 15) - 2.0
-	# the foot: district paging, the district's stars, the campaign's total
-	var th := UiKit.tap_h(self, 42.0)
-	var fy := area.end.y - th - 12.0
-	var n := int(h["district_count"])
-	var i := _hub_i
-	var prev := UiKit.btn(self, "‹", Vector2(x, fy), Vector2(th, th), func(): _hub_page(i - 1), "secondary", shell_f, 22)
-	prev.disabled = i <= 0
-	var dl := UiKit.label(self, "DISTRICT %d OF %d" % [i + 1, n], 15, UiKit.INK, true, 2)
-	var dw := UiKit.text_w(self, dl.text, 15, true) + dl.text.length() * 2.0
-	_shell_add(dl, Vector2(x + th + 14.0, fy + (th - dl.get_minimum_size().y) / 2.0))
-	var nxt := UiKit.btn(self, "›", Vector2(x + th + 28.0 + dw, fy), Vector2(th, th), func(): _hub_page(i + 1), "secondary", shell_f, 22)
-	nxt.disabled = i >= n - 1
-	var ds := UiKit.label(self, "★  %d / %d" % [int(h["stars"]), int(h["stars_max"])], 16, UiKit.STAR if int(h["stars"]) > 0 else UiKit.MUTED)
-	_shell_add(ds, Vector2(x + th * 2.0 + 48.0 + dw, fy + (th - ds.get_minimum_size().y) / 2.0))
-	var tt := "CAMPAIGN STARS   ★  %d / %d" % [Campaign.stars_total(cf), Campaign.stars_max(cf)]
-	var tl := UiKit.label(self, tt, 16, UiKit.STAR if Campaign.stars_total(cf) > 0 else UiKit.MUTED, true)
-	_shell_add(tl, Vector2(content.size.x - x - UiKit.text_w(self, tt, 16, true), fy + (th - tl.get_minimum_size().y) / 2.0))
-	# the mission cards
-	var cards: Array = h["missions"]
-	var gap := 16.0
-	var ch := fy - 14.0 - top
-	var cw := (w - gap * (cards.size() - 1)) / cards.size() if cards.size() <= 3 else (w + gap) / 3.35 - gap
-	var row := _card_row(Vector2(x, top), Vector2(w, ch), cards.size(), cw, gap)
-	var scroll: TouchScroll = row[0]
-	var focus := 0
-	for k in range(cards.size()):
-		var c: Dictionary = cards[k]
-		var st := str(c["state"])
-		var key := str(c["key"])
-		var card := FrameCard.make(self, Vector2(cw, ch), shell_f, scroll)
-		card.set_number(str(c["number"]))
-		card.set_art(str(c["backdrop"]))
-		card.set_title(str(c["title"]))
-		card.set_kicker("NEXT MISSION" if st == "next" else {"side": "SIDE MISSION", "duel": "RIVAL DUEL", "finale": "FINALE"}.get(str(c["kind"]), ""))
-		card.set_state(st)
-		match st:
-			"dev":
-				card.set_note("IN DEVELOPMENT · needs %s" % str(c["needs"]))
-			"locked":
-				card.set_note(str(c["unlock_hint"]))
-			_:
-				card.set_stars(int(c["stars"]), int(c["stars_max"]))
-				if not mobile:                         # a phone's card keeps its art: the stars say enough
-					card.set_note(str(Campaign.mission(key).get("story", "")))
-		if st == "next":
-			focus = k
-		card.pressed.connect(func(): _hub_play(key))
-		card.position = Vector2(k * (cw + gap), 0)
-		(row[1] as Control).add_child(card)
-	if (focus + 1) * (cw + gap) > w:                   # the next mission is past the fold: start the row there
-		var sx := int(focus * (cw + gap))
-		(func(): scroll.scroll_horizontal = sx).call_deferred()
-	shell_raise()
-
-
-func _card_row(pos: Vector2, dims: Vector2, n: int, cw: float, gap: float) -> Array:
-	## [TouchScroll, inner]: a row of `n` cards `cw` wide that swipes sideways when it is wider than `dims`
-	## (a thin scrollbar under it for the mouse).
-	var scroll := TouchScroll.new()
-	scroll.horizontal = true
-	scroll.size = dims + Vector2(0, 14.0)
-	var grab := UiKit.sb(Color(UiKit.accent(shell_f), 0.7), Color(0, 0, 0, 0), 0, 2)
-	grab.set_content_margin_all(3)
-	var track := UiKit.sb(Color(UiKit.FRAME, 0.35), Color(0, 0, 0, 0), 0, 2)
-	track.set_content_margin_all(3)
-	var hb := scroll.get_h_scroll_bar()
-	for s in ["grabber", "grabber_highlight", "grabber_pressed"]:
-		hb.add_theme_stylebox_override(s, grab)
-	hb.add_theme_stylebox_override("scroll", track)
-	_shell_add(scroll, pos)
-	var inner := Control.new()
-	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner.custom_minimum_size = Vector2(n * (cw + gap) - gap, dims.y)
-	scroll.add_child(inner)
-	if inner.custom_minimum_size.x > dims.x + 1.0:     # iOS: a row that swipes says so - a fade and a "›" over the
-		var hint := Control.new()                      # cut card at the right edge, gone once the row is scrolled to its end
-		hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var hw := minf(cw * 0.45, 140.0)
-		var g := Gradient.new()
-		g.set_color(0, Color(UiKit.BASE, 0.0))
-		g.set_color(1, Color(UiKit.BASE, 0.88))
-		var gt := GradientTexture2D.new()
-		gt.gradient = g
-		gt.fill_to = Vector2(1, 0)
-		var fade := TextureRect.new()
-		fade.texture = gt
-		fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fade.size = Vector2(hw, dims.y)
-		hint.add_child(fade)
-		var arrow := UiKit.label(self, "›", 54, UiKit.accent(shell_f), true)
-		arrow.position = Vector2(hw - arrow.get_minimum_size().x - 6.0, (dims.y - arrow.get_minimum_size().y) / 2.0)
-		hint.add_child(arrow)
-		hint.size = Vector2(hw, dims.y)
-		_shell_add(hint, pos + Vector2(dims.x - hw, 0))
-		var bar := scroll.get_h_scroll_bar()
-		bar.value_changed.connect(func(v: float):
-			if is_instance_valid(hint):
-				hint.visible = v < bar.max_value - bar.page - 4.0)
-	return [scroll, inner]
-
-
-func _hub_page(i: int) -> void:
-	_hub_i = i
-	_show_hub()
-
-
-func _hub_play(key: String) -> void:
-	## CONTINUE / PLAY / REPLAY on a card (a locked or IN DEVELOPMENT one does nothing): the mission's briefing.
-	var m := Campaign.mission(key)
-	if not (Campaign.playable(m) and Campaign.is_open(key)):
-		return
-	UiKit.save_last_faction(Campaign.faction_of(key))   # UI: HOME's hero is the faction played last
-	main.SEAT_FACTIONS[main.HUMAN] = faction           # your pick: the briefing's accent, the menu's after the mission
-	if main.has_method("start_mission"):
-		main.call("start_mission", key, colour)
-
-
-func show_chapters() -> void:
-	## CAMPAIGN CHAPTERS (screen system 28): one card per faction (Campaign.episodes) - its character, OPEN CAMPAIGN /
-	## LOCKED / COMING LATER, its stars; the open one opens its hub. The overall progress at the foot.
-	_last_show = show_chapters
-	var area := shell_open("OOZE / CAMPAIGN", "campaign", Callable(), _hub_faction() if _hub_faction() != "" else faction)   # the tab's page
-	var x := shell_x()
-	var w := content.size.x - x * 2.0
-	var top := page_title(area, "CAMPAIGN", "CHOOSE YOUR SYNDICATE.")
-	var th := UiKit.tap_h(self, 36.0)
-	var fy := area.end.y - th - 10.0
-	var pt := Campaign.progress_total()
-	var pl := UiKit.label(self, "CAMPAIGN PROGRESS   ★  %d / %d" % [pt.x, pt.y], 16, UiKit.STAR if pt.x > 0 else UiKit.MUTED, true)
-	_shell_add(pl, Vector2(x, fy + (th - pl.get_minimum_size().y) / 2.0))
-	var eps := Campaign.episodes()
-	var gap := 14.0
-	var ch := fy - 12.0 - top
-	var cw := (w - gap * (eps.size() - 1)) / eps.size()
-	var min_w := 290.0 if UiKit.pt(self) > 0.0 else 210.0
-	if cw < min_w:
-		cw = (w + gap) / 3.4 - gap
-	var row := _card_row(Vector2(x, top), Vector2(w, ch), eps.size(), cw, gap)
-	for k in range(eps.size()):
-		var ep: Dictionary = eps[k]
-		var f := str(ep["faction"])
-		var st := str(ep["state"])
-		var card := FrameCard.make(self, Vector2(cw, ch), f, row[0])
-		card.art_frac = 0.5
-		card.set_hero(f)
-		card.set_title(UiKit.NAMES.get(f, f.to_upper()), UiKit.SUBS.get(f, ""))
-		card.set_kicker({"open": "CAMPAIGN", "locked": "LOCKED"}.get(st, "COMING LATER"))
-		match st:
-			"open":
-				card.set_state("next")
-				card.set_action("PLAY  →")
-				card.set_note("%s  ·  ★ %d / %d" % [str(ep["title"]), int(ep["stars"]), int(ep["stars_max"])])
-			"locked":
-				card.set_state("locked")
-				card.set_note("%s  ·  not unlocked yet" % str(ep["title"]))
-			_:
-				card.set_state("coming")
-				card.set_note("Campaign not yet available")
-		if st == "open":
-			card.pressed.connect(func():
-				_hub_f = f
-				_hub_i = -1
-				show_campaign())                       # its city map (or the cards, the view used last)
-		card.position = Vector2(k * (cw + gap), 0)
-		(row[1] as Control).add_child(card)
-	shell_raise()
-
-
-func show_city_map() -> void:
-	## CITY MAP: the 3D district diorama (CampaignPage - the campaign as the sinking city; its own canvas, animations
-	## and cards); BACK returns to the hub.
-	_last_show = Callable()                            # CampaignPage fits itself; a rebuild would reset its camera
-	clear_page("city")
-	_page = "campaign"
-	_campaign_args()
-	_camp_page = CampaignPage.new()
-	_camp_page.standalone_backdrop = false
-	_camp_page.set_faction(_hub_faction() if _hub_faction() != "" else faction)
-	_camp_page.set_mobile(mobile)
-	_camp_page.view_switch = "CARDS"
-	_camp_page.back_pressed.connect(show_chapters)       # UI (0.22.0): BACK to every campaign, the tab's page
-	_camp_page.view_pressed.connect(func():
-		UiKit.save_campaign_view("cards")
-		_show_hub())
-	_camp_page.play_pressed.connect(func(key: String):
-		UiKit.save_last_faction(_camp_page.faction)     # UI: HOME's hero is the faction played last
-		main.SEAT_FACTIONS[main.HUMAN] = faction       # your pick: the briefing's accent, the menu's after the mission
-		if main.has_method("start_mission"):          # main.gd's mission launcher (the campaign session adds it)
-			main.call("start_mission", key, colour))
-	add_child(_camp_page)
-	content.tree_exiting.connect(_camp_page.queue_free)   # the next page's clear_page takes it away
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--campaign-district="):
-			var id := arg.substr(20)
-			for i in range(Campaign.districts(_camp_page.faction).size()):
-				if str(Campaign.districts(_camp_page.faction)[i]["id"]) == id:
-					_camp_page.show_district(i, false)
-		elif arg.begins_with("--campaign-card="):
-			_camp_page.open_card(arg.substr(16))
-
-
 # ------------------------------------------------------------------ ARMIES (army presets, SKILLS 2.0; UI: screens 06-08)
 const LOCK_COL := Color("ffb12b")                  # ARMIES: a locked skill or look, its price, its way in
 const STAT_ROWS := [["speed", "SPEED"], ["health", "HEALTH"], ["attack", "ATTACK"], ["production", "PRODUCTION"],
@@ -2667,15 +2630,16 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 	var rlock := Net.in_room() and Net.ready_locked()  # READY in a room: the room keeps your skills until you UN-READY
 	var sub := _army_back != show_main
 	if HudI5.on():                                     # TEST (--hud-i5): Astra's painted page
+		if not sub and _keep("armies"):
+			return
 		bare_open("OOZE / ARMIES", "armies", (func(): _leave_armies()) if sub else Callable())
-		scene.show_room("pages")
+		room("pages")
 		ArmiesI5.draw(self, sub, rlock)
 		return
 	## menu44 03 / 04 (Daniele "Yes, lock and build" 2026-12-03): ARMIES + its sub-line; the faction row (five 104 pt keys,
-	## their dots) with SKILLS / CUSTOM at the right; SKILLS = the faction panel (name, picture, trait, stats) and the skills
-	## panel (the ultimate + RESET, the ACTIVE and MAP rows of 50 pt keys); CUSTOM = the wardrobe (_customize_body).
-	var st := _page44("OOZE / ARMIES", "armies", "ARMIES", ("YOU'RE READY · UN-READY IN THE ROOM TO CHANGE" if rlock else "SKILLS · PICK ONE OF EACH")
-			if _army_tab != "customize" else "CUSTOMIZE · COMING SOON",
+	## their dots); the faction panel (name, picture, trait, stats) and the skills
+	## panel (the ultimate + RESET, the ACTIVE and MAP rows of 50 pt keys).
+	var st := _page44("OOZE / ARMIES", "armies", "ARMIES", ("YOU'RE READY · UN-READY IN THE ROOM TO CHANGE" if rlock else "SKILLS · PICK ONE OF EACH"),
 			(func(): _leave_armies()) if sub else Callable(), _army)
 	var R := st.W - 22.0
 	if sub:                                            # ROUND 4 (Daniele: "no way to go back to the room lobby"): one big way back, in the header
@@ -2689,34 +2653,20 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 			_skill_tip = ""
 			show_armies(tf), tf == _army)
 		fb.left44 = true
+		Sfx.mark(fb, "select")
 		fb.size_pt = 13.0
 		fb.label_box44 = Rect2(44, 0, 58, 44)          # life pass Part 2: the 32 pt avatar at the left, the name beside it
 		Life44.avatar(st, tf, 22.0 + 112.0 * i + 6.0, 68, 32)
 	Life44.chosen_frame(st, 22.0 + 112.0 * FACTIONS.find(_army), 62, 104, 44, _army)
-	st.key("KEY44", R - 192.0, 62, 92, 44, "SKILLS", func():
-		_army_tab = "skills"
-		show_armies(), _army_tab != "customize").size_pt = 13.0
-	st.key("KEY44", R - 92.0, 62, 92, 44, "CUSTOM", func():
-		_army_tab = "customize"
-		show_armies(), _army_tab == "customize").size_pt = 13.0
-	if _army_tab == "customize":
-		if Cosmetics.SKINS:
-			_customize_body(st)
-		else:
-			_custom_soon44(st)
-		shell_raise()
-		return
 	## LIFE PASS Part 2 (LIFE-03): the army's hero as a picture card (no goo pool; sub-line + name on it), the trait, and four
 	## stat rows (the game's speed / health / attack / garrison icons, a bar in the faction colour, the value).
 	_panel44(st, 22, 114, 170, 195)
-	var subn := str(UiKit.SUBS.get(_army, ""))
 	var hc := st.key("KEY44", 30, 122, 154, 108, "", Callable())
 	hc.text = "HERO " + str(UiKit.NAMES[_army])
 	hc.focus_mode = Control.FOCUS_NONE
 	Life44.unit_card(hc, _army, 0.125, Vector2(0.66, 0.93), _picked != "" and _picked != _army)
 	_picked = _army
-	_t44(st, 40, 190, 136, subn if subn != "" else "OOZE", 11.0, Kit45.TEAL44)
-	_t44(st, 40, 202, 136, str(UiKit.NAMES[_army]), 16.0, Kit45.INK44, true)
+	_t44(st, 40, 198, 136, str(UiKit.NAMES[_army]), 16.0, Kit45.INK44, true)
 	var ftrait: Array = Rules.faction_trait(_army)
 	_t44(st, 34, 237, 150, str(ftrait[0]).to_upper(), 12.5, Kit45.INK44, true)
 	var stats := [["speed", "SPD", "speed"], ["health", "HP", "health"], ["attack", "ATK", "attack"], ["garrison", "GAR", "garrison"]]
@@ -2771,6 +2721,7 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 				show_skills(slot), lo.get(slot, "") == sid)
 			var nm := ArmyPresets.skill_name(sid).to_upper()
 			kb.tooltip_text = nm
+			Sfx.mark(kb, "select")
 			rects[sid] = st.R(kx, y + 14.0, w, 50)
 			var ink := Kit45.INK44 if open else Kit45.INK44_OFF
 			var sic := Life44.skill_tex(sid)                # life pass Part 2: the armies43 skill art (26 pt), dimmed while locked
@@ -2788,7 +2739,6 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 const SKILL_SHORT44 := {}   # 0.31.2: one-word names (was RELAY HACK -> RELAY)   # menu44 03: the key's one word, else the first (the popup / tooltip keep the full name)
 
 
-var _army_tab := "skills"                          # ARMIES: the open tab ("skills" | "customize")
 var _skills_slot := "active"
 
 
@@ -2868,7 +2818,6 @@ func show_skills(slot: String = "active") -> void:
 			elif a.begins_with("--skills-tip="):
 				_skill_tip = a.substr(13)
 	_skills_slot = slot
-	_army_tab = "skills"
 	show_armies()
 
 
@@ -2994,537 +2943,6 @@ func _leave_armies() -> void:
 	back.call()
 
 
-# ------------------------------------------------------------------ ARMIES > COSMETICS (0.19.0, spec E/I; UI: screen 08)
-const COSMETIC_FAMILIES := ["vat", "machinegoon", "laser", "forge", "monster_hub", "monster"]
-const COSMETIC_FAMILY_LABEL := {"territory": "TERRITORY", "vat": "VAT", "machinegoon": Rules.GAT_CAPS, "laser": "LASER",
-		"forge": "FORGE", "monster_hub": "MONSTER HUB", "monster": "MONSTER"}
-const WARDROBE_CATS := ["territory", "vat", "machinegoon", "laser", "forge", "monster_hub", "monster"]
-const TERRITORY_LOOKS := {"neon": ["NEON", "Your colour in neon on the decks, piers and platform rims you hold."],
-		"goo": ["GOO", "A slab of goo in your player colour over everything you hold; it spreads as you capture."]}
-var _ward_cat := "vat"                             # COSMETICS: the open category ("territory" or a Cosmetics family)
-var _ward_sel := {}                                # COSMETICS: category -> the look on preview (not equipped yet)
-var _ward_tier := 2                                # COSMETICS: the tier the vat / Machinegoon preview shows
-var _ward_args := false                            # COSMETICS: the screenshot args below were read
-
-
-func show_cosmetics(f: String = "") -> void:
-	## A look per structure family, per faction (GAME-BIBLE sec17; Daniele, 2026-09-27): DEFAULT / the
-	## faction set / GRADUATE / the skin lines for vats, DEFAULT / SPITTER / PEPPERBOX for the
-	## Machinegoon, and so on - saved in user://armies.cfg (ArmyPresets), applied at match start
-	## (main.gd's Cosmetics.set_loadout) and sent along with the skill loadout online (ArmyPresets.send_to).
-	## UI (Alpha 21, screen 08, the wardrobe; Daniele: "needs lots of improvement"): the faction at the top right, the
-	## categories on the left (TERRITORY - CORE, every faction - then the six families), ONE large turning preview of
-	## the look on selection (its tier switchable for vats and Machinegoons), the category's looks as tiles
-	## (EQUIPPED / on preview / LOCKED with its way in), and EQUIP - or UNLOCK (_buy_prompt) for a locked look.
-	if not _ward_args:                                # screenshot args: --wardrobe-cat=<category> --wardrobe-look=<id>
-		_ward_args = true
-		for arg in OS.get_cmdline_user_args():
-			if arg.begins_with("--wardrobe-cat="):
-				_ward_cat = arg.substr(15)
-			elif arg.begins_with("--wardrobe-look="):
-				_ward_sel[_ward_cat] = arg.substr(16)
-			elif arg.begins_with("--wardrobe-wear="):   # <family>:<id> worn, in a throwaway save (screenshots)
-				ArmyPresets.path = "user://shot-armies.cfg"
-				var fw := arg.substr(16).split(":")
-				ArmyPresets.set_cosmetic_pick(f if f != "" else (_army if _army != "" else faction), fw[0], fw[1])
-	if f != "" and f != _army:
-		_ward_sel = {}                                  # another faction: its own saved picks
-	if f != "":
-		_army = f
-	_army_tab = "customize"
-	show_armies()
-
-
-const WARD_TILE := {"territory": "NEON", "vat": "VAT", "forge": "FORGE", "laser": "LASER", "machinegoon": Rules.GAT_TILE,
-		"monster_hub": "HUB", "monster": "MONSTER"}
-
-
-func _custom_soon44(st: Kit45.Stage) -> void:
-	## SKINS OUT (Daniele 2026-12-03: "all old skins needs to be removed as they don t fit anymore, change customize to coming
-	## soon"): CUSTOM is one COMING SOON card in the menu44 style (the HOME console's CAMPAIGN / TRAINING section: teal kicker,
-	## cream title, muted caption, a disabled SOON key) and the way back to SKILLS. No picker; every seat plays the standard look.
-	var R := st.W - 22.0
-	var w := R - 22.0
-	_panel44(st, 22, 114, w, 195)
-	var cx := 22.0 + w / 2.0
-	_t44(st, cx, 140, w - 40.0, "CUSTOMIZE", 13.0, Kit45.TEAL44, true, 1)
-	_t44(st, cx, 162, w - 40.0, "COMING SOON", 31.5, Kit45.INK44, true, 1)
-	_t44(st, cx, 206, w - 40.0, "New looks for the 3.0 armies are being made. Every army plays the standard look.", 13.0, Kit45.MUTED44, false, 1)
-	st.key("KEY44", cx - 162.0, 245, 156, 44, "SOON", Callable(), false, true).size_pt = 14.0
-	st.key("KEY44", cx + 6.0, 245, 156, 44, "SKILLS", func():
-		_army_tab = "skills"
-		show_armies()).size_pt = 14.0
-
-
-func _customize_body(st: Kit45.Stage) -> void:
-	## CUSTOM = menu44 04: the families (2 x 4 keys, 58 x 44), the preview panel (faction · family, the look's name, the LIVE
-	## 3D model on the seat-lit pedestal, T1-T4 tier keys), eight look cards (render, name; LOCKED dimmed, EQUIPPED tagged),
-	## the detail line and the gold EQUIP / UNLOCK / EQUIPPED key. Every look of a family fits at once (no scrolling).
-	var cat := _ward_cat if _ward_cat in _ward_cats() else "vat"
-	var looks: Array = TERRITORY_LOOKS.keys() if cat == "territory" else Cosmetics.OPTIONS[cat]
-	var played := ArmyPresets.cosmetic_loadout_for(_army)          # what plays (a locked pick plays as the default)
-	var saved := ArmyPresets.cosmetic_loadout_for(_army, true)     # the picks as saved
-	var equipped: String = ArmyPresets.core_territory if cat == "territory" else str(played[cat])
-	var sel := str(_ward_sel.get(cat, ArmyPresets.core_territory if cat == "territory" else str(saved[cat])))
-	if not sel in looks:
-		sel = equipped
-	var seat := Kit45.seat()
-	var R := st.W - 22.0
-	var by := st.H - 110.0
-	var cats := _ward_cats()
-	for i in range(mini(cats.size(), 8)):
-		var cc: String = cats[i]
-		var tx := 22.0 + (i % 2) * 64.0
-		var ty := 114.0 + (i / 2) * 50.0
-		var tb := st.key("KEY44", tx, ty, 58, 44, "", func():
-			_ward_cat = cc
-			show_cosmetics(), cc == cat)
-		tb.tooltip_text = COSMETIC_FAMILY_LABEL[cc]
-		# the family word in Rajdhani: Russo at the phone's 12.5 pt floor overruns a 58 pt key (GATLING, MONSTER)
-		_t44(st, tx + 29.0, ty + 22.0, 54, str(WARD_TILE.get(cc, cc.to_upper())), 13.0, Kit45.INK44, false, 1, true)
-	var x0 := 158.0
-	_panel44(st, x0, 114, 200, 195)
-	_t44(st, x0 + 12.0, 122, 176, ("ALL FACTIONS" if cat == "territory" else str(UiKit.NAMES[_army])) + " · " + str(COSMETIC_FAMILY_LABEL[cat]), 11.0, Kit45.TEAL44)
-	_t44(st, x0 + 12.0, 134, 176, _ward_look_name(cat, sel).to_upper(), 15.0, Kit45.INK44, true)
-	var ped := st.piece("PEDESTAL-RING", x0 + 50.0, 204, 100, 30, "STATIC", "136x31pt")
-	ped.tints = {"seat": seat}
-	var tiers := {"vat": 4, "machinegoon": 3}.get(cat, 0) as int
-	var pv: WardrobePreview = null
-	var vr := st.R(x0 + 10.0, 150, 180, 82)
-	if cat == "territory":
-		_t44(st, x0 + 100.0, 190, 180, str(TERRITORY_LOOKS[sel][0]), 30.0, seat, true, 1, true)
-	else:
-		var tier := clampi(_ward_tier, 1, tiers) if tiers > 0 else 0
-		pv = WardrobePreview.make(cat, sel, _army, tier, vr.size)
-		pv.plinth = false                              # the pedestal ring (seat colour) is the plinth
-		pv.accent = seat                               # neon = seat colour (COLOUR RULE 11-15)
-		pv.position = vr.position
-		pv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		st.add_child(pv)
-	if tiers > 0:                                       # in place: the preview switches its model, no rebuild
-		var tabs := []
-		for t in range(1, tiers + 1):
-			var tt: int = t
-			var tbx := st.key("KEY44", x0 + 8.0 + (t - 1) * 46.0, 257, 44, 44, "T%d" % t, Callable(), t == clampi(_ward_tier, 1, tiers))
-			tbx.size_pt = 13.0
-			tbx.tooltip_text = "TIER %d" % t
-			tabs.append(tbx)
-			tbx.pressed.connect(func():
-				_ward_tier = tt
-				if pv != null:
-					pv.set_tier(tt)
-				for i in range(tabs.size()):
-					tabs[i].selected = i + 1 == tt
-					tabs[i].queue_redraw())
-	var x1 := x0 + 208.0
-	var cw := (R - x1 - 24.0) / 4.0
-	for i in range(mini(looks.size(), 8)):
-		var lid: String = looks[i]
-		var ls := _ward_state(cat, lid, equipped)
-		var x := x1 + (i % 4) * (cw + 8.0)
-		var y := 114.0 + (i / 4) * 76.0
-		var nm := _ward_look_name(cat, lid).to_upper()
-		var card := st.key("KEY44", x, y, cw, 70, "", func():
-			_ward_sel[cat] = lid
-			show_cosmetics(), lid == sel)
-		card.tooltip_text = nm
-		var rw := Rect2(st.P(x + 8.0, y + 6.0), Vector2(cw - 16.0, 40) * st.u)
-		if cat == "territory":
-			_t44(st, x + cw / 2.0, y + 26.0, cw - 16.0, str(TERRITORY_LOOKS[lid][0]), 20.0, seat, true, 1, true)
-		else:
-			var pic := LookThumbs.rect(cat, lid, _army, rw.size)
-			pic.position = rw.position
-			if ls["locked"]:
-				pic.modulate = Color(1, 1, 1, 0.4)       # LOCKED: the render dimmed, its name dim
-			st.add_child(pic)
-		_t44(st, x + cw / 2.0, y + 58.0, cw - 8.0, nm, 11.0, Kit45.INK44_OFF if ls["locked"] else Kit45.INK44, true, 1, true)
-		if ls["equipped"]:
-			_t44(st, x + 6.0, y + 4.0, cw - 12.0, "EQUIPPED", 9.0, Kit45.TEAL44, true)
-		elif ls["locked"]:
-			_t44(st, x + 6.0, y + 4.0, cw - 12.0, "LOCKED", 9.0, Kit45.INK44_OFF, true)
-	var ls2 := _ward_state(cat, sel, equipped)
-	_t44(st, x1, by + 22.0, R - 148.0 - 12.0 - x1, _ward_detail(cat, sel, ls2), 12.0, LOCK_COL if ls2["locked"] else Kit45.MUTED44, false, 0, true)
-	var item := "" if cat == "territory" else Progression.cosmetic_item(cat, sel, _army)
-	if ls2["equipped"]:
-		st.key("GOLD44", R - 148.0, by, 148, 44, "EQUIPPED", Callable(), false, true).size_pt = 15.0
-	elif ls2["locked"] and not Progression.price(item).is_empty():   # PROGRESSION: UNLOCK where it can be bought
-		st.key("GOLD44", R - 148.0, by, 148, 44, "UNLOCK", func():
-			_buy_prompt(item, _ward_look_name(cat, sel).to_upper(), "A look only: play is unchanged.",
-					func(): show_cosmetics()), true).size_pt = 15.0
-	elif ls2["locked"]:
-		st.key("GOLD44", R - 148.0, by, 148, 44, "LOCKED", Callable(), false, true).size_pt = 15.0
-	else:
-		st.key("GOLD44", R - 148.0, by, 148, 44, "EQUIP", func():
-			if cat == "territory":
-				ArmyPresets.set_core_territory(sel)
-			else:
-				ArmyPresets.set_cosmetic_pick(_army, cat, sel)
-				_preset_changed()
-			_ward_sel.erase(cat)
-			show_cosmetics(), true).size_pt = 15.0
-
-
-func _ward_look_name(cat: String, id: String) -> String:
-	if cat == "territory":
-		return TERRITORY_LOOKS[id][0]
-	return Cosmetics.label(cat, id, _army)
-
-
-func _ward_cats() -> Array:
-	## CUSTOMIZE's categories: WARDROBE_CATS minus the families archived out of the game (Rules.ARCHIVED_FAMILIES).
-	## The monster hub goes with an archived monster (Daniele 2026-11-05: "Hide both").
-	var gone: Array = Rules.ARCHIVED_FAMILIES.duplicate()
-	if "monster" in gone:
-		gone.append("monster_hub")
-	return WARDROBE_CATS.filter(func(c): return not c in gone)
-
-
-func _ward_rail(pos: Vector2, h: float, cat: String, played: Dictionary) -> float:
-	## The categories as model icons (Daniele 2026-11-05): each tile shows what that family wears now - its default
-	## model, or the equipped look's - so the rail reads as your whole army at a glance; TERRITORY shows its word
-	## (NEON / GOO). All seven fit in a grid of square tiles (2 or 3 columns); the open one lit. Returns the width used.
-	var gap := 6.0
-	var cats := _ward_cats()
-	var n := cats.size()
-	var rows := 3                                       # three rows: the tile size never changes, the columns follow
-	var cols := ceili(n / float(rows))                  # the categories (an archived family takes its column's room)
-	var cell := floorf(minf((h - gap * (rows - 1)) / rows, UiKit.tap_h(self, 44.0) * 2.2))
-	for i in range(n):
-		var cc: String = cats[i]
-		var now := ArmyPresets.core_territory if cc == "territory" else str(played[cc])
-		var b := UiKit.btn(self, "", pos + Vector2((i % cols) * (cell + gap), (i / cols) * (cell + gap)), Vector2(cell, cell), func():
-			_ward_cat = cc
-			show_cosmetics(), "selected" if cc == cat else "secondary", _army)
-		b.tooltip_text = COSMETIC_FAMILY_LABEL[cc]
-		if cc == "territory":
-			var word: String = TERRITORY_LOOKS[now][0]
-			var fs := 16.0
-			while fs > 10.0 and UiKit.text_w(self, word, fs, true) > cell - 12.0:
-				fs -= 1.0
-			var t := UiKit.label(self, word, fs, UiKit.accent(_army), true, 1)
-			t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			t.position = Vector2.ZERO
-			t.size = Vector2(cell, cell)
-			b.add_child(t)
-		else:
-			b.add_child(_model_well(Vector2(4.0, 4.0), Vector2(cell - 8.0, cell - 8.0)))
-			var pic := LookThumbs.rect(cc, now, _army, Vector2(cell - 8.0, cell - 8.0))
-			pic.position = Vector2(4.0, 4.0)
-			b.add_child(pic)
-	return cols * (cell + gap) - gap
-
-
-func _ward_state(cat: String, id: String, equipped: String) -> Dictionary:
-	## A look's state for its tile and the stage: {"locked", "equipped", "line" (the tile's short state), "col"}.
-	if cat == "territory":
-		return {"locked": false, "equipped": id == equipped, "line": "EQUIPPED" if id == equipped else "ALL FACTIONS",
-				"col": UiKit.accent(_army) if id == equipped else UiKit.DIM}
-	var item := Progression.cosmetic_item(cat, id, _army)
-	if not ArmyPresets.is_unlocked(id, cat, _army):
-		return {"locked": true, "equipped": false, "line": "LOCKED  ·  " + _ward_price(item), "col": LOCK_COL}
-	if id == equipped:
-		return {"locked": false, "equipped": true, "line": "EQUIPPED", "col": UiKit.accent(_army)}
-	# Daniele 2026-09-28: a look you own shows nothing; one open only while testing shows how it will be unlocked
-	var owned := Progression.owns(item) or Progression.price(item).is_empty() and item != "vat:graduate"
-	return {"locked": false, "equipped": false, "line": "" if owned else _ward_price(item), "col": LOCK_COL}
-
-
-func _ward_price(item: String) -> String:
-	## A look's way in, short (a tile's line): its SCRAP price, or the Graduate vat's condition.
-	if item == "vat:graduate":
-		return TutorialDirector.line("locked_cosmetic").to_upper()
-	var price := Progression.price(item)
-	return Progression.amount_text(int(price["soft"]), "soft", false) if price.has("soft") else "UNLOCK"
-
-
-func _ward_stage(pos: Vector2, dims: Vector2, cat: String, sel: String, equipped: String) -> void:
-	## The look on preview (round 3d, a narrow column): "VEX / VAT" and the look's name, the turning model (TERRITORY:
-	## its word) and the tier chips (vat T1-T4, Machinegoon T1-T3) under it. The look's line and EQUIP / UNLOCK sit
-	## under the looks (_ward_looks_grid).
-	var acc := UiKit.accent(_army)
-	UiKit.panel(self, pos, dims, _army)
-	var ix := pos.x + 14.0
-	var iw := dims.x - 28.0
-	var y := pos.y + 10.0
-	var kt: String = ("ALL FACTIONS" if cat == "territory" else UiKit.NAMES[_army]) + " / " + COSMETIC_FAMILY_LABEL[cat]
-	var ksp := 2 if UiKit.text_w(self, kt, 12, true) + kt.length() * 2.0 <= iw else 0
-	var k := UiKit.label(self, kt, 12, acc, true, ksp)
-	k.clip_text = true
-	k.size = Vector2(iw, UiKit.line_h(self, 12, true))
-	_shell_add(k, Vector2(ix, y))
-	y += UiKit.line_h(self, 12, true)
-	var nm := _ward_look_name(cat, sel)
-	var nfs := 22.0
-	while nfs > 13.0 and UiKit.text_w(self, nm, nfs, true) > iw:
-		nfs -= 1.0
-	_shell_add(UiKit.label(self, nm, nfs, UiKit.INK, true), Vector2(ix - 1.0, y))
-	y += UiKit.line_h(self, 22, true) + 4.0
-	var tiers := {"vat": 4, "machinegoon": 3}.get(cat, 0) as int
-	var ch_h := UiKit.tap_h(self, 44.0)
-	var foot := (ch_h + 10.0) if tiers > 0 else 0.0
-	var vh := pos.y + dims.y - 10.0 - foot - y
-	if cat != "territory":                              # a model stands on the grey well (dark and white skins both read)
-		_shell_add(_model_well(Vector2.ZERO, Vector2(iw, vh)), Vector2(ix, y))
-	else:
-		content.add_child(UiKit.rect(Vector2(ix, y), Vector2(iw, vh), Color(UiKit.BASE, 0.75)))
-	var g := TextureRect.new()
-	var grad := Gradient.new()
-	grad.set_color(0, Color(acc, 0.2))
-	grad.set_color(1, Color(acc, 0.0))
-	var gt := GradientTexture2D.new()
-	gt.gradient = grad
-	gt.fill = GradientTexture2D.FILL_RADIAL
-	gt.fill_from = Vector2(0.5, 0.62)
-	gt.fill_to = Vector2(0.5, 0.0)
-	g.texture = gt
-	g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	g.size = Vector2(iw, vh)
-	_shell_add(g, Vector2(ix, y))
-	var pv: WardrobePreview = null
-	if cat == "territory":
-		var big := UiKit.label(self, TERRITORY_LOOKS[sel][0], 44, acc, true, 4)
-		big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		big.size = Vector2(iw, big.get_minimum_size().y)
-		_shell_add(big, Vector2(ix, y + (vh - big.size.y) / 2.0))
-	else:
-		var tier := clampi(_ward_tier, 1, tiers) if tiers > 0 else 0
-		pv = WardrobePreview.make(cat, sel, _army, tier, Vector2(iw, vh))
-		_shell_add(pv, Vector2(ix, y))
-	if tiers > 0:                                       # in place: the preview switches its model, no rebuild
-		var chips := []
-		var cgap := 6.0
-		var cw := floorf((iw - cgap * (tiers - 1)) / tiers)
-		var cy := pos.y + dims.y - 10.0 - ch_h
-		for t in range(1, tiers + 1):
-			var tt: int = t
-			var ch := UiKit.btn(self, "T%d" % t, Vector2(ix + (t - 1) * (cw + cgap), cy), Vector2(cw, 44), Callable(),
-					"selected" if t == clampi(_ward_tier, 1, tiers) else "secondary", _army, 14)
-			ch.tooltip_text = "TIER %d" % t
-			chips.append(ch)
-			ch.pressed.connect(func():
-				_ward_tier = tt
-				pv.set_tier(tt)
-				for i in range(chips.size()):
-					UiKit.style_button(chips[i], "selected" if i + 1 == tt else "secondary", _army))
-
-
-func _model_well(pos: Vector2, dims: Vector2) -> TextureRect:
-	## The mid-grey backdrop every model picture sits on (Daniele 2026-11-05: "give them a gray background so they are
-	## easier to see, especially if they are dark ... works well also for grayish/white skins"): a slate grey, lighter
-	## in the middle - dark kits read against it, and white / bone skins stay brighter than its lightest point.
-	var grad := Gradient.new()
-	grad.set_color(0, Color("6b7782"))
-	grad.set_color(1, Color("444e57"))
-	var gt := GradientTexture2D.new()
-	gt.gradient = grad
-	gt.fill = GradientTexture2D.FILL_RADIAL
-	gt.fill_from = Vector2(0.5, 0.45)
-	gt.fill_to = Vector2(1.05, 1.05)
-	var r := TextureRect.new()
-	r.texture = gt
-	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	r.stretch_mode = TextureRect.STRETCH_SCALE
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	r.position = pos
-	r.size = dims
-	return r
-
-
-func _ward_action(pos: Vector2, dims: Vector2, cat: String, sel: String, equipped: String) -> void:
-	## EQUIP / EQUIPPED / UNLOCK / LOCKED for the look on preview.
-	var acc := UiKit.accent(_army)
-	var st := _ward_state(cat, sel, equipped)
-	var item := "" if cat == "territory" else Progression.cosmetic_item(cat, sel, _army)
-	if st["equipped"]:
-		var eb := UiKit.btn(self, "EQUIPPED", pos, dims, Callable(), "selected", _army, 16)
-		eb.disabled = true
-		eb.add_theme_stylebox_override("disabled", eb.get_theme_stylebox("normal"))
-		eb.add_theme_color_override("font_disabled_color", acc)
-	elif st["locked"] and not Progression.price(item).is_empty():   # PROGRESSION: UNLOCK where it can be bought
-		UiKit.btn(self, "UNLOCK", pos, dims, func():
-			_buy_prompt(item, _ward_look_name(cat, sel).to_upper(), "A look only: play is unchanged.",
-					func(): show_cosmetics()), "primary", _army, 16)
-	elif st["locked"]:
-		var lb := UiKit.btn(self, "LOCKED", pos, dims, Callable(), "secondary", _army, 16)
-		lb.disabled = true
-	else:
-		UiKit.btn(self, "EQUIP", pos, dims, func():
-			if cat == "territory":
-				ArmyPresets.set_core_territory(sel)
-			else:
-				ArmyPresets.set_cosmetic_pick(_army, cat, sel)
-				_preset_changed()
-			_ward_sel.erase(cat)
-			show_cosmetics(), "primary", _army, 16)
-
-
-func _ward_detail(cat: String, sel: String, st: Dictionary) -> String:
-	## The stage's line: what the look does (TERRITORY), how to unlock it, or what it is - and the no-storage warning.
-	var out := ""
-	if cat == "territory":
-		out = TERRITORY_LOOKS[sel][1]                  # (the stage says ALL FACTIONS)
-	elif st["locked"] or not Progression.owns(Progression.cosmetic_item(cat, sel, _army)) and str(st["line"]) != "":
-		var item := Progression.cosmetic_item(cat, sel, _army)
-		out = "UNLOCK: " + _cosmetic_path(cat, sel)
-		var price := Progression.price(item)
-		var costs := []
-		for cur in ["soft", "premium"]:
-			if price.has(cur):
-				costs.append(Progression.amount_text(int(price[cur]), cur, false))
-		if not costs.is_empty():
-			out += "  ·  " + " OR ".join(costs)
-		if not st["locked"] and not st["equipped"]:     # (worn already: nothing to add)
-			out += "  ·  OPEN WHILE TESTING"
-	else:
-		out = "A look only: play is unchanged."
-		if cat in ["monster_hub", "monster"] or sel == "faction":
-			out += " Made for %s." % UiKit.NAMES[_army]
-	if not ArmyPresets.saved:
-		out += "\nThis browser keeps no storage: your picks last until the page closes."
-	return out
-
-
-func _ward_looks_grid(pos: Vector2, dims: Vector2, cat: String, looks: Array, sel: String, equipped: String) -> void:
-	## Every look of the category at once (no pages): each its model picture over its name (TERRITORY: its word); the
-	## one on preview lit, the equipped one with a check, a locked one dimmed with LOCKED. Tap: preview it. Under the
-	## grid: the look's line (what it is / how to unlock it) and EQUIP / UNLOCK.
-	var acc := UiKit.accent(_army)
-	var gap := 8.0
-	var ah := UiKit.tap_h(self, 44.0)
-	var gh := dims.y - ah - 10.0
-	var rows := 1 if looks.size() <= 4 else 2
-	var cols := ceili(looks.size() / float(rows))
-	var tw := floorf((dims.x - gap * (cols - 1)) / cols)
-	var th := floorf((gh - gap * (rows - 1)) / rows)
-	var nl := UiKit.line_h(self, 13, true)
-	for i in range(looks.size()):
-		var lid: String = looks[i]
-		var s := _ward_state(cat, lid, equipped)
-		var b := UiKit.btn(self, "", pos + Vector2((i % cols) * (tw + gap), (i / cols) * (th + gap)), Vector2(tw, th), func():
-			_ward_sel[cat] = lid
-			show_cosmetics(), "selected" if lid == sel else "secondary", _army)
-		var nm := _ward_look_name(cat, lid)
-		var fs := 13.0
-		while fs > 9.0 and UiKit.text_w(self, nm, fs, true) > tw - 10.0:
-			fs -= 0.5
-		var ps := minf(th - nl - 14.0, tw - 10.0)
-		if cat == "territory":
-			var wl := UiKit.label(self, TERRITORY_LOOKS[lid][0], 24, acc if lid == equipped else UiKit.INK, true, 2)
-			wl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			wl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			wl.size = Vector2(tw, th)
-			wl.position = Vector2.ZERO
-			b.add_child(wl)
-			if s["equipped"]:
-				_check(b, Vector2(tw - UiKit.line_h(self, 12, true) * 0.75 - 6.0, 6.0), UiKit.line_h(self, 12, true) * 0.75, acc)
-			continue
-		else:
-			var well := _model_well(Vector2(6.0, 6.0), Vector2(tw - 12.0, ps))   # the tile's width: the picture sits in it
-			if s["locked"]:
-				well.modulate = Color(1, 1, 1, 0.6)
-			b.add_child(well)
-			var pic := LookThumbs.rect(cat, lid, _army, Vector2(ps, ps))
-			pic.position = Vector2((tw - ps) / 2.0, 6.0)
-			if s["locked"]:
-				pic.modulate = Color(1, 1, 1, 0.45)
-			b.add_child(pic)
-		var n := UiKit.label(self, nm, fs, UiKit.MUTED if s["locked"] else (acc if lid == sel else UiKit.INK), true)
-		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		n.position = Vector2(4.0, th - nl - 6.0)
-		n.size = Vector2(tw - 8.0, nl)
-		n.clip_text = true
-		b.add_child(n)
-		var cs := UiKit.line_h(self, 12, true) * 0.75
-		if s["equipped"]:
-			_check(b, Vector2(tw - cs - 6.0, 6.0), cs, acc)
-		elif s["locked"]:
-			var lk := UiKit.label(self, "LOCKED", 10, LOCK_COL, true, 1)
-			lk.position = Vector2(6.0, 4.0)
-			b.add_child(lk)
-	# the foot: the look's line, then its action
-	var st := _ward_state(cat, sel, equipped)
-	var aw := floorf(dims.x * 0.34)
-	var ay := pos.y + dims.y - ah
-	var dw := dims.x - aw - 12.0
-	var plate := Panel.new()                           # a dark plate: the line reads over the backdrop
-	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plate.add_theme_stylebox_override("panel", UiKit.sb(Color(UiKit.BASE, 0.88), Color(UiKit.FRAME, 0.9), 1, 6))
-	plate.size = Vector2(dw, ah)
-	_shell_add(plate, Vector2(pos.x, ay))
-	dw -= 20.0
-	var dl := UiKit.label(self, _ward_detail(cat, sel, st), 12, LOCK_COL if st["locked"] else UiKit.MUTED)
-	dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dl.custom_minimum_size = Vector2(dw, 0)
-	dl.size = Vector2(dw, ah)
-	dl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	dl.max_lines_visible = 2
-	_shell_add(dl, Vector2(pos.x + 10.0, ay))
-	_ward_action(Vector2(pos.x + dims.x - aw, ay), Vector2(aw, ah), cat, sel, equipped)
-
-
-func _ward_looks(pos: Vector2, dims: Vector2, cat: String, looks: Array, sel: String, equipped: String) -> void:
-	## The category's looks as tiles: the one on preview framed in the accent, the equipped one with a check and an
-	## accent bar, a locked one with its price or way in. Tap: preview it (EQUIP is on the stage).
-	var acc := UiKit.accent(_army)
-	var kt := "%d LOOKS" % looks.size()
-	if Progression.unlock_all and cat != "territory":
-		var more := kt + "  ·  ALL OPEN WHILE TESTING"
-		if UiKit.text_w(self, more, 12, true) + more.length() * 2.0 <= dims.x:
-			kt = more
-	var k := UiKit.label(self, kt, 12, UiKit.MUTED, true, 2)
-	k.clip_text = true
-	k.size = Vector2(dims.x, UiKit.line_h(self, 12, true))
-	_shell_add(k, pos + Vector2(2.0, 0))
-	var ty := UiKit.line_h(self, 12, true) + 6.0
-	var st := stack_open(pos + Vector2(0, ty), Vector2(dims.x, dims.y - ty))
-	var scroll: TouchScroll = st["scroll"]
-	_quiet_bar(scroll)
-	var before := content.get_child_count()
-	var th := maxf(UiKit.tap_h(self, 56.0), 18.0 + UiKit.line_h(self, 15, true) + UiKit.line_h(self, 12, true))
-	var tw := dims.x - 10.0
-	var y := 0.0
-	var sel_y := 0.0
-	for id in looks:
-		var lid: String = id
-		var s := _ward_state(cat, lid, equipped)
-		var b := UiKit.btn(self, "", Vector2(0, y), Vector2(tw, th), func():
-			if scroll.was_drag():
-				return
-			_ward_sel[cat] = lid
-			show_cosmetics(), "selected" if lid == sel else "secondary", _army)
-		if s["equipped"]:
-			b.add_child(UiKit.rect(Vector2(9, 12.0), Vector2(3.0, th - 24.0), acc))
-		var hh := UiKit.line_h(self, 15, true) + UiKit.line_h(self, 12, true)
-		var tx := 16.0
-		var n := UiKit.label(self, _ward_look_name(cat, lid), 15, UiKit.MUTED if s["locked"] else UiKit.INK, true)
-		n.position = Vector2(tx, (th - hh) / 2.0)
-		n.clip_text = true
-		n.size = Vector2(tw - tx - 12.0, UiKit.line_h(self, 15, true))
-		b.add_child(n)
-		var lx := tx
-		if s["equipped"]:
-			var cs := UiKit.line_h(self, 12, true) * 0.75
-			_check(b, Vector2(lx, n.position.y + UiKit.line_h(self, 15, true) + (UiKit.line_h(self, 12, true) - cs) / 2.0), cs, acc)
-			lx += cs + 6.0
-		var line: String = s["line"]
-		if UiKit.text_w(self, line, 12, true) > tw - lx - 12.0 and s["locked"]:
-			line = "LOCKED"                             # a phone's narrow tile: the stage spells the way in out
-		var sl := UiKit.label(self, line, 12, s["col"], true, 1)
-		sl.position = Vector2(lx, n.position.y + UiKit.line_h(self, 15, true))
-		sl.clip_text = true
-		sl.size = Vector2(tw - lx - 12.0, UiKit.line_h(self, 12, true))
-		b.add_child(sl)
-		if lid == sel:
-			sel_y = y
-		y += th + 8.0
-	stack_capture(st, before)
-	stack_close(st, y - 8.0)
-	if y - 8.0 > dims.y - ty:
-		_scroll_later(scroll, sel_y + th - (dims.y - ty) + 8.0)
-
-
 func show_maps() -> void:
 	_last_show = show_maps                  # a resize that changes the phone sizing rebuilds it (_fit)
 	## MAP PICKER = the remake (45B sizes.json MAP-PICKER): CHOOSE A MAP, the mode keys + RECENT / ★ / RANDOM at the top
@@ -3582,6 +3000,7 @@ func show_maps() -> void:
 		var b := st.key("KEY44", x, y, cw, ch, "", func():
 			map_path = mp
 			show_maps(), picked)
+		Sfx.mark(b, "select")
 		b.tooltip_text = nm
 		b.text = nm
 		if MapPool.is_test(mp):                        # TEST MAPS (2026-12-28)
@@ -3675,6 +3094,7 @@ func show_maps() -> void:
 					show_maps()
 		row.append(st.key("KEY44", kx, by, fw, kk, label, call, lit, off))
 		row[-1].size_pt = 13.0
+		Sfx.mark(row[-1], "select" if kind == "random" else ("tap" if kind == "rules" else "page"))   # (a list = another page of maps)
 		kx += fw + gap
 	PageI5.letters(self, row)
 	if kx + kk <= px - gap + 1.0:                          # the picked map's favourite star (FAV n lists them)
@@ -3774,11 +3194,12 @@ func _setting_sheet(_sel: Dictionary) -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed:
+			Sfx.play_ui("back")
 			_bg_sheet = false
 			_redraw.call_deferred())
 	content.add_child(dim)
 	var pw := minf(content.size.x - 40.0, 1180.0)
-	var note := "Where your matches here are played: the walls, the floor, the kit and the HUD. Online, the room's host picks it for everyone. Campaign missions and training keep their own."
+	var note := "Where your matches here are played: the walls, the floor, the kit and the HUD. Online, the room's host picks it for everyone."
 	var head := UiKit.line_h(self, 12, true) + UiKit.line_h(self, 26, true) + UiKit.text_h(self, note, 13, pw - 48.0) + 28.0
 	var ph := minf(content.size.y - 24.0, head + floorf((pw - 48.0 - 40.0) / 5.0) * 9.0 / 16.0 + 104.0)
 	var pos := ((content.size - Vector2(pw, ph)) / 2.0).floor()
@@ -3989,6 +3410,7 @@ func _s44(title: String, sub: String, w: float, h: float, y: float, on_back: Cal
 	if tap_out.is_valid():
 		dim.gui_input.connect(func(e):
 			if e is InputEventMouseButton and e.pressed:
+				Sfx.play_ui("back")
 				tap_out.call_deferred())
 	content.add_child(dim)
 	var st := Kit45.Stage.new()
@@ -4066,22 +3488,24 @@ func _s44_ai(title: String, cur_f: String, cur_lv: String, on_f: Callable, on_lv
 		var k := _s44_key(st, kx, y + 64.0, 101, 48, "", func(): on_lv.call(lv), lv.to_lower() == cur_lv.to_lower(), not enabled)
 		k.tints["lit"] = PageI5.lit(cur_f)
 		k.text = lv.to_upper()                         # (tests find the keys by their text)
-		_t44(st, kx + 50.5, y + 82.0, 95, lv.to_upper(), 12.0, Kit45.INK44_OFF if not enabled else Kit45.INK44, true, 1, true)
-		Life44.pips(st, kx + 22.5, y + 98.0, i + 1)
+		_t44(st, kx + 50.5, y + 80.0, 95, lv.to_upper(), 12.0, Kit45.INK44_OFF if not enabled else Kit45.INK44, true, 1, true)
+		Life44.pips(st, kx + 22.5, y + 96.0, i + 1)
 	_t44(st, x + 16.0, y + 118.0, 200, "ARMY", 11.0, Kit45.TEAL44)
 	var rk := _s44_key(st, x + 16.0, y + 132.0, 92, 52, "", func(): on_f.call("random"), cur_f == "random" or not UiKit.NAMES.has(cur_f), not enabled)
 	rk.text = "RANDOM"
+	Sfx.mark(rk, "select")
 	rk.tints["lit"] = PageI5.lit(cur_f)
-	_t44(st, x + 62.0, y + 150.0, 86, "RANDOM", 12.0, Kit45.INK44, true, 1, true)
-	Life44.dots(st, x + 34.0, y + 168.0, FACTIONS.map(func(f): return UiKit.accent(f)), 4.0, 12.0)
+	_t44(st, x + 62.0, y + 149.0, 86, "RANDOM", 12.0, Kit45.INK44, true, 1, true)
+	Life44.dots(st, x + 34.0, y + 167.0, FACTIONS.map(func(f): return UiKit.accent(f)), 4.0, 12.0)
 	for i in range(FACTIONS.size()):
 		var f: String = FACTIONS[i]
 		var kx := x + 116.0 + i * 90.0
 		var k := _s44_key(st, kx, y + 132.0, 84, 52, "", func(): on_f.call(f), f == cur_f, not enabled)
 		k.text = str(UiKit.NAMES[f])
+		Sfx.mark(k, "select")
 		k.tints["lit"] = PageI5.lit(f)              # (the army's own colour, as in ARMIES)
-		Life44.avatar(st, f, kx + (28.0 if HudI5.on() else 27.0), y + (135.0 if HudI5.on() else 136.0), 28.0 if HudI5.on() else 30.0)
-		_t44(st, kx + 42.0, y + (172.0 if HudI5.on() else 176.0), 80, str(UiKit.NAMES[f]), 10.0, Kit45.INK44 if HudI5.on() else UiKit.accent(f), true, 1, true)
+		Life44.avatar(st, f, kx + (28.0 if HudI5.on() else 27.0), y + (137.0 if HudI5.on() else 136.0), 28.0 if HudI5.on() else 30.0)
+		_t44(st, kx + 42.0, y + (174.0 if HudI5.on() else 176.0), 80, str(UiKit.NAMES[f]), 10.0, Kit45.INK44 if HudI5.on() else UiKit.accent(f), true, 1, true)
 
 
 func _s44_colour(sub: String, opts: Array, cur: String, on_pick: Callable, on_back: Callable, on_done: Callable, wide_keys: Array,
@@ -4380,7 +3804,7 @@ func _setup_map(pos: Vector2, dims: Vector2) -> void:
 	hit.focus_mode = Control.FOCUS_NONE
 	hit.size = pd
 	hit.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-	hit.pressed.connect(_open_maps)
+	hit.pressed.connect(func(): UiKit.acknowledge(hit, _open_maps))
 	_shell_add(hit, Vector2(pos.x + pad, py))
 	var tx := pos.x + pad
 	var tags := [MODE_NAMES.get(mode, mode), "%d NODES" % sel["nodes"].size()]
@@ -4459,10 +3883,7 @@ func _setup_faction(pos: Vector2, dims: Vector2) -> void:
 		skill_icon(ids[i], Vector2(10.0 + i * (isz + 6.0), (ab.size.y - isz) / 2.0), Vector2(isz, isz), ic, ab)
 	var tx := pos.x + pad + hs + 12.0
 	var tw := ab.position.x - 8.0 - tx
-	var sub := "%s  ·  SEAT A" % UiKit.SUBS[faction]
-	if UiKit.text_w(self, sub, 13) > tw:                 # a narrow phone column (the iPhone SE): the name alone
-		sub = UiKit.SUBS[faction]
-	var lines := [[UiKit.NAMES[faction], 17, acc, true], [sub, 13, UiKit.MUTED, false]]
+	var lines := [[UiKit.NAMES[faction], 17, acc, true], ["SEAT A", 13, UiKit.MUTED, false]]
 	if not Rules.abilities_on:
 		lines.append(["ABILITIES OFF", 12, UiKit.DIM, false])
 	elif eff["swapped"] != "":
@@ -4609,6 +4030,7 @@ func deploy() -> void:
 	if not mode in modes:                              # HOME's PLAY with a saved mode this map lost
 		mode = modes[0]
 	UiKit.save_last_faction(faction)                   # UI: HOME's hero is the faction played last
+	UiKit.save_last_play("ai")
 	_save_last_setup()                                 # UX pass: HOME's PLAY LAST SETUP
 	main.start_match(map_path, faction, _seat_faction_picks(), ai_level, mode, colour, ArmyPresets.loadout_for(faction))   # your ARMIES preset
 
@@ -4619,7 +4041,7 @@ func show_confirm_demo() -> void:
 	_last_show = show_confirm_demo
 	shell_open("OOZE / CONFIRM", "home", Callable(), faction)
 	ConfirmSheet.make(self, "CONFIRM ACTION", "LEAVE THIS MATCH?",
-			"Your current match will end. Campaign progress from this attempt will not be saved.",
+			"Your current match will end.",
 			"KEEP PLAYING", "LEAVE MATCH", show_main, show_main, faction)
 
 
@@ -4701,7 +4123,17 @@ var _open_sig := ""                                # what the waiting page says 
 const OPEN_SLOW := 6.0                             # seconds
 
 
+func open_join() -> void:
+	## ONLINE > JOIN: the page for the code.
+	_join_open = true
+	_room_try = ""
+	Net.status = ""
+	_code_error = ""
+	show_main()
+
+
 func open_room(how: String) -> void:
+	UiKit.save_last_play("online")
 	_room_try = how
 	_room_was_open = false
 	_join_open = false
@@ -4956,6 +4388,7 @@ func _sheet_frame(kicker: String, headline: String, dims: Vector2) -> Rect2:
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed:
+			Sfx.play_ui("back")
 			_close_lobby_sheet.call_deferred())
 	content.add_child(dim)
 	dims = Vector2(content.size.x - 2.0 * maxf(60.0, shell_x() * 2.5), minf(dims.y, content.size.y - 20.0))   # ROUND 2b: wide sheets, big controls
@@ -5064,8 +4497,7 @@ func _room_seat_sheet(host: bool, slot: int) -> void:
 	var y: float = o[2]
 	Life44.inset(st, Life44.hero_tex(f), x + 16.0, y + 54.0, 104, 128, 4.5, Vector2(0.5, 0.42))
 	Life44.ring(st, st.R(x + 16.0, y + 54.0, 104, 128), st.u)
-	_t44(st, x + 134.0, y + 56.0, 310, str(UiKit.NAMES[f]), 18.0, UiKit.accent(f), true)
-	_t44(st, x + 134.0, y + 78.0, 310, str(UiKit.TAGS[f]), 12.0, Kit45.MUTED44)
+	_t44(st, x + 134.0, y + 64.0, 310, str(UiKit.NAMES[f]), 18.0, UiKit.accent(f), true)
 	_t44(st, x + 134.0, y + 98.0, 200, "LOADOUT", 11.0, Kit45.TEAL44)
 	var lo = Net.roster[id].get("loadout", {})
 	var eff := ArmyPresets.effective(f, lo if lo is Dictionary else {}, ArmyPresets.map_has_relays(_selected_map()))
@@ -5282,17 +4714,21 @@ func _join_from_field() -> void:
 	if not OS.has_feature("web"):
 		return
 	if not _code_field_ready():
+		Sfx.play_ui("tap")
 		_open_code()
 		return
 	var code := str(JavaScriptBridge.eval("OozeRoom.codeValue()", true)).strip_edges().to_upper()
 	if not _valid_code(code):
+		Sfx.play_ui("error")
 		_code_error = "Enter all four characters from the host." if code != "" else "Type the host's four-character code first."
 		show_main()
 		return
+	Sfx.play_ui("confirm")
 	_code_error = ""
 	_code_value = code
 	ArmyPresets.send_to(Net, faction)                         # the register carries your ARMIES preset
 	Net.join_room(code, faction)
+	UiKit.save_last_play("online")
 	if Net.in_room():
 		_join_open = false
 	show_lobby()
@@ -5328,6 +4764,19 @@ func _poll_code(dt: float) -> void:
 func _process(dt: float) -> void:
 	## The room code comes from the native DOM field (phone keyboards: web/room-ui.js, Alpha 11's).
 	_speed_step()
+	if _fade >= 0.0:
+		_page_step(minf(dt, 0.034))                    # (the long frame a page is built in does not eat the move)
+	if not _sound_seen:                                # the first tap woke the sound: the speaker shows it
+		_sound_t -= dt
+		if _sound_t <= 0.0:
+			_sound_t = 0.25
+			_sound_seen = Sfx.awake()
+			if _sound_seen:
+				for a in find_children("*", "Control", true, false):
+					if a is HomeI5.Art:
+						a.queue_redraw()
+	if _fade < 0.0 and not _warm_done and HudI5.on():
+		_warm_step(dt)
 	if _page == "lobby" and _room_try != "" and not Net.connected and Net.bridge != null and (Net._elapsed > OPEN_SLOW) != _open_slow:
 		show_lobby()                                   # (the server is slow: say so)
 	if _page == "lobby" and _lobby_sheet == "":              # ROUND 4: the room chat panel shows a new line
@@ -5357,10 +4806,14 @@ func _process(dt: float) -> void:
 		_code_value = code
 		ArmyPresets.send_to(Net, faction)                         # the register carries your ARMIES preset
 		Net.join_room(code, faction)
+		UiKit.save_last_play("online")
 		show_lobby()
 
 
 func _exit_tree() -> void:
+	for d in _kept.values():                           # (pages kept ready are off the tree: nobody else frees them)
+		_free_page(d)
+	_kept = {}
 	if OS.has_feature("web"):
 		var ui = JavaScriptBridge.get_interface("OozeRoom")
 		if ui != null:
@@ -5377,8 +4830,9 @@ func _fit() -> void:
 	if not is_instance_valid(content):
 		return
 	var vp := get_viewport().get_visible_rect().size
-	if scene.visible:
-		scene.fit()
+	for r in [scene, _room_old]:
+		if is_instance_valid(r) and r.visible:
+			r.fit()
 	var s := minf(vp.x / 1280.0, vp.y / 720.0)
 	content.size = Vector2(1280, 720)
 	content.scale = Vector2(s, s)
@@ -5388,6 +4842,11 @@ func _fit() -> void:
 		safe = ins / s                                # (in page units: the bars paint their backs out into them)
 		content.size = (vp - Vector2(ins.x + ins.z, ins.y + ins.w)) / s
 		content.position = Vector2(ins.x, ins.y)
+		if is_instance_valid(_frame):
+			for c in [_frame, under]:
+				c.position = content.position
+				c.scale = content.scale
+				c.size = content.size
 		if _built_w > 0.0 and _last_show.is_valid() and absf(content.size.x / _built_w - 1.0) > 0.02:
 			_built_w = 0.0
 			_last_show.call_deferred()
@@ -5478,7 +4937,9 @@ func _profile_tabs(sel: String, crumb: String, back := Callable(), sub := "YOUR 
 	## The PROFILE family = menu44 07-11 (Daniele "Yes, lock and build" 2026-12-03, UX #11): ONE page, PROFILE + its sub-line in
 	## the header, five 44 pt tabs OVERVIEW / CHALLENGES / LEADERBOARD / HISTORY / ACCOUNT (no page hops, no BACK); `sel` lit
 	## ("" = OVERVIEW). The nav keeps PROFILE lit.
+	_shell_low = HudI5.on()
 	var st := _page44(crumb, "profile", "PROFILE", sub, back, faction)
+	_shell_low = false
 	var tabs := [["OVERVIEW", show_profile], ["CHALLENGES", func(): show_challenges()], ["LEADERBOARD", show_leaderboard],
 			["MATCH HISTORY", show_history], ["ACCOUNT", show_account]]
 	var cur := sel if sel != "" else "OVERVIEW"
@@ -5495,6 +4956,7 @@ func _profile_tabs(sel: String, crumb: String, back := Callable(), sub := "YOUR 
 		var t: String = tabs[i][0]
 		var b := st.key("KEY44", 22.0 + i * (w + 8.0), 62, w, 44, "HISTORY" if t == "MATCH HISTORY" else t, tabs[i][1] if t != cur else Callable(), t == cur)
 		b.size_pt = 14.0
+		Sfx.mark(b, "page")
 	return st
 
 
@@ -5616,7 +5078,7 @@ const GUIDE := {
 	"basics": [
 		["TAKE CONTROL", ["Drag from your vat to a connected target.", "Pick 25 %, 50 %, 75 % or 100 % before sending.",
 				"Grey nodes never regrow: take them.", "Tap a node to inspect it; UPGRADE in its panel, or double-tap a node you own."]],
-		["LEARN BY DOING", ["TRAINING walks you through a first match.", "PLAY VS AI: pick the AI level in MATCH SETUP.",
+		["LEARN BY DOING", ["PLAY VS AI: pick the AI level in MATCH SETUP.",
 				"ONLINE: host a room and share its four-letter code.", "CHALLENGES pay SCRAP and XP: claim them in PROFILE."]]],
 	"factions": [
 		["FIVE SYNDICATES", ["VEX, NULL, BLOOM, EMBER and AEGIS: one army each.", "Every army has its own stats, skills and ultimate.",

@@ -56,6 +56,10 @@ static func draw(s: MatchScreens, d: Dictionary) -> Dictionary:
 	for n in sc["notes"]:
 		for t in MenuBits.wrap(str(n), 12.5, iw):
 			rows.append([t, 12.5, Kit45.MUTED44, false, 14.0])
+	if str(sc.get("turn", "")) != "":                  # what decided it (TurningPoint)
+		rows[-1][4] = 18.0
+		for t in MenuBits.wrap(str(sc["turn"]), 13.0, iw):
+			rows.append([t, 13.0, Color("ffe08a"), false, 15.0])
 	var ph := 58.0
 	for r in rows:
 		ph += float(r[4])
@@ -72,8 +76,8 @@ static func draw(s: MatchScreens, d: Dictionary) -> Dictionary:
 			MenuBits.stub(st, L, H - 60.0, true, out)
 		pt = minf(30.0, 30.0 * (iw - 34.0) / MenuBits.width(word, 30.0))
 		MenuBits.tabbed(st, L, 6, cw, ph + 12.0, MenuBits.width(word, pt) + 32.0, "panel-tab")
-	var title := st.txt(word, L + (16.0 if i5 else 10.0), 8.0 if i5 else 14.0, iw, 40, pt, Kit45.INK44 if tie else ((Color("ffe08a") if i5 else MatchScreens.GOLD44) if won else MatchScreens.RED44), true)
-	var y := 60.0 if i5 else 54.0
+	var title := st.txt(word, L + (16.0 if i5 else 10.0), 6.5 if i5 else 14.0, iw, 40, pt, Kit45.INK44 if tie else ((Color("ffe08a") if i5 else MatchScreens.GOLD44) if won else MatchScreens.RED44), true)
+	var y := 59.2 if i5 else 54.0
 	for r in rows:
 		st.txt(str(r[0]), tx, y - 2.0, iw + 4, float(r[1]) * 1.45, float(r[1]), r[2], bool(r[3]))
 		y += float(r[4])
@@ -89,7 +93,7 @@ static func draw(s: MatchScreens, d: Dictionary) -> Dictionary:
 	var wells := [["CUR-1", "soft", "+%d SCRAP"], ["", "xp", "+%d XP"], ["CUR-2", "premium", "+%d CHIPS"]].filter(func(c): return int(tot[c[1]]) > 0 or c[1] == "xp")
 	var metrics: Array = d.get("metrics", [])
 	MenuBits.plate(st, x - (8.0 if i5 else 0.0), 6.0 if i5 else 10.0, rw + (8.0 if i5 else 0.0), (10.0 if i5 else 0.0) + 8.0 + 30.0 * wells.size() + 37.0 + 20.0 * metrics.size() + 4.0, Color("96623a"), 0.88)
-	y = 18.0
+	y = 16.0 if i5 else 18.0
 	for c in wells:
 		if not i5:
 			st.piece("WELL44", x + 10, y, rw - 20, 26)
@@ -178,8 +182,37 @@ static func draw(s: MatchScreens, d: Dictionary) -> Dictionary:
 			MenuBits.tabbed(st, R - bw, foot - h, bw, h, 136.0)
 		else:
 			MenuBits.plate(st, R - bw, foot - h, bw, h, Color("96623a"), 0.88)
-		st.txt("DR. VESK", R - bw + (22.0 if i5 else 10.0), foot - h + (5.0 if i5 else 4.0), bw - 20, 18, 12.5, Kit45.TEAL44, false)
+		st.txt("DR. VESK", R - bw + (22.0 if i5 else 10.0), foot - h + (4.1 if i5 else 4.0), bw - 20, 18, 12.5, Kit45.TEAL44, false)
 		for i in range(says.size()):
-			st.txt(str(says[i]), R - bw + (14.0 if i5 else 10.0), foot - h + (29.0 if i5 else 23.0) + 14 * i, bw - 18, 18, 12.5, Kit45.INK44, false)
+			st.txt(str(says[i]), R - bw + (14.0 if i5 else 10.0), foot - h + (29.4 if i5 else 23.0) + 14 * i, bw - 18, 18, 12.5, Kit45.INK44, false)
+	_map_key(s, st, room, sc)
 	Juice.enter_result(st, title, counters)
 	return out
+
+
+static func _map_key(s: MatchScreens, st: Kit45.Stage, room: MenuRoom, sc: Dictionary) -> void:
+	## The map's monitor opens large on a tap (EndMapView); the four corners in its foot say so.
+	if sc.get("map") == null or sc.get("main") == null:
+		return
+	var layer: Control = s.layer
+	var r := room.box(MenuRoom.MAP)
+	r.position += room.position
+	var b := Button.new()
+	b.name = "MapKey"
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	for k in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(k, StyleBoxEmpty.new())
+	b.position = r.position
+	b.size = r.size
+	b.draw.connect(func():
+		var c := Vector2(b.size.x * 0.835, b.size.y * 0.79)
+		var a := 5.5 * st.u
+		b.draw_circle(c, 10.5 * st.u, Color(0.03, 0.025, 0.02, 0.82))
+		for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var p: Vector2 = c + q * a
+			b.draw_polyline(PackedVector2Array([p - Vector2(q.x * a * 0.75, 0), p, p - Vector2(0, q.y * a * 0.75)]), Kit45.INK44, 1.6 * st.u, true))
+	b.pressed.connect(func(): UiKit.acknowledge(b, func():
+		EndMapView.open(s, layer, sc["main"], sc["map"], str(sc.get("map_name", "")), r, st.u)))
+	st.add_child(b)

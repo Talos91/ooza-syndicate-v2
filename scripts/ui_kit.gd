@@ -52,11 +52,9 @@ const CARD := Color("24121df0")                    # card fill
 const ACCENTS := {"vex": Color("14d3e4"), "null": Color("f327c3"), "bloom": Color("a1eb39"),
 		"ember": Color("ff7c19"), "solar": Color("ffce58")}
 const ORDER := ["vex", "null", "bloom", "ember", "solar"]
-## Daniele 2026-11-02: the faction is BLOOM - no VIRIDIAN anywhere; it has no second word (SUBS "")
+## Daniele 2026-11-02: the faction is BLOOM - no VIRIDIAN anywhere
 const NAMES := {"vex": "VEX", "null": "NULL", "bloom": "BLOOM", "ember": "EMBER", "solar": "AEGIS"}
-const SUBS := {"vex": "R&D", "null": "FINANCE", "bloom": "PEOPLE & CULTURE", "ember": "OPERATIONS", "solar": "COMPLIANCE"}   # departments, WORLD-LORE-2026-11 §5 (designer 10, 11-18)
-const TAGS := {"vex": "VEX / R&D", "null": "NULL / FINANCE", "bloom": "BLOOM / PEOPLE & CULTURE",
-		"ember": "EMBER / OPERATIONS", "solar": "AEGIS / COMPLIANCE"}
+const TAGS := NAMES                                # an army is its name alone (Daniele 2026-12-29: no department names any more)
 const CUT := 10                                    # the standard corner cut
 const CFG := "user://ui.cfg"
 const K := 1280.0 / 1672.0                       # = Menu.K, Menu.MIN_TAP_PT, Menu.MIN_FONT_PT - copied so the pieces
@@ -132,6 +130,12 @@ static func text_h(m, text: String, size: float, width: float, head := false) ->
 
 
 const LABEL_LINE_SPACING := 3.0                     # Godot's default Label line_spacing (the theme's, unchanged here)
+
+
+static func cap(f: Font, fs: int) -> float:
+	## The height of the visible capitals and digits (px): a word stands in the middle of its place when these do, not the font's line box.
+	var b: Font = f.base_font if f is FontVariation else f
+	return fs * (0.7 if b == HEAD else 0.643) if b == HEAD or b == BODY else f.get_ascent(fs) - f.get_descent(fs)
 
 
 static func line_h(m, size: float, head := false) -> float:
@@ -246,12 +250,11 @@ static func make_btn(m, text: String, dims: Vector2, call: Callable, kind := "se
 	dims.y = tap_h(m, dims.y)
 	b.custom_minimum_size = dims
 	b.size = dims
+	if kind == "primary" and Sfx.kind_of(b) == "tap":
+		Sfx.mark(b, "confirm")                        # SOUND: the primary action confirms (PLAY AGAIN keeps its own)
 	_shrink_btn(b, dims.x - 24.0)                     # designer 10 (11-18): "PLA" / "COMING SOO" - the words shrink to fit their key
 	if call.is_valid():
-		var ui := "confirm" if kind == "primary" else "tap"   # SOUND: the primary action confirms, the rest tap (sfx.gd)
-		b.pressed.connect(func():
-			Sfx.play_ui(ui)
-			acknowledge(b, call))
+		b.pressed.connect(func(): acknowledge(b, call))
 	return b
 
 
@@ -282,6 +285,9 @@ static func shrink_label(l: Label, room: float) -> void:
 	l.add_theme_font_size_override("font_size", fs)
 
 
+static var dry := false                               # tests/sound_keys.gd: a tap answers and sounds, its call is left out
+
+
 static func acknowledge(b: Control, call: Callable) -> void:
 	## A tap is answered at once (Daniele's phone test, 2026-09-28: "you need to double or triple click any menu item" -
 	## the tap worked, but a phone builds the next page for a few tenths of a second with nothing on screen saying so,
@@ -289,6 +295,8 @@ static func acknowledge(b: Control, call: Callable) -> void:
 	if b.get_meta("busy", false):
 		return
 	b.set_meta("busy", true)
+	var quiet := not Sfx.sound_on()
+	Sfx.press(b)                                      # SOUND: the one place where a menu key sounds
 	b.modulate = Color(1.45, 1.45, 1.45)
 	Juice.punch(b)                                    # J4: a squeeze with the flash (a wired key squeezed on its press)
 	var tree := b.get_tree()
@@ -296,7 +304,10 @@ static func acknowledge(b: Control, call: Callable) -> void:
 		await tree.process_frame
 		if DisplayServer.get_name() != "headless":    # headless (the suites) draws nothing, so frame_post_draw never comes
 			await RenderingServer.frame_post_draw
-	call.call()
+	if not dry:
+		call.call()
+	if quiet and Sfx.sound_on():                      # (SETTINGS > SOUND ON: heard now, it was silent above)
+		Sfx.play_ui("tap")
 	if is_instance_valid(b):                          # a pick that stays on the page (a toggle): back to normal
 		b.modulate = Color.WHITE
 		b.set_meta("busy", false)
@@ -365,9 +376,8 @@ static func back_link(m, right_x: float, y: float, call: Callable, text := "← 
 	## (Daniele, 0.22.0: "the LEAVE ROOM button needs to be like other buttons, right now it's invisible").
 	var w := text_w(m, text, 15, true) + 40.0
 	var b := make_btn(m, text, Vector2(w, 42.0), Callable(), "secondary", m.shell_f if "shell_f" in m else "vex", 15)
-	b.pressed.connect(func():
-		Sfx.play_ui("back")                                 # SOUND
-		acknowledge(b, call))
+	Sfx.mark(b, "back")
+	b.pressed.connect(func(): acknowledge(b, call))
 	return add(m, b, Vector2(right_x - w, y)) as Button
 
 
@@ -925,6 +935,21 @@ static func save_last_faction(f: String) -> bool:
 	return c.save(path) == OK
 
 
+static func last_play() -> String:
+	## The mode played last: "ai" / "online" ("" none yet). PLAY's selector lights it.
+	var c := ConfigFile.new()
+	return str(c.get_value("home", "play", "")) if c.load(path) == OK else ""
+
+
+static func save_last_play(kind: String) -> void:
+	if last_play() == kind:
+		return
+	var c := ConfigFile.new()
+	c.load(path)
+	c.set_value("home", "play", kind)
+	c.save(path)
+
+
 # ------------------------------------------------------------------ the last setup (Alpha 24 step 3, UX): HOME's PLAY replays it
 const COLOUR_DEFAULT_V := 2                         # setups saved since 0.30.6 carry it: their colour was the player's own
 
@@ -988,22 +1013,6 @@ static func save_setting_choice(v: String) -> bool:
 	var c := ConfigFile.new()
 	c.load(path)
 	c.set_value("match", "setting", v)
-	return c.save(path) == OK
-
-
-static func campaign_view() -> String:
-	## CAMPAIGN opens on the view you used last: "map" (the 3D city - Daniele 2026-09-28: "i like the current campaign
-	## map view", the default) or "cards" (the mission cards).
-	var c := ConfigFile.new()
-	if c.load(path) != OK:
-		return "map"
-	return "cards" if str(c.get_value("campaign", "view", "map")) == "cards" else "map"
-
-
-static func save_campaign_view(v: String) -> bool:
-	var c := ConfigFile.new()
-	c.load(path)
-	c.set_value("campaign", "view", "cards" if v == "cards" else "map")
 	return c.save(path) == OK
 
 

@@ -92,7 +92,7 @@ static func forced() -> String:
 # setting in PLAY VS AI's SETTING (UiKit.setting_choice, remembered); online the room owner picks it for everyone through
 # the old BACKGROUND field (Net.room_backdrop "0".."4" -> match_info "backdrop" = the index in IDS; Net.BACKDROP_COUNT ==
 # IDS.size(), so net.gd and the protocol are unchanged; "auto" = the map's own = MapPool.THEMES, lab when unassigned).
-# Campaign missions and the tutorial / debug maps keep the map's own.
+# The debug maps keep the map's own.
 const NAMES := {"lab": "THE LAB", "corporate_campus": "CORPORATE CAMPUS", "golden_hour": "GOLDEN HOUR",
 		"quota_parade": "QUOTA PARADE", "wellness_retreat": "WELLNESS RETREAT"}
 const SHORT_NAMES := {"lab": "LAB", "corporate_campus": "CAMPUS", "golden_hour": "GOLDEN HOUR",

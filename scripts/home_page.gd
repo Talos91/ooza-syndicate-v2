@@ -62,7 +62,7 @@ static func draw(m) -> void:
 	# the foot row
 	var y := H - 53.0
 	var g := 6.0
-	var bw := (x - 8.0 - L - 5.0 * g) / 6.0
+	var bw := (x - 8.0 - L - 4.0 * g) / 5.0
 	var kx := L
 	var tabs := [["ARMIES", "armies"], ["PROFILE", "profile"], ["GUIDE", "guide"]]
 	for t in tabs:
@@ -73,7 +73,7 @@ static func draw(m) -> void:
 				kx + (bw - 8.0) / 2.0, y + 15.5, 17)
 		st.txt(str(t[0]), kx + 2, y + 24, bw - 12.0, 18, 12.5, Kit45.INK44, false, 1)
 		kx += bw - 8.0 + g
-	var wide := bw + 8.0
+	var wide := bw + 12.0
 	var web := OS.has_feature("web")
 	if not Net.rejoin.is_empty():                      # dropped out of a room: back into the same seat
 		var rb := st.key("KEY44", kx, y, wide, 44, "", func():
@@ -86,8 +86,6 @@ static func draw(m) -> void:
 			m._online_open = not m._online_open
 			m.show_main(), m._online_open).size_pt = 14.0
 	var online_x := kx
-	kx += wide + g
-	_campaign(m, st, kx, y, wide)
 	kx += wide + g
 	_challenges(m, st, kx, y, wide)
 	if m._online_open and Net.rejoin.is_empty():
@@ -117,21 +115,6 @@ static func _match(m, st: Kit45.Stage, x: float, y: float, w: float) -> void:
 	st.txt(vs, x + 58, y + 22, tw, 18, 12.5, Kit45.TEAL44, false)
 	if w > 160.0:
 		st.txt(">", x + w - 20, y, 14, 44, 14.0, Kit45.MUTED44, true, 1)
-
-
-static func _campaign(m, st: Kit45.Stage, x: float, y: float, w: float) -> void:
-	var cf: String = m._hub_faction()
-	if Campaign.ENABLED and cf != "":
-		st.key("KEY44", x, y, w, 44, "CAMPAIGN", func():
-			m._hub_f = cf
-			m.show_campaign()).size_pt = 13.0
-	elif TutorialDirector.ENABLED:
-		st.key("KEY44", x, y, w, 44, "TRAINING", m.show_tutorial).size_pt = 13.0
-	else:
-		var b := st.key("KEY44", x, y, w, 44, "", Callable(), false, true)
-		b.text = "CAMPAIGN SOON"
-		st.txt("CAMPAIGN", x + 3, y + 5, w - 6, 20, 13.0, Kit45.INK44_OFF, true, 1)
-		st.txt("SOON", x + 3, y + 22, w - 6, 18, 12.5, Kit45.INK44_OFF, false, 1)
 
 
 static func _challenges(m, st: Kit45.Stage, x: float, y: float, w: float) -> void:

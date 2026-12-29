@@ -96,8 +96,12 @@ func btn(n: String, r: Rect2, word: String, call: Callable, lit := false, off :=
 	else:
 		key(n, r, lit, PageI5.lit())
 	var col := Color("2a1608") if n == "key-gold" else (Kit45.INK44_OFF if off else Kit45.INK44)
-	say(word, Rect2(r.position + Vector2(24, r.size.y * 0.2), r.size - Vector2(48, r.size.y * 0.4)), pt, col, true, 0, lit and not off)
-	return hit(r, word, call, off)
+	var g := HudI5.glass(n, r, 1.0)
+	say(word, Rect2(g.position + Vector2(24, g.size.y * 0.2), g.size - Vector2(48, g.size.y * 0.4)), pt, col, true, 0, lit and not off)
+	var b := hit(r, word, call, off)
+	if n == "key-gold" and Sfx.kind_of(b) == "tap":
+		Sfx.mark(b, "confirm")
+	return b
 
 
 func stroke(r: Rect2, col := HudI5.METAL) -> void:
@@ -137,7 +141,7 @@ func tab_words(plate_r: Rect2, small: String, big: String) -> float:
 	var fl := Kit45.floor_px(m) / u
 	var w1 := UiKit.BODY.get_string_size(small, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0 * maxf(39.0, fl)
 	var w2 := UiKit.HEAD.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0 * maxf(51.0, fl)
-	if 46.0 + w1 + 12.0 + w2 + 36.0 > 500.0:              # two long words (PEOPLE & CULTURE BLOOM): the head goes over the whole width, no tab and no screws
+	if 46.0 + w1 + 12.0 + w2 + 36.0 > 500.0:              # two long words (FAVOURITE and a long name): the head goes over the whole width, no tab and no screws
 		var full := plate_r.size.x
 		var at0 := plate_r.position
 		w1 *= maxf(37.5, fl) / maxf(39.0, fl)
@@ -146,10 +150,10 @@ func tab_words(plate_r: Rect2, small: String, big: String) -> float:
 		var ln := at(Rect2(at0.x + 10.0, at0.y + 70.0, full - 20.0, 4.0))
 		art.calls.append(func(ci): ci.draw_rect(ln, HudI5.METAL))
 		if 34.0 + w1 + 20.0 + w2 + 34.0 > full:            # (a small phone: the name alone)
-			say(big, Rect2(at0.x + 56.0, at0.y + 10.0, full - 112.0, 56), 17.0, Kit45.INK44, true, -1)
+			say(big, Rect2(at0.x + 56.0, at0.y + 13.0, full - 112.0, 56), 17.0, Kit45.INK44, true, -1)
 		else:
-			say(small, Rect2(at0.x + 36.0, at0.y + 14.0, w1 + 2, 48), 12.5, Kit45.TEAL44, false, -1)
-			say(big, Rect2(at0.x + full - 36.0 - w2, at0.y + 10.0, w2 + 2, 56), 46.0 / 3.0, Kit45.INK44, true, -1)
+			say(small, Rect2(at0.x + 36.0, at0.y + 17.0, w1 + 2, 48), 12.5, Kit45.TEAL44, false, -1)
+			say(big, Rect2(at0.x + full - 36.0 - w2, at0.y + 13.0, w2 + 2, 56), 46.0 / 3.0, Kit45.INK44, true, -1)
 		return at0.y + 82.0
 	var tab := clampf(56.0 + w1 + 24.0 + w2 + 46.0, 408.0, 500.0)
 	var pad := maxf((tab - 102.0 - w1 - w2) / 3.0, 0.0) if tab == 408.0 else 0.0
@@ -372,6 +376,8 @@ static func frame(ci: CanvasItem, r: Rect2, k: float, col: Color, glow := true) 
 	ln.shadow_color = Color(col, 0.5)
 	ln.shadow_size = int(16.0 * k) if glow else 0
 	ci.draw_style_box(ln, r)
+	if TextProbe.on:
+		TextProbe.note(ci, {"p": "rim", "r": r, "u": k})
 
 
 static func track(ci: CanvasItem, r: Rect2, k: float, fill: float, col: Color) -> void:
@@ -474,6 +480,57 @@ func both(call: Callable) -> void:
 
 
 func bar(sel: String) -> void:
+	## The bottom bar, in the frame that stands while pages change (MenuFrame).
+	var f: MenuFrame = m.frame_i5()
+	f.part("bar", self, "%s|%s|%s" % [sel, lit(), m._is_main], func(p): p.bar(sel))
+	var q := f.page_of("bar")
+	if q != null:
+		q._bar(sel)
+
+
+func top(title: String, sub: String, back := Callable(), back_word := "") -> void:
+	var f: MenuFrame = m.frame_i5()
+	Progression.level()
+	var sig := "%s|%s|%s|%s|%s|%s|%s|%s" % [Sfx.heard(), title, sub, back, back_word, Progression.balance("soft"), Progression.balance("premium"), Progression.xp]
+	f.part("top", self, sig, func(p): p.top(title, sub, back, back_word))
+	var q := f.page_of("top")
+	if q != null:
+		q._top(title, sub, back, back_word)
+
+
+func sides(reach := 200.0, joined := false) -> void:
+	## The pipes from the screen's sides to the page's panel. joined = the left one ends in a collar of the page's own (the vat window's).
+	var f: MenuFrame = m.frame_i5()
+	f.part("side", self, "%s|%s" % [reach, joined], func(p): p.sides(reach, joined))
+	var q := f.page_of("side")
+	if q == null:
+		return
+	var x0 := (-page.x - o.x) / u
+	q.pipe(x0, reach, 383, 114)
+	q.pipe(2500.0 - reach if reach <= 200.0 else 2532.0 - reach, x0 + full.x / u, 383, 114, true)
+	q.both(func(x: Callable, fl: bool):
+		if fl or not joined:
+			q.sleeve(x.call(38.0), 440.0, 136, fl))
+
+
+static var _ink := {}
+
+
+static func ink_box(t: Texture2D, side: float) -> Rect2:
+	## The painted part of an icon drawn `side` large (its clear border left out).
+	if t == null:
+		return Rect2(0, 0, side, side)
+	if not _ink.has(t):
+		var img := t.get_image()
+		if img.is_compressed():
+			img.decompress()
+		var b := img.get_used_rect()
+		_ink[t] = Rect2(Vector2(b.position) / Vector2(img.get_size()), Vector2(b.size) / Vector2(img.get_size()))
+	return Rect2(_ink[t].position * side, _ink[t].size * side)
+
+
+func _bar(sel: String) -> void:
+	m._bar_sel = sel
 	## The bottom bar: pipe, two sleeves a side, housing, four keys, PLAY. It stays at the foot, also of a taller page.
 	var keep := o
 	o.y = size.y - S.y * u
@@ -493,50 +550,56 @@ func bar(sel: String) -> void:
 		var r := Rect2(it[1], 1006.5, 330, 132)
 		var id: String = it[2]
 		key("key-bottom", r, id == sel, seat)
-		pic(HomeI5._house() if id == "home" else Kit45.art("NAV-%s-INK" % it[0]), Rect2(r.position.x + 40, 1042.5, 60, 60))
-		say(it[0], Rect2(r.position.x + 108, 1047, 196, 50), 14.0, Kit45.INK44, head, 0, id == sel)
+		var t: Texture2D = HomeI5._house() if id == "home" else Kit45.art("NAV-%s-INK" % it[0])
+		var ink := ink_box(t, 60.0)                          # icon and word = one group in the middle of the key, the same gap in every key (what is seen counts)
+		var w := minf((UiKit.HEAD if head else UiKit.BODY).get_string_size(it[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0 * maxf(42.0, Kit45.floor_px(m) / u), 196.0)
+		var gx := r.get_center().x - (ink.size.x + 15.0 + w) / 2.0
+		pic(t, Rect2(gx - ink.position.x, 1041.5, 60, 60))
+		say(it[0], Rect2(gx + ink.size.x + 15.0, 1046.5, w, 50), 14.0, Kit45.INK44, head, 0, id == sel)
 		if not (id == "home" and m._is_main):
-			hit(r, it[0], func(): m._on_tab(id))
+			Sfx.mark(hit(r, it[0], func(): m._on_tab(id)), "page")
 	put("play-raised", Rect2(1029, 960, 474, 204))
-	say("PLAY", Rect2(1107, 1020, 318, 84), 24.0, Color("2a1608"))
-	hit(Rect2(1041, 966, 450, 183), "PLAY", m.deploy)
+	say("PLAY", Rect2(1107, 1018, 318, 84), 24.0, Color("2a1608"))
+	hit(Rect2(1041, 966, 450, 183), "PLAY", func(): PlayPick.toggle(m))
 	o = keep
 
 
-func top(title: String, sub: String, back := Callable(), back_word := "") -> void:
+func _top(title: String, sub: String, back := Callable(), back_word := "") -> void:
 	## The page header on its pipe: name and what to do, SCRAP, CHIPS, LEVEL (-> PROFILE), sound, settings.
 	var x0 := (-page.x - o.x) / u
 	pipe(x0, 160, 49, 60)
 	pipe(S.x - 160, x0 + full.x / u, 49, 60, true)
 	both(func(x: Callable, f: bool): sleeve(x.call(80.0), 79.0, 72, f))
-	put("header", Rect2(117, 6, 2298, 146))
-	say(title, Rect2(183, 20, 700, 62), 19.0, Kit45.INK44, true, -1)
-	say(sub, Rect2(183, 86, 980, 45), 13.0, Kit45.TEAL44, false, -1)
+	put("header", Rect2(117, 6, 2298, 146))                 # (the touches stay 2 px lower than the keys: on a small phone they reach the screen's top)
+	var fl := Kit45.floor_px(m) / u                         # everything in it round the middle of its glass (76): two lines as one block, keys, icons, words
+	var ln := HudI5.two(76.0, 57.5, 0.7 * maxf(57.0, fl), 0.643 * maxf(39.0, fl))
+	say(title, Rect2(183, ln.x - 31, 700, 62), 19.0, Kit45.INK44, true, -1)
+	say(sub, Rect2(183, ln.y - 22.5, 980, 45), 13.0, Kit45.TEAL44, false, -1)
 	if back.is_valid():
-		key("key-oval", Rect2(860, 13, 390, 132))
-		say(back_word, Rect2(890, 51, 330, 56), 13.0)
-		hit(Rect2(860, 13, 390, 132), back_word, back)
+		key("key-oval", Rect2(860, 11, 390, 132))
+		say(back_word, Rect2(890, 48, 330, 56), 13.0)
+		Sfx.mark(hit(Rect2(860, 13, 390, 132), back_word, back), "back")
 	var sx := 2235.0 - maxf(150.0, need() + 1.0)            # (a small phone: SOUND steps aside, so the two touches never meet)
 	Progression.level()
 	for it in [["CUR-1", "soft", 1300.0], ["CUR-2", "premium", 1558.0]]:
-		pic(Kit45.art(it[0]), Rect2(it[2], 53, 52, 52))
-		say(TopBar.group(int(Progression.balance(it[1]))), Rect2(it[2] + 70, 52, 130, 54), 15.0)
+		pic(Kit45.art(it[0]), Rect2(it[2], 50, 52, 52))
+		say(TopBar.group(int(Progression.balance(it[1]))), Rect2(it[2] + 70, 49, 130, 54), 15.0)
 	for x in [1511.0, 1769.0]:
-		var q := at(Rect2(x, 48, 3, 62))
+		var q := at(Rect2(x, 45, 3, 62))
 		art.calls.append(func(ci): ci.draw_rect(q, HudI5.METAL))
-	say("LEVEL %d" % int(Progression.level_for(Progression.xp)["level"]), Rect2(1782, 52, sx - 1794, 54), 15.0)
+	say("LEVEL %d" % int(Progression.level_for(Progression.xp)["level"]), Rect2(1782, 49, sx - 1794, 54), 15.0)
 	hit(Rect2(1782, 13, sx - 1794 - maxf(need() - 144.0, 0.0) / 2.0, 132), "", m.show_profile).tooltip_text = "PROFILE"
 	for x in [sx, 2235.0]:
-		key("key-oval", Rect2(x, 13, 144, 132))
-	pic(Kit45.art("ICON-SOUND"), Rect2(sx + 39, 46, 66, 66))
-	pic(Kit45.art("ICON-SETTINGS"), Rect2(2274, 46, 66, 66))
-	var cross := at(Rect2(sx + 54, 61, 36, 36))
+		key("key-oval", Rect2(x, 11, 144, 132))
+	pic(Kit45.art("ICON-SOUND"), Rect2(sx + 39, 43, 66, 66))
+	pic(Kit45.art("ICON-SETTINGS"), Rect2(2274, 43, 66, 66))
+	var cross := at(Rect2(sx + 54, 58, 36, 36))
 	art.calls.append(func(ci):
-		if not Music.music_on():
+		if not Sfx.heard():
 			ci.draw_line(cross.position, cross.end, HomeI5.RED, 7.0 * u, true))
 	var a := art
 	hit(Rect2(sx, 13, 144, 132), "", func():
-		Music.toggle_on()
+		Sfx.toggle_all()
 		Sfx.play_ui("tap")
 		a.queue_redraw()).tooltip_text = "SOUND"
 	var gear := hit(Rect2(2235, 13, 144, 132), "", m.show_settings)

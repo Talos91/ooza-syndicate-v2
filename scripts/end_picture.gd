@@ -13,10 +13,12 @@ const GLASS := 0.262                                  # its width, a share of th
 const EDGE := 0.025                                   # free border round the map, a share of the picture
 
 const SETTLE := 1.5                                   # s
+const LARGE := 1920                                   # px: the enlarged picture's widest
 
 var main: Node
 var sub: SubViewport
 var cam: Camera3D
+var settled := false                                  # both pictures are drawn
 var cost_ms := 0.0                                    # script time of the set-up (tests)
 
 
@@ -77,6 +79,36 @@ func _build() -> void:
 	frame()
 
 
+func large(parent: Node, wide: int) -> SubViewport:
+	## The same view once more, sharp, for the enlarged map (EndMapView): its own small-lived viewport under `parent`, two frames, freed with it.
+	while not settled:                                 # (the monitor's own second picture first: both hold the count screens)
+		await get_tree().process_frame
+		if not is_instance_valid(parent):
+			return null
+	var v := SubViewport.new()
+	wide = clampi(wide, sub.size.x, LARGE)
+	v.size = Vector2i(wide, roundi(wide * SHAPE))
+	v.world_3d = sub.world_3d
+	v.gui_disable_input = true
+	v.msaa_3d = Viewport.MSAA_DISABLED if Scenery.ios_safe() else Viewport.MSAA_2X
+	v.positional_shadow_atlas_size = sub.positional_shadow_atlas_size
+	v.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var c := cam.duplicate() as Camera3D
+	v.add_child(c)
+	parent.add_child(v)
+	c.current = true
+	var vc = main.get("vat_count")
+	if vc != null:
+		vc.hold_counts(true)
+	for i in range(4):
+		if i == 2 and is_instance_valid(v):
+			v.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await get_tree().process_frame
+	if vc != null and is_instance_valid(vc):
+		vc.hold_counts(false)
+	return v if is_instance_valid(v) else null
+
+
 func frame() -> void:
 	## The whole map - every platform's rim and tower top, the fallen ones' places too - fills the picture from the start view's angle.
 	var pts := PackedVector3Array()
@@ -116,5 +148,6 @@ func _shoot() -> void:
 	sub.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await tree.process_frame
 	await tree.process_frame
+	settled = true
 	if vc != null and is_instance_valid(vc):
 		vc.hold_counts(false)

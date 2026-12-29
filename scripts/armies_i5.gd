@@ -1,10 +1,10 @@
 class_name ArmiesI5
 extends RefCounted
 ## ARMIES "B6-1" (Astra's interface round 6 in the painting of round 12), behind `--hud-i5`: the unit in the round window, its numbers in the tabbed
-## plate, the five armies, SKILLS / CUSTOM, the fixed skill with RESET, seven active and seven map skills. Same calls as Menu.show_armies.
+## plate, the five armies, the fixed skill with RESET, seven active and seven map skills. Same calls as Menu.show_armies.
 
-const KEY_X := [579.0, 846.0, 1113.0, 1380.0, 1647.0]
-const HOLE := Rect2(90, 158, 576, 576)
+const KEY_X := [676.0, 1052.0, 1428.0, 1804.0, 2180.0]   # the five armies across the panel under them
+const VAT := Vector2(366, 440)                       # the middle of the vat window: on the side pipe's middle line
 
 
 static func draw(m, sub: bool, rlock: bool) -> void:
@@ -15,30 +15,25 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 	var f: String = m._army
 	var goo: Color = Rules.FACTIONS[f][1]
 	var seat := PageI5.lit(f)
-	var skills: bool = m._army_tab != "customize"
-	var x0 := (-p.page.x - p.o.x) / p.u
 	# --- the pipes behind the page
 	p.row(2)
-	p.pipe(x0, 200, 383, 114)
-	p.pipe(2300, x0 + p.full.x / p.u, 383, 114, true)
-	p.both(func(x: Callable, fl: bool): p.sleeve(x.call(38.0), 440.0, 136, fl))
-	# --- the round window: water of its goo, the living unit, the glass, the ring
-	window(p, HOLE, f, m._picked != "" and m._picked != f)
+	p.sides(200.0, true)
+	# --- the vat window: pool, the living unit, the pouring stream, glass; its metal comes over the plate with the numbers
+	VatWindow.draw(p, VAT, f, m._picked != "" and m._picked != f)
 	m._picked = f
-	# --- the plate under it: one frame, tab and all
-	var plate := Rect2(90, 690, 552, 303)
-	var subn := str(UiKit.SUBS.get(f, ""))
-	subn = subn if subn != "" else "OOZE"
-	p.tab_words(plate, subn, str(UiKit.NAMES[f]))
-	p.say(str(Rules.faction_trait(f)[0]).to_upper(), Rect2(146, 772, 460, 42), 13.0, Kit45.INK44, true, -1)
+	# --- ring and name plate; the numbers stand under the plate, as wide as it, and nothing lies over anything
+	p.put("machine-card", Rect2(102, 764, 528, 231))
+	VatWindow.ring(p, VAT)
+	VatWindow.word(p, VAT, str(UiKit.NAMES[f]))
+	p.say(str(Rules.faction_trait(f)[0]).to_upper(), Rect2(146, 793 if p.tight else 783, 460, 42), 13.0, Kit45.INK44, true, -1)
 	var stats := [["speed", "SPD"], ["health", "HP"], ["attack", "ATK"], ["garrison", "GAR"]]
 	for j in range(4):
-		var y := 832.0 + 38.0 * j
+		var y := 844.0 + 37.0 * j
 		var v := Rules.stat(f, str(stats[j][0]))
 		var ics := str(stats[j][0])
 		if p.tight:                                      # a small phone: two and two, no bars (the letters are taller than the painted lines)
 			var x := 140.0 + 240.0 * (j % 2)
-			y = 856.0 + 62.0 * (j / 2)
+			y = 873.0 + 62.0 * (j / 2)
 			p.say(str(stats[j][1]), Rect2(x, y - 28, 100, 56), 12.5, Kit45.TEAL44, false, -1)
 			p.say("%d%%" % roundi(v * 100.0), Rect2(x + 98, y - 28, 124, 56), 12.5, Kit45.INK44, false, -1)
 			continue
@@ -49,7 +44,7 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 		p.say("%d%%" % roundi(v * 100.0), Rect2(500, y - 20, 100, 40), 12.5, Kit45.INK44, false, 1)
 	# --- header
 	p.row(0)
-	p.top("ARMIES", ("YOU'RE READY · UN-READY TO CHANGE" if rlock else "SKILLS · PICK ONE OF EACH") if skills else "CUSTOMIZE · COMING SOON",
+	p.top("ARMIES", "YOU'RE READY · UN-READY TO CHANGE" if rlock else "SKILLS · PICK ONE OF EACH",
 			m._save_armies if sub else Callable(), "SAVE · LOBBY" if HudI5.net().in_room() or m._army_back == m.show_factions or m._army_back == m.show_setup else "SAVE · BACK")
 	# --- the armies
 	p.row(1)
@@ -62,29 +57,17 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 		if face != null:
 			p.art.calls.append(func(ci): _round(ci, face, fw))
 		p.key("key-picture", r, tf == f, PageI5.lit(tf))
-		p.say(str(UiKit.NAMES[tf]), Rect2(r.position + Vector2(98 if p.tight else 107, 42), Vector2(154 if p.tight else 138, 48)), 12.5, Kit45.INK44, not p.tight, 0, tf == f)
-		p.hit(r, str(UiKit.NAMES[tf]), func():
+		p.say(str(UiKit.NAMES[tf]), Rect2(r.position + Vector2(98 if p.tight else 107, 41), Vector2(154 if p.tight else 138, 48)), 12.5, Kit45.INK44, not p.tight, 0, tf == f)
+		Sfx.mark(p.hit(r, str(UiKit.NAMES[tf]), func():
 			m._skill_tip = ""
-			m.show_armies(tf))
-	for it in [["SKILLS", 1914.0, "skills"], ["CUSTOM", 2178.0, "customize"]]:
-		var r := Rect2(it[1], 164, 258, 132)
-		var id: String = it[2]
-		p.key("key-oval", r, (id == "skills") == skills, seat)
-		p.say(it[0], Rect2(r.position + Vector2(24, 42), Vector2(210, 48)), 13.5, Kit45.INK44, not p.tight, 0, (id == "skills") == skills)
-		p.hit(r, it[0], func():
-			m._army_tab = id
-			m.show_armies())
+			m.show_armies(tf)), "select")
 	# --- the skills
 	p.row(2)
 	p.put("panel", Rect2(672, 308, 1766, 620))
 	var rects := {}
-	if skills:
-		_skills(m, p, f, seat, rlock, rects)
-	else:
-		p.say("COMING SOON", Rect2(772, 530, 1566, 90), 22.0)
-		p.say("Skins for your syndicate. First delivery overdue.", Rect2(772, 630, 1566, 50), 14.0, Kit45.MUTED44, false)
+	_skills(m, p, f, seat, rlock, rects)
 	p.bar("armies")
-	if skills and m._skill_tip != "" and rects.has(m._skill_tip):
+	if m._skill_tip != "" and rects.has(m._skill_tip):
 		m._skill_popup(m._skill_tip, rects[m._skill_tip], m._skills_slot)
 
 
@@ -92,21 +75,21 @@ static func _skills(m, p: PageI5, f: String, seat: Color, rlock: bool, rects: Di
 	var ult: String = Rules.FACTION_ULTIMATE_ID[f]
 	var un := ArmyPresets.skill_name(ult).to_upper()
 	var uic := Life44.skill_tex(ult)
-	p.pic(uic if uic != null else ArmyPresets.icon(ult), Rect2(736, 356, 70, 70))
-	p.say(un, Rect2(834, 358, 420, 66), 19.0, Kit45.INK44, true, -1)
-	p.say("~%d s charge" % int(Rules.ult_charge_time(ult)), Rect2(1270, 364, 500, 54), 16.0, Kit45.MUTED44, false, -1)
-	rects[ult] = p.at(Rect2(712, 328, 1380, 126))
-	p.hit(Rect2(712, 328, 1380, 126), un, func(): m._toggle_tip(ult, m._skills_slot))
+	p.pic(uic if uic != null else ArmyPresets.icon(ult), Rect2(736, 367, 70, 70))
+	p.say(un, Rect2(834, 369, 420, 66), 19.0, Kit45.INK44, true, -1)
+	p.say("~%d s charge" % int(Rules.ult_charge_time(ult)), Rect2(1270, 375, 500, 54), 16.0, Kit45.MUTED44, false, -1)
+	rects[ult] = p.at(Rect2(712, 339, 1380, 126))
+	p.hit(Rect2(712, 339, 1380, 126), un, func(): m._toggle_tip(ult, m._skills_slot))
 	var plain := ArmyPresets.is_default(f)
-	var rk := Rect2(2124, 326, 278, 132)
+	var rk := Rect2(2124, 337, 278, 132)
 	p.key("key-oval", rk)
-	p.say("RESET", Rect2(rk.position + Vector2(24, 40), Vector2(230, 52)), 15.0, Kit45.MUTED44 if rlock or plain else Kit45.INK44)
+	p.say("RESET", Rect2(rk.position + Vector2(24, 39), Vector2(230, 52)), 15.0, Kit45.MUTED44 if rlock or plain else Kit45.INK44)
 	p.hit(rk, "RESET", func():
 		ArmyPresets.reset(f)
 		m._preset_changed()
 		m.show_armies(), rlock or plain)
 	var lo := ArmyPresets.loadout_for(f)
-	var rows := [["ACTIVE SKILL · PICK ONE", Rules.ACTIVE_SKILLS, "active", 484.0], ["MAP SKILL · PICK ONE", Rules.MAP_SKILLS, "map", 696.0]]
+	var rows := [["ACTIVE SKILL · PICK ONE", Rules.ACTIVE_SKILLS, "active", 496.0], ["MAP SKILL · PICK ONE", Rules.MAP_SKILLS, "map", 708.0]]
 	for row in rows:
 		var y: float = row[3]
 		var slot: String = row[2]
@@ -126,12 +109,14 @@ static func _skills(m, p: PageI5, f: String, seat: Color, rlock: bool, rects: Di
 			p.pic(ic if ic != null else ArmyPresets.icon(sid), Rect2(r.position + Vector2(117 - 31, 54 - 31), Vector2(62, 62)), ink)
 			p.say(str(m.SKILL_SHORT44.get(nm, nm.split(" ")[0])), Rect2(r.position + Vector2(12, 98), Vector2(210, 42)), 12.5 if nm.length() > 7 else 13.0, ink, not p.tight, 0, lo.get(slot, "") == sid)
 			rects[sid] = p.at(r)
-			p.hit(r, "", func():
+			var sb := p.hit(r, "", func():
 				if Progression.is_unlocked("skill:" + sid) and not rlock:   # (READY: the tip shows, nothing changes)
 					ArmyPresets.set_pick(f, slot, sid)
 					m._preset_changed()
 				m._skill_tip = sid
-				m.show_skills(slot)).tooltip_text = nm
+				m.show_skills(slot))
+			sb.tooltip_text = nm
+			Sfx.mark(sb, "select")
 
 
 static func _round(ci: CanvasItem, t: Texture2D, r: Rect2) -> void:

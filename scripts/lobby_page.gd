@@ -102,17 +102,16 @@ static func draw(m, host: bool, locked: bool, hint: String, kind := "room", op :
 			var lo = Net.roster[id].get("loadout", {})
 			var eff := ArmyPresets.effective(str(list[i]["f"]), lo if lo is Dictionary else {}, ArmyPresets.map_has_relays(m._selected_map()))
 			list[i]["ids"] = [eff["active"], eff["map"], eff["ultimate"]]
+	m.room("lobby")
 	var scene: MenuRoom = m.scene
 	if m._lobby_sheet == "choose" and not mine.is_empty():
 		var lw := 206.0 if st.W > 700.0 else (166.0 if HudI5.on() else 176.0)
 		var o: Vector2 = m.content.position + st.P(10.0, 0.0) * m.content.scale
 		var px: float = lw * st.u * m.content.scale.x
 		var foot: float = m.content.position.y + st.P(0.0, st.H - 53.0 - 36.0 - 10.0).y * m.content.scale.y
-		scene.show_room("lobby")
 		scene.seats([{"f": mine["f"], "col": mine["col"]}], Rect2(o.x, foot - px * MenuRoom.STAND_H * 0.66, px, 0))
 		_choose(m, st, mine, locked, lw, kind)
 		return
-	scene.show_room("lobby")
 	scene.seats(list.map(func(s): return {"f": s["f"], "col": s["col"]}))
 	var L := 10.0
 	var R := st.W - 10.0
@@ -196,10 +195,10 @@ static func _level(m, st: Kit45.Stage, x: float, y: float, w: float) -> void:
 	var b := st.key("KEY44", x, y, w, 44, "", func(): m._open_setup_sheet("seat:" + (str(foes[0]) if not foes.is_empty() else "B")))
 	b.text = "AI LEVEL " + str(m.ai_level).to_upper()
 	b.tooltip_text = "AI LEVEL"
-	st.txt("AI LEVEL", x + 12, y + 5, w - 20, 18, 12.5, Kit45.TEAL44, false)
-	st.txt(str(m.ai_level).to_upper(), x + 12, y + 21, w - 20, 19, 14.0, Kit45.INK44, true)
+	st.txt("AI LEVEL", x + 12, y + 4, w - 20, 18, 12.5, Kit45.TEAL44, false)
+	st.txt(str(m.ai_level).to_upper(), x + 12, y + 20, w - 20, 19, 14.0, Kit45.INK44, true)
 	var n: int = Rules.AI_LEVELS.keys().map(func(k): return str(k).to_lower()).find(str(m.ai_level).to_lower()) + 1
-	Life44.pips(st, x + w - 66.0, y + 14.0, n)
+	Life44.pips(st, x + w - 66.0, y + 13.0, n)
 
 
 static func _tile(st: Kit45.Stage, x: float, y: float, w: float, h: float, foot: float) -> void:
@@ -247,18 +246,18 @@ static func _screen(m, st: Kit45.Stage, kind := "room") -> void:
 		MenuBits.plate(st, x + 6, y + h - 40, mw - 2, 34, Color(0, 0, 0, 0), 0.80)
 	var def := (Rules.last_stand and Rules.abilities_on and not Rules.hide_enemy_counts) if kind == "solo" else (Net.last_stand and Net.abilities)
 	var np := minf(14.0, 14.0 * (mw - 12.0) / MenuBits.width(name_t, 14.0))
-	st.txt(name_t, x + 11, y + h - 39, mw - 12, 20, np, Kit45.INK44, true)
+	st.txt(name_t, x + 11, y + h - 40.4, mw - 12, 20, np, Kit45.INK44, true)
 	var t: BaseButton
 	if can:
-		st.txt("CHANGE MAP" if mw > 95.0 else "CHANGE", x + 11, y + h - 24, mw - 24, 18, 13.5 if mw > 105.0 else 12.5, Kit45.TEAL44, false)
-		st.txt(">", x + mw - 12, y + h - 25, 13, 18, 15.0, Kit45.TEAL44, true, 1)
+		st.txt("CHANGE MAP" if mw > 95.0 else "CHANGE", x + 11, y + h - 25.4, mw - 24, 18, 13.5 if mw > 105.0 else 12.5, Kit45.TEAL44, false)
+		st.txt(">", x + mw - 12, y + h - 25.4, 13, 18, 15.0, Kit45.TEAL44, true, 1)
 		t = st.tap(x, y, mw + 7, h, m._open_maps)
 		t.name = "ChangeMapTap"
 		t.tooltip_text = "CHANGE MAP"
 		t.button_down.connect(func(): pic.modulate = Color(0.75, 0.75, 0.75))
 		t.button_up.connect(func(): pic.modulate = Color.WHITE)
 	else:
-		st.txt(("RULES: " if mw > 105.0 else "") + ("DEFAULT" if def else "CUSTOM"), x + 11, y + h - 24, mw - 12, 18, 12.5, Kit45.TEAL44, false)
+		st.txt(("RULES: " if mw > 105.0 else "") + ("DEFAULT" if def else "CUSTOM"), x + 11, y + h - 25.4, mw - 12, 18, 12.5, Kit45.TEAL44, false)
 		t = st.tap(x, y, mw + 7, h, func(): m._open_lobby_sheet("rules"))
 		t.name = "MapAndRules"
 		t.tooltip_text = "MAP AND RULES"
@@ -271,7 +270,7 @@ static func _screen(m, st: Kit45.Stage, kind := "room") -> void:
 		st.txt(rt, cx, y + (17.0 if h >= 75.0 else 5.0), cw, 26, minf(18.0, 18.0 * (cw - 4.0) / MenuBits.width(rt, 18.0)), Kit45.INK44, true, 1)
 		var ck := st.key("KEY44", cx + 2, y + h - 34, cw - 4, 29, "", Callable())
 		ck.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		st.txt("EDIT" if h >= 75.0 else "RULES", cx + 4, y + h - 34, cw - 8, 29, 13.0, Kit45.INK44, true, 1)
+		st.txt("EDIT" if h >= 75.0 else "RULES", cx + 4, y + h - 34.2, cw - 8, 29, 13.0, Kit45.INK44, true, 1)
 		var ct := st.tap(x + mw + 7, y, w - mw - 7, h, func(): m._open_setup_sheet("rules"))
 		ct.name = "RulesTap"
 		ct.tooltip_text = "RULES"
@@ -331,10 +330,10 @@ static func _seat(m, st: Kit45.Stage, s: Dictionary, i: int, b: Rect2, four: boo
 	MenuBits.plate(st, cx - w / 2.0, y, w, h, rim, 0.88)
 	var state := str(s["state"])
 	if four or not taken:
-		st.txt(str(s["name"]), cx - w / 2.0 + 5, y + 1, w - 10, 20, 14.0, Kit45.INK44, true, 1)
+		st.txt(str(s["name"]), cx - w / 2.0 + 5, y + (1.9 if HudI5.on() else 1.0), w - 10, 20, 14.0, Kit45.INK44, true, 1)
 		var sw := MenuBits.width(state, 12.5, false)
-		Life44.glow_dot(st, cx - sw / 2.0 - 7.0, y + h - (12.5 if HudI5.on() else 11.0), 3.2, s["lit"])
-		st.txt(state, cx - w / 2.0 + 10, y + h - (21.5 if HudI5.on() else 20.0), w - 14, 18, 12.5, s["lit"], false, 1)
+		Life44.glow_dot(st, cx - sw / 2.0 - 7.0, y + h - (11.6 if HudI5.on() else 11.0), 3.2, s["lit"])
+		st.txt(state, cx - w / 2.0 + 10, y + h - (20.6 if HudI5.on() else 20.0), w - 14, 18, 12.5, s["lit"], false, 1)
 		return
 	var bs := 27.0
 	var ix := cx + w / 2.0 - 7.0 - 3.0 * bs - 6.0
@@ -368,7 +367,7 @@ static func _chat(m, st: Kit45.Stage, x: float, y: float, w: float) -> void:
 	var ink := Kit45.INK44_OFF if off else Kit45.INK44
 	var c := Control.new()
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var r := st.R(x + 9, y + 13, 18, 19)
+	var r := st.R(x + 9, y + 12, 18, 19)
 	c.position = r.position
 	c.size = r.size
 	c.draw.connect(func():
@@ -382,8 +381,8 @@ static func _chat(m, st: Kit45.Stage, x: float, y: float, w: float) -> void:
 	st.add_child(c)
 	var last: Dictionary = lines[-1] if not lines.is_empty() else {}
 	var who := "CHAT" if last.is_empty() else ("YOU" if int(last.get("pid", -1)) == Net.local_id() else str(last.get("who", "?")).to_upper())
-	st.txt(who, x + 34, y + 5, w - 40, 18, 12.5, Kit45.INK44_OFF if off else Kit45.TEAL44, false)
-	st.txt("Say hi." if last.is_empty() else str(last.get("text", "")), x + 34, y + 21, w - 40, 18, 12.5, ink, false)
+	st.txt(who, x + 34, y + 4.7, w - 40, 18, 12.5, Kit45.INK44_OFF if off else Kit45.TEAL44, false)
+	st.txt("Say hi." if last.is_empty() else str(last.get("text", "")), x + 34, y + 20.7, w - 40, 18, 12.5, ink, false)
 
 
 # ------------------------------------------------------------------ your unit: army, colour, skills
@@ -415,9 +414,8 @@ static func _choose(m, st: Kit45.Stage, mine: Dictionary, locked: bool, lw: floa
 	MenuBits.shade(st, Rect2(st.P(px - 60, 0).x, -m.content.position.y / m.content.scale.y, st.size.x + 400.0, m.get_viewport().get_visible_rect().size.y / m.content.scale.y),
 			Vector2(0.12, 0), Vector2(0, 0), 0.86)
 	MenuBits.tap_out(st, m.content, close)
-	MenuBits.plate(st, L, 8, maxf(MenuBits.width(str(NAMES.get(f, UiKit.NAMES[f])), 22.0), MenuBits.width(str(UiKit.SUBS[f]), 12.5, false)) + 16.0, 44, Color("96623a"), 0.80)
-	st.txt(str(NAMES.get(f, UiKit.NAMES[f])), L + 8, 8, lw, 30, 22.0, col, true)
-	st.txt(str(UiKit.SUBS[f]), L + 8, 32, lw, 18, 12.5, Kit45.MUTED44, false)
+	MenuBits.plate(st, L, 8, MenuBits.width(str(NAMES.get(f, UiKit.NAMES[f])), 22.0) + 16.0, 34, Color("96623a"), 0.80)
+	st.txt(str(NAMES.get(f, UiKit.NAMES[f])), L + 8, 10.0, lw, 30, 22.0, col, true)
 	var eff := ArmyPresets.effective(f, ArmyPresets.loadout_for(f), ArmyPresets.map_has_relays(m._selected_map()))
 	var uy := st.H - 53.0 - 36.0 - 4.0
 	MenuBits.plate(st, L + 2, uy, lw - 4, 36, col, 0.88)
@@ -447,11 +445,12 @@ static func _choose(m, st: Kit45.Stage, mine: Dictionary, locked: bool, lw: floa
 		var r: Vector2 = row.call(i, 5)
 		var b := st.key("KEY44", r.x, y0 + 19, r.y, 44, "", func(): m._choose_army(g), false, locked and g != f)
 		b.text = "ARMY " + str(UiKit.NAMES[g])
+		Sfx.mark(b, "select")
 		if g == f:
 			_lit(st, r.x, y0 + 19, r.y, 44, PageI5.lit(g))      # (the army's own colour, as in ARMIES)
 		var d := 30.0 if r.y > 85.0 else 25.0
-		Life44.avatar(st, g, r.x + 5, y0 + 41 - d / 2.0, d)
-		names.append(st.txt(str(NAMES.get(g, UiKit.NAMES[g])), r.x + d + 7, y0 + 19, r.y - d - 10, 44, 13.0 if r.y > 85.0 else 12.5, Kit45.INK44_OFF if b.disabled else Kit45.INK44, true, 1))
+		Life44.avatar(st, g, r.x + 5, y0 + 40.7 - d / 2.0, d)
+		names.append(st.txt(str(NAMES.get(g, UiKit.NAMES[g])), r.x + d + 7, y0 + 18.7, r.y - d - 10, 44, 13.0 if r.y > 85.0 else 12.5, Kit45.INK44_OFF if b.disabled else Kit45.INK44, true, 1))
 	PageI5.letters(m, names)
 	cap.call(y0 + 65, "COLOUR", "Safe colours are on" if Rules.colour_blind() else (("Unit, lights and numbers" if solo else "Unit, lights and numbers. Lock = taken") if iw > 440.0 else
 			("Unit and lights" if solo else "Unit and lights. Lock = taken")))
@@ -489,6 +488,7 @@ static func _choose(m, st: Kit45.Stage, mine: Dictionary, locked: bool, lw: floa
 			var nm := ArmyPresets.skill_name(id).to_upper()
 			b.text = nm
 			b.tooltip_text = nm
+			Sfx.mark(b, "select")
 			var dimmed := b.disabled or not skills
 			if HudI5.on():
 				_skill_key(m, st, b, id, nm, r, y + 18.0, sel, dimmed, bold)
@@ -535,8 +535,8 @@ static func _skill_key(m, st: Kit45.Stage, b: Kit45.Btn, id: String, nm: String,
 	MenuBits.icon(st, skill_art(id), r.x + r.y / 2.0, y + 18.0, 20.5, ink)
 	if sel:
 		for d in [Vector2(0, 1.2), Vector2(0.9, 0.6), Vector2(-0.9, 0.6), Vector2(0, -0.6)]:
-			st.txt(nm, r.x - 1 + d.x, y + 31.5 + d.y, r.y + 2, 16, 12.5, Color(0.02, 0.03, 0.05, 0.42), bold, 1)
-	st.txt(nm, r.x - 1, y + 31.5, r.y + 2, 16, 12.5, ink, bold, 1)
+			st.txt(nm, r.x - 1 + d.x, y + 31.9 + d.y, r.y + 2, 16, 12.5, Color(0.02, 0.03, 0.05, 0.42), bold, 1)
+	st.txt(nm, r.x - 1, y + 31.9, r.y + 2, 16, 12.5, ink, bold, 1)
 
 
 static func _solo_colours(m, st: Kit45.Stage, y: float, row: Callable) -> void:
@@ -555,8 +555,8 @@ static func _solo_colours(m, st: Kit45.Stage, y: float, row: Callable) -> void:
 		if on:
 			_lit(st, r.x, y, r.y, 44)
 		if i == 0:
-			_dot(st, r.x + 17.0, y + 22.0, 9.0, Rules.FACTIONS[m.faction][1], on, false)
-			st.txt("ARMY'S", r.x + 30.0, y, r.y - 33.0, 44, minf(13.0, 13.0 * (r.y - 34.0) / MenuBits.width("ARMY'S", 13.0)), Kit45.INK44, true, 1)
+			_dot(st, r.x + 17.0, y + 21.7, 9.0, Rules.FACTIONS[m.faction][1], on, false)
+			st.txt("ARMY'S", r.x + 30.0, y - 0.3, r.y - 33.0, 44, minf(13.0, 13.0 * (r.y - 34.0) / MenuBits.width("ARMY'S", 13.0)), Kit45.INK44, true, 1)
 		else:
 			_dot(st, r.x + r.y / 2.0, y + 22.0, 13.0 if on else 11.0, Rules.SEATS[key], on, false)
 

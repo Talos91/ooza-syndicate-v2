@@ -109,18 +109,12 @@ static func build_environment(parent: Node, _mobile: bool) -> DirectionalLight3D
 	return sun
 
 
-# CAMPAIGN: the match backdrop per map (Daniele, 2026-09-28). A campaign mission shows its own background
-# (Campaign.backdrop_of: assets/art/campaign/vex-<id>.jpg); everything else the cloud-city sky. SETTING PICK (2026-11-13):
-# the five battle backdrops (assets/art/backdrops/battle-*.jpg) and their BACKGROUND pick are retired - the setting
-# (LookTheme: WALLS surround + floor + kit + HUD) is the match's background now; the files stay in git, out of the Web export.
+# The match's backdrop: the cloud-city sky. SETTING PICK (2026-11-13): the setting (LookTheme: walls, floor, kit, HUD) is the match's
+# background now; the retired battle backdrops stay in git, out of the Web export.
 const DEFAULT_BACKDROP := "res://assets/art/city-background.png"
 
 
-static func backdrop_for(map_code: String, mission_key := "") -> String:
-	if mission_key != "":
-		var p := Campaign.backdrop_of(mission_key)
-		if p != "":
-			return p
+static func backdrop_for(map_code: String) -> String:
 	return DEFAULT_BACKDROP
 
 
@@ -193,14 +187,12 @@ func setup_steps(m: Node3D, s: Sim, v: Dictionary) -> Array[Callable]:
 	vis = v
 	var steps: Array[Callable] = []
 	steps.append(func():
-		var md = m.get("mission")                     # CAMPAIGN: the mission's / the map's own backdrop
 		PitBackdrop.on = PitBackdrop.wanted()
 		if PitBackdrop.on:                            # ROUND 44 B4 FLAT (0.25.1, every match): pit + crust, no sky, no void mist
 			pit = PitBackdrop.new()
 			backdrop = pit.build_back(m)
 			return
-		backdrop = make_backdrop(m, backdrop_for(str(m.get("map").get("code", "")) if m.get("map") is Dictionary else "",
-				str(md.key) if md != null else "")))
+		backdrop = make_backdrop(m, backdrop_for(str(m.get("map").get("code", "")) if m.get("map") is Dictionary else "")))
 	steps.append(func():
 		var lo := Vector3(INF, 0, INF)
 		var hi := Vector3(-INF, 0, -INF)
@@ -236,10 +228,8 @@ static func tank_info(vat_mesh: Mesh, key: String) -> Dictionary:
 	if _tanks.has(ck):
 		return _tanks[ck]
 	var info := {"tanks": [], "y0": 0.0, "y1": 1.0, "surface": -1}
-	var measured: Array = Cosmetics.points(key).get("tanks", [])
-	if measured.is_empty():
-		measured = Family.tanks(vat_mesh)
-	if not measured.is_empty():                        # 0.19.0 skin vats: tanks measured from the GLB (Cosmetics.TANKS)
+	var measured: Array = Family.tanks(vat_mesh)
+	if not measured.is_empty():                        # tanks measured from the GLB (Family.tanks)
 		for s in range(vat_mesh.get_surface_count()):
 			var m := vat_mesh.surface_get_material(s)
 			if m and m.resource_name.begins_with("OS_Ooze"):

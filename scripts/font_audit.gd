@@ -1,6 +1,6 @@
 extends RefCounted
-## Dev: --font-audit=<dir> (with --mobile --pt-height=N). Opens ARMIES > SKILLS (both sections) and ARMIES > CUSTOMIZE
-## (every category) for every faction, and for each view records every label drawn through the 45B kit (Kit45.draw_text,
+## Dev: --font-audit=<dir> (with --mobile --pt-height=N). Opens ARMIES > SKILLS (both sections)
+## for every faction, and for each view records every label drawn through the 45B kit (Kit45.draw_text,
 ## Armies43's own lines) plus every visible Label / Button the engine draws: its size in pt and whether an ellipsis cut it.
 ## Writes <dir>/audit.txt (one line per view + the labels under 12.5 pt or cut) and <dir>/<view>.png, then quits.
 
@@ -15,8 +15,6 @@ static func run(main: Node, menu, dir: String) -> void:
 		views.append([f, "skills", "active"])
 		views.append([f, "skills", "map"])
 		menu._army = f
-		for c in menu._ward_cats():
-			views.append([f, "customize", c])
 	var p: float = UiKit.pt(menu)
 	var out: Array = ["# font audit %s  viewport %s  1 canvas unit = %.4f pt  floor %d cu = %.2f pt" % [
 			Time.get_datetime_string_from_system(), str(main.get_viewport().get_visible_rect().size), p,
@@ -25,20 +23,10 @@ static func run(main: Node, menu, dir: String) -> void:
 	var bad := 0
 	for v in views:
 		menu._skill_tip = ""
-		menu._ward_sel = {}
-		if v[1] == "skills":
-			menu._skills_slot = v[2]
-			menu._army_tab = "skills"
-		else:
-			menu._army_tab = "customize"
-			menu._ward_cat = v[2]
+		menu._skills_slot = v[2]
 		menu.show_armies(v[0])
 		for i in range(8):
 			await main.get_tree().process_frame
-		var wait := 0
-		while LookThumbs.busy() and wait < 600:
-			await main.get_tree().process_frame
-			wait += 1
 		Kit45.audit.clear()
 		_redraw_all(menu)
 		await RenderingServer.frame_post_draw

@@ -155,7 +155,7 @@ static func glow_text(ci: CanvasItem, txt: String, c: Vector2, fs: int, col: Col
 	## 1 right (c = that end's middle).
 	var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var x: float = c.x - w / 2.0 if align == 0 else (c.x if align < 0 else c.x - w)
-	var p := Vector2(x, c.y + (font.get_ascent(fs) - font.get_descent(fs)) / 2.0)
+	var p := Vector2(x, c.y + UiKit.cap(font, fs) / 2.0)
 	ci.draw_string_outline(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, int(round(6.0 * k))), Color(col, 0.10))
 	ci.draw_string_outline(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, int(round(3.0 * k))), Color(col, 0.22))
 	ci.draw_string(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
@@ -164,7 +164,9 @@ static func glow_text(ci: CanvasItem, txt: String, c: Vector2, fs: int, col: Col
 static func text(ci: CanvasItem, txt: String, c: Vector2, fs: int, col: Color, font: Font, align := 0) -> void:
 	var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var x: float = c.x - w / 2.0 if align == 0 else (c.x if align < 0 else c.x - w)
-	ci.draw_string(font, Vector2(x, c.y + (font.get_ascent(fs) - font.get_descent(fs)) / 2.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	var at := Vector2(x, c.y + UiKit.cap(font, fs) / 2.0)
+	ci.draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	TextProbe.word(ci, txt, at, font, fs, w, Rect2(), 0 if align < 0 else 1)
 
 
 static func fit(txt: String, pt: float, k: float, maxw: float, font: Font) -> int:

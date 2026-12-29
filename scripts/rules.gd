@@ -931,8 +931,7 @@ static func _balance_set(k: String, v) -> void:
 		"FIGHT_RATE_K": FIGHT_RATE_K = v
 		"FACTION_STATS": FACTION_STATS = v
 		"forge_bonus": forge_bonus = v
-const FACTION_NAMES := {"vex": ["VEX", "R&D"], "null": ["NULL", "FINANCE"], "bloom": ["BLOOM", "PEOPLE & CULTURE"],
-		"ember": ["EMBER", "OPERATIONS"], "solar": ["AEGIS", "COMPLIANCE"]}   # departments: WORLD-LORE-2026-11 §5
+const FACTION_NAMES := {"vex": ["VEX"], "null": ["NULL"], "bloom": ["BLOOM"], "ember": ["EMBER"], "solar": ["AEGIS"]}
 const FACTION_TAGLINES := {"vex": "ADAPT. CONNECT. REDIRECT.", "null": "SAME SIGNAL. DIFFERENT TRUTH.",
 		"bloom": "A WILDER TOMORROW.", "ember": "PRESSURE BREEDS PROGRESS.", "solar": "HOLD THE LIGHT."}
 # ARMIES trait (Daniele 2026-10-27, Ooze Desk: "faction trait text rewritten to describe the real stat leans (no new
@@ -1456,49 +1455,9 @@ const PROGRESSION := {
 	"level_premium_every": 5, "level_premium": 25, # every 5th level also pays a few chips
 	"daily_count": 3, "daily_soft": 50, "daily_xp": 150,
 	"weekly_count": 3, "weekly_soft": 250, "weekly_xp": 500, "weekly_premium": 10,
-	"tutorial_lesson": 140,                       # fallback for a tutorial missing from tutorial_scrap
-	# per tutorial, first completion (Daniele 2026-10-27, Ooze Desk: "quick start 460 + 4 x 200"): 1 = quick start, 2-5 the
-	# advanced ones (TutorialDirector.IDS); 460 + 4 x 200 = 1 260 = a 3rd skill, as before
-	"tutorial_scrap": {1: 460, 2: 200, 3: 200, 4: 200, 5: 200},
-	# a campaign mission's one-off SCRAP (3 stars + its optional objective in one run), by mission kind (proposal,
-	# CAMPAIGN-DESIGN §5a; was Campaign.REWARD)
-	"campaign_reward": {"main": 150, "duel": 200, "side": 200, "finale": 300},
 	"faction_vat_wins": 25,
 	"free_skills": ["surge", "demolish"],         # the two the tutorial teaches; every other shared skill is bought
 	"ledger_keep": 200,                           # recent wallet entries kept on the device (the PROFILE history)
-}
-# TUTORIAL (tutorial.gd, coach_overlay.gd): L9's scripted relay-kill push (TutorialDirector._tick_match) - the opening
-# card closes itself after card_close s; the push waits for the rival to hold push_min_shown units (shown); every rival
-# garrison of muster_min_shown+ gathers on the muster node, which launches after muster_wait s at the latest (the push
-# is given up after launch_wait s); a push not decided after push_wait s is a miss.
-const L9_MATCH := {"card_close": 12.0, "push_min_shown": 20.0, "muster_min_shown": 3.0, "muster_wait": 25.0,
-		"launch_wait": 40.0, "push_wait": 45.0}
-const TUTORIAL_HANDLER_FPS := 20.0   # the coach card's 3D handler renders this often (its own SubViewport; audit B4)
-# TUTORIAL REWRITE (TUTORIAL-REWRITE-DESIGN.md, Daniele 2026-09-30): the QUICK START's timings and staging numbers (tutorial.gd).
-# Times are match seconds; "shown" numbers are at Alpha 11 scale (x SCALE in the Sim). The relay push and the machinegoon probe
-# are scripted rival lines; everything else is the Training AI's own match.
-const QUICK_START := {
-	"home_shown": 40, "rival_home_shown": 25,      # the staged start: both homes hold this many units (50 % of 40 takes a T1 node)
-	"take_send_after": 6.0,                         # s into the take step before its card also explains the SEND panel
-	"free_play": 45.0,                              # s of free play (chapter 2); the rival stays passive
-	"free_nudge": 10.0,                             # s idle in free play before Dr. Vesk nudges (and the hand shows a move)
-	"ls_grace": 6.0,                                # s the first ring's countdown still waits once the move card is up
-	"ls_rival_cap_shown": 5,                        # the rival's nodes hold at most this many units from the Last Stand on
-	"ls_neutral_cap_shown": 6,                      # ... and a neutral node of the kept ring at most this many (an evacuation can take it)
-	"idle_hand": 8.0,                               # free play: s without an order before the hand and spotlight show
-	"wrong_hand": 10.0,                             # s the hand stays after a wrong action (a refused order, a short send)
-	"note": 3.0,                                    # a transient handler line stays this long on the card
-	"tick_note": 2.5,                               # ... a step's "done" line (then the next card)
-	"relay_min_drop": 3,                            # shown units the relay must drop to count
-	"relay_tries": 3,                               # scripted pushes before "timing takes practice" passes the step
-	"relay_retry": 12.0,                            # s between a missed push and the next one
-	"push_shown": 22,                               # the scripted push's size (shown units)
-	"probe_shown": 16, "probe_delay": 3.0, "probe_gap": 15.0, "probe_tries": 4,   # the rival line that walks onto the Machinegoon
-	"mg_salvos": 2,                                 # ... and the salvos it must fire: the second one shows the reload
-	"mg_kill_shown": 1,                             # rival units the Machinegoon must kill to count
-	"assist_margin": 6.0,                           # shown units a topped-up send wins by
-	"slow": 0.25, "slow_lead": 2.0, "slow_max": 18.0,   # the relay moment's slow motion (x speed, s before the deck, real-s cap)
-	"line_speed": 0.7,                              # the scripted push walks slower: a generous window
 }
 # Prices by item kind ({} or a missing currency = not sold for it). Skills never for chips (no power for money).
 const PRICES := {
@@ -1605,42 +1564,29 @@ const HUD_DOCK_PHONE_W := 130.0        # Alpha 24: the skill column's width on a
 const HUD_NAME_MAX := 12               # characters of a player's name before it is cut with an ellipsis
 # --- end HUD pass ---
 
-# --- SOUND (first pass: Set 4 "Mix 2+3", alternate 1 - Daniele's pick in the sound demo, 2026-09-28; sfx.gd) ---
-# Started from the numbers the demo (branch sound-demo) was heard with. Throttle: one event type plays at most every
-# SOUND_GAP s (real time, so a busy map stays readable and a 2x speed never doubles the noise); the alarms 1 s, the win
-# 2 s. Match feel (Daniele's phone test, 2026-09-28: "right now it's obnoxious (but a good starting point)"): the
-# frequent battle noise (SOUND_BED) is a soft bed under the cues - one every 0.6-1 s at most (was 0.2-0.45), 4-6 dB
-# quieter, a little pitch spread, only for lines of your side or on screen, and held off for SOUND_DUCK s after a cue.
-const SOUND_GAP := {"send": 0.8, "fight": 0.9, "hit": 0.7, "capture": 0.2, "node_lost": 0.25, "rival_capture": 0.8, "upgrade": 0.3,
-		"build": 0.3, "laser": 0.6, "machinegoon": 1.0, "skill": 0.3, "fall": 0.6, "collapse_warning": 0.3,
-		"collapse": 0.3, "last_stand": 1.0, "very_last_stand": 1.0, "eliminated": 0.5, "win": 2.0}
-const SOUND_GAP_DEFAULT := 0.3            # an event not listed above (monsters, relays)
-const SOUND_VOICES := 12                  # match voices; all busy: a new sound is dropped, except SOUND_PRIORITY's
-const SOUND_PRIORITY := ["win", "last_stand", "very_last_stand", "eliminated", "collapse"]   # these take the oldest voice
-const SOUND_PRIORITY_VOICES := 2          # spare voices only SOUND_PRIORITY may use (so they rarely have to cut one off)
+# --- SOUND (sfx.gd; the sound pass, Daniele 2026-12-28: "64 sounds in 1 minute ... impossible to really follow" -> few sounds, each a
+# message to YOU; then "goo is better", "cute voices of the goo", "fit without making the music more silent", "Softer") ---
+# event: [level dB (at the defaults, against the music as on the approved page), the same one again after s, rank (higher wins a clash)].
+const SOUND_EVENTS := {"win": [-2.0, 9.0, 9.0], "defeat": [-2.0, 9.0, 9.0], "last_stand": [-5.0, 9.0, 8.0], "very_last_stand": [-5.0, 9.0, 8.0],
+		"lost": [-6.0, 5.0, 7.0], "leaving": [-5.0, 8.0, 6.0], "lift_mine": [-5.0, 5.0, 6.0], "attack": [-5.0, 10.0, 5.0], "capture": [-4.0, 3.0, 4.0],
+		"skill": [-6.0, 2.0, 3.0], "rotor": [-9.0, 5.0, 3.0], "hexagon": [-9.0, 5.0, 3.0], "bridge": [-9.0, 5.0, 2.5], "turned": [-9.0, 3.0, 2.0],
+		"turned_back": [-9.0, 3.0, 2.0], "ready": [-9.0, 6.0, 2.0], "gooket": [-11.0, 15.0, 1.0], "laser": [-11.0, 15.0, 1.0]}
+const SOUND_RANK_UNDER_ME := 7.5          # a relay about to move under my own units: only losing a platform's siblings above it matter more
+const SOUND_SPACE := 1.5                  # s between two sounds; of two that clash the higher rank plays, the other is dropped (never late)
+const SOUND_SOON := 0.7                   # s: a higher rank this close behind a lower one replaces it (it fades out); later it just follows
+const SOUND_WINDOW := 10.0                # never more than SOUND_MOST sounds in this many s ...
+const SOUND_MOST := 4
+const SOUND_KEEP := 6.0                   # ... except ranks from here up
+const SOUND_ATTACK_AGAIN := 20.0          # match s without a new attack before the same platform calls again
+const SOUND_SAY := {"attack": 3, "lost": 3, "capture": 3, "ready": 2}   # events the goo can speak on: takes, in turn
+const SOUND_SAY_ALWAYS := ["win", "defeat", "last_stand", "very_last_stand", "lift_mine"]   # these files always speak (rare moments)
+const SOUND_SAY_GAP := 8.0                # s between two voices; in between the same event is plain goo
+const SOUND_VOICES := 4                   # players (at most two sound at once: one playing, one fading out)
+const SOUND_XFADE := 0.12                 # s a replaced sound takes to fade out
+const SOUND_TAIL_DB := 40.0
 const SOUND_UI_VOICES := 3                # menu taps (they outlive a scene reload: DEPLOY's confirm keeps playing)
 const SOUND_UI_GAP := 0.06                # s between two UI sounds (a double tap is one sound)
-# Per event its level in dB (the demo's mix; the VOLUME setting scales them all on the Sfx bus).
-# Match feel, with music (Daniele: "the sounds are too overpowering vs the background music, make them less loud and
-# that they fade more seamlessly"): the bed 6 dB under the demo's mix, every cue 3 dB under it.
-const SOUND_VOL := {"send": -16.0, "fight": -14.0, "hit": -15.0, "capture": -7.0, "node_lost": -7.0, "rival_capture": -18.0, "upgrade": -8.0,
-		"build": -9.0, "laser": -14.0, "machinegoon": -22.0, "monster_launch": -7.0, "monster_stomp": -7.0,
-		"monster_take": -7.0, "monster_fall": -7.0, "skill": -8.0, "relay_warning": -12.0, "relay_switch": -10.0,
-		"fall": -14.0, "collapse_warning": -9.0, "collapse": -6.0, "last_stand": -3.0, "very_last_stand": -3.0,
-		"eliminated": -6.0, "win": -3.0}
-const SOUND_UI_VOL := {"tap": -14.0, "confirm": -9.0, "back": -12.0, "error": -9.0, "test": -7.0}   # "test": AUDIO DIAG
-const SOUND_BED := ["send", "fight", "hit", "machinegoon", "laser", "fall", "rival_capture"]   # the frequent battle noise (the soft bed)
-const SOUND_BED_PITCH := 0.06             # +- pitch spread of a bed sound (the same sample never repeats identically)
-const SOUND_DUCK := 0.6                   # s the bed stays quiet after one of SOUND_CUES
-const SOUND_CUES := ["capture", "node_lost", "last_stand", "very_last_stand", "eliminated", "win", "collapse"]
-# The envelope (Sfx._play): every match sound fades in over SOUND_FADE_IN s from SOUND_ATTACK_DB under its level (no click
-# on), and its last SOUND_FADE_OUT s fade SOUND_TAIL_DB down (no cut off); a repeat of an event still sounding fades the
-# old one out over SOUND_XFADE s on its own voice instead of restarting it.
-const SOUND_FADE_IN := 0.02
-const SOUND_FADE_OUT := 0.22
-const SOUND_XFADE := 0.12
-const SOUND_ATTACK_DB := 18.0
-const SOUND_TAIL_DB := 40.0
+const SOUND_UI_VOL := {"tap": -12.0, "page": -11.0, "select": -10.0, "confirm": -9.0, "play": -6.0, "back": -11.0, "error": -7.0, "test": -4.0}
 # Buses (Sfx.ensure_buses, made at startup): "Sfx" and "Music" both under Master - every sound plays on Sfx, the
 # soundtrack on Music (music.gd). SOUND / VOLUME drive the Sfx bus, MUSIC / MUSIC VOLUME the Music bus (Master stays
 # 0 dB), so the two are independent. SOUND_MUSIC_BUS_DB is only the level the bus is made at: Music sets its level.
@@ -1652,7 +1598,7 @@ const SOUND_MUSIC_BUS_DB := 0.0
 # Match feel: 30 % (-10.5 dB on the Sfx bus; the demo played at 50 %). A level the player already saved is kept.
 const SOUND_VOLUME_STEPS := [15, 30, 60, 100]
 const SOUND_VOLUME_DEFAULT := 30
-const SOUND_ON_DEFAULT := false           # Daniele (2026-09-30, 0.23.5): "default audio to muted even now that it works, both in game and music"
+const SOUND_ON_DEFAULT := true            # ON for everyone who never chose (Daniele 2026-12-28); before: Daniele (2026-09-30, 0.23.5): "default audio to muted even now that it works, both in game and music"
 # AUDIO DIAG (branch audio-diag; audio_diag.gd, web/audio-diag.js): SETTINGS > TEST SOUND plays the game's capture chime
 # through Sfx, then a raw beep on Godot's own AudioContext, then one on a fresh context, "gap_s" apart; the AUDIO readout
 # rides in the telemetry once per session "telemetry_after_s" into it (and once after the first TEST).
@@ -1713,7 +1659,7 @@ const MUSIC_XFADE_STINGER := 0.4
 const MUSIC_LEVEL_DB := -6.0
 # Ducking under the big cues (Sfx plays one of these: Music.duck): the music MUSIC_DUCK_DB down over MUSIC_DUCK_IN s,
 # held MUSIC_DUCK_HOLD s after the last one, back up over MUSIC_DUCK_OUT s.
-const MUSIC_DUCK_EVENTS := ["capture", "last_stand", "very_last_stand", "win"]
+const MUSIC_DUCK_EVENTS := []             # none (Daniele 2026-12-28: the sound has to "fit without making the music more silent")
 const MUSIC_DUCK_DB := -2.0
 const MUSIC_DUCK_IN := 0.3
 const MUSIC_DUCK_HOLD := 0.5
@@ -1722,7 +1668,7 @@ const MUSIC_DUCK_OUT := 0.8
 # [audio] music_on_v3 / music_volume_v2. First run: ON (0.23.0; OFF 0.22.2-0.22.4), 30 % (0.22.4, Daniele: "default volume needs to be toned down"; was 60).
 const MUSIC_VOLUME_STEPS := [15, 30, 60, 100]
 const MUSIC_VOLUME_DEFAULT := 30
-const MUSIC_ON_DEFAULT := false           # Daniele (2026-09-30): "for 23 put default audio as OFF (I'm remaking all music; we know it's plugged)" - MUTE / SETTINGS turn it on
+const MUSIC_ON_DEFAULT := true            # ON for everyone who never chose (Daniele 2026-12-28); before: Daniele (2026-09-30): "for 23 put default audio as OFF (I'm remaking all music; we know it's plugged)" - MUTE / SETTINGS turn it on
 const MUSIC_CREDIT := "Music: Cyberpunk Music Pack by SmellyCatCafe (smellycatcafe.itch.io)"
 # --- end MUSIC ---
 

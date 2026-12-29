@@ -4,7 +4,7 @@ extends RefCounted
 ## YOU'RE OUT card), built with UiKit straight on the match's canvas (the menu's shell isn't there). A MatchScreens is
 ## the object UiKit's pieces want - `content` + `_pt_factor()` (the menu's live phone fit, so taps stay >= 44 pt and
 ## text >= 12.5 pt) - over one full-screen layer that swallows every tap under it. Hud (show_end / pause_menu /
-## show_out_panel) and MissionOverlay (the mission result) build their pages through it:
+## show_out_panel) build their pages through it:
 ##   open(layer, mobile, f)   clears `layer` for a page in faction f's accent (again for a resize or another page)
 ##   result(d)                VICTORY / DEFEAT: kicker, headline, name, the hero, stars, three metrics, the actions
 ## Round 04 (old-screens, Daniele LOCKED 2026-12-03): card / result / details draw on a 44 stage (PANEL44, KEY44, the gold

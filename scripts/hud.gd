@@ -9,7 +9,7 @@ extends CanvasLayer
 ## Last Stand status line and drop order, the results panel with match stats, and the debug panel. A human seat
 ## is named by the player's name wherever a seat shows (main.seat_who), an AI seat by faction and AI level.
 ## TUTORIAL (TUTORIAL-DESIGN.md §6, reveal as you go): reveal(keys) hides every part a lesson has not reached
-## yet (TutorialDirector.ALL_KEYS) - by not showing it, never by disabling a control; outside the tutorial
+## yet - by not showing it, never by disabling a control; outside the tutorial
 ## nothing is gated. Rect getters for the coach's spotlight: action_rect, send_button_rect,
 ## dock_slot_rect; extra_ui_rects (the coach card) count as UI for pointer_over_ui.
 
@@ -346,7 +346,7 @@ func setup(m: Node3D) -> void:
 	_icon_button(music_button, "")
 	music_button.tooltip_text = "MUSIC"
 	music_button.pressed.connect(func():
-		Music.toggle_on()                            # OFF at once, everywhere
+		Sfx.toggle_all()                             # OFF at once, everywhere
 		_music_glyph.queue_redraw())
 	root.add_child(music_button)
 	_music_glyph = Control.new()
@@ -508,7 +508,7 @@ func _lab_setup() -> void:
 		b.custom_minimum_size = Vector2.ONE * HudLab.BUTTON_HIT * u
 		b.size = b.custom_minimum_size
 		var g: String = pair[1]
-		b.draw.connect(func(): HudLab.button_face(b, g, HudLab.u_of(self), g == "music-glyph" and not Music.music_on()))
+		b.draw.connect(func(): HudLab.button_face(b, g, HudLab.u_of(self), g == "music-glyph" and not Sfx.heard()))
 	_lab_banner(u)
 
 
@@ -531,11 +531,11 @@ func _h40_key(b: Button, nm: String) -> void:
 	if Hud12.on():                                    # round 12: the 44 pt shells (SOUND's shell for DEBUG / CHAT)
 		b.custom_minimum_size = Vector2.ONE * Hud12.KEY * Hud12.px(root.get_viewport_rect().size)
 		b.size = b.custom_minimum_size
-		b.draw.connect(func(): Hud12.topkey_face(b, str(b.get_meta("h40")), nm == "MUTE" and not Music.music_on()))
+		b.draw.connect(func(): Hud12.topkey_face(b, str(b.get_meta("h40")), nm == "MUTE" and not Sfx.heard()))
 		Juice.wire(b)                                 # J4: the key squeezes on its press
 		return
 	b.draw.connect(func(): Hud40.topkey_face(b, str(b.get_meta("h40")), HudLab.u_of(self),
-			nm == "MUTE" and not Music.music_on()))
+			nm == "MUTE" and not Sfx.heard()))
 
 
 func _lab_banner(u: float) -> void:
@@ -858,7 +858,7 @@ func _draw_status_secs() -> void:
 
 func _draw_music_note(c: Control) -> void:
 	## MUSIC (0.22.x): the note - Alpha 24: the D music / music_off icons, dimmed when OFF.
-	var on := Music.music_on()
+	var on := Sfx.heard()
 	var ic := UiTheme.icon("music" if on else "music_off")
 	if ic != null:
 		var side := c.size.y * 0.46
@@ -1156,7 +1156,7 @@ func sync(dt: float, cam: Camera3D) -> void:
 	stats_label.text = "%02d:%02d" % [int(sim.time) / 60, int(sim.time) % 60]
 	var show_chips := shows("strength")
 	if lab_tube:                                     # hud-lab: the tube's goo = each seat's share, no numbers; the clock
-		lab_tube.visible = top_panel.visible and score43 == null   # bg-44b4 (designer 11): hud-43 hides the lab tube for good (its end pipes poked over the score housing)
+		lab_tube.visible = top_panel.visible and score43 == null and nav12 == null   # bg-44b4 (designer 11): hud-43 hides the lab tube for good (its end pipes poked over the score housing)
 		lab_tube.show_shares = show_chips
 		lab_tube.sync()
 		if is_instance_valid(lab_feed) and dock.slots.size() > 0:
@@ -2018,7 +2018,7 @@ func shows(key: String) -> bool:
 
 
 func reveal(keys: Array, glow: Array = []) -> void:
-	## A lesson's reveal set (TutorialDirector.reveal_for): everything else hides. `glow`: the keys this lesson
+	## A lesson's reveal set (the new tutorial's to give): everything else hides. `glow`: the keys this lesson
 	## or step adds - those parts appear with a short glow-in.
 	gated = true
 	revealed = {}
@@ -2142,7 +2142,7 @@ func show_out_panel() -> void:
 			"actions": [["SPECTATE  →", func():
 				out_panel.visible = false
 				spectate_button.visible = true],
-			["LEAVE ROOM" if main.online else ("CAMPAIGN" if main.get("mission") != null else "MAIN MENU"), main.to_menu]]})   # CAMPAIGN
+			["LEAVE ROOM" if main.online else "MAIN MENU", main.to_menu]]})
 	_show_screen(out_panel)
 
 
@@ -3056,15 +3056,9 @@ func pause_menu() -> void:
 		return
 	main.paused = true
 	var resume := ["RESUME  →", func(): main.paused = false; pause_panel.visible = false]
-	if main.get("director") != null:                  # TUTORIAL: PAUSE keeps working and gains LESSONS (§6)
-		s.card({"kicker": where, "headline": "PAUSED.", "players": _pause_players(),
-				"actions": [resume, [TutorialDirector.line("paused_lessons"), main.to_lessons], ["RESTART MATCH", main.restart],
-				["SETTINGS", _pause_settings], ["MAIN MENU", main.to_menu, "secondary"]]})   # UI (0.22.1): framed
-		_show_screen(pause_panel)
-		return
 	s.card({"kicker": where, "headline": "PAUSED.", "players": _pause_players(),
 			"actions": [resume, ["RESTART MATCH", main.restart], ["SETTINGS", _pause_settings],
-			["CAMPAIGN" if main.get("mission") != null else "EXIT MATCH", main.to_menu, "secondary"]]})   # CAMPAIGN: a mission leaves to its page (UI 0.22.1: framed)
+			["EXIT MATCH", main.to_menu, "secondary"]]})   # UI (0.22.1): framed
 	_show_screen(pause_panel)
 
 
@@ -3231,9 +3225,11 @@ func _end_scene(winner: String, won: bool, draw: bool, why: String) -> Dictionar
 	notes.append((how + " · " if how != "" else "") + "%s · %s" % [str(main.mode).to_upper(), MatchScreens.clock(sim.time)])
 	if main.online:
 		notes.append("ROOM %s" % Net.room_code)
-	notes.append("decided on Collection Day" if sim.last_stand_active else "decided before Collection Day")
+	var turn := TurningPoint.line(sim, human)          # what decided it, from counted facts; nothing stands out: when it was decided
+	if turn == "":
+		notes.append("decided on Collection Day" if sim.last_stand_active else "decided before Collection Day")
 	return {"f": mine, "col": Rules.seat_color(human), "winner": str(sim.factions.get(first, mine)), "who": ["NO WINNER" if draw else ("WINNER" if won else "BEATEN BY"), Rules.seat_color(first), who],
-			"notes": notes, "map": _end_map()}
+			"notes": notes, "turn": turn, "map": _end_map(), "main": main, "map_name": str(main.map.get("name", ""))}
 
 
 func _end_map() -> Texture2D:
@@ -3523,8 +3519,7 @@ func _debug_proto_refresh() -> void:
 	var ok: bool = main.debug_allowed()
 	_debug_proto.visible = ok
 	_debug_off_note.visible = not ok
-	_debug_off_note.text = "Off in online rooms (every player's sim must stay in sync)" if main.online \
-			else "Off in lessons and campaign missions (they run on their own clocks)"
+	_debug_off_note.text = "Off in online rooms (every player's sim must stay in sync)"
 	if _debug_add_button:
 		var mine: bool = _debug_last_node >= 0 and _debug_last_node < sim.nodes.size() and sim.nodes[_debug_last_node]["owner"] == human
 		_debug_add_button.text = ("+%d ON NODE %d" % [Rules.DEBUG_ADD_UNITS, _debug_last_node]) if mine \

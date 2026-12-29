@@ -143,7 +143,7 @@ func _flow(owner: bool) -> void:
 	Net.roster[2]["faction"] = "ember"                 # (the room's answer)
 	m.show_lobby()
 	await _frames(8)
-	check(m.faction == "ember" and _hint("OPERATIONS") or _hint(str(UiKit.SUBS["ember"])), "%s: the army is EMBER" % who)
+	check(m.faction == "ember" and _hint(str(UiKit.NAMES["ember"])), "%s: the army is EMBER" % who)
 	await _press(_key("ARMY VEX"))
 	Net.roster[2]["faction"] = "vex"
 	m.show_lobby()

@@ -31,6 +31,8 @@ func _snap(n: String) -> void:
 	await _frames(45)
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s-%s.png" % [out, n, size_name])
+	if TextProbe.on:
+		TextProbe.dump(get_tree().root, "%s/%s-%s.json" % [out, n, size_name])
 	_keys(n)
 
 
@@ -40,7 +42,7 @@ func _keys(n: String) -> void:
 	var seen := []
 	for b in m.find_children("*", "BaseButton", true, false):
 		var r: Rect2 = (b as Control).get_global_rect()
-		if not (b as Control).is_visible_in_tree() or (b as Control).mouse_filter == Control.MOUSE_FILTER_IGNORE or b.name in ["ChoosePanel", "OnlinePlate"]:
+		if not (b as Control).is_visible_in_tree() or (b as Control).mouse_filter == Control.MOUSE_FILTER_IGNORE or b.name in ["ChoosePanel", "PlayPlate"]:
 			continue
 		var what := str(b.get("text")) if str(b.get("text")) != "" else (str(b.tooltip_text) if b.tooltip_text != "" else str(b.name))
 		if not vp.grow(1.0).encloses(r):
@@ -57,7 +59,7 @@ func _keys(n: String) -> void:
 			print("small %s %s: %s takes touches on %.1f x %.1f pt" % [size_name, n, what, tr.size.x * ppt, tr.size.y * ppt])
 		for o in seen:
 			var i: Rect2 = r.intersection(o[1])
-			if i.size.x * ppt > 2.0 and i.size.y * ppt > 2.0 and m._lobby_sheet == "" and not m._online_open:
+			if i.size.x * ppt > 2.0 and i.size.y * ppt > 2.0 and m._lobby_sheet == "" and not is_instance_valid(m._play_pick):
 				bad += 1
 				print("FAIL  %s %s: %s over %s by %.0f x %.0f pt" % [size_name, n, what, o[0], i.size.x * ppt, i.size.y * ppt])
 		seen.append([what, r])
@@ -113,6 +115,7 @@ func _room(n: int, owner: bool, ready := false) -> void:
 
 func _ready() -> void:
 	Kit45.audit_on = true
+	TextProbe.on = "--text-gaps" in OS.get_cmdline_user_args()
 	var sizes := SIZES
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
@@ -152,10 +155,21 @@ func _ready() -> void:
 		await _snap("home")
 		await get_tree().create_timer(3.0).timeout
 		await _snap("home-3s")                         # (the same page 3 s on: what moves in the room)
-		m._online_open = true
+		UiKit.save_last_play("ai")
+		for a in [["play-home", m.show_main, "", ""], ["play-profile", m.show_profile, "", ""], ["play-armies", func(): m.show_armies("vex", m.show_main), "", ""],
+				["play-online", m.show_main, "", "online"], ["play-off", m.show_main, "No connection", ""]]:
+			if not only.is_empty() and not a[0] in only:
+				continue
+			a[1].call()
+			await _frames(20)
+			PlayPick.test_why = a[2]
+			PlayPick.toggle(m)
+			m._play_pick.step = a[3]
+			m._play_pick._draw_all()
+			await _frames(20)
+			await _snap(a[0])
+			PlayPick.drop(m)
 		m.show_main()
-		await _snap("home-online")
-		m._online_open = false
 		await _frames(6)                               # (the resize's own redraw of HOME first)
 		m.faction = "vex"                              # PLAY VS AI: the same lobby, no room
 		if FileAccess.file_exists("res://maps4/Y-06-strait-2.json"):

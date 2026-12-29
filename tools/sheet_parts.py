@@ -125,8 +125,14 @@ for lit in ("", "-lit"):
     fc = fit(3, 276 if not lit else 808, 508, 84, tol=6); print("choice", fc[:3], fc[4:]); d = disc(sheet(3), fc[0], fc[1], 92, [(0, 0), (38, fc[2] - 13), (45.5, fc[2])], 0.53, fc[3]); over(a, tone(d, MENU), 117 - 46, 54 - 46); put("key-skill-choice" + lit, gl_(a, 10, (117, 54, 46)), None)
 a = tone(key(522, 135), MENU); w = tone(frame(trim(np.dstack([cut(3, 58, 1116, 337, 1303)[..., :3], rr(279, 187, 34)])), 0.5, 130, 97, 24, 24, 24, "L"), MENU); w[..., 3] = rr(130, 97, 23); over(a, w, 25, 19); put("key-map", a, None)
 g = trim(cut(4, 20, 966, 1066, 1246)); gk = lambda W, H, i: np.pad(rr(W - 2 * i, H - 2 * i, 40), i)
-a = frame(g, 204 / g.shape[0], 678, 204, 90, 90, 90, "L"); gs = stamp(4, 93, 1107, 14, 0.74); gt = stamp(4, 58, 1107, 11, 0.74)
-put("key-gold", a, "menu", [(gt, 26, 102), (gs, 52, 102), (gs, 626, 102), (gt, 652, 102)], gk(678, 204, 13), margins=[92, 90, 92, 90])
+a = frame(g, 204 / g.shape[0], 678, 204, 90, 90, 90, "L"); gs = stamp(4, 93, 1107, 14, 0.74)   # one screw a side (Daniele 2026-12-28: the painted pair "looks like a hallucination")
+def plate_clean(a, x0, x1, y0, y1, dx):                          # the painted screws out: the plate's own paint from dx px beside them, its light matched above and below
+    b = a[..., :3].copy(); n = 8; xs = slice(x0 + dx, x1 + dx); ys = slice(y0, y1); sm = lambda q: N.gaussian_filter1d(q.mean(0), 2.0, axis=0)
+    up = sm(b[y0 - n:y0, x0:x1]) / sm(b[y0 - n:y0, xs]); lo = sm(b[y1:y1 + n, x0:x1]) / sm(b[y1:y1 + n, xs]); t = np.linspace(0, 1, y1 - y0)[:, None, None]
+    m = np.zeros(a.shape[:2]); m[y0 + 3:y1 - 3, x0 + 2:x1 - 2] = 1; m = N.gaussian_filter(m, 1.2)[ys, x0:x1, None]
+    a[ys, x0:x1, :3] = b[ys, x0:x1] * (1 - m) + b[ys, xs] * (up[None] * (1 - t) + lo[None] * t) * m
+plate_clean(a, 11, 68, 84, 122, 57); a[:, 339:] = flip(a[:, :339])
+put("key-gold", a, "menu", [(gs, 40, 102), (flip(gs), 638, 102)], gk(678, 204, 13), margins=[92, 90, 92, 90])
 g = trim(cut(2, 878, 265, 1295, 470)); a = frame(g, 204 / g.shape[0], 474, 204, 84, 90, 90, "L"); a[..., 3] = rr(474, 204, 74); put("play-raised", a, "menu", [(sc_p, 51, 103), (sc_p, 422, 103)], gk(474, 204, 22))
 # the bottom bar: the left end with its rivet, a middle that repeats (its mirror on itself), the pipe, the two bent sleeves
 bar = sheet(2)[305:453].copy(); yy = np.where(bar[:, 700, 3] > 0.5)[0]; bar = bar[yy[0]:yy[-1] + 1]; hb = bar.shape[0]; k = 153 / hb
@@ -220,7 +226,11 @@ A_ = np.linspace(0.02, np.pi / 2 - 0.02, 60); q = np.arange(40, 130, 0.25); ed =
 for t_ in A_: v = np.where(N.map_coordinates(m5, [Cb[1] + np.sin(t_) * q, Cb[0] - np.cos(t_) * q], order=1) > 0.5)[0]; ed.append((q[v[0]], q[v[-1]]))
 ed = np.array(ed); ed = np.stack([N.gaussian_filter1d(N.median_filter(ed[:, c], 9), 3) for c in (0, 1)], 1); print("bend", ed.min(0), ed.max(0)); r0, r1 = np.interp(T, A_, ed[:, 0]), np.interp(T, A_, ed[:, 1]); q = r0 + 0.6 + (R - 39) / 36 * (r1 - r0 - 1.2)
 bd = at(sheet(5), Cb[1] + np.sin(T) * q - 0.5, Cb[0] - np.cos(T) * q - 0.5); bd[..., 3] = np.clip(75 - R + 0.5, 0, 1) * np.clip(R - 39 + 0.5, 0, 1)
-put("tube-bend-90", lift(bd), "match"); te = cut(5, 1009, 918, 1163, 1020); q = rs(te, 102.67, 68)[1:67, :102]; q[:36, :, 3] = 1; q[44:, 33:69, 3] = 1; q[40:, :30, 3] = 0; q = np.concatenate([q[:, :51], flip(q[:, :51])], 1); put("tube-tee", lift(q), "match")
+put("tube-bend-90", lift(bd), "match")
+# an upright tube = the straight one with the light of the bend's upper end (it is lit from the middle, the level tube from above), so both sides of the joint are one tube
+ps = N.gaussian_filter1d(parts["tube-straight"][..., :3].mean(1), 0.8, axis=0); pb = N.gaussian_filter1d(parts["tube-bend-90"][1:9, :36, :3].mean(0), 0.8, axis=0)
+put("tube-upright", np.dstack([np.clip(parts["tube-straight"][..., :3] * (pb / np.maximum(ps, 1e-3))[:, None], 0, 1), parts["tube-straight"][..., 3]]), None, repeat=144, margins=[0, 0, 0, 0])
+te = cut(5, 1009, 918, 1163, 1020); q = rs(te, 102.67, 68)[1:67, :102]; q[:36, :, 3] = 1; q[44:, 33:69, 3] = 1; q[40:, :30, 3] = 0; q = np.concatenate([q[:, :51], flip(q[:, :51])], 1); put("tube-tee", lift(q), "match")
 co = trim(cut(5, 172, 960, 214, 1027), 0); q = rs(co, co.shape[1] * 42.0 / co.shape[0], 42); q = q[:, :8]; v0, v1 = q[11], q[31]; u = ((np.arange(19) + 0.5) / 19)[:, None, None]; w = np.clip((np.arange(8) - 2) / 2.0, 0, 1)[None, :, None]
 q[12:31] = q[12:31] * (1 - w) + (v0[None] * (1 - u) + v1[None] * u) * w; q = np.concatenate([q, flip(q)], 1); q[..., 3] = rr(16, 42, 3.2); cs = stamp(5, 192, 992, 7, 0.62); put("tube-collar", q, "match", [(cs, 7.5, 20.5)])
 fc = oval(263, 210, 172.8, 176.8); print("ring", [round(float(v), 2) for v in fc[:3] + fc[4:]]); put("machine-ring", ringcut(patch(patch(disc(sheet(6), fc[0], fc[1], 392, [(0, 0), (178, fc[2] - 20), (196, fc[2] - 0.5)], 1.0, fc[3]), 180, 5, -9), 0, 5, 9), 180), "match")

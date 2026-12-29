@@ -38,7 +38,7 @@ const STRUCTURES := {
 
 # KIT3 (0.30.4, Daniele 2026-12-01 "Yes, import"): the painted export r8 / relays r1 art, built into res://assets/kit3/ by
 # tools/kit3/make_kit3.py (512 px textures, each shared texture stored once). A slot shows its kit3 piece instead of the kit
-# piece; skins (skins/ keys) keep their own model. Designer GLBs: Blender front -Y = Godot +Z (the viewer), origin = deck centre.
+# piece. Designer GLBs: Blender front -Y = Godot +Z (the viewer), origin = deck centre.
 const KIT3 := "res://assets/kit3/%s.glb"
 const KIT3_ART := {
 	"platform": "Platform", "structure_vat_t1": "VatT1", "structure_vat_t2": "VatT2", "structure_vat_t3": "VatT3",
@@ -62,7 +62,7 @@ static var _kit3_mat_done := {}
 
 static func kit3_piece(slot: String, key: String) -> String:
 	## The kit3 piece for a slot and model key ("" = keep the kit piece).
-	if not kit3_on or key.begins_with("skins/"):
+	if not kit3_on:
 		return ""
 	if slot == "platform" and key.begins_with("Platform_Rotation"):
 		return ""                                    # the rotation relay keeps its turning platform (its machinery)
@@ -237,11 +237,11 @@ static func is_platform(key: String) -> bool:
 
 
 static func slot_of(key: String) -> String:
-	## The slot a kit / skin model key stands in ("" when the key is not a platform or a structure).
+	## The slot a kit model key stands in ("" when the key is not a platform or a structure).
 	if _slot_of.has(key):
 		return _slot_of[key]
 	var s := ""
-	var bare := key.get_file()                        # "skins/NULL_Vat_T2" -> "NULL_Vat_T2"
+	var bare := key.get_file()
 	if is_platform(key):
 		s = "platform"
 	elif bare.contains("Vat_T") and not bare.contains("MonsterVat"):

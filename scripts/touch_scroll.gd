@@ -91,7 +91,7 @@ func _items() -> Array:
 
 
 func _menu():
-	## The page this list lives on (Menu / MatchScreens / CampaignPage...): its tap and font sizes, its faction.
+	## The page this list lives on (Menu / MatchScreens...): its tap and font sizes, its faction.
 	var n: Node = get_parent()
 	while n != null:
 		if n.has_method("_pt_factor") and "content" in n:
@@ -110,8 +110,6 @@ func _layout() -> void:
 	var total := maxf(_len(box), box.get_combined_minimum_size().x if horizontal else box.get_combined_minimum_size().y)
 	var m = _menu()
 	var ph := UiKit.tap_h(m, 40.0) if m != null else 40.0
-	if m is CampaignPage:                          # its _pt_factor is in canvas units (no K): its own 44 pt minimum (0.23.25)
-		ph = m.rh(40.0)
 	if total <= _full + 2.0:                       # it fits: no pager, the whole length
 		_set_len(_full)
 		if not horizontal:
@@ -177,11 +175,12 @@ func _show() -> void:
 				(b2 as Button).disabled = (b2.get_meta("d") < 0 and page == 0) or (b2.get_meta("d") > 0 and page == pages.size() - 1)
 
 
-func flip(d: int) -> void:
+func flip(d: int, say := true) -> void:                # say: false from a key that sounded already
 	if pages.size() < 2:
 		return
 	page = clampi(page + d, 0, pages.size() - 1)
-	Sfx.play_ui("tap")
+	if say:
+		Sfx.play_ui("page")
 	_show()
 
 
@@ -193,13 +192,11 @@ func _make_pager(m, ph: float) -> void:
 	_pager.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bw := ph * 1.3
 	var lw := UiKit.text_w(m, "88 / 88", 14, true) + 20.0 if m != null else 70.0
-	if m is CampaignPage:
-		lw = maxf(lw, m.fsz(13) * 4.5 + 20.0)
 	var prev: Button
 	var next: Button
 	if m != null:
-		prev = UiKit.make_btn(m, "‹", Vector2(bw, ph), func(): flip(-1), "secondary", f, 22)
-		next = UiKit.make_btn(m, "›", Vector2(bw, ph), func(): flip(1), "secondary", f, 22)
+		prev = UiKit.make_btn(m, "‹", Vector2(bw, ph), func(): flip(-1, false), "secondary", f, 22)
+		next = UiKit.make_btn(m, "›", Vector2(bw, ph), func(): flip(1, false), "secondary", f, 22)
 	else:                                          # a list outside a menu page: plain buttons
 		prev = Button.new()
 		prev.text = "‹"
@@ -213,8 +210,6 @@ func _make_pager(m, ph: float) -> void:
 	next.set_meta("d", 1)
 	_label = UiKit.label(m, "", 13, UiKit.INK, true) if m != null else Label.new()
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if m is CampaignPage:                          # 12.5 pt text on its page (UiKit.px assumes the Menu's raw units)
-		_label.add_theme_font_size_override("font_size", m.fsz(13))
 	_label.size = Vector2(lw, ph)
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var w := bw * 2.0 + lw

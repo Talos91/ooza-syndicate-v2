@@ -13,7 +13,7 @@ const SCREEN := Vector2(2532, 1170)
 const BAR := Rect2(630, 12, 1272, 165)
 const PORTRAIT := [Rect2(566, 2, 188, 188), Rect2(1778, 2, 188, 188)]
 const FACE_WIN := Rect2(13, 13, 162, 162)           # in the portrait
-const SHARE := Rect2(1050, 87, 432, 42)
+const SHARE := Rect2(1050, 79, 432, 42)
 const SHARE_FILL := Rect2(41, 9, 350, 24)           # in the share tube
 const KEY_EDGE := 3.0                                # pt: the keys' right edge, gap and size
 const KEY_GAP := 4.0
@@ -35,7 +35,7 @@ const PILL := Rect2(8, 146, 200, 101)                # the pill's window in the 
 const PILL_Y := 140.0                                # the pill's top edge in the skill part
 const CARD := Vector2(567, 180)
 const CARD_AT := Vector2(22, 205)
-const CARD_CLOSE := Rect2(426, 24, 132, 132)
+const CARD_CLOSE := Rect2(426, 23, 132, 132)
 const HINT := Rect2(621, 1050, 1290, 93)
 const KEY_SZ := Vector2(234, 201)
 const RED := Color("ff7a6b")
@@ -105,6 +105,8 @@ static func piece(ci: CanvasItem, n: String, r: Rect2, u: float, mod := Color.WH
 
 static func piece_of(ci: CanvasItem, t: Texture2D, n: String, r: Rect2, u: float, mod := Color.WHITE, rot90 := false, mirror := false) -> void:
 	## Texture t laid like shape n (its corners, its repeats).
+	if TextProbe.on:
+		TextProbe.note(ci, {"p": n, "r": r, "u": u})
 	var ts := t.get_size()
 	var xf := Transform2D(0.0, r.position)
 	var sz := r.size
@@ -155,6 +157,8 @@ static func tile(ci: CanvasItem, t: Texture2D, to: Rect2, from: Rect2, rep: Vect
 static func tabbed(ci: CanvasItem, n: String, r: Rect2, tab: float, u: float) -> void:
 	## panel-tab / quote-box: ONE painted frame whose tab is `tab` shape px wide and whose plate has any size. Kept 1:1: the two left corners with their
 	## screws (60 px), the tab's round end (100 px), the right rim; stretched: the plain rims between them. Rows: MARGIN's top / bottom.
+	if TextProbe.on:
+		TextProbe.note(ci, {"p": n, "r": r, "u": u, "tab": tab})
 	var t := tex(n)
 	var ts := t.get_size()
 	var m: Array = HudI5Parts.MARGIN[n]
@@ -181,6 +185,24 @@ static func tabbed(ci: CanvasItem, n: String, r: Rect2, tab: float, u: float) ->
 static func menu(n: String) -> String:
 	## The menu's own copy of a part while its painting is not in yet (tools/hud_i5_parts.py takes the flat one away).
 	return "flat-" + n if ResourceLoader.exists(DIR + "flat-" + n + ".png") else n
+
+
+## The copper rim of a painted part above and below its glass, shape px: they differ, and words stand in the middle of the GLASS.
+const RIMS := {"key-oval": Vector2(5, 7), "key-bottom": Vector2(5, 7), "key-map": Vector2(5, 7), "key-picture": Vector2(5, 7), "key-gold": Vector2(11, 12), "key-round": Vector2(12, 19),
+		"header": Vector2(7, 13), "hint-bar": Vector2(10, 12), "panel": Vector2(7, 13), "machine-card": Vector2(12, 14), "quote-box": Vector2(7, 13), "panel-tab": Vector2(7, 13),
+		"price-plate": Vector2(5, 6), "play-raised": Vector2(21, 25)}
+
+
+static func glass(n: String, r: Rect2, u: float) -> Rect2:
+	## Part n drawn in r: the glass between its upper and lower rim.
+	var e: Vector2 = RIMS.get(n, Vector2.ZERO) * u
+	return Rect2(r.position + Vector2(0, e.x), r.size - Vector2(0, e.x + e.y))
+
+
+static func two(mid: float, dist: float, cap1: float, cap2: float) -> Vector2:
+	## Two lines whose middles are `dist` apart: where those middles go so that the block of visible letters stands round `mid`.
+	var a := mid - dist / 2.0 - (cap2 - cap1) / 4.0
+	return Vector2(a, a + dist)
 
 
 static func slot(x: float, y: float, w: float, h: float, u: float) -> Rect2:
@@ -270,10 +292,10 @@ static func draw_pipes(ci: CanvasItem, vp: Vector2, keys: int) -> void:
 	var x0 := mid + 531.0 * u
 	var tee := right + 2391.0 * u
 	var foot := rail_shape(2, u).y + 3.0 * u              # the bend starts inside the last collar
-	put.call("tube-straight", 456, 0, 36, 39, mid, true)
+	put.call("tube-upright", 456, 0, 36, 39, mid, true)
 	put.call("tube-bend-90", 456, 39, 75, 75, mid)
 	piece(ci, "tube-straight", Rect2(x0, y - 18.0 * u, vp.x - x0, 36.0 * u), u)
-	put.call("tube-straight", 2373, 114, 36, foot / u - 114.0, right, true)
+	put.call("tube-upright", 2373, 114, 36, foot / u - 114.0, right, true)
 	put.call("tube-tee", 2340, 78, 102, 66, right)
 	put.call("tube-bend-90", 2373, foot / u, 75, 75, right)
 	piece(ci, "tube-straight", Rect2(right + 2448.0 * u, foot + 39.0 * u, maxf(vp.x - right - 2448.0 * u, 2.0), 36.0 * u), u)
@@ -291,7 +313,7 @@ static func rail_shape(i: int, u: float) -> Vector2:
 
 static func collars(vp: Vector2, keys: int) -> Array:
 	## Every connector of the tube: [centre, true = on an upright tube]. Rule (Daniele 2026-12-28): one kind, one size, touching the part, wherever
-	## the tube enters or leaves one; one in the middle of the small gaps between the keys; none loose, none at the screen's edge.
+	## the tube enters or leaves one; one in the middle of the small gaps between the keys, one over the open joint of each bend (Daniele, later that day); none at the screen's edge.
 	var u := Hud12.px(vp) / 3.0
 	var mid := vp.x / 2.0 - SCREEN.x / 2.0 * u
 	var right := vp.x - UiKit.safe_insets(vp).z - SCREEN.x * u
@@ -303,6 +325,8 @@ static func collars(vp: Vector2, keys: int) -> Array:
 	out.append([Vector2(right + (edge - maxi(keys, 2) * 144.0 + 12.0 - h) * u, KEYS_Y * u), false])
 	if vp.x - right - edge * u > 30.0 * u:                 # (a notch at the right: the tube is seen again behind SOUND)
 		out.append([Vector2(right + (edge + h) * u, KEYS_Y * u), false])
+	out.append([Vector2(mid + 474.0 * u, 39.0 * u), true])     # the joints of the two bends: the tube in from the top, the tube out at the foot
+	out.append([Vector2(right + 2448.0 * u, rail_shape(2, u).y + 60.0 * u), false])
 	out.append([Vector2(right + 2391.0 * u, 143.0 * u), true])   # the T's foot
 	for i in range(3):
 		var r := rail_shape(i, u)
@@ -337,14 +361,14 @@ static func draw_bar(nav) -> void:
 		nav.draw_circle(pr.get_center(), 86.0 * u, col.darkened(0.8), true, -1.0, true)   # (the window is open: not the bar behind the unit)
 		piece(nav, "portrait", pr, u)
 		nav.draw_arc(pr.get_center(), 82.5 * u, 0.0, TAU, 64, Color(col, 0.3 if out else 1.0), 3.0 * u, true)
-		words(nav, "YOU" if i == 0 else "RIVAL", slot(201 if i == 0 else 898, 38, 205, 42, u), 12.5, k, HudP1.INK, HudP1.RAJ)
+		words(nav, "YOU" if i == 0 else "RIVAL", slot(201 if i == 0 else 898, 46, 205, 42, u), 12.5, k, HudP1.INK, HudP1.RAJ)
 		if Rules.quota:
 			var pop: float = float(nav.qpop[i])
-			words(nav, "QUOTA %d" % int(sim.quota_of(seat)), slot(192 if i == 0 else 888, 94, 224, 46, u), 15.0 * (1.0 + 0.1 * sin(PI * pop)), k,
+			words(nav, "QUOTA %d" % int(sim.quota_of(seat)), slot(192 if i == 0 else 888, 102, 224, 46, u), 15.0 * (1.0 + 0.1 * sin(PI * pop)), k,
 					Color(col.lightened(0.15).lerp(Color.WHITE, 0.45 * pop), 0.5 if out else 1.0), HudP1.RUSSO)
 	var t := float(sim.time)
 	var cp := float(nav.cpop)
-	words(nav, "%02d:%02d" % [int(t) / 60, int(t) % 60], slot(536, 24, 232, 52, u), 17.0 * (1.0 + float(Juice.CLOCK_PULSE["amp"]) * cp * cp), k,
+	words(nav, "%02d:%02d" % [int(t) / 60, int(t) % 60], slot(536, 29.5, 232, 52, u), 17.0 * (1.0 + float(Juice.CLOCK_PULSE["amp"]) * cp * cp), k,
 			HudP1.CLOCK_INK.lerp(HudP1.GOLD, 0.75 * cp), HudP1.RUSSO)
 	var st := Rect2((SHARE.position - BAR.position) * u, SHARE.size * u)
 	piece(nav, "share-tube", st, u)
@@ -353,7 +377,7 @@ static func draw_bar(nav) -> void:
 	if s.is_empty():
 		return
 	var a := float(s["a"]) * (1.0 - float(nav.spop))
-	var box := slot(509, 132, 286, 38, u)
+	var box := slot(509, 127.5, 286, 38, u)
 	box.position.y += 8.0 * k * float(nav.spop) * float(nav.spop)
 	var ic := 12.0 * k
 	var fs := HudP1.fit(str(s["text"]), 12.5, k, box.size.x - ic - 2.0 * k, HudP1.RAJ)
@@ -522,8 +546,8 @@ static func draw_skill(sl) -> void:
 		state = "x%d" % sl.fires
 	elif not off and sl.cd > 0.0:
 		state = "%d" % int(ceil(sl.cd))
-	var r1 := slot(35, 165, 178, 44, u)
-	var r2 := slot(31, 214, 186, 39, u)
+	var r1 := slot(35, 168, 178, 44, u)
+	var r2 := slot(31, 217, 186, 39, u)
 	r1.position += o
 	r2.position += o
 	words(sl, state, r1, 15.0, k, HudP1.GOLD if state == "READY" else Color(HudP1.INK, 0.55 if off else 1.0), HudP1.RUSSO)
@@ -577,7 +601,7 @@ static func draw_hint(dock) -> void:
 		rest = rest.get_slice("  ·  tap the slot", 0)
 		rw = HudP1.RAJ.get_string_size(rest, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var x := (pn.size.x - nw - gap - rw) / 2.0
-	var y := pn.size.y / 2.0
+	var y := glass("hint-bar", Rect2(Vector2.ZERO, pn.size), u).get_center().y
 	HudP1.text(pn, nm, Vector2(x, y), fs, Rules.seat_color(str(dock.human)), HudP1.RUSSO, -1)
 	HudP1.text(pn, rest, Vector2(x + nw + gap, y), fs, HudP1.INK, HudP1.RAJ, -1)
 
@@ -761,14 +785,15 @@ static func draw_action(w) -> void:
 		nm = str(w.title).get_slice(" ", 0)
 	if RelaySign.WORDS.has(str(w.glyph)):             # (the sign says 360, or 5 s)
 		nm = "TURN" if str(w.glyph) == "full" else "SWITCH"
-	words(w, nm, slot(30, 115, 206, 44, u), 13.0, k, HudP1.INK if lit else HudP1.DIM_INK, HudP1.RUSSO)
+	words(w, nm, slot(30, 111.5, 206, 44, u), 13.0, k, HudP1.INK if lit else HudP1.DIM_INK, HudP1.RUSSO)
 	var low: String = w.why if w.why != "" else str(w.cost).replace(" UNITS", "")
-	var box := slot(89, 169, 88, 44, u)
+	var box := slot(89, 168.5, 88, 44, u)
 	var tw := HudP1.RAJ.get_string_size(low, HORIZONTAL_ALIGNMENT_LEFT, -1, HudP1.fpx(12.5, k)).x
 	if tw > box.size.x - 8.0 * u:                          # FREE · 7.5 s, COOLDOWN: the long plate over the short one, same foot
 		var pw := maxf(tw + 26.0 * u, 96.0 * u)
 		box = Rect2((w.size.x - pw) / 2.0, w.size.y - 52.0 * u, pw, 52.0 * u)
 		piece(w, "price-plate", box, u, Color.WHITE if lit else Color(0.72, 0.72, 0.72))
+		box = glass("price-plate", box, u)
 	var short_ := low.is_valid_int()
 	HudP1.text(w, low, box.get_center(), HudP1.fpx(13.5 if short_ else 12.5, k), RED if w.afford < 1.0 else (HudP1.GOLD if lit else HudP1.DIM_INK), HudP1.RUSSO if short_ else HudP1.RAJ)
 
@@ -794,7 +819,7 @@ static func draw_card(hud, ci: Control) -> void:
 	var goo: Color = Hud12.goo_of(owner, hud.sim) if owner != "" else Color(0.75, 0.75, 0.75)
 	var cap := maxf(float(hud.sim.node_cap(n)), 1.0)
 	var f := clampf(float(n["units"]) / cap, 0.0, 1.0)
-	var c := slot(32, 50, 106, 106, u).get_center()
+	var c := slot(32, 52, 106, 106, u).get_center()
 	var hidden: bool = not hud.inspector_units.visible
 	piece(ci, "key-round", Rect2(c - Vector2(53, 53) * u, Vector2(106, 106) * u), u * 106.0 / 132.0)
 	HudP1.goo_socket(ci, c, 43.0 * u, 0.0 if hidden else f, goo, float(hud.sim.time), k)
@@ -803,13 +828,13 @@ static func draw_card(hud, ci: Control) -> void:
 		if hud.sim.relay_sign(n) != "":
 			RelaySign.draw(ci, c, 33.0 * u, HudP1.INK, HudP1.RUSSO, hud.sim.relay_sign(n))
 		else:
-			HudP1.text(ci, str(Rules.RELAY_GLYPH.get(n["relay"], "")), c, int(74.0 * u), HudP1.INK, hud.SYMBOL_FONT)
+			HudP1.text(ci, str(Rules.RELAY_GLYPH.get(n["relay"], "")), c - Vector2(0, 2.0 * u), int(74.0 * u), HudP1.INK, hud.SYMBOL_FONT)
 	else:
 		HudP1.ink_icon(ci, HudP1.icon(str(HudP1.STRUCT_ICON.get(str(n["structure"]), "F24_ooze_mark"))), c, 62.0 * u, HudP1.INK)
 	var head := str(hud.inspector_first.text).trim_prefix("·").strip_edges().to_upper()
 	if hud.inspector_tier.visible and int(n["tier"]) > 0:
 		head += " T%d" % int(n["tier"])
-	var r := slot(151, 39, 282, 46, u)
+	var r := slot(151, 36.5, 282, 46, u)
 	if HudP1.RUSSO.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, HudP1.fpx(12.5, k)).x > r.size.x:   # GOOKET LAUNCHER T3
 		head = head.replace(Rules.GAT_CAPS, Rules.GAT_SHORT).get_slice(" + ", 0)
 		if HudP1.RUSSO.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, HudP1.fpx(12.5, k)).x > r.size.x:   # ROTATION RELAY ran under the X
@@ -819,11 +844,11 @@ static func draw_card(hud, ci: Control) -> void:
 	var sub := "HIDDEN" if hidden else "%d / %d UNITS" % [Rules.shown(float(n["units"])), Rules.shown(cap)]
 	if building:
 		sub = "%d s" % int(ceil(float(n["build_timer"])))
-	words(ci, sub, slot(151, 91, 209, 44, u), 12.5, k, HudP1.TEAL, HudP1.RAJ, -1)
+	words(ci, sub, slot(151, 88.5, 209, 44, u), 12.5, k, HudP1.TEAL, HudP1.RAJ, -1)
 	var shields := NodeNoir.shield_count(float(n["armour_cap"])) if owner != "" else 0
 	if shields > 0:
-		NodeNoir.plain_shields(ci, slot(366, 92, 69, 39, u).get_center(), shields, float(n["armour"]), 11.0 * k, 2.0 * k, 1.2 * k, hud.inspector_col)
-	var pr := slot(151, 145, 282, 21, u)
+		NodeNoir.plain_shields(ci, slot(366, 89.5, 69, 39, u).get_center(), shields, float(n["armour"]), 11.0 * k, 2.0 * k, 1.2 * k, hud.inspector_col)
+	var pr := slot(151, 142.5, 282, 21, u)
 	var pt := Rect2(pr.position.x, pr.get_center().y - 12.6 * u, pr.size.x, 25.2 * u)     # the share tube at 60 %
 	piece(ci, "share-tube", pt, u * 0.6)
 	var v := clampf(float(hud.inspector_progress.value) / 100.0, 0.0, 1.0) if building else (0.0 if hidden else f)
@@ -861,9 +886,10 @@ static func draw_send(sr, c: Vector2, accent: Color, goo: Color, units: float) -
 static func ring_word(sr, p: Vector2, t: String, pt: float, col: Color, goo: Color) -> void:
 	var fs := int(ceil(pt * sr.ppx - 0.01))
 	var f: Font = HudP1.RUSSO
-	var at := p + Vector2(-f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / 2.0, (f.get_ascent(fs) - f.get_descent(fs)) / 2.0)
+	var at := p + Vector2(-f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / 2.0, UiKit.cap(f, fs) / 2.0)
 	sr.draw_string_outline(f, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, int(fs * 0.2)), Color(goo.darkened(0.88), 0.9))
 	sr.draw_string(f, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	TextProbe.word(sr, t, at, f, fs, f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, Rect2(), 1)
 
 
 static func draw_send_fan(sr, c: Vector2, accent: Color, goo: Color, units: float) -> void:

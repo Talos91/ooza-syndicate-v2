@@ -169,6 +169,8 @@ static func draw_part(ci: CanvasItem, fam: String, key: String, st: String, r: R
 	## a6: the A6 HOME master for its nine families. A key bigger than its native size: caps3.
 	if HudI5.on() and is44(fam) and PageI5.skin(ci, fam, st, r, u, tints, fill, masks_only):   # TEST (--hud-i5): the painted parts
 		return
+	if TextProbe.on:
+		TextProbe.note(ci, {"p": "old:" + fam, "r": r, "u": u / 3.0})
 	var a := use_a6(fam, a6)
 	var v := variant(fam, key, a)
 	if v.is_empty():
@@ -496,6 +498,14 @@ class Btn extends Button:
 			x1 = (float(a[0]) + float(a[2])) * k
 		return Rect2(art.position + Vector2(x0, float(a[1]) * k), Vector2(x1 - x0, float(a[3]) * k))
 
+	func mid44() -> float:
+		## How far the middle of a menu44 key's glass lies under the middle of the key (its rims differ).
+		if not HudI5.on():
+			return 1.0 * u
+		var n := "key-gold" if fam == "GOLD44" else "key-oval"
+		var k := minf(u / 3.0, minf(art.size.x, art.size.y) / (204.0 if fam == "GOLD44" else 132.0))
+		return HudI5.glass(n, art, k).get_center().y - art.get_center().y
+
 	func scale_k() -> float:
 		## The art's even scale against the native part (1 = native size).
 		var v := Kit45.variant(fam, key, a6)
@@ -578,12 +588,13 @@ class Btn extends Button:
 		var col := ink if ink.a > 0.0 else Kit45.ink_on(fam, key, st, sl, a6)
 		if Kit45.is44(fam):                            # menu44: Russo One 15 pt (17 on gold) centred, or at the left (`left44`)
 			var fs44 := (size_pt if size_pt > 0.0 else (17.0 if fam == "GOLD44" else 15.0)) * u
+			var dy := mid44()
 			var gx0 := lr.position.x if glyph != null and glyph_rect.size.x > 0.0 else art.position.x
-			var lr44 := Rect2(gx0 + 4.0 * u, art.position.y + 1.0 * u, art.end.x - gx0 - 8.0 * u, art.size.y)
+			var lr44 := Rect2(gx0 + 4.0 * u, art.position.y + dy, art.end.x - gx0 - 8.0 * u, art.size.y)
 			if left44:
-				lr44 = Rect2(art.position.x + 14.0 * u, art.position.y + 1.0 * u, art.size.x - 30.0 * u, art.size.y)
+				lr44 = Rect2(art.position.x + 14.0 * u, art.position.y + dy, art.size.x - 30.0 * u, art.size.y)
 			if label_box44.size.x > 0.0:
-				lr44 = Rect2(art.position + label_box44.position * u + Vector2(0, 1.0 * u), label_box44.size * u)
+				lr44 = Rect2(art.position + label_box44.position * u + Vector2(0, dy), label_box44.size * u)
 			if sub44 != "":
 				Kit45.draw_text(self, m, sub44, Rect2(art.position.x + 12.0 * u, art.position.y + 3.0 * u, art.size.x - 40.0 * u, 15.0 * u), 11.0 * u, INK44_OFF if st == "DISABLED" else TEAL44, false, 0, 1, 0.88)
 				lr44 = Rect2(art.position.x + 12.0 * u, art.position.y + 18.0 * u, art.size.x - (48.0 if acc_col.a > 0.0 else 32.0) * u, 21.0 * u)
@@ -591,7 +602,7 @@ class Btn extends Button:
 			else:
 				Kit45.draw_text(self, m, label, lr44, fs44, col, not thin, 0 if left44 else 1, 1)
 			if chev44:
-				Kit45.draw_text(self, m, ">", Rect2(art.end.x - 22.0 * u, art.position.y, 16.0 * u, art.size.y), 14.0 * u, INK44_OFF, true, 1, 1)
+				Kit45.draw_text(self, m, ">", Rect2(art.end.x - 22.0 * u, art.position.y + (dy if HudI5.on() else 0.0), 16.0 * u, art.size.y), 14.0 * u, INK44_OFF, true, 1, 1)
 			if acc_col.a > 0.0 and sub44 != "":            # the swatch: an 18 pt rounded square (r 3)
 				var sw := StyleBoxFlat.new()
 				sw.bg_color = acc_col
@@ -663,9 +674,8 @@ static func draw_text(ci: CanvasItem, m, t: String, r: Rect2, size_cu: float, co
 			lines[-1] = str(lines[-1]) + " " + last
 	var ifs := maxi(1, int(round(fs)))
 	var lh := f.get_height(ifs) * 0.98
-	var asc := f.get_ascent(ifs)
-	var total := lh * lines.size()
-	var y := r.position.y + (r.size.y - total) / 2.0 + asc
+	var high := UiKit.cap(f, ifs)                      # the block from the first line's capitals to the last line's foot, in the middle of r
+	var y := r.get_center().y + (high - lh * (lines.size() - 1)) / 2.0
 	for s in lines:
 		var line: String = s
 		while line.length() > 1 and w.call(line, ifs) > r.size.x + 0.5:
@@ -679,6 +689,7 @@ static func draw_text(ci: CanvasItem, m, t: String, r: Rect2, size_cu: float, co
 		elif align == 2:
 			x += r.size.x - lw
 		ci.draw_string(f, Vector2(x, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, ifs, col)
+		TextProbe.word(ci, line, Vector2(x, y), f, ifs, lw, r, align)
 		y += lh
 
 

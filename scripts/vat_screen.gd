@@ -320,7 +320,7 @@ func _text(c: Control, at: Vector2, s: String, pt: float, col: Color, max_art: f
 	if w > max_art * S:
 		fs = int(fs * max_art * S / w)
 		w = RUSSO.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var base := at.y * S + (RUSSO.get_ascent(fs) - RUSSO.get_descent(fs)) * 0.5
+	var base := at.y * S + UiKit.cap(RUSSO, fs) * 0.5
 	var p := Vector2(at.x * S - w * 0.5, base)
 	c.draw_string(RUSSO, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col, 0.35))   # (a soft glow under the letters)
 	c.draw_string_outline(RUSSO, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 2, Color(col, 0.3))

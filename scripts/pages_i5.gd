@@ -10,22 +10,15 @@ const R := 2438.0
 static func open(m, crumb: String, tab: String, title: String, sub: String, back := Callable(), reach := 200.0) -> PageI5:
 	## reach: where the pipe from the screen's side ends (under the page's panel).
 	m.bare_open(crumb, tab, back)
-	m.scene.show_room("pages")
+	m.room("pages")
 	var st := MenuBits.stage(m, m.content, m.content.size)
 	m._stage = st
 	var p := PageI5.open(m, st)
 	p.row(2)
-	pipes(p, reach)
+	p.sides(reach)
 	p.row(0)
 	p.top(title, sub, back if reach <= 200.0 else Callable(), "BACK")      # (JOIN has its own BACK beside the gold key)
 	return p
-
-
-static func pipes(p: PageI5, reach := 200.0) -> void:
-	var x0 := (-p.page.x - p.o.x) / p.u
-	p.pipe(x0, reach, 383, 114)
-	p.pipe(2500.0 - reach if reach <= 200.0 else 2532.0 - reach, x0 + p.full.x / p.u, 383, 114, true)
-	p.both(func(x: Callable, fl: bool): p.sleeve(x.call(38.0), 440.0, 136, fl))
 
 
 static func tabs(p: PageI5, list: Array, sel: String) -> void:
@@ -33,7 +26,7 @@ static func tabs(p: PageI5, list: Array, sel: String) -> void:
 	p.row(1)
 	var w := (R - L - 14.0 * (list.size() - 1)) / list.size()
 	for i in range(list.size()):
-		p.btn("key-oval", Rect2(L + i * (w + 14.0), 164, w, 132), str(list[i][1]), list[i][2], str(list[i][0]) == sel, false, 14.0)
+		Sfx.mark(p.btn("key-oval", Rect2(L + i * (w + 14.0), 164, w, 132), str(list[i][1]), list[i][2], str(list[i][0]) == sel, false, 14.0), "page")
 
 
 # ------------------------------------------------------------------ PROFILE
@@ -51,6 +44,7 @@ static func profile(m) -> void:
 	ArmiesI5.window(p, hole, fav)
 	var plate := Rect2(L, 706, 552, 284)
 	var top := p.tab_words(plate, "FAVOURITE", str(UiKit.NAMES[fav]))
+	top += 13.0                                             # (its three lines as one block in the middle of the plate)
 	Progression.level()
 	var lf := Progression.level_for(Progression.xp)
 	var who: String = m._account().player_name.to_upper()
@@ -147,13 +141,10 @@ static func guide(m) -> void:
 			m._pg[id] = n + d
 			m.show_help()
 		p.btn("key-oval", Rect2(x, ky, 170, 132), "<", turn.call(-1), false, n <= 0, 18.0)
-		p.say("%d / %d" % [n + 1, pages.size()], Rect2(x + 180, ky + 36, 150, 60), 15.0)
+		p.say("%d / %d" % [n + 1, pages.size()], Rect2(x + 180, ky + 35, 150, 60), 15.0)
 		p.btn("key-oval", Rect2(x + 340, ky, 170, 132), ">", turn.call(1), false, n >= pages.size() - 1, 18.0)
 	var rk := Rect2(R - 44.0 - 522.0, ky, 522, 132)
-	if m._guide_tab in ["factions", "skills"]:
-		p.btn("key-oval", rk, "ARMIES", func(): m.show_armies(), false, false, 15.0)
-	else:
-		p.btn("key-oval", rk, "TRAINING" if TutorialDirector.ENABLED else "TRAINING · SOON", m.show_tutorial, false, not TutorialDirector.ENABLED, 15.0)
+	p.btn("key-oval", rk, "ARMIES", func(): m.show_armies(), false, false, 15.0)
 	p.bar("guide")
 
 
@@ -167,7 +158,7 @@ static func settings(m) -> void:
 	var mid := box.get_center().x
 	p.stroke(Rect2(mid - 1.5, box.position.y + 40, 3, box.size.y - 80))
 	var rows := SettingsRows.rows()
-	var top := box.position.y + 24.0
+	var top := box.position.y + 21.0
 	var step := (box.size.y - 48.0) / 4.0
 	var quiet := not Sfx.sound_on()
 	var redraw := func(call: Callable): return func():
@@ -175,13 +166,13 @@ static func settings(m) -> void:
 		m._last_show.call()
 	var row := func(x: float, i: int, name: String, keys: Array) -> void:      # keys: [word, lit, call, off]; no call = the value between - and +
 		var y := top + step * (i + 0.5)
-		p.say(name, Rect2(x, y - 32, 250, 64), 15.0, Kit45.INK44, false, -1)
+		p.say(name, Rect2(x, y - 33, 250, 64), 15.0, Kit45.INK44, false, -1)
 		var w := (mid - L - 96.0 - 262.0 - 12.0 * (keys.size() - 1)) / keys.size()
 		for j in range(keys.size()):
 			var k: Array = keys[j]
 			var r := Rect2(x + 262.0 + j * (w + 12.0), y - 66, w, 132)
 			if not (k[2] as Callable).is_valid():
-				p.say(k[0], Rect2(r.position + Vector2(0, 34), Vector2(w, 64)), 16.0, Kit45.INK44_OFF if k[3] else Kit45.INK44)
+				p.say(k[0], Rect2(r.position + Vector2(0, 33), Vector2(w, 64)), 16.0, Kit45.INK44_OFF if k[3] else Kit45.INK44)
 				continue
 			p.btn("key-oval", r, k[0], k[2], k[1], k[3], 13.0)
 	var opts := func(id: String, off := false) -> Array:

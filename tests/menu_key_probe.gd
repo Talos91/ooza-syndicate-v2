@@ -6,8 +6,8 @@ extends Node
 ## Prints one line per page (smallest key h / w in pt, overflow count); --out writes every key; --kp-base=keys.json compares
 ## each key with the same label on the same page (ratio h / w) and FAILs any under --kp-min=1.3. Exit 0 = no FAIL.
 
-const PAGES := ["main", "online", "help", "options", "factions", "maps", "setup", "setup_advanced", "seats", "armies", "skills", "cosmetics",
-		"tutorial", "profile", "challenges", "leaderboard", "history", "account", "privacy",
+const PAGES := ["main", "online", "help", "options", "factions", "maps", "setup", "setup_advanced", "seats", "armies", "skills",
+		"profile", "challenges", "leaderboard", "history", "account", "privacy",
 		"sheet_ai", "sheet_setting", "delete_demo", "buy_demo", "skill_demo", "notice_demo", "gate_demo",   # round 04 (old-screens)
 		"room_demo", "room_rules", "room_colour", "room_setting", "room_seat", "room_ai_seat"]   # (room_demo: the screenshot helper's made-up room, last: it fakes Net)   # (CAMPAIGN is off: COMING SOON, no way in)
 const CARDS := ["MAP-THUMB-CARD", "CUST-SKIN-CARD", "CUST-CATEGORY-TILE", "SKILL-CARD", "SEAT-CARD", "MAP-CARD"]   # cards, not keys

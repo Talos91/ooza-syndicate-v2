@@ -111,7 +111,7 @@ static func sound_and_gear(m, st: Kit45.Stage) -> float:
 	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cross.size = snd.art.size
 	cross.draw.connect(func():
-		if Music.music_on():
+		if Sfx.heard():
 			return
 		var q := cross.size
 		var lw := maxf(1.5, 1.8 * st.u)
@@ -119,7 +119,7 @@ static func sound_and_gear(m, st: Kit45.Stage) -> float:
 		cross.draw_line(q * Vector2(0.80, 0.36), q * Vector2(0.62, 0.64), Color("e0485c"), lw))
 	snd.add_child(cross)
 	snd.pressed.connect(func():
-		Music.toggle_on()
+		Sfx.toggle_all()
 		Sfx.play_ui("tap")
 		cross.queue_redraw())
 	return x
@@ -159,6 +159,7 @@ static func tap_out(st: Kit45.Stage, page: Control, call: Callable) -> void:
 	c.size = page.get_viewport_rect().size / page.scale
 	c.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed:
+			Sfx.play_ui("back")
 			call.call_deferred())
 	st.add_child(c)
 

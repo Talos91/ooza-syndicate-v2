@@ -505,7 +505,7 @@
 "id": "e054",
 "type": "text",
 "file": null,
-"text": "R&D",
+"text": "",
 "x": 140,
 "y": 457,
 "w": 82,
@@ -531,7 +531,7 @@
 "file": null,
 "text": "VEX",
 "x": 140,
-"y": 501,
+"y": 479,
 "w": 147,
 "h": 60,
 "state": "RUNTIME",
@@ -546,7 +546,7 @@
 "anchor": "lm",
 "anchor_position": [
 140,
-536
+514
 ]
 },
 {

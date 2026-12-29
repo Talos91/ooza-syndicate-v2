@@ -32,7 +32,7 @@ static func draw(ci: CanvasItem, c: Vector2, r: float, col: Color, font: Font, s
 		ci.draw_line(c + Vector2(-r * 0.28, -r * 1.1), c + Vector2(r * 0.28, -r * 1.1), col, lw, true)
 	var fs := maxi(int(round(r * (0.68 if sign == "full" else 0.78))), 6)
 	var w := font.get_string_size(text(sign), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	ci.draw_string(font, c + Vector2(-w * 0.5, (font.get_ascent(fs) - font.get_descent(fs)) * 0.5), text(sign), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	ci.draw_string(font, c + Vector2(-w * 0.5, UiKit.cap(font, fs) * 0.5), text(sign), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 
 static func on_pad(glyph: Node3D, sign := "full") -> Node3D:

@@ -26,9 +26,11 @@ const MARGIN := {
 	"share-tube": [54, 20, 54, 20],
 	"top-bar": [4, 34, 4, 34],
 	"tube-straight": [0, 0, 0, 0],
+	"tube-upright": [0, 0, 0, 0],
 }
 const REPEAT := {
 	"housing-middle": {"x": 180},
 	"menu-tube-straight": {"x": 72},
 	"tube-straight": {"x": 144},
+	"tube-upright": {"x": 144},
 }

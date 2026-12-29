@@ -27,8 +27,7 @@ static func load_all() -> void:
 	if cf.load(path) != OK:                         # none yet, or no storage at all (private browsing)
 		Rules.goo_territory = core_territory == "goo"
 		return
-	var t := str(cf.get_value("_core", "territory", core_territory))
-	core_territory = t if t in ["neon", "goo"] and Cosmetics.SKINS else "neon"   # SKINS OUT: the 3.0 look = NEON
+	core_territory = "neon"                          # SKINS OUT: the 3.0 look = NEON
 	Rules.goo_territory = core_territory == "goo"    # 0.19.2: was a session-only Rules toggle in OPTIONS -
 	                                                  # nothing to migrate from (never persisted before)
 	for f in Rules.FACTION_LOADOUT:
@@ -122,17 +121,7 @@ static func is_default(faction: String) -> bool:
 	return lo["active"] == d["active"] and lo["map"] == d["map"]
 
 
-# ------------------------------------------------------------------ cosmetics (0.19.0, ARMIES > COSMETICS)
-static func cosmetic_loadout_for(faction: String, raw := false) -> Dictionary:
-	## Every family's pick for this faction, always all present, "default" filling in the rest. `raw`: the picks
-	## as saved, locked ones included (the ARMIES page shows them as locked); otherwise what plays.
-	_ensure()
-	var p: Dictionary = cosmetic_picks.get(faction, {}) if Cosmetics.SKINS else {}   # SKINS OUT: saved picks are ignored
-	var out := {}
-	for family in Cosmetics.OPTIONS:
-		var id := str(p.get(family, "default"))
-		out[family] = id if raw or is_unlocked(id, family, faction) else "default"   # a locked pick plays as the default
-	return out
+# ------------------------------------------------------------------ look picks of the old skins: kept in the file, worn by nobody
 
 
 static func set_cosmetic_pick(faction: String, family: String, id: String) -> bool:
@@ -186,11 +175,9 @@ static func map_has_relays(m: Dictionary) -> bool:
 # ------------------------------------------------------------------ the room (menu -> Net)
 static func send_to(net: Node, f: String) -> void:
 	## Your preset for faction f becomes your room loadout: before JOIN / CREATE it rides in the register and
-	## the roster, in a room it goes to the host (Net.set_loadout). Your ARMIES > COSMETICS pick rides the
-	## same way (Net.set_cosmetic; spec I: "sends the local loadout in online player info"). `net` is the
+	## the roster, in a room it goes to the host (Net.set_loadout). `net` is the
 	## Net autoload or a test's Net.
 	net.set_loadout(loadout_for(f))
-	net.set_cosmetic(cosmetic_loadout_for(f))
 
 
 static func room_faction(net: Node, f: String) -> void:

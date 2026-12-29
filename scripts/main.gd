@@ -32,15 +32,11 @@ extends Node3D
 ##   --look=bloom:0.75:4[,solar:1.2:2]      FACTION LOOK debug: a race's body size and lanes (Rules.FACTION_LOOK)
 ##   --focus=N --zoom=N                     frame node N up close (camera distance N m) in a normal match
 ##   --inspect=N                            force the ring open on node N (0.23.x radial redesign shots)
-##   --tutorial=N                           start tutorial N (1 quick start ... 5 team play; one not built yet plays the quick start) straight away
-##   --mission=vex:01                       CAMPAIGN: start that mission straight away (its briefing first)
-##   --campaign-all                         CAMPAIGN: every playable mission open (Campaign.all_open)
-##   --mission-start                        CAMPAIGN: skip the briefing (headless boot checks)
-##   --mission-shot=brief|hud|win|lose|details|endline --out=<dir>   CAMPAIGN: screenshot that screen as mission_<shot>.png, then quit
 ##   --versus-shot=<png>                    UI: DEPLOY with the menu's saved picks (--menu-mode=, --ui-cfg=...), screenshot
 ##                                           the VERSUS card, then quit (with --mission=<key> --mission-start: a mission's)
 ##   --end-shot=win|lose|draw|details|knockout|towers|pause|settings|out|reconnect --out=<dir>  UI: with --map=: that in-match screen as end_<shot>.png, then quit
 ##   --end-shot=real                        UI: plays on (--ff, --demo) until the Sim ends the match by itself; also end_real-before.png, its last live moment
+##   --end-tap                              with --end-shot: taps the map's monitor, end_<shot>-map.png, taps it closed again
 ##   --end-hold=N                           with --end-shot: shoot N frames after the screen opens (J4: the result entrance mid-way)
 ##   --player-name=NAME                     HUD pass: your name for this run only (screenshots; nothing is saved)
 ##   --scenario=notices [--focus=N --zoom=N]  HUD pass: every placed message at once (callouts, an off-screen arrow
@@ -173,22 +169,9 @@ var menu_layer: CanvasLayer
 const VatCountScript := preload("res://scripts/vat_count.gd")   # OOZE 3.0: the counts on each node's count screen
 static var relaunch := {}                     # survives a scene reload: Play again / Main menu
 static var last_map_path := ""                 # MAIN MENU remembers the last map played (0.19.0)
-# --- TUTORIAL (TUTORIAL-DESIGN.md §8): the lesson director, its coach overlay, the half-speed clock ---
-var director: TutorialDirector = null            # a lesson is on (null: a normal match)
-var coach: CoachOverlay = null
-var menu_faction := ""                           # the player's own menu faction, kept while a lesson plays VEX
-var menu_ai := ""                                # AUDIT FIX: the player's own menu AI level, kept while a lesson plays its own
-var _coach_version := -1
 static var menu_open := ""                       # after a relaunch: open this menu page instead of MAIN
 var relaunched := false                          # AUDIT FIX: this scene came from a relaunch carrying your faction (Menu)
-# --- CAMPAIGN (CAMPAIGN-DESIGN.md §4 / §5): the mission director, its overlay, the menu settings kept for afterwards ---
-var mission: MissionDirector = null              # a campaign mission is on (null: not one)
-var mission_overlay: MissionOverlay = null
-var mission_menu_faction := ""                   # the player's own menu faction / AI level, back after the mission
-var mission_menu_ai := ""
 var end_shot := ""                               # UI: --end-shot=win|lose|draw|details|pause|settings|out|reconnect (_end_shot)
-static var mission_arg_used := false             # --mission=<key> starts it once per run (a leave never loops back)
-# --- end CAMPAIGN ---
 # --- AUDIT FIX (2026-09-28, audit-sim A4 + audit-client A1): a room's settings never stay applied offline ---
 static var own_settings := {}                    # the player's own LAST STAND / ABILITIES / HIDDEN COUNTS, taken offline
 static var room_rules := false                   # a room's round wrote its settings and numbers into Rules (Net._launch)
@@ -219,7 +202,6 @@ func _ready() -> void:
 	PaintedTrial.boot(self)                            # PAINTED TRIAL (debug, --pt-stats): frame / draw-call readout
 	LabArena.boot(self)                                # LAB BUILD (feature arena_lab): Y-06 key, today / arena A switch, readout
 	Music.attach(self)                                 # MUSIC: the soundtrack follows this scene (music.gd; never on the room server)
-	MissionDirector.restore_settings()                 # CAMPAIGN / TUTORIAL: a mission's or lesson's pinned settings go back
 	if Net.online():                                   # a room launched (or relaunched) a round
 		Net.load_mark("main_ready")
 		room_rules = true                              # AUDIT FIX: Net._launch wrote the room's settings into Rules
@@ -243,11 +225,7 @@ func _ready() -> void:
 	if relaunch.has("map"):
 		map_path = relaunch["map"]
 		map_explicit = true
-	var tut_id := int(relaunch.get("tutorial", -1))     # TUTORIAL: a tutorial relaunched (REPLAY / RESTART)
-	var tut_first := bool(relaunch.get("first", false))
 	menu_open = str(relaunch.get("menu", ""))
-	var mission_key := str(relaunch.get("mission", ""))   # CAMPAIGN: RETRY / NEXT MISSION
-	var army_open := str(relaunch.get("army", ""))      # UI: CHANGE LOADOUT from a mission's result
 	relaunch = {}
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--progress="):              # PROGRESSION screenshot helper: a scratch save, never the real one
@@ -323,8 +301,6 @@ func _ready() -> void:
 		elif arg.begins_with("--thumb="):              # map thumbnail for the menu: no HUD, first frame
 			thumb_path = arg.substr(8)
 			map_explicit = true
-		elif arg.begins_with("--tutorial="):
-			tut_id = int(arg.substr(11))
 		elif arg.begins_with("--cast-at="):           # POWERS (DEBUG): a forced cast for screenshots (_debug_casts)
 			var cp := arg.substr(10).split(":")
 			if cp.size() >= 4:
@@ -354,25 +330,8 @@ func _ready() -> void:
 	if window_size != Vector2i.ZERO:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 		DisplayServer.window_set_size(window_size)
-	# CAMPAIGN: a mission relaunched (RETRY / NEXT MISSION) or --mission=<key> goes straight in - checked before
-	# the tutorial's first launch, so a fresh profile never lands in the quick start instead
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--mission=") and not mission_arg_used:
-			mission_key = arg.substr(10)
-			mission_arg_used = true
-		elif arg == "--campaign-all":
-			Campaign.all_open = true
-	if mission_key != "":
-		start_mission(mission_key)
-		return
-	# --- end CAMPAIGN ---
-	if tut_id >= 0 and not map_explicit:              # TUTORIAL: a lesson, straight in
-		start_tutorial(tut_id, tut_first)
-	elif map_explicit or demo or scenario != "" or not shots.is_empty():
+	if map_explicit or demo or scenario != "" or not shots.is_empty():
 		_start_map(map_path)
-	elif TutorialDirector.first_launch_due(OS.get_cmdline_user_args(), Net.online() or Net.in_room() or Net.status != "" \
-			or not Net.rejoin.is_empty()):
-		start_tutorial(TutorialDirector.FIRST_ID, true)   # TUTORIAL §7: the first launch opens the quick start (skippable)
 	else:
 		if not map_explicit and last_map_path != "":   # MAIN MENU keeps the last map played (0.19.0)
 			map_path = last_map_path
@@ -397,19 +356,14 @@ func _ready() -> void:
 				(menu_layer as Menu).mode = arg.substr(12)
 			elif arg.begins_with("--menu-colour="):        # screenshot helper: pre-set SETUP's YOUR COLOUR
 				(menu_layer as Menu).colour = arg.substr(14)
-		if menu_open != "":                              # TUTORIAL: LESSONS / ARMIES / NEW GAME from a lesson
-			if menu_open == "cosmetics":                 # (COSMETICS' BACK returns through ARMIES)
-				(menu_layer as Menu).show_armies()
-			if menu_open == "armies" and army_open != "":   # UI: a mission's CHANGE LOADOUT - its faction, BACK to CAMPAIGN
-				(menu_layer as Menu).show_armies(army_open, Callable(menu_layer, "show_campaign"))
-			else:
-				(menu_layer as Menu).call("show_" + menu_open)
+		if menu_open != "":                              # (ARMIES from a result)
+			(menu_layer as Menu).call("show_" + menu_open)
 			menu_open = ""
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with("--menu-page="):            # screenshot helper: open a menu page
 				(menu_layer as Menu).call("show_" + arg.substr(12))
 		for arg in OS.get_cmdline_user_args():
-			if arg.begins_with("--font-audit="):          # UI dev: SKILLS / CUSTOMIZE labels vs the 12.5 pt floor (+ shots)
+			if arg.begins_with("--font-audit="):          # UI dev: SKILLS labels vs the 12.5 pt floor (+ shots)
 				preload("res://scripts/font_audit.gd").run(self, menu_layer, arg.substr(13))
 				return
 		for arg in OS.get_cmdline_user_args():
@@ -423,12 +377,6 @@ func _ready() -> void:
 				var out := arg.substr(12)
 				for i in range(20):
 					await get_tree().process_frame
-				var wait := 0                              # CUSTOMIZE's model icons finish first
-				while LookThumbs.busy() and wait < 600:
-					await get_tree().process_frame
-					wait += 1
-				for i in range(30 if wait > 0 else 0):    # (a stage skin that loaded meanwhile takes over)
-					await get_tree().process_frame
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png(out)
 				print("screenshot ", out)
@@ -440,7 +388,7 @@ func _start_map(path: String) -> void:
 	map_path = path
 	last_map_path = path                               # MAIN MENU remembers it (0.19.0)
 	map = MapBuilder.load_map(path)
-	LookTheme.pick(str(map.get("code", "")), mission == null)   # THEMES / SETTING PICK: the match's setting before the world is built
+	LookTheme.pick(str(map.get("code", "")), true)   # THEMES / SETTING PICK: the match's setting before the world is built
 	_lm("map_json")
 	if not pitch_forced:                               # Alpha 18: each map's own camera angle (phone-fit probe)
 		if board3_cam():                               # OOZE 3.0: the one Board3 camera; the per-map table is not read
@@ -594,11 +542,11 @@ func _start_map(path: String) -> void:
 	route_label.outline_modulate.a = 0.0
 	add_child(route_label)
 	for seat in seats.values():
-		if (seat != HUMAN or demo) and scenario == "" and not online and director == null:   # (a lesson scripts its rival)
+		if (seat != HUMAN or demo) and scenario == "" and not online:
 			ais.append(SeatAI.new(seat, 2.5, ai_level))
 	if Repaint.staged:                                 # REPAINT TEST (debug only, --rp-stage): nobody plays
 		ais.clear()
-	if ff_to > 0.0 and not online and scenario == "" and director == null:
+	if ff_to > 0.0 and not online and scenario == "":
 		var ff_dt := 0.1                                # coarser than real frames (~0.05): still exact,
 		while sim.time < ff_to and not sim.over:         # much faster - only the end state is rendered
 			for ai in ais:
@@ -610,10 +558,6 @@ func _start_map(path: String) -> void:
 		print("fast-forwarded to t=%.1f%s" % [sim.time, " (match already over)" if sim.over else ""])
 		if Rules.quota:                                 # QUOTA (lab dev helper): the score and the next launch
 			print("%s; next launch: node %d" % [sim.quota_readout(), sim.last_stand_warn_node])
-	if director:                                       # TUTORIAL: the lesson stages its board (tutorial.gd)
-		director.begin(sim, map, SEAT_FACTIONS[HUMAN])
-	if mission:                                        # CAMPAIGN: the mission stages its board (mission_director.gd)
-		mission.begin(sim, map, HUMAN)
 	if scenario != "":
 		_stage_scenario()
 	elif focus_node >= 0 and focus_node < sim.nodes.size():
@@ -623,14 +567,6 @@ func _start_map(path: String) -> void:
 	for n in sim.nodes:
 		vis[n["id"]]["model_key"] = MapBuilder.model_for(n)
 		MapBuilder.apply_owner(vis[n["id"]]["parts"], n["owner"])
-	# --- 0.19.0 cosmetics (HUD agent, spec E/I): each seat's structure look, applied once. Offline:
-	# your ARMIES pick for your seat, every other seat (AI) the default. Online: every seat's pick came
-	# from the host's launch packet (net.gd's "cosmetics", built from each player's roster "cosmetic" -
-	# empty for an AI-filled seat), so this same loop on every client covers remote seats too.
-	var net_cosmetics: Dictionary = Net.match_info.get("cosmetics", {}) if online else {}
-	for seat in seats.values():
-		var co: Dictionary = ArmyPresets.cosmetic_loadout_for(SEAT_FACTIONS[HUMAN]) if (seat == HUMAN and not online) else net_cosmetics.get(seat, {})
-		Cosmetics.set_loadout(seat, co)
 	if _staged:
 		await _staged_frame("views", 4)
 	hud = Hud.new()
@@ -640,8 +576,6 @@ func _start_map(path: String) -> void:
 	_hud_built_ppt = UiKit.hud_px_per_pt(get_viewport().get_visible_rect().size, mobile)
 	if scenery and scenery.pit:
 		scenery.pit.build_mounts(hud)                 # ROUND 44 B4: the HUD sits on the painted mounts
-	if director:
-		_tutorial_setup()
 	_apply_quality()
 	if _staged:
 		await _staged_frame("hud", 5)
@@ -663,8 +597,6 @@ func _start_map(path: String) -> void:
 	_lm("started")
 	Warmup.run(self, _staged)                          # MATCH FEEL: every effect's shader drawn once now, behind the VERSUS card (warmup.gd)
 	_lm("warmup_made")
-	if mission:                                        # CAMPAIGN: the briefing card, the match paused until START
-		_mission_setup()
 	if thumb_path != "":
 		hud.root.visible = false
 		for i in range(40):                           # let the rivers ease in
@@ -691,16 +623,16 @@ func _start_map(path: String) -> void:
 				("%s · %s" % [me["name"], me["faction"]]) if str(me["name"]) != "" else str(me["faction"])]])
 		if note != "":
 			hud.start_banner("", [note])
-	elif director == null:                             # (a lesson's coach card says what to do)
+	else:
 		var lines := []
-		var said := mission != null or VersusScreen.wanted(self)
+		var said := VersusScreen.wanted(self)
 		if not said:
 			var me := seat_who(HUMAN)
 			lines.append("%s · %s  ·  drag from your node to send" % [me["name"], me["faction"]])
 		if note != "":
 			lines.append(note)
 		hud.start_banner("" if said else str(map.get("name", "")).replace("*", "").to_upper(), lines)
-	if end_shot != "" and mission == null and director == null:   # UI
+	if end_shot != "":   # UI
 		_end_shot(end_shot)
 
 
@@ -956,12 +888,6 @@ func _my_name() -> String:
 
 
 func restart() -> void:
-	if mission:                                        # CAMPAIGN: RESTART / RETRY replays the mission
-		_mission_relaunch(mission.key)
-		return
-	if director:                                       # TUTORIAL: RESTART / TRY AGAIN restages the lesson
-		_tutorial_relaunch({"tutorial": director.lesson_id, "first": director.first_launch})
-		return
 	relaunch = {"map": map_path, "faction": SEAT_FACTIONS[HUMAN], "rival": SEAT_FACTIONS["B"], "ai": ai_level, "mode": mode, "colour": color_choice,
 			"loadout": LOADOUTS.get(HUMAN, {})}
 	get_tree().reload_current_scene()
@@ -1063,15 +989,9 @@ static func restore_own_settings() -> void:
 
 func to_menu(page := "") -> void:
 	## `page` (UI, Alpha 21: the result screen's CONTINUE / CHANGE LOADOUT): open that menu page instead of MAIN.
-	if started and not sim.over and director == null and mission == null:   # PROGRESSION (Alpha 21): left early
+	if started and not sim.over:   # PROGRESSION (Alpha 21): left early
 		_telemetry_match(true)
 		Telemetry.perf_event("match")
-	if mission:                                        # CAMPAIGN: leaving a mission returns to the campaign page
-		_mission_leave(page)
-		return
-	if director:                                       # TUTORIAL §7: leaving a lesson marks the tutorial offered, and the
-		_tutorial_leave({"menu": page} if page != "" else {})   # menu gets your own faction, AI level and loadout back (AUDIT FIX)
-		return
 	if online:                                         # LEAVE ROOM: the room closes for us
 		Net.leave()
 	relaunch = {"faction": SEAT_FACTIONS[HUMAN], "rival": SEAT_FACTIONS["B"], "ai": ai_level, "mode": mode, "colour": color_choice,
@@ -1268,9 +1188,9 @@ func board3_cam() -> bool:
 
 func _zoom_enabled() -> bool:
 	## Player zoom (pinch / wheel): OFF since 0.30.6 (Rules.PLAYER_ZOOM, Daniele 2026-12-02 "need to remove ability to zoom").
-	## When on: normal matches, missions and online; not lessons (the coach's spotlight), staged scenarios, thumbnails, or
+	## When on: normal matches and online; not staged scenarios, thumbnails, or
 	## while the Last Stand eases in.
-	return Rules.PLAYER_ZOOM and director == null and scenario_focus == Vector3.INF and thumb_path == "" and not _view_fit.is_empty() 			and _zoom_t < 0.0
+	return Rules.PLAYER_ZOOM and scenario_focus == Vector3.INF and thumb_path == "" and not _view_fit.is_empty() 			and _zoom_t < 0.0
 
 
 func _zoom_at(from: Vector2, to: Vector2, factor: float) -> void:
@@ -1315,12 +1235,10 @@ func _fit_nodes(nodes: Array) -> Array:
 	var use_hud: bool = hud != null and thumb_path == ""
 	var left: float = (hud.side_panel.position.x + hud.side_panel_width() + 14.0) if use_hud else 8.0
 	var top: float = hud.top_used() if use_hud else 8.0
-	if use_hud and mission_overlay:                    # CAMPAIGN: the map fits under the objective strip too
-		top = maxf(top, mission_overlay.strip_bottom() + 6.0)
 	var bottom: float = vp.y - (hud.bottom_used() if use_hud else 8.0)
 	var right: float = vp.x - (hud.right_used() if use_hud else 8.0)   # PAUSE's column and the skill column (Alpha 24)
 	var free := Rect2(left, top, maxf(right - left, 100.0), maxf(bottom - top, 100.0))
-	if use_hud and not mission_overlay and MapCamera.FIT_PIT:   # map-pass: frame THE PIT (Daniele's frame 11-18), centred on it
+	if use_hud and MapCamera.FIT_PIT:   # map-pass: frame THE PIT (Daniele's frame 11-18), centred on it
 		free = pit_rect()
 	var pts := []
 	for n in nodes:
@@ -1792,16 +1710,7 @@ func node_action(method: String, id: int, args := {}) -> bool:
 		Net.order(method, id, args)
 		_last_order = [id, method, Time.get_ticks_msec()]   # the host's answer shows at this order's place
 		return true
-	if director:                                       # TUTORIAL: an order that would wreck the lesson's staging
-		var why := director.allow(method, id, args)
-		if why != "":
-			director.say(why)
-			return false
 	var r := perform(HUMAN, method, id, args)
-	if director:
-		director.on_action(method, id, args, r[0])
-		if not r[0] and str(r[1]) != "" and not hud.shows("notices"):
-			director.say(str(r[1]))                   # before L3 the refusals speak on the coach card
 	# 0.20.6 declutter (Daniele: "remove all notices of things like send... better is in game text"): an
 	# accepted order is routine (drag preview / node badges / floaters already show it); only a refusal
 	# needs a word, since nothing else on screen explains why nothing happened - HUD pass: said where the order was
@@ -1905,9 +1814,8 @@ func perform(seat: String, method: String, id: int, args := {}) -> Array:
 
 
 func debug_allowed() -> bool:
-	## PROTO DEBUG: the Debug panel's GAME SPEED / MY PRODUCTION work only in a proto build, offline, outside lessons
-	## and campaign missions (their scripts run on their own clocks).
-	return Rules.proto_debug and not online and director == null and mission == null
+	## PROTO DEBUG: the Debug panel's GAME SPEED / MY PRODUCTION work only in a proto build, offline.
+	return Rules.proto_debug and not online
 
 
 func debug_speed() -> int:
@@ -1947,8 +1855,6 @@ func _process(delta: float) -> void:
 			sim.step(dt)
 	elif not paused:
 		var sdt := dt
-		if director:                                   # TUTORIAL: the director first, then the Sim at its scale
-			sdt = _tutorial_step(dt)
 		# PROTO DEBUG: GAME SPEED runs the whole sim (AI included) xN in chunks of at most Rules.DEBUG_SUBSTEP
 		var reps := 1
 		var speed := debug_speed()
@@ -1964,8 +1870,6 @@ func _process(delta: float) -> void:
 				if not _cast_at.is_empty() or not _aim.is_empty():   # POWERS (DEBUG): --cast-at / --aim
 					_debug_casts()
 			sim.step(sdt)
-			if mission:                                    # CAMPAIGN: the objective after the Sim's step
-				mission.step(sdt)
 	hordes.sync(sim, HUMAN)
 	for n in sim.nodes:
 		var entry: Dictionary = vis[n["id"]]
@@ -1995,10 +1899,6 @@ func _process(delta: float) -> void:
 	if online:
 		Net.push_effects(sim.fx_events)              # host: the guests see the same bursts and falls
 	for ev in sim.fx_events:
-		if director:
-			director.on_event(ev)
-		if mission:                                   # CAMPAIGN
-			mission.on_event(ev)
 		fx.handle(ev)
 		skill_fx.handle(ev)
 		if juice:
@@ -2113,8 +2013,6 @@ func _process(delta: float) -> void:
 		if juice.strip_on:
 			juice.strip_step(self)
 	hud.sync(dt, cam)
-	if director:
-		_coach_sync()
 	_trace_t += dt
 	if _trace_t >= 2.0:
 		_trace_t = 0.0
@@ -2170,9 +2068,10 @@ func _end_shot(what: String) -> void:
 	## The match ends here as `what` says (win: seat A, lose: seat B, draw: nobody), paid into a scratch progress file
 	## (never the player's own), so Progression's strip shows real lines; then the screen, saved as end_<what>.png.
 	if DisplayServer.get_name() == "headless":         # (nothing to shoot: with --ff=1200 this says when the match ends)
-		print("end-shot: %.1f s, over %s, winner '%s', %s, fallen %d of %d" % [sim.time, sim.over, sim.winner, sim.end_reason_line(), sim.collapsed.size(), sim.nodes.size()])
+		print("end-shot: %.1f s, over %s, winner '%s', %s, fallen %d of %d, line '%s'" % [sim.time, sim.over, sim.winner, sim.end_reason_line(), sim.collapsed.size(), sim.nodes.size(), TurningPoint.line(sim, HUMAN)])
 		get_tree().quit()
 		return
+	TextProbe.on = "--text-gaps" in OS.get_cmdline_user_args()
 	for i in range(60):                                # the board settles (and --ff's end state renders)
 		await get_tree().process_frame
 	var live: Image = null
@@ -2234,6 +2133,26 @@ func _end_shot(what: String) -> void:
 	var out := "%s/end_%s.png" % [shot_dir if shot_dir != "" else OS.get_user_data_dir(), what]
 	get_viewport().get_texture().get_image().save_png(out)
 	print("screenshot ", out)
+	if TextProbe.on:
+		TextProbe.dump(get_tree().root, out.replace(".png", ".json"))
+	if "--end-tap" in OS.get_cmdline_user_args():      # UI: a real tap on the map's monitor, end_<shot>-map.png, a tap to close it
+		var mk := hud.end_panel.find_child("MapKey", true, false) as Control
+		for tap in ["open", "close"]:
+			for down in [true, false]:
+				var ev := InputEventMouseButton.new()
+				ev.button_index = MOUSE_BUTTON_LEFT
+				ev.pressed = down
+				ev.position = get_viewport().get_screen_transform() * mk.get_global_transform_with_canvas() * (mk.size / 2.0)
+				ev.global_position = ev.position
+				Input.parse_input_event(ev)
+				await get_tree().process_frame
+			for i in range(30):
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			var seen := hud.end_panel.find_child("EndMapView", true, false) != null
+			print("end-tap %s: %s, the monitor is %s pt" % [tap, "PASS" if seen == (tap == "open") else "FAIL", mk.size * UiKit.pt_per_px(get_viewport().get_visible_rect().size)])
+			if tap == "open":
+				get_viewport().get_texture().get_image().save_png(out.replace(".png", "-map.png"))
 	if live != null:
 		live.save_png(out.replace(".png", "-before.png"))
 	var ep := EndPicture.of(self)
@@ -2280,8 +2199,6 @@ func _end_rule_stage(what: String) -> void:
 
 
 func _on_captured(node_id: int, new_owner: String, _old: String) -> void:
-	if mission:                                        # CAMPAIGN: a start node / vat / home lost
-		mission.on_captured(node_id, new_owner, _old)
 	if hud and hud.has_method("ai_event"):
 		hud.ai_event(new_owner, _old, node_id)
 	MapBuilder.apply_owner(vis[node_id]["parts"], new_owner)
@@ -2327,11 +2244,6 @@ func _on_finished(winner: String) -> void:
 	Telemetry.perf_event("match")                      # PROGRESSION (Alpha 21): this match's frame times
 	Telemetry.flush_soon()
 	hud.close_inspector()
-	if director and director.state != "released":       # TUTORIAL: the completion screen replaces the results (CONTINUE PLAYING plays on)
-		return
-	if mission:                                        # CAMPAIGN: the mission's result screen replaces the results
-		mission.step(0.0)
-		return
 	_record_progress()                                 # PROGRESSION: XP / SCRAP / challenges, before the results show them
 	hud.show_end(winner)
 	if not shots.is_empty():                              # automated run: the match ended before the
@@ -2353,7 +2265,7 @@ func _record_progress() -> void:
 		return
 	if not sim.factions.has(HUMAN):
 		return
-	var info := {"online": online, "ai_level": "" if online else ai_level, "tutorial": director != null}   # (a tutorial match pays nothing)
+	var info := {"online": online, "ai_level": "" if online else ai_level}
 	var result := Progression.result_from_sim(sim, HUMAN, info)
 	result["history"] = Progression.history_entry(sim, HUMAN, _history_info())   # MATCH HISTORY (0.20.5)
 	result["test_map"] = MapPool.is_test(str(map.get("code", "")))
@@ -2393,14 +2305,14 @@ func _history_info() -> Dictionary:
 # --- PROGRESSION: telemetry (Alpha 21, 01 Rules/TELEMETRY-PRIVACY-DESIGN.md) ---
 func _start_telemetry() -> void:
 	## A player's device only: never the match host, a headless run, a demo / scenario / fast-forward / screenshot run.
-	## First launch: the privacy notice (once; over the tutorial's first card or the menu, under the fullscreen gate).
+	## First launch: the privacy notice (once; over the menu, under the fullscreen gate).
 	var args := OS.get_cmdline_user_args()
 	for arg in args:
 		if arg.begins_with("--region="):               # screenshot / test helper: the EU (opt-in) or elsewhere notice
 			Telemetry.force_region = arg.substr(9)
 	var shot_run := false
 	for arg in args:
-		if arg.begins_with("--menu-shot=") or arg.begins_with("--mission-shot=") or arg == "--no-telemetry":
+		if arg.begins_with("--menu-shot=") or arg == "--no-telemetry":
 			shot_run = true
 	if "--privacy-preview" in args:                   # screenshot helper: the notice on scratch files, never the real ones
 		Telemetry.path = "user://privacy_preview.cfg"
@@ -2421,11 +2333,7 @@ func _start_telemetry() -> void:
 
 
 func _telemetry_page() -> String:
-	## What is on screen, for the perf sample: a lesson, a mission, a match, or the menu page.
-	if director != null:
-		return "lesson_%d" % director.lesson_id
-	if mission != null:
-		return "mission"
+	## What is on screen, for the perf sample: a match, or the menu page.
 	if started:
 		return "match"
 	if is_instance_valid(menu_layer) and menu_layer.has_method("telemetry_page_name"):
@@ -2975,479 +2883,6 @@ func _flush_inspect() -> void:
 		# empty radial menu appears"); enemy, neutral and allied nodes are read from their badges
 		if not paused and not sim.over and sim.nodes[id]["owner"] == HUMAN:   # Alpha 11 game.gd:588: never over the pause or end panel
 			hud.inspect(id, cam)
-
-
-# ================================================================== TUTORIAL (TUTORIAL-REWRITE-DESIGN.md)
-# The tutorial hooks, all here: start_tutorial (like start_match), the director stepped before the Sim with its time
-# scale (slow motion at the relay moment), the coach overlay fed from the director each frame (card, goal strip,
-# spotlight, hand, completion screens), and the ways out (CONTINUE PLAYING / REPLAY / LESSONS / ARMIES / MAIN MENU /
-# SKIP TUTORIAL). The director is non-null for the whole tutorial (also after CONTINUE PLAYING), so pinch / wheel zoom
-# stays off (_zoom_enabled).
-func start_tutorial(lesson_id: int, first := false, faction := "", colour := "") -> void:
-	## Entry from the TRAINING page, the first launch or a relaunch: tutorial `lesson_id` (1..5; one that is not built yet
-	## plays the quick start) on its map, your colour, VEX against EMBER (Daniele, 0.19.3: one faction for the whole
-	## tutorial - your menu faction is kept for afterwards), the Training AI as the rival (run by the director).
-	if not TutorialDirector.playable(lesson_id):
-		lesson_id = TutorialDirector.FIRST_ID
-	director = TutorialDirector.new(lesson_id)
-	director.first_launch = first
-	Telemetry.funnel("lesson_start", str(lesson_id))   # PROGRESSION (Alpha 21): the tutorial funnel
-	show_out_panel = false                             # no YOU'RE OUT in a tutorial: a TRY AGAIN instead (back on after CONTINUE PLAYING)
-	menu_faction = faction if faction != "" else str(SEAT_FACTIONS[HUMAN])
-	if colour != "":
-		color_choice = colour
-	SEAT_FACTIONS[HUMAN] = TutorialDirector.PLAYER_FACTION
-	SEAT_FACTIONS["B"] = TutorialDirector.RIVAL_FACTION
-	mode = "1v1"
-	menu_ai = ai_level                                 # AUDIT FIX: back on the menu after the lesson
-	ai_level = str(director.L.get("ai", ai_level))
-	MissionDirector.pin_settings({"last_stand": true, "hide_enemy_counts": false})   # AUDIT FIX: a lesson's own settings
-	# (ABILITIES: the tutorial's own data, TutorialDirector.begin; restored by main._ready's MissionDirector.restore_settings)
-	LOADOUTS = {HUMAN: director.loadout_for()}
-	fraction = director.fraction_start(fraction)
-	pitch_forced = false
-	if menu_layer:
-		menu_layer.queue_free()
-		menu_layer = null
-	var keep_last := last_map_path                    # a lesson map never becomes MAIN MENU's "last map"
-	_start_map(TutorialDirector.map_path_for(lesson_id))
-	last_map_path = keep_last
-
-
-func _tutorial_setup() -> void:
-	## After the HUD: the reveal stage, the coach overlay and its signals.
-	hud.reveal(director.reveal_keys(), director.reveal_keys())
-	coach = CoachOverlay.new()
-	coach.set_mobile(mobile)
-	coach.set_accent(Rules.seat_color(HUMAN))
-	coach.set_first_launch(director.first_launch)
-	add_child(coach)
-	coach.set_labels({"skip_step": TutorialDirector.line("skip_step"), "restart": TutorialDirector.line("restart"),
-			"exit": TutorialDirector.line("exit"), "skip_tutorial": TutorialDirector.line("skip_tutorial")})
-	coach.button_pressed.connect(_on_coach_button)
-	coach.skip_step.connect(func(): director.skip_step())
-	coach.restart.connect(restart)
-	coach.exit.connect(to_lessons)
-	coach.skip_tutorial.connect(func():                # SKIP TUTORIAL: MAIN, offered marked (to_menu); the run counts as
-		TutorialDirector.mark_skipped(director.lesson_id)   # skipped - nothing paid (Daniele, 2026-09-28)
-		to_menu())
-	director.completed.connect(_on_lesson_completed)
-	director.handler.connect(coach.handler_mood)      # the handler hops when a goal ticks, droops on a fail
-	var seen := {"stage": director.stage, "goal": director.current_id()}
-	director.changed.connect(func():                  # a stage that adds HUD parts reveals them with a glow
-		if director.current_id() != str(seen["goal"]):
-			seen["goal"] = director.current_id()
-			if not director.uses_inspector():
-				hud.close_inspector()                 # an inspector from an earlier goal never lingers over this one
-		if director.stage != int(seen["stage"]) and hud.gated:
-			var before := TutorialDirector.reveal_for(director.lesson_id, int(seen["stage"]))
-			seen["stage"] = director.stage
-			hud.reveal(director.reveal_keys(), director.reveal_keys().filter(func(k): return not k in before)))
-
-
-func _tutorial_step(dt: float) -> float:
-	## One frame of the tutorial: the UI state the goals read, the director, and the Sim's dt at its time scale.
-	director.ui_fraction = fraction
-	director.ui_inspector = hud.inspector_id
-	director.ui_armed = hud.dock.armed if hud.dock else -1
-	director.ui_monster_from = monster_from
-	director.step(dt)
-	return dt * director.time_scale
-
-
-func _coach_sync() -> void:
-	## The coach overlay follows the director: the card and the goal strip when they changed; the spotlight, the hand,
-	## the dodge rects and the UI rects every frame (the camera moves in the Last Stand).
-	if coach == null or _start_fit.is_empty():        # (the camera is fitted on the second frame)
-		return
-	if director.state == "released":                   # CONTINUE PLAYING: the coach is gone, the match plays on
-		return
-	if director.version != _coach_version and director.state != "complete":
-		_coach_version = director.version
-		var c := director.card()
-		if c["visible"]:
-			coach.show_step(c["header"], c["text"], int(c["dots"]), int(c["dot"]), str(c["button"]), bool(c.get("compact", false)))
-		else:
-			coach.hide_card()
-		coach.set_goals(director.chips() if director.state == "running" else [])
-	var tg := director.target()
-	var ring := []                                    # the tap targets: ONE small ring each (a node's rim, a relay's button)
-	for id in tg["nodes"]:
-		ring.append(cam.unproject_position(sim.nodes[id]["pos"]))
-	for id in tg.get("buttons", []):                  # RELAY V2: the rim button the hand taps - never a halo round node + button
-		ring.append(cam.unproject_position(_tap_point(int(id))))
-	var light := []                                   # lines, decks: only cut the dim (0.22.1: never fogged), no ring
-	if not tg.get("open", false):
-		for q in director.follow_points(tg):
-			light.append(cam.unproject_position(q))
-	var rects := []
-	for key in tg["rects"]:
-		var r := _tutorial_rect(str(key))
-		if r.size != Vector2.ZERO:
-			rects.append(r.grow(4.0))
-	var radius: float = 30.0                          # the light cut-out round follow points (lines, decks)
-	var ring_r: float = 26.0                          # the ring round a tap target
-	if not sim.nodes.is_empty():
-		var c0: Vector3 = sim.nodes[0]["pos"]
-		var px_m := cam.unproject_position(c0).distance_to(cam.unproject_position(c0 + cam.global_transform.basis.x))
-		radius = px_m * Rules.R * 1.35 * float(tg.get("radius", 1.0))
-		ring_r = px_m * float(tg.get("ring_m", Rules.R * 1.1))
-	if director.state == "complete":
-		ring = []
-		light = []
-		rects = []
-	var platforms := []                               # the card rather sits over empty sky than over a platform
-	var busy := []                                    # ... and the strip over none
-	for n in sim.nodes:
-		if not sim.collapsed.get(n["id"], false):
-			var sp := cam.unproject_position(n["pos"])
-			platforms.append(sp)
-			busy.append(Rect2(sp - Vector2(radius, radius) * 0.6, Vector2(radius, radius) * 1.2))
-	if hud.inspector_id >= 0:                         # the open inspector's ring, info panel and buttons
-		var ir := _inspector_target()
-		if ir.size != Vector2.ZERO:
-			busy.append(ir.grow(4.0))
-	if tg.get("open", false) and not (tg["lines"] as Array).is_empty():   # a watch moment: the card keeps off the line you watch
-		for q in director.follow_points(tg):
-			platforms.append(cam.unproject_position(q))
-			platforms.append(cam.unproject_position(q))   # (counted twice: a line matters more than a platform)
-	coach.set_obstacles(platforms)
-	coach.set_strip_avoid(busy)
-	var avoid := []                                   # the banner and the toasts never sit under the card
-	if hud.banner.visible:
-		avoid.append(hud.banner.get_global_rect())
-	avoid.append_array(hud.callouts.rects())          # HUD pass: the placed messages
-	coach.set_avoid(avoid)
-	coach.spotlight(ring, ring_r, rects, not tg.get("open", false), light, radius)   # a watch moment: no dim, one subtle ring
-	_tutorial_gesture()
-	coach.set_finger_down(not touches.is_empty() or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
-	var pause_r := hud.pause_button.get_global_rect()
-	if hud.music_button != null and hud.music_button.visible:
-		pause_r = pause_r.merge(hud.music_button.get_global_rect())
-	coach.set_dodge_rects(hud.top_panel.get_global_rect(), hud.side_panel.get_global_rect() if hud.side_panel.visible else Rect2(),
-			hud.dock.get_global_rect() if hud.dock.visible else Rect2(), pause_r)
-	hud.extra_ui_rects = coach.ui_rects()
-	if director.preview_relay >= 0 and hud.inspector_id == director.preview_relay and director.state == "running":
-		hud.overlay.hover_relay = director.preview_relay   # the relay-outcome preview stays up while inspected
-
-
-func _tutorial_rect(key: String) -> Rect2:
-	## A coach rect key on screen: "send:0.25", "action:<NAME>" (Hud.action_rect), "dock:<slot>",
-	## "send_panel", "top_bar", "dock", "inspector", "handler" (the creature beside the card).
-	var parts := key.split(":", true, 1)
-	match parts[0]:
-		"monster_icon":                               # 0.19.2: the monster over your ready hub
-			return hud.monster_icon_rect(int(parts[1]))
-		"send_panel":
-			return hud.side_panel.get_global_rect() if hud.side_panel.visible else Rect2()
-		"top_bar":
-			return hud.top_panel.get_global_rect()
-		"dock":                                       # "dock" = the whole dock, "dock:<slot>" one slot
-			if parts.size() > 1:
-				return hud.dock_slot_rect(int(parts[1]))
-			return hud.dock.get_global_rect() if hud.dock.visible else Rect2()
-		"inspector":
-			return _inspector_target()
-		"handler":
-			return coach.handler_rect() if coach else Rect2()
-		"send":
-			return hud.send_button_rect(float(parts[1]))
-		"action":
-			return _inspector_target(parts[1])
-	return Rect2()
-
-
-func _inspector_target(action := "") -> Rect2:
-	## THE one place the tutorial reads the node inspector's screen geometry: an action's button ("MACHINEGOON", "UPGRADE" ...),
-	## or with no name the whole open inspector. Nothing else in the tutorial code knows where the inspector puts things,
-	## so a new inspector layout (🧩 UI's radial menu) is a change to this function alone.
-	return hud.action_rect(action) if action != "" else hud.inspector_rect()
-
-
-func _tap_point(id: int) -> Vector3:
-	## RELAY V2: where the coach's hand taps node `id` - a relay's button (its visible cue; the node answers a double-tap
-	## too), otherwise the node centre.
-	var b = vis.get(id, {}).get("relay_button") if vis.has(id) else null
-	return b["tap"] if b is Dictionary else sim.nodes[id]["pos"]
-
-
-func _tutorial_gesture() -> void:
-	## The first of the goal's gesture alternatives that can be drawn right now (a press needs its button on screen -
-	## otherwise the next alternative, e.g. the tap that opens the inspector).
-	for g in director.gesture():
-		var kind := str(g[0])
-		match kind:
-			"tap", "double_tap":
-				if int(g[1]) >= 0:
-					coach.gesture(kind, cam.unproject_position(_tap_point(int(g[1]))))   # RELAY V2: a relay's button
-					return
-			"drag":
-				var a := int(g[1])
-				var b := int(g[2])
-				if a >= 0 and b >= 0:
-					var path := PackedVector2Array()
-					for q in director.route_points(a, b):   # AUDIT FIX (B1): the route and its path cached by the director
-						path.append(cam.unproject_position(q))
-					coach.gesture("drag", cam.unproject_position(sim.nodes[a]["pos"]), cam.unproject_position(sim.nodes[b]["pos"]), path)
-					return
-			"press":
-				var r := _tutorial_rect(str(g[1]))
-				if r.size != Vector2.ZERO:
-					coach.gesture("press", r.get_center())
-					return
-	coach.clear_gesture()
-
-
-func _on_coach_button(id: String) -> void:
-	if director.state == "complete":                   # a completion screen
-		var r := director.result
-		if r.get("final", false):                      # TRAINING COMPLETE (all five done)
-			match id:
-				"primary":                             # PLAY YOUR FIRST MATCH: NEW GAME, Casual preselected
-					_tutorial_leave({"ai": "Casual", "menu": "factions"})
-				"secondary:0":                         # ARMIES: put the Graduate vat on
-					_tutorial_leave({"menu": "cosmetics"})
-				"secondary:1":
-					_tutorial_leave({})                # MAIN MENU
-			return
-		match id:
-			"primary":                                 # CONTINUE PLAYING: the match goes on to its end
-				_tutorial_continue()
-			"secondary:0":
-				_tutorial_leave({})                    # MAIN MENU
-			"secondary:1":
-				_tutorial_relaunch({"tutorial": director.lesson_id})   # REPLAY
-		return
-	if director.state == "failed":                     # TRY AGAIN: the same board, fresh units
-		restart()
-	else:
-		director.press_button()
-
-
-func _tutorial_continue() -> void:
-	## CONTINUE PLAYING: the completion screen goes, the match plays on to its normal end with the normal results.
-	director.release()
-	show_out_panel = true
-	paused = false
-	coach.hide_card()
-	coach.set_goals([])
-	coach.clear_spotlight()
-	coach.clear_gesture()
-	hud.reveal_all()
-	hud.extra_ui_rects = []
-	coach.hide_complete()
-	if sim.over:                                       # the collapse already ended the match under the goals: its results now
-		_record_progress()
-		hud.show_end(sim.winner)
-
-
-func _on_lesson_completed(r: Dictionary) -> void:
-	## LESSON COMPLETE / TRAINING COMPLETE instead of the results screen (§6).
-	Telemetry.funnel("lesson_done", str(director.lesson_id),   # PROGRESSION (Alpha 21): the tutorial funnel
-			{"seconds": int(r.get("time", sim.time))})
-	paused = true
-	hud.close_inspector()
-	_end_drag()
-	if coach == null:
-		return
-	coach.hide_card()
-	coach.set_goals([])
-	if r.get("final", false):
-		var lines := []
-		if r.get("relay_kill", false):
-			lines.append(TutorialDirector.final_kill_line(int(r.get("kill_units", 0))))
-		var third := Progression.third_skill_line()        # TUTORIAL + PROGRESSION: above the Graduate vat line
-		if third != "":
-			lines.append(third)
-		if r.get("graduate", false):
-			lines.append(TutorialDirector.line("final_reward"))
-			lines.append(TutorialDirector.line("final_reward_line"))
-		else:
-			lines.append(TutorialDirector.line("final_locked"))
-		coach.show_training_complete(TutorialDirector.line("final_title"), lines, TutorialDirector.line("final_play"),
-				[TutorialDirector.line("final_armies"), TutorialDirector.line("final_menu")],
-				{"unlocked": r.get("graduate", false), "title": "GRADUATE VAT", "faction": SEAT_FACTIONS[HUMAN],
-				"scrap": int(r.get("scrap", 0))})              # TUTORIAL + PROGRESSION
-	else:
-		var lines: Array = (r.get("lines", []) as Array).duplicate()
-		lines.append("%s · %d:%02d" % [str(r.get("title", "")), int(r.get("time", 0.0)) / 60, int(r.get("time", 0.0)) % 60])
-		if r.get("skipped", false):                    # AUDIT FIX (Daniele, 2026-09-28): a skip doesn't complete it
-			lines.append(TutorialDirector.line("skipped_note"))
-		coach.show_complete(TutorialDirector.line("lesson_complete"), lines, TutorialDirector.line("continue_playing"),
-				[TutorialDirector.line("main_menu"), TutorialDirector.line("replay")],
-				int(r.get("scrap", 0)))                       # TUTORIAL + PROGRESSION
-	hud.extra_ui_rects = coach.ui_rects()
-
-
-func to_lessons() -> void:
-	## PAUSE > LESSONS, the card's EXIT, a completion screen's LESSONS: the TRAINING page.
-	_tutorial_leave({"menu": "tutorial"})
-
-
-func _tutorial_leave(extra: Dictionary) -> void:
-	TutorialDirector.mark_offered()
-	var own_ai := menu_ai if menu_ai != "" else ai_level   # AUDIT FIX: the menu's AI level, not the lesson's
-	relaunch = {"faction": menu_faction, "ai": own_ai if not extra.has("ai") else extra["ai"], "colour": color_choice,
-			"loadout": ArmyPresets.loadout_for(menu_faction)}
-	if extra.has("menu"):
-		relaunch["menu"] = extra["menu"]
-	if extra.has("ai"):
-		relaunch["ai"] = extra["ai"]
-	get_tree().reload_current_scene()
-
-
-func _tutorial_relaunch(extra: Dictionary) -> void:
-	relaunch = {"faction": menu_faction, "colour": color_choice}
-	if menu_ai != "":                                  # AUDIT FIX: the menu's AI level survives REPLAY / RESTART
-		relaunch["ai"] = menu_ai
-	relaunch.merge(extra, true)
-	get_tree().reload_current_scene()
-
-
-# ================================================================== CAMPAIGN (CAMPAIGN-DESIGN.md §4 / §5)
-# The mission hooks, all here: start_mission (like start_tutorial), the director stepped after the Sim, the overlay
-# (briefing, objective strip, result screen), the result recorded through Campaign.record, and the ways out
-# (NEXT MISSION / RETRY / CAMPAIGN; the pause menu's RESTART / MAIN MENU go the same ways).
-func start_mission(key: String, colour := "") -> void:
-	## Entry from the campaign page or a relaunch: the mission's faction (seat A) against its rival's (a normal
-	## SeatAI at the mission's level - never `director`, that is the tutorial's), 1v1, your ARMIES loadout for
-	## that faction; the last map played stays MAIN MENU's. A mission that can't be played yet (no map, a system
-	## not built) goes back to the campaign page.
-	var m := Campaign.mission(key)
-	Campaign.last_run = {}                             # AUDIT FIX: an earlier mission's result never replays
-	mission_menu_faction = str(SEAT_FACTIONS[HUMAN])
-	mission_menu_ai = ai_level
-	if colour != "":
-		color_choice = colour
-	if m.is_empty() or not Campaign.playable(m):
-		push_warning("mission %s is not playable in this build" % key)
-		mission = null
-		call_deferred("_mission_leave")
-		return
-	mission = MissionDirector.new(key)
-	Telemetry.funnel("mission_start", key)            # PROGRESSION (Alpha 21): the campaign funnel
-	show_out_panel = false                             # the result screen says it; no YOU'RE OUT on top
-	SEAT_FACTIONS[HUMAN] = str(m["faction"])
-	SEAT_FACTIONS["B"] = str(Campaign.rival_of(m).get("faction", "ember"))
-	mode = "1v1"
-	ai_level = str(m.get("ai", ai_level))
-	LOADOUTS = {HUMAN: ArmyPresets.loadout_for(SEAT_FACTIONS[HUMAN])}
-	VersusScreen.note_mission(key, menu_layer != null)   # UI: from the campaign page or a new mission: VERSUS after START
-	if menu_layer:
-		menu_layer.queue_free()
-		menu_layer = null
-	MissionDirector.pin_settings(MissionDirector.mission_pins(m))   # AUDIT FIX: the mission's own ABILITIES / LAST STAND / HIDDEN COUNTS
-	var keep_last := last_map_path                     # a mission map never becomes MAIN MENU's "last map"
-	_start_map(str(m["map"]))
-	last_map_path = keep_last
-
-
-func _mission_setup() -> void:
-	## After the HUD: the whole HUD (a mission gates nothing), the overlay, the briefing (paused until START).
-	hud.reveal_all()
-	mission_overlay = MissionOverlay.new()
-	add_child(mission_overlay)
-	mission_overlay.setup(self, mission, mobile)
-	mission_overlay.start_pressed.connect(_mission_start)
-	mission_overlay.action.connect(_on_mission_action)
-	mission.completed.connect(_on_mission_completed)
-	print("mission %s on %s: %s vs %s (%s AI)" % [mission.key, map_path, SEAT_FACTIONS[HUMAN], SEAT_FACTIONS["B"], ai_level])
-	var shot := ""
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--mission-shot="):
-			shot = arg.substr(15)
-	if "--mission-start" in OS.get_cmdline_user_args() or shot in ["hud", "win", "lose", "details", "endline"]:
-		mission_overlay.begin_match()
-		_mission_start()
-	else:
-		paused = true
-		mission_overlay.show_briefing()
-	if shot != "":
-		_mission_shot(shot)
-
-
-func _mission_start() -> void:
-	if VersusScreen.hold_mission(self):                # UI: the VERSUS card first; it calls _mission_start again
-		return
-	paused = false
-	mission.start()
-
-
-func _on_mission_completed(res: Dictionary) -> void:
-	## The mission is decided: the match stops, the run is recorded (best stars, the one-off SCRAP, unlocks), it
-	## also counts as a match for XP / challenges (Campaign.progress_match), and the result screen shows.
-	paused = true
-	hud.close_inspector()
-	_end_drag()
-	var summary := Campaign.record(mission.key, res)
-	Telemetry.funnel("mission_done", mission.key, {"result": "win" if res["won"] else "loss",   # PROGRESSION (Alpha 21)
-			"stars": int(res["stars"]), "seconds": int(float(res["time"]))})
-	Campaign.last_run = {"key": mission.key, "summary": summary}
-	var xp := Campaign.progress_match(sim, HUMAN, ai_level)
-	print("mission %s %s at %.1f s - %d star(s), optional %s, reward %s" % [mission.key, "won" if res["won"] else "lost",
-			float(res["time"]), int(res["stars"]), res["objective"], summary.get("reward", {}).get("state", "")])
-	mission_overlay.show_end(res, summary, xp)
-
-
-func _on_mission_action(id: String) -> void:
-	match id:
-		"next":
-			var nxt := str(Campaign.last_run.get("summary", {}).get("next", ""))
-			_mission_relaunch(nxt if nxt != "" else mission.key)
-		"retry":
-			_mission_relaunch(mission.key)
-		"loadout":                                     # UI: the result's CHANGE LOADOUT
-			_mission_leave("armies")
-		_:
-			_mission_leave()
-
-
-func _mission_relaunch(key: String) -> void:
-	relaunch = {"mission": key, "faction": mission_menu_faction, "colour": color_choice, "ai": mission_menu_ai}   # AUDIT FIX: + the menu AI
-	get_tree().reload_current_scene()
-
-
-func _mission_leave(page := "") -> void:
-	## CAMPAIGN / the pause menu's MAIN MENU: back to the campaign page (MAIN while this build's menu has none).
-	## UI: page "armies" (the result's CHANGE LOADOUT) opens ARMIES on the mission's faction instead.
-	MissionDirector.restore_settings()
-	var f := mission_menu_faction if mission_menu_faction != "" else str(SEAT_FACTIONS[HUMAN])
-	relaunch = {"faction": f, "ai": mission_menu_ai if mission_menu_ai != "" else ai_level, "colour": color_choice,
-			"loadout": ArmyPresets.loadout_for(f)}
-	relaunch["menu"] = "campaign"                      # (Menu.show_campaign)
-	if page == "armies":                               # UI: its BACK returns to the campaign page
-		relaunch["menu"] = "armies"
-		relaunch["army"] = str(SEAT_FACTIONS[HUMAN])
-	get_tree().reload_current_scene()
-
-
-func _mission_shot(what: String) -> void:
-	## --mission-shot=brief|hud|win|lose --out=<dir>: that screen, saved as mission_<what>.png, then quit. The
-	## result shots record into a scratch progress file, never the player's own.
-	if what in ["win", "lose", "details", "endline"]:   # (UI: details = the win's MATCH DETAILS page, endline its closing line)
-		Campaign.path = "user://campaign_shots.cfg"
-		Campaign.reset_progress()
-		Progression.path = "user://progress_shots.cfg"   # the XP / SCRAP of a shot never reaches the player's wallet
-		Progression.reload_all()
-	var wait: float = {"brief": 1.0, "hud": 9.0, "win": 3.0, "lose": 3.0, "details": 3.0, "endline": 3.0}.get(what, 1.0)
-	var t0 := Time.get_ticks_msec()
-	while (Time.get_ticks_msec() - t0) / 1000.0 < wait:
-		await get_tree().process_frame
-	if what in ["win", "lose", "details", "endline"]:
-		mission.finish_now(what != "lose", what != "lose", false)
-		t0 = Time.get_ticks_msec()
-		while (Time.get_ticks_msec() - t0) / 1000.0 < (1.0 if what == "endline" else MissionOverlay.END_LINE_SECONDS + 2.6):
-			await get_tree().process_frame
-		if what == "details":
-			mission_overlay.show_details()
-			for i in range(10):
-				await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	var out := "%s/mission_%s.png" % [shot_dir if shot_dir != "" else OS.get_user_data_dir(), what]
-	get_viewport().get_texture().get_image().save_png(out)
-	print("screenshot ", out)
-	get_tree().quit()
-# --- end CAMPAIGN ---
 
 
 func _hold_relay_pose(id: int, p: float) -> void:

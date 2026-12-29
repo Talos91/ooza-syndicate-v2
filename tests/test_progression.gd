@@ -19,7 +19,7 @@ func _init() -> void:
 	for p in [P1, P2]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 	Progression.path = P1
-	TutorialDirector.path = P2                    # a fresh tutorial save: the Graduate vat is locked
+	OldProgress.tutorial_path = P2                    # a fresh tutorial save: the Graduate vat is locked
 	Progression.reload_all()
 	# the shipped default (Daniele: "all open until lock switch"): a fresh profile has every skill and look open
 	check(Rules.UNLOCK_ALL_TESTING and Progression.unlock_all, "locks are off by default (UNLOCK_ALL_TESTING)")
@@ -70,10 +70,9 @@ func _wallet() -> void:
 	check(Progression.amount_text(1250) == "+1 250 SCRAP" and Progression.amount_text(-10, "premium") == "-10 CHIPS",
 			"amount text: %s / %s" % [Progression.amount_text(1250), Progression.amount_text(-10, "premium")])
 	for i in range(2, 10):
-		Progression.grant("tutorial:%d" % i, Rules.PROGRESSION["tutorial_lesson"])
+		Progression.grant("tutorial:%d" % i, 140)
 	check(Progression.balance() == 9 * 140 and Progression.balance() >= Rules.PRICES["skill"]["soft"],
 			"the 9 lessons pay 1 260: a 3rd skill (%d)" % Progression.balance())
-	check(Progression.third_skill_line() != "", "the tutorial's 3rd-skill line shows once the SCRAP covers it")
 
 
 func _levels() -> void:

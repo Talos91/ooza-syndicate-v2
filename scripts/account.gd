@@ -302,15 +302,13 @@ static func pack_save() -> Dictionary:
 		var p: String = _save_files()[key]
 		files[key] = FileAccess.get_file_as_string(p) if FileAccess.file_exists(p) else ""
 	var out := {"v": 1, "files": files}
-	var campaign = _campaign_script()
-	if campaign != null:
-		out["campaign"] = campaign.to_dict()
+	out["campaign"] = OldProgress.campaign()
 	return out
 
 
 static func restore_save(d: Dictionary) -> bool:
-	## Replaces the device's progress with a cloud copy (account wins), then reloads every store. Order (Campaign
-	## session): Progression first, then the campaign's copy, then its pending payouts.
+	## Replaces the device's progress with a cloud copy (account wins), then reloads every store. The old
+	## tutorial's and campaign's progress travels along unread (OldProgress).
 	if int(d.get("v", 0)) != 1 or not d.get("files") is Dictionary:
 		return false
 	var files: Dictionary = d["files"]
@@ -328,26 +326,13 @@ static func restore_save(d: Dictionary) -> bool:
 			f.close()
 	Progression.reload_all()
 	ArmyPresets.reload_presets()
-	TutorialDirector.reload_progress()
-	var campaign = _campaign_script()
-	if campaign != null and d.get("campaign") is Dictionary:
-		campaign.from_dict(d["campaign"])
-		if campaign.has_method("pay_pending"):
-			campaign.pay_pending()
+	if d.get("campaign") is Dictionary:
+		OldProgress.put_campaign(d["campaign"])
 	return true
 
 
 static func _save_files() -> Dictionary:
-	return {"progress": Progression.path, "armies": ArmyPresets.path, "tutorial": TutorialDirector.path}
-
-
-static func _campaign_script():
-	## The campaign (0.20.4) when this build has it - no hard dependency.
-	var p := "res://scripts/campaign.gd"
-	if not ResourceLoader.exists(p):
-		return null
-	var s = load(p)
-	return s if s != null and s.has_method("to_dict") and s.has_method("from_dict") else null
+	return {"progress": Progression.path, "armies": ArmyPresets.path, "tutorial": OldProgress.tutorial_path}
 
 
 func push_save() -> bool:

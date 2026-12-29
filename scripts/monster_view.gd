@@ -540,8 +540,6 @@ static func stage(main: Node, arg: String) -> void:
 			main.set_meta("stage_monster", hub)
 		"guns":
 			var home: int = sim.homes.get("A", 0)
-			if arg.count(":") >= 2:                       # guns:<k>:<look> - seat A's Machinegoon look
-				Cosmetics.set_loadout("A", {"machinegoon": arg.split(":")[2]})
 			var picks := []
 			for n in sim.nodes:
 				if n["id"] != home and n["node_kind"] == "common":
@@ -578,38 +576,6 @@ static func stage(main: Node, arg: String) -> void:
 			main.set_meta("stage_guns", pairs)
 			sim.nodes[home]["tier"] = 2                   # A's home as a T2 vat beside them, for scale
 			print("stage: guns at ", picks.slice(0, 4).map(func(x): return x["id"]), " lines ", pairs)
-		"skins":                                       # seat A in non-default looks everywhere (0.19.2 proof)
-			Cosmetics.set_loadout("A", {"vat": "reactor", "machinegoon": "spitter", "laser": "tesla", "forge": "anvil",
-					"monster_hub": "pit", "monster": "alt"})
-			var home: int = sim.homes.get("A", 0)
-			var hp: Vector3 = sim.nodes[home]["pos"]
-			var by_d := sim.nodes.duplicate()
-			by_d.sort_custom(func(a, b): return (a["pos"] as Vector3).distance_to(hp) < (b["pos"] as Vector3).distance_to(hp))
-			var relays := ["laser", "forge", "monster_hub"]
-			var guns := 2
-			var k := 0
-			for n in by_d:
-				if n["owner"] not in ["", "A"]:
-					continue
-				if n["node_kind"] == "relay" and not relays.is_empty():
-					n["owner"] = "A"
-					n["units"] = 150.0
-					n["structure"] = relays.pop_front()
-					n["monster_ready_t"] = 0.0
-					Sim._sync_legacy(n)
-					if n["structure"] == "monster_hub":
-						main.set_meta("stage_monster", n["id"])
-						main.set_meta("stage_monster_at", 2.6)
-				elif n["node_kind"] == "common" and n["id"] != home and k < 6:
-					n["owner"] = "A"
-					n["units"] = 60.0
-					n["tier"] = 2 + k % 2
-					if guns > 0:
-						n["structure"] = "machinegoon"
-						guns -= 1
-					Sim._sync_legacy(n)
-					k += 1
-			print("stage: skins ", by_d.filter(func(x): return x["owner"] == "A").map(func(x): return [x["id"], x["structure"], x["tier"]]))
 		"relays":                                      # seat A owns every relay; the first one fires at 0.6 s
 			var rel := []
 			for n in sim.nodes:
@@ -619,10 +585,6 @@ static func stage(main: Node, arg: String) -> void:
 					rel.append(n["id"])
 			main.set_meta("stage_relay", rel)
 		"vats":
-			var look := arg.split(":")[1] if arg.contains(":") else "faction"
-			var lo := Cosmetics.loadout("A")
-			lo["vat"] = look
-			Cosmetics.set_loadout("A", lo)
 			var k := 0
 			var sends := []                               # each vat sends a line out: the bodies drop out of its tanks
 			for n in sim.nodes:
@@ -637,7 +599,7 @@ static func stage(main: Node, arg: String) -> void:
 								sends.append([n["id"], link[0]])
 								break
 			main.set_meta("stage_guns", sends)
-			print("stage: vats ", look, " sends ", sends)
+			print("stage: vats, sends ", sends)
 	for n in sim.nodes:
 		MapBuilder.apply_owner(main.get("vis")[n["id"]]["parts"], n["owner"])
 

@@ -70,7 +70,7 @@ func _run() -> void:
 	while not bool(m.get("started")) and Time.get_ticks_msec() - tw < 30000:
 		await process_frame
 	await _secs(3.0)
-	print("MATCH %s started %s human %s sim %s t=%.1f, over %s director %s online %s scen %s" % [code, str(m.get("started")), human, str(sim), float(sim.time), str(sim.over), str(m.get("director")), str(m.get("online")), str(m.get("scenario"))])
+	print("MATCH %s started %s human %s sim %s t=%.1f, over %s online %s scen %s" % [code, str(m.get("started")), human, str(sim), float(sim.time), str(sim.over), str(m.get("online")), str(m.get("scenario"))])
 	sim = m.sim
 	# test setup: neutral nodes become yours (vats for the vat + Googatling, relays for the laser / Juicer, a launcher node)
 	var want := {"vat": -1, "machinegoon": -1, "laser": -1, "forge": -1, "launcher": -1}
