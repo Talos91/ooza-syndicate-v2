@@ -25,6 +25,7 @@ uniform float depth_m = 2.2;                                     // layer B lies
 uniform float swell = 1.3;                                       // m, how far the swell pushes the pattern
 uniform float gain = 1.0;
 uniform float calib = 0.0;
+uniform float sunk = 0.0;                                       // 0 full lake, 1 = HAZE_M down: the goo is seen through the haze of the pit
 varying vec3 wpos;
 uniform vec4 tone = vec4(0.1, 0.4, 0.5, 0.2);                    // display colour -> scene value (ArenaA.tone)
 vec3 to_scene(vec3 c) { c = clamp(c, 0.0, 1.0); vec3 q = c * c; return tone.x + tone.y * c + tone.z * q + tone.w * q * q * q; }
@@ -127,6 +128,6 @@ void fragment() {
 	c = mix(c, bc * (0.10 + 0.75 * max(c.r, c.g)), bl);          // the goo keeps its own light and dark
 	c *= 1.0 - shade_k * pull.w;
 #endif
-	ALBEDO = to_scene(c * gain);
+	ALBEDO = to_scene(mix(c * gain, vec3(0.110, 0.188, 0.184), 0.45 * smoothstep(0.0, 1.0, sunk)));
 	if (calib > 0.5) ALBEDO = vec3(pow(2.0, floor(SCREEN_UV.x * 24.0) * 0.4 - 8.8));
 }

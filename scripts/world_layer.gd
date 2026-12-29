@@ -16,9 +16,9 @@ extends Node3D
 ##  - a tube per node platform (not relays / junctions / plazas), from under the platform to the floor: goo flows up in the
 ##    owner's colour; a capture pushes
 ##    the old colour out of the bottom (neutral: it pushes out the gray native goo); a dropped node's tube drains and sinks;
-##  - falls: a splat where the bodies land + droplets, then goo blobs crawl to the nearest tube and ride up inside it.
-## Budget (phones): one draw per tube, one floor, three MultiMeshes (blobs, droplets, splats) with fixed pools;
-## a 100+ unit fall makes at most SPLATS_PER_FALL splats and CRAWL_PER_FALL blobs, the oldest are recycled.
+##  - falls: a splat where the bodies land + droplets (the gray blobs that crawled to a tube are gone since 2026-12-28).
+## Budget (phones): one draw per tube, one floor, two MultiMeshes (droplets, splats) with fixed pools;
+## a 100+ unit fall makes at most SPLATS_PER_FALL splats, the oldest are recycled.
 
 const SHADER_FLOOR := preload("res://shaders/world_floor.gdshader")
 const FLOORS_V2 := "res://assets/world/floors_v2/"   # R3A-2 geometry tiles: <kind>-base-v2.png, -variant-B..E-v2.png, crust
@@ -86,19 +86,12 @@ const INV_RATE := 0.8            # tube share per second the invader band moves
 const LAND_DROP := 26.0          # Fx.FLING_DROP: the bodies drop this far over FALL_S (ease-in)
 const FALL_S := 1.4
 const SPLATS_PER_FALL := 3
-const CRAWL_PER_FALL := 6        # blobs per fall event (one per CRAWL_UNITS shown units, at least one)
-const CRAWL_UNITS := 8.0
-const CRAWL_V := 2.4             # m/s along the floor
-# Crawl time: whatever the distance takes (Daniele 2026-11-06: "takes whatever time the splatted goo needs").
-const RISE_V := 5.0              # m/s up the tube
 const SPLAT_LIFE := 7.0
 const SPLAT_MAX := 48
 const MERGE_R := 0.5             # m past a fresh splat's blot edge (0.62 x size) where a body landing grows it instead
 const MERGE_T := 0.9             # s: how long a splat stays "fresh" for that
-const CRAWL_MAX := 48
 const DROP_MAX := 96
 const DROPS_PER_SPLAT := 8
-const RIDERS_PER_TUBE := 4
 # WORLD LORE (01 Rules/WORLD-LORE-2026-11.md): the native goo (the Locals) is plain GRAY - the colour no player picks. A
 # neutral tube holds gray native goo (a capture pushes it down); a splat is a "clock out": the goo turns gray on the
 # floor and crawls back gray, riding up the tube gray.
@@ -107,8 +100,6 @@ const CLOCK_OUT_T := 1.2         # s for a splat's colour to fade to gray
 const FLOOR_KINDS := ["street", "factory", "sewer", "lab"]   # per map (code hash); --floor=<kind> forces one
 const MIST_ABOVE := 7.0          # the drifting fog layer between arena and floor, this far above the floor
 const MIST_DENSITY := 0.3
-const ZAP_T := 0.22              # an enemy tube's door laser: beam time
-const ZAP_POOL := 6
 
 var sim: Sim
 var vis: Dictionary
@@ -124,17 +115,14 @@ var bodies_landed := 0
 var log_landings := false         # probes: [landing, its splat's centre, size] per body
 var landing_log: Array = []
 var locals: WorldLocals          # LOCALS MARCH: containment ring craters + the Locals walking to the tube doors
-var _zaps: Array = []            # pooled beams: {mi, t0}
-var zaps_done := 0
 var _floor: MeshInstance3D
 var flat := false                 # ROUND 44 B4 FLAT: the painted pit + one goo plane, no old floor world (setup)
 var pit3d: Pit3D                  # (flat, 0.30.7) the 3D draining pit; its 0:00 lake = floor_y
-var _tubes: Array = []           # [{id, mi, mat, r, top_off, owner, base, base_old, inv, inv_col, inv_seat, pushing, riders, alive, x, z, dirty}]
+var _tubes: Array = []           # [{id, mi, mat, r, top_off, owner, base, base_old, inv, inv_col, inv_seat, pushing, alive, x, z, dirty}]
 var _t := 0.0
 var _pending: Array = []         # [land time, event]
 var _low := false
 # pools (ring buffers)
-var _blob_mm: MultiMesh
 var _drop_mm: MultiMesh
 var _splat_mm: MultiMesh
 var _socket_mm: MultiMesh         # one floor socket per tube (owner-coloured ring)
@@ -152,12 +140,9 @@ static var FLOOR_TUBES := true
 static var FLOOR_PIPE_PROPS := false
 var drills: WorldDrill         # KIT2 SIZE D: collar / bit / legs / bands under every column (world_drill.gd; the demo keeps it on WorldRiver)
 var column: VatColumn            # VAT COLUMN: upgrade blueprint + the entrance module from the pit (vat_column.gd)
-var _blobs: Array = []           # {p, tube, col, t0, mode (0 hop, 1 crawl, 2 enter), v, dur, from}
 var _drops: Array = []           # {p, v, t0, col}
 var _splats: Array = []          # {p, size, t0, col, seed}
 var splats_made := 0             # probes read these
-var blobs_made := 0
-var riders_done := 0
 var sync_us := 0                 # the last sync's cost (perf probe)
 var _warm := 3                   # frames the pools draw one hidden instance so their shaders compile at load
 
@@ -426,7 +411,7 @@ func _build_tube(n: Dictionary) -> void:
 	var owner: String = n["owner"]
 	var tb := {"id": id, "mi": mi, "mat": m, "r": r, "top_off": TUBE_TOP_PILLAR if pillar else (TUBE_TOP_KIT2 if kit2 else TUBE_TOP),
 			"owner": owner, "base": _col(owner), "base_old": _col(owner), "inv": 0.0, "inv_col": _col(owner),
-			"inv_seat": "", "pushing": false, "riders": [], "alive": true, "drain": 0.0,
+			"inv_seat": "", "pushing": false, "alive": true, "drain": 0.0,
 			"x": (n["pos"] as Vector3).x, "z": (n["pos"] as Vector3).z, "top_y": 999.0}
 	_tubes.append(tb)
 
@@ -443,13 +428,6 @@ static func _col(seat: String) -> Color:
 func _build_pools() -> void:
 	var gm := ShaderMaterial.new()
 	gm.shader = SHADER_GOO
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.5
-	sphere.height = 1.0
-	sphere.radial_segments = 10
-	sphere.rings = 5
-	sphere.material = gm
-	_blob_mm = _mm(sphere, CRAWL_MAX, false)
 	var small := SphereMesh.new()
 	small.radius = 0.5
 	small.height = 1.0
@@ -600,10 +578,15 @@ func handle(ev: Dictionary) -> void:
 	_pending.append([_t + land, ev, shown])
 
 
-func fall_depth(y: float) -> float:
+func ground_y(p: Vector3) -> float:
+	## the goo now, or the drained bed (Pit3D); without the pit the floor
+	return pit3d.ground_y(p) if pit3d != null and is_instance_valid(pit3d) else floor_y
+
+
+func fall_depth(p: Vector3) -> float:
 	## F2: metres from a falling body's start height down to the floor - the fall views (Fx, UnitView) drop it that far,
 	## in true 3D (no scaling: it shrinks with the perspective), and report the hit with land_body.
-	return maxf(y - floor_y, 0.5)
+	return maxf(p.y - ground_y(p), 0.5)
 
 
 func land_body(p: Vector3, seat: String) -> void:
@@ -613,11 +596,12 @@ func land_body(p: Vector3, seat: String) -> void:
 
 func _land_bodies() -> void:
 	## Each landing makes a splat at its own x, z - or grows a fresh splat of its colour it fell into (a line pouring
-	## off a lip lands as one growing puddle) - with droplets; one gray crawler per new splat and per CRAWL_UNITS bodies.
+	## off a lip lands as one growing puddle) - with droplets. (No gray
+	## crawlers since 2026-12-28, Daniele: "gray locals spawning on fall no longer need, let's just leave the splash".)
 	for L in _landed:
 		var p: Vector3 = L[0]
 		var seat: String = L[1]
-		var at := Vector3(p.x, floor_y + 0.03, p.z)
+		var at := Vector3(p.x, ground_y(p) + 0.03, p.z)
 		var col := _col(seat)
 		bodies_landed += 1
 		var hit: Dictionary = {}
@@ -634,12 +618,9 @@ func _land_bodies() -> void:
 			_add_splat(at, 1.1, col)
 			_splats[-1]["seat"] = seat
 			_splats[-1]["n"] = 1
-			_add_blob(at, NATIVE_GRAY, seat)
 		else:
 			hit["n"] = int(hit["n"]) + 1                # the blot grows to take it in (its edge at 0.62 x size)
 			hit["size"] = minf(maxf(float(hit["size"]) + 0.12, (float(hit["dxz"]) + 0.45) / 0.62), 4.5)
-			if int(hit["n"]) % int(CRAWL_UNITS) == 0:
-				_add_blob(hit["p"], NATIVE_GRAY, seat)
 		if log_landings:
 			var sp3: Dictionary = _splats[-1] if hit.is_empty() else hit
 			landing_log.append([at, sp3["p"], float(sp3["size"])])
@@ -656,7 +637,6 @@ func _land(ev: Dictionary, shown: float) -> void:
 	var n_spl := mini(SPLATS_PER_FALL, maxi(1, int(ceil(shown / 12.0))))
 	n_spl = mini(n_spl, pts.size())
 	var size := clampf(1.4 + 0.5 * sqrt(shown / float(n_spl)), 1.6, 5.0)
-	var n_crawl := clampi(int(ceil(shown / CRAWL_UNITS)), 1, CRAWL_PER_FALL)
 	var fling: bool = ev.get("type", "") == "fling"
 	var centre: Vector3 = ev.get("centre", Vector3.ZERO)
 	for k in range(n_spl):
@@ -671,49 +651,22 @@ func _land(ev: Dictionary, shown: float) -> void:
 			var a := randf() * TAU
 			var sp := randf_range(2.0, 4.5)
 			_add_drop(at + Vector3(0, 0.2, 0), Vector3(cos(a) * sp, randf_range(3.0, 6.0), sin(a) * sp), col)
-		var mine := n_crawl / n_spl + (1 if k < n_crawl % n_spl else 0)
-		for j in range(mine):
-			_add_blob(at + Vector3(randf_range(-0.5, 0.5) * size * 0.5, 0, randf_range(-0.5, 0.5) * size * 0.5), NATIVE_GRAY,
-					str(ev.get("seat", "")))
 
 
 func _add_splat(at: Vector3, size: float, col: Color) -> void:
 	if _splats.size() >= SPLAT_MAX:
 		_splats.pop_front()
-	_splats.append({"p": at, "size": size, "t0": _t, "col": col, "seed": randf()})
+	_splats.append({"p": at, "size": size, "t0": _t, "col": col, "seed": randf(),
+			"bed": pit3d.bed_y(at) + 0.08 if pit3d != null else INF})
 	splats_made += 1
 
 
 func _add_drop(at: Vector3, v: Vector3, col: Color) -> void:
 	if _drops.size() >= _drop_mm.instance_count:
 		_drops.pop_front()
-	_drops.append({"p": at, "v": v, "t0": _t, "col": col})
+	_drops.append({"p": at, "v": v, "t0": _t, "col": col, "y": at.y - 0.2})
 
 
-func _add_blob(at: Vector3, col: Color, seat := "") -> void:
-	var best := -1
-	var bd := INF
-	for i in range(_tubes.size()):
-		var tb: Dictionary = _tubes[i]
-		if not tb["alive"] or not tb.get("shown", true):
-			continue
-		var d := Vector2(tb["x"] - at.x, tb["z"] - at.z).length()
-		if d < bd:
-			bd = d
-			best = i
-	if _blobs.size() >= CRAWL_MAX:
-		_blobs.pop_front()
-	var dist := maxf(bd - (_tubes[best]["r"] if best >= 0 else 0.0) - 0.2, 0.0)
-	if best >= 0 and _tubes[best].get("ent", false):   # R8: it crawls to the nearest door
-		var df := _door_front(_tubes[best], at)
-		dist = Vector2(df.x - at.x, df.z - at.z).length()
-	var dur := dist / CRAWL_V if best >= 0 else 2.0
-	_blobs.append({"p": at, "from": at, "tube": best, "col": col, "t0": _t + randf_range(0.0, 0.35), "mode": 0,
-			"dur": maxf(dur, 0.3), "size": randf_range(0.75, 1.15), "ph": randf() * TAU, "seat": seat})
-	blobs_made += 1
-
-
-# ------------------------------------------------------------------ per frame
 func sync(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_t += dt
@@ -737,14 +690,12 @@ func sync(dt: float) -> void:
 			add_child(drills)
 			drills.build(WorldDrill.FlatGround.new(self))
 		drills.step(dt)
-	_blobs_step(dt)
 	_drops_step()
 	_splats_step()
-	_zaps_step()
 	if _warm > 0:                                     # shader warm-up: one instance each, under the floor (the first
 		_warm -= 1                                    # real fall must not hitch on a compile - 63 ms seen without it)
 		var under := Transform3D(Basis.from_scale(Vector3.ONE * 0.01), (Vector3(_floor.position.x, floor_y - 2.0, _floor.position.z) if _floor != null else Vector3(0.0, floor_y - 2.0, 0.0)))
-		for mm in [_blob_mm, _drop_mm, _splat_mm]:
+		for mm in [_drop_mm, _splat_mm]:
 			if (mm as MultiMesh).visible_instance_count == 0:
 				(mm as MultiMesh).set_instance_transform(0, under)
 				(mm as MultiMesh).visible_instance_count = 1
@@ -817,135 +768,6 @@ func _tubes_step(dt: float) -> void:
 		m.set_shader_parameter("col_bot", bot_c)
 		m.set_shader_parameter("split", sp)
 		m.set_shader_parameter("push", 1.0 if tb["pushing"] else 0.0)
-		_riders_step(tb, dt, top)
-
-
-func _riders_step(tb: Dictionary, dt: float, top: float) -> void:
-	## WORLD PASS 2 (F3, Daniele: no gray circle / slug riding up inside the tube - the tube's own flow already shows the
-	## goo going up): riders are counted (probes) but no longer drawn; the tube shader's rider_y stays at its -999 default.
-	var riders: Array = tb["riders"]
-	if riders.is_empty():
-		return
-	var keep := []
-	for r in riders:
-		r[0] = float(r[0]) + RISE_V * dt
-		if r[0] < top - 0.3:
-			keep.append(r)
-		else:
-			riders_done += 1
-	tb["riders"] = keep
-
-
-func _blobs_step(_dt: float) -> void:
-	var keep := []
-	var shown := 0
-	for b in _blobs:
-		var age: float = _t - float(b["t0"])
-		var tb: Dictionary = _tubes[b["tube"]] if int(b["tube"]) >= 0 else {}
-		var size: float = b["size"]
-		var p: Vector3 = b["p"]
-		var dir := Vector3.FORWARD
-		var squash := 1.0
-		var target := Vector3(tb["x"], floor_y, tb["z"]) if not tb.is_empty() else p
-		var to := Vector3(target.x - p.x, 0.0, target.z - p.z)
-		if to.length() > 0.01:
-			dir = to.normalized()
-		if age < 0.0:                                 # not out of the splat yet
-			keep.append(b)
-			continue
-		if age < 0.35:                                # recoil out of the splat
-			p = b["from"] + Vector3(0, sin(age / 0.35 * PI) * 0.5, 0)
-			squash = 1.0 + 0.4 * sin(age / 0.35 * PI)
-		elif age < 0.35 + float(b["dur"]):             # crawl
-			var k := (age - 0.35) / float(b["dur"])
-			var from: Vector3 = b["from"]
-			var end := Vector3(target.x, floor_y, target.z)
-			if not tb.is_empty() and tb.get("ent", false):   # R8: to the column base's nearest door
-				end = _door_front(tb, from)
-			elif not tb.is_empty():
-				var away := Vector3(from.x - target.x, 0.0, from.z - target.z)
-				end = Vector3(target.x, floor_y, target.z) + (away.normalized() if away.length() > 0.01 else Vector3.RIGHT) * (float(tb["r"]) + 0.15)
-			p = from.lerp(end, k)
-			p.y = floor_y + 0.12
-			squash = 1.0 + 0.25 * sin(age * 9.0 + float(b["ph"]))
-		elif not Hover.on and not tb.is_empty() and _hostile(tb, str(b["seat"])):   # an ENEMY tube: its door lasers the goo
-			_zap(tb, p, b["col"])                       # the blob pops (not kept)
-			continue
-		elif age < 0.35 + float(b["dur"]) + 0.3 and not tb.is_empty():   # squeeze into the tube
-			var k2 := (age - 0.35 - float(b["dur"])) / 0.3
-			size *= 1.0 - k2
-		else:
-			if not tb.is_empty() and tb["alive"]:
-				(tb["riders"] as Array).append([floor_y + 0.4, b["col"]])
-			continue
-		b["p"] = p
-		var s := 0.95 * size
-		var basis := Basis.looking_at(dir, Vector3.UP).scaled(Vector3(s / squash, s * 0.5 * squash, s * squash))
-		_blob_mm.set_instance_transform(shown, Transform3D(basis, p))
-		_blob_mm.set_instance_color(shown, b["col"])
-		shown += 1
-		keep.append(b)
-	_blobs = keep
-	_blob_mm.visible_instance_count = shown
-
-
-func _door_front(tb: Dictionary, from: Vector3) -> Vector3:
-	## the point just in front of the column base's door nearest `from` (doors on the world's +-X / +-Z)
-	var best := Vector3.ZERO
-	var bd := INF
-	for d in WorldLocals.door_dirs():
-		var q := Vector3(float(tb["x"]) + d.x * (WorldTubes.APOTHEM + 0.3), floor_y, float(tb["z"]) + d.y * (WorldTubes.APOTHEM + 0.3))
-		var dd := Vector2(q.x - from.x, q.z - from.z).length()
-		if dd < bd:
-			bd = dd
-			best = q
-	return best
-
-
-func _hostile(tb: Dictionary, seat: String) -> bool:
-	var owner: String = tb["owner"]
-	return owner != "" and seat != "" and owner != seat and not sim.allied(owner, seat)
-
-
-func _zap(tb: Dictionary, at: Vector3, col: Color) -> void:
-	## Daniele: "an ENEMY tube's door lasers it" - a beam from the door at the tube's foot to the blob, the blob pops.
-	if _zaps.is_empty():
-		for i in range(ZAP_POOL):
-			var mi := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3(0.08, 0.08, 1.0)
-			mi.mesh = bm
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.visible = false
-			add_child(mi)
-			_zaps.append({"mi": mi, "t0": -99.0})
-	var z: Dictionary = _zaps[zaps_done % ZAP_POOL]
-	zaps_done += 1
-	var dir := Vector3(at.x - float(tb["x"]), 0.0, at.z - float(tb["z"]))
-	dir = dir.normalized() if dir.length() > 0.01 else Vector3.RIGHT
-	var door := Vector3(tb["x"], floor_y + 0.7, tb["z"]) + dir * float(tb["r"])
-	if tb.get("ent", false):                          # the upper laser strand of the base's door that faces the blob
-		var ax := Vector3(signf(dir.x), 0, 0) if absf(dir.x) > absf(dir.z) else Vector3(0, 0, signf(dir.z))
-		if WorldTubes.base45():
-			ax = Vector3(signf(dir.x), 0, signf(dir.z)).normalized()
-		door = Vector3(tb["x"], floor_y + WorldTubes.LASER_Y[1], tb["z"]) + ax * (WorldTubes.APOTHEM + 0.06)
-	var to := at + Vector3(0, 0.25, 0)
-	var mi2: MeshInstance3D = z["mi"]
-	var tc: Color = tb["base"]
-	mi2.material_override = Mats.glow(Color(tc.r, tc.g, tc.b).lightened(0.35))
-	var ln := maxf(door.distance_to(to), 0.05)
-	mi2.transform = Transform3D(Basis.looking_at((to - door) / ln, Vector3.UP).scaled(Vector3(1, 1, ln)), (door + to) / 2.0)
-	mi2.visible = true
-	z["t0"] = _t
-	for j in range(6):
-		var a := randf() * TAU
-		_add_drop(to, Vector3(cos(a) * 2.5, randf_range(2.0, 4.0), sin(a) * 2.5), col)
-
-
-func _zaps_step() -> void:
-	for z in _zaps:
-		if (z["mi"] as MeshInstance3D).visible and _t - float(z["t0"]) > ZAP_T:
-			(z["mi"] as MeshInstance3D).visible = false
 
 
 func _drops_step() -> void:
@@ -957,10 +779,10 @@ func _drops_step() -> void:
 			continue
 		var v: Vector3 = d["v"]
 		var p: Vector3 = (d["p"] as Vector3) + v * age + Vector3(0, -9.0 * age * age, 0)
-		if p.y < floor_y + 0.05:
-			p.y = floor_y + 0.05
+		var low: float = d["y"]
+		p.y = maxf(p.y, low + 0.02)
 		var s := 0.22 * (1.0 - age / 1.2) + 0.05
-		_drop_mm.set_instance_transform(shown, Transform3D(Basis.from_scale(Vector3(s, s * (0.6 if p.y <= floor_y + 0.06 else 1.2), s)), p))
+		_drop_mm.set_instance_transform(shown, Transform3D(Basis.from_scale(Vector3(s, s * (0.6 if p.y <= low + 0.03 else 1.2), s)), p))
 		_drop_mm.set_instance_color(shown, d["col"])
 		shown += 1
 		keep.append(d)
@@ -977,6 +799,8 @@ func _splats_step() -> void:
 			continue
 		var grow := 1.0 - pow(1.0 - clampf(age / 0.35, 0.0, 1.0), 3.0)
 		var size: float = float(s["size"]) * 2.0
+		if float(s["bed"]) < INF:                     # it floats on the goo, which sinks
+			s["p"].y = maxf(pit3d.lake_y() + 0.03, float(s["bed"]))
 		_splat_mm.set_instance_transform(shown, Transform3D(Basis.from_scale(Vector3(size, 1.0, size)).rotated(Vector3.UP, float(s["seed"]) * TAU), s["p"]))
 		_splat_mm.set_instance_color(shown, (s["col"] as Color).lerp(NATIVE_GRAY, clampf(age / CLOCK_OUT_T, 0.0, 1.0)))
 		_splat_mm.set_instance_custom_data(shown, Color(age / SPLAT_LIFE, s["seed"], grow, 0.0))
