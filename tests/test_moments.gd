@@ -26,6 +26,10 @@ func _ready() -> void:
 	var sc: Scenery = main.scenery
 	var free := sim.nodes.filter(func(n): return str(n["relay"]) == "" and not n["id"] in sim.homes.values())
 	var kinds := [["vat", 3], ["laser", 1], ["machinegoon", 2]]
+	if free.size() < 3:
+		check(false, "a 3.0 map is loaded (run it with -- --map=res://maps4/Y-17-....json)")
+		get_tree().quit(1)
+		return
 	for i in range(3):
 		free[i]["structure"] = kinds[i][0]
 		free[i]["tier"] = kinds[i][1]

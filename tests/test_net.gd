@@ -853,7 +853,7 @@ func _test_skill_fx() -> void:
 	# POWERS (0.22.2): each new power cast on the first target the Sim offers (Portal: the first entrance and its first exit)
 	hs.nodes[8]["tier"] = 2                            # (a structure Sinkhole may take down: not a home's last T1 vat)
 	for p in [["B", "map", "backwash"], ["A", "map", "quake"], ["A", "map", "sever"], ["A", "map", "fog"], ["A", "map", "portal"],
-			["A", "active", "sinkhole"], ["A", "active", "evac"]]:
+			["A", "active", "pivot"], ["A", "active", "sinkhole"], ["A", "active", "evac"]]:
 		hs.loadouts[p[0]][p[1]] = p[2]
 		hs.skill_cd[p[0]][p[1]] = 0.0
 		if p[2] == "evac":                             # (offensive since 2026-10-07: B needs a safe node to be forced out to)

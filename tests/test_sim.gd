@@ -2198,8 +2198,8 @@ func _skills_tests() -> void:
 		ok = ok and sk.has("name") and sk.has("slot") and sk.has("cd") and sk.has("target") and sk.has("desc")
 		if sk["slot"] == "ultimate":
 			ok = ok and Rules.FACTION_ULTIMATE_ID[sk["faction"]] == id
-	check(ok and Rules.ACTIVE_SKILLS.size() == 7 and Rules.MAP_SKILLS.size() == 7 and Rules.ARCHIVED_SKILLS.size() == 3 and Rules.FACTION_ULTIMATE_ID.size() == 5 and Rules.SKILLS.size() == 22,
-			"skills table: 7 active + 7 map (+ 3 archived, 0.23.21) + 5 ultimates, each with name, slot, cd, target and desc")
+	check(ok and Rules.ACTIVE_SKILLS.size() == 7 and Rules.MAP_SKILLS.size() == 7 and Rules.ARCHIVED_SKILLS.size() == 3 and Rules.FACTION_ULTIMATE_ID.size() == 5 and Rules.ARCHIVED_ACTIVE.size() == 1 and Rules.SKILLS.size() == 23,
+			"skills table: 7 active + 7 map (+ 3 archived map skills, 0.23.21, + Brace, archived for Pivot 2026-12-28) + 5 ultimates, each with name, slot, cd, target and desc")
 	var arch_ok := true
 	for f in Rules.FACTION_LOADOUT:
 		arch_ok = arch_ok and not Rules.FACTION_LOADOUT[f]["map"] in Rules.ARCHIVED_SKILLS and not Rules.FACTION_LOADOUT[f]["map_no_relays"] in Rules.ARCHIVED_SKILLS
@@ -2241,9 +2241,9 @@ func _skills_tests() -> void:
 	Rules.abilities_on = true
 	s = _mk(tp, "solar", "null")
 	check(s.can_cast("A", "active", 3) and not s.can_cast("A", "active", 4) and not s.can_cast("A", "active", 99) and not s.can_cast("A", "banana", 3),
-			"Fortify: own node only (not the enemy's, not a bad id, not a bad slot)")
+			"Pivot (AEGIS's default): own vat only (not the enemy's, not a bad id, not a bad slot)")
 	check(s.cast("A", "active", 3) and absf(s.cooldown("A", "active") - 35.0) < 0.001 and not s.can_cast("A", "active", 3), "a cast starts its 35 s cooldown")
-	check(s.fx_events.any(func(e): return e["type"] == "skill" and e["id"] == "fortify" and e["seat"] == "A"), "a cast pushes a skill fx event")
+	check(s.fx_events.any(func(e): return e["type"] == "skill" and e["id"] == "pivot" and e["seat"] == "A"), "a cast pushes a skill fx event")
 	_steps(s, 35.1, 0.5)
 	check(s.can_cast("A", "active", 3), "the cooldown runs out")
 	check("charging" in s.cast_check("A", "ultimate", 3), "the ultimate waits for its charge")
@@ -2688,8 +2688,8 @@ func _skills_tests() -> void:
 		s.nodes[id]["owner"] = "A"
 	_charged(s, "A")
 	check(s.cast("A", "ultimate", 1), "Relay Aegis on node 1")
-	check(s.garrison_div(s.nodes[3]) == 2.5 and s.garrison_div(s.nodes[0]) == 2.5 and s.garrison_div(s.nodes[2]) == 1.0 and absf(s.prod_mult(s.nodes[1]) - 1.5) < 0.001,
-			"the node and its own neighbours: 2.5x less garrison damage, +50 % production (ultimates rework, was 1.8x / +20 %)")
+	check(s.garrison_div(s.nodes[3]) == 2.5 and s.garrison_div(s.nodes[0]) == 2.5 and s.garrison_div(s.nodes[2]) == 1.0 and [3, 1, 0].all(func(i): return Sim.turned(s.nodes[i]) and s.production(s.nodes[i]) == 0.0) and not Sim.turned(s.nodes[2]),
+			"the node and its own neighbours: 2.5x less garrison damage, their vats are Gookets and make no units (Halo 2026-12-28, was +50 % production)")
 	check(s.anchor_state(s._edge_index(1, 3)) == true and s.anchor_state(s._edge_index(1, 0)) == true and s.anchor_state(s._edge_index(0, 2)) == null,
 			"the decks between them are anchored")
 	s.nodes[3]["units"] = 100.0
