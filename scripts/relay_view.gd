@@ -93,8 +93,9 @@ static func place(sim: Sim, id: int) -> Dictionary:
 		for i in range(hs.size()):
 			var a0: float = hs[i]
 			var a1: float = hs[(i + 1) % hs.size()] + (TAU if i == hs.size() - 1 else 0.0)
-			var front: bool = Rules.rotor_wait > 0.0 and absf(a1 - a0 - gap) < 0.001 and sin((a0 + a1) / 2.0) > sin(mid)   # rotor test maps: equal gaps = the one in front
-			if a1 - a0 > gap or front:
+			var h := (a0 + a1) / 2.0
+			var front := absf(a1 - a0 - gap) < 0.001 and (sin(h) > sin(mid) + 0.001 or (absf(sin(h) - sin(mid)) <= 0.001 and cos(h) > cos(mid)))   # equal gaps = the one in front, else the right one
+			if a1 - a0 > gap + 0.001 or front:
 				gap = a1 - a0
 				mid = (a0 + a1) / 2.0
 	var out := 0.0
