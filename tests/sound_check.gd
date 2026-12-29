@@ -12,16 +12,17 @@ extends Node
 ##    (off-screen and silent is fine:  Godot --audio-driver Dummy --position -6000,-6000 --path . tests/sound_check.tscn)
 ##    fast-forwarded silently to FF s of match time: the music crossfades MENU -> BATTLE, a forced fight (Music.test_heat)
 ##    switches to FIGHT mid-tune and back to BATTLE when it is over, the music moves on at a
-##    track's end (Music.test_len shortens the tracks), Sfx plays at least MIN_TYPES different match events in SECONDS of
+##    track's end (Music.test_len shortens the tracks), Sfx plays at least MIN_TYPES different match events (and at most MOST sounds) in SECONDS of
 ##    real time, SOUND ON / OFF and VOLUME move the Sfx bus (not Master, not Music), a UI tap plays; then the Last Stand
-##    (the real start, Sim.start_last_stand_now) switches to LAST STAND and its alarm ducks the music, the Very Last Stand
+##    (the real start, Sim.start_last_stand_now) switches to LAST STAND and the goo speaks (the music is not ducked), the Very Last Stand
 ##    to VERY LAST STAND, and your win (seat A) plays the VICTORY stinger once, then the MENU music (0.22.1).
 ## Prints the counts; exit code 0 = passed. Headless it prints SKIP and exits 0.
 
 const MAP := "res://maps4/M-30-sporefall-plain.json"
 const SECONDS := 60.0
 const FF := 150.0                                  # match time fast-forwarded (silent) first: the AI idles ~25 s at the start
-const MIN_TYPES := 10
+const MIN_TYPES := 3                                # (the sound pass: few sounds, each a message; tests/test_sfx.gd checks the rules)
+const MOST := 40                                    # sounds in the whole run at most
 const CFG := "user://test_sound.cfg"
 const MENU_SECONDS := 4.0                          # real seconds of the menu stand-in before the match loads
 const LS_BY := 45.0                                # real s: the Last Stand, if 3:00 hasn't started it by then
@@ -38,6 +39,8 @@ var fight_step := 0
 var ls_t := -1.0                                   # real s the Last Stand started at
 var vls_t := -1.0
 var sim: Sim
+var heard := {}                                     # match sounds a player really sounded (event -> true), and the loudest the Sfx bus got
+var peak := -200.0
 
 
 func check(cond: bool, what: String) -> void:
@@ -86,6 +89,12 @@ func _process(dt: float) -> void:
 		return
 	t += dt
 	sim = main.get("sim")
+	for i in range(Sfx._live.voices.size() if Sfx._live != null else 0):
+		var v: AudioStreamPlayer = Sfx._live.voices[i]
+		if v.playing and v.get_playback_position() > 0.02:
+			heard[Sfx._live.voice_event[i]] = [v.stream.resource_path.get_file(), v.volume_db, v.bus]
+	if Sfx._live != null and Sfx._live.voices.any(func(v): return v.playing):
+		peak = maxf(peak, AudioServer.get_bus_peak_volume_left_db(AudioServer.get_bus_index(Rules.SOUND_SFX_BUS), 0))
 	var np := Music.now_playing()
 	match step:
 		0:
@@ -132,12 +141,12 @@ func _process(dt: float) -> void:
 				step = 3
 				check(str(np.get("slot", "")) == "LAST STAND" and str(np.get("track", "")) == str(Rules.MUSIC_TRACKS["LAST STAND"][0]),
 						"LAST STAND starts (match t=%.0f): its track (%s)" % [sim.time, np])
-				check(float(np.get("duck_db", 0.0)) < -0.5, "the Last Stand alarm ducks the music (%.2f dB, Sfx played last_stand %d)" % [
+				check(is_equal_approx(float(np.get("duck_db", -9.0)), 0.0) and int(Sfx.played.get("last_stand", 0)) == 1, "the Last Stand speaks and the music keeps its level (%.2f dB, Sfx played last_stand %d)" % [
 						float(np.get("duck_db", 0.0)), int(Sfx.played.get("last_stand", 0))])
 		3:
 			if t > ls_t + 4.0:
 				step = 4
-				check(is_equal_approx(float(np.get("duck_db", -9.0)), 0.0), "the duck is back up (%.2f dB)" % float(np.get("duck_db", -9.0)))
+				check(is_equal_approx(float(np.get("duck_db", -9.0)), 0.0), "the music still at its level (%.2f dB)" % float(np.get("duck_db", -9.0)))
 		4:
 			if t > SECONDS:
 				step = 5
@@ -274,3 +283,12 @@ func _check_sfx_events() -> void:
 		tel[ev["type"]] = int(tel.get(ev["type"], 0)) + 1
 	print("SOUND CHECK: the Sim's telemetry: %s" % [tel])
 	check(types.size() >= MIN_TYPES, "at least %d match event types played" % MIN_TYPES)
+	var all := 0
+	for k in types:
+		all += int(Sfx.played[k])
+	print("SOUND CHECK: really sounding: %s; the Sfx bus peaked at %.1f dB" % [heard, peak])
+	check(types.all(func(k): return heard.has(k) and heard[k][2] == Rules.SOUND_SFX_BUS) and peak > -60.0, "every sound decided was really played by a player on the Sfx bus")
+	check(all <= MOST, "calm: %d match sounds in %.0f s (at most %d)" % [all, t, MOST])
+	for k in ["page", "select", "confirm", "play", "back", "error"]:
+		Sfx.play_ui(k, true)
+		check(int(Sfx.played.get("ui_" + k, 0)) >= 1, "the menu sound '%s' plays" % k)

@@ -1,62 +1,37 @@
 class_name Sfx
 extends Node
-## SOUND, first pass: Set 4 "Mix 2+3", alternate 1 - the set Daniele picked in the sound demo (branch sound-demo,
-## 2026-09-28: "2 and 3 are my fav so far"). Files: assets/audio/sfx/<pack>/ (CC0, CREDITS.txt there).
+## SOUND (the sound pass, Daniele 2026-12-28): the goo reacts to what happens to YOU, about 12-16 sounds a minute, soft over the music.
+## Files: assets/audio/sfx/ooze/ (tools/sound/game_set.py; CREDITS.txt); every number: Rules' SOUND block.
 ## main.gd calls Sfx.attach(self) once at the top of _ready, right after PerfProfile.apply (one marked line); the
-## room server and headless runs build nothing. The node then plays the LOCAL VIEW's match:
+## room server and headless runs build nothing. The node plays the LOCAL VIEW's match (hear()):
 ## - the view's one-off events: main's sim.fx_events loop hands each one to Sfx.on_fx (a second marked line). Online
 ##   guests get the host's fx events through Net into that same list, so they hear the same match;
-## - what fx_events does not carry (a send, a fight starting, a line wiped out, the win) from the board itself, each
-##   frame, the way the views read it: new lines, lines entering a fight or pouring into a hostile node, lines gone,
-##   machinegoon shot stamps, sim.over. A guest's board is the host's snapshots, so this works online too.
-## Each event type is throttled (Rules.SOUND_GAP) and shares a pool of Rules.SOUND_VOICES players; with every voice
-## busy a new sound is dropped, except the alarms / knock-out / win / collapse (Rules.SOUND_PRIORITY), which take
-## the oldest ordinary voice. No positional audio: every sound is centred (the pan was optional in the brief).
-## Menus: Sfx.play_ui("tap" | "confirm" | "back" | "error") - UiKit's shared button factory calls it.
+## - what fx_events does not carry (a platform taken or lost, an attack arriving at your platform, your Gooket firing, a skill ready, the end) from the
+##   board itself, each frame. A guest's board is the host's snapshots, so this works online too.
+## You hear: an attack on your platform, a platform lost / taken, your skill used / ready, your platform about to leave / leaving, a relay
+## moving, (Very) Last Stand, your own Gooket / laser now and then, your vat turning into a Gooket and back, the end. Everything else is silent.
+## Of sounds that clash the higher rank plays and the other is dropped (_decide). The goo speaks on some of them, at most every
+## Rules.SOUND_SAY_GAP s, its takes in turn. The music is never turned down. No positional audio.
+## Menus: Sfx.play_ui("tap" | "page" | "select" | "confirm" | "play" | "back" | "error") - UiKit's shared button factory calls it.
 ## SETTINGS > DISPLAY > AUDIO (and PAUSE > SETTINGS): SOUND ON / OFF (Daniele 2026-09-28: "don't forget a sound
 ## on/off in the options"; OFF = silent, menus and matches alike) and VOLUME (Rules.SOUND_VOLUME_STEPS, %), saved in
 ## user://settings.cfg [audio] and applied to the Sfx bus at once (MUSIC / MUSIC VOLUME drive the Music bus the same way,
 ## music.gd, so the two are independent; Master stays 0 dB; Web's sample playback mirrors every bus's volume and mute).
 ## Web: browsers start audio on the first tap - Godot's web audio resumes its
 ## context on the first input event, so nothing plays before it and nothing needs unlocking here.
-## Match feel (Daniele's phone test, 2026-09-28: "obnoxious (but a good starting point)"): the frequent battle noise
-## (Rules.SOUND_BED: sends, fights, hits, machinegoon, laser, falls) is a soft bed - long throttles, quieter, a small
-## pitch spread, only for your side's lines or ones on screen, held off for Rules.SOUND_DUCK s after a cue
-## (Rules.SOUND_CUES: capture, node lost, Last Stand, knock-out, win, collapse), which stay clear. First run: 30 %.
 ## Web (0.23.4): effects play as STREAMS (mixed in wasm, out through the AudioWorklet), never as WebAudio samples - the
-## sample chain was silent on Android Chrome (its output 15x over full scale); the set is still loaded when the match node is made.
-## Envelope (Daniele, with music: "less loud and that they fade more seamlessly"): each match sound fades in and its
-## tail fades out (Rules.SOUND_FADE_IN / SOUND_FADE_OUT, a volume tween per voice), a repeat of an event still sounding
-## crossfades (the old voice fades out over Rules.SOUND_XFADE, the new one starts on a free voice), and the priority
-## sounds get spare voices (Rules.SOUND_PRIORITY_VOICES) so they seldom cut anything off. Every sound plays on the
-## "Sfx" bus; the soundtrack plays on the "Music" bus beside it, both under Master (ensure_buses). Playing one of
-## Rules.MUSIC_DUCK_EVENTS dips the music under it (Music.duck).
+## sample chain was silent on Android Chrome (its output 15x over full scale); PCM .wav, loaded when the match node is made.
 ## Debug: --sfx-log (after `--`) prints every sound played.
 
-const ROOT := "res://assets/audio/sfx/"
-# event -> "<pack>/<file>" (Set 4 alt 1, the demo's table in README-DEMO.md)
-const FILES := {
-	"send": "slime/slime_05", "fight": "slime/slime_14", "hit": "impact/impactGeneric_light_000",
-	"capture": "digital/powerUp5", "node_lost": "digital/phaserDown2", "rival_capture": "digital/powerUp5",
-	"upgrade": "digital/powerUp2",
-	"build": "digital/highUp", "laser": "scifi60/sfx_07a", "machinegoon": "scifi60/sfx_09a",
-	"monster_launch": "slime/slime_03", "monster_stomp": "impact/impactPunch_heavy_002",
-	"monster_take": "slime/slime_08", "monster_fall": "slime/splash_14", "skill": "digital/phaseJump2",
-	"relay_warning": "digital/tone1", "relay_switch": "digital/twoTone1", "fall": "slime/splash_15",
-	"collapse_warning": "scifi60/sfx_02a", "collapse": "impact/impactPlate_heavy_000",
-	"last_stand": "digital/lowThreeTone", "very_last_stand": "digital/zapThreeToneDown",
-	"eliminated": "digital/highDown", "win": "digital/powerUp1",
-}
-# The demo had no menu sounds: these reuse the set's own files (no new pack) - a soft click, the build's rising
-# blip, the knock-out's falling one, the node-lost buzz. (An open question for Daniele: dedicated UI sounds.)
-const UI_FILES := {"tap": "impact/impactGeneric_light_000", "confirm": "digital/highUp", "back": "digital/highDown",
-		"error": "digital/phaserDown2", "test": "digital/powerUp5"}   # "test": AUDIO DIAG's TEST SOUND (the capture chime)
-const HIT_MARGIN := 1.0                  # m: a line gone this far short of its node's door was wiped out, not landed
+const ROOT := "res://assets/audio/sfx/ooze/"
+const UI_FILES := {"tap": "ui_tap", "page": "ui_page", "select": "ui_select", "confirm": "ui_confirm", "play": "ui_play", "back": "ui_back",
+		"error": "ui_error", "test": "capture"}   # "test": AUDIO DIAG's TEST SOUND
+const RELAY_SOUND := {"rotation": "rotor", "switch": "hexagon"}   # every other relay: "bridge"
 
 static var path := "user://settings.cfg"   # tests point this elsewhere
 static var _volume := -1                  # VOLUME, % (-1 until read)
 static var _on := true                    # SOUND ON / OFF
-static var _streams := {}                 # "<pack>/<file>" -> AudioStream, loaded once per run
+static var _streams := {}                 # file name -> AudioStream, loaded once per run
 static var _live: Sfx = null
 static var _ui_voices: Array = []         # AudioStreamPlayers under the tree root (they survive a scene reload)
 static var _ui_last := 0
@@ -66,16 +41,21 @@ var main: Node
 var sim: Sim = null
 var log_on := "--sfx-log" in OS.get_cmdline_user_args()
 var voices: Array[AudioStreamPlayer] = []
-var voice_info: Array = []                # per voice [started msec, event, fading out]
-var envelopes: Array = []                 # per voice its volume Tween (null when none runs)
-var last_play := {}                       # event -> msec
+var voice_event: Array = []               # per voice the event it plays
+var envelopes: Array = []                 # per voice its fade-out Tween (null when none runs)
 var pending: Array = []                   # this frame's fx events (main's loop, before it clears the list)
-var lines := {}                           # horde id -> [state, s, L, hostile target]: the board last frame
-var owners := {}                          # node id -> owner last frame (a capture from someone = node_lost)
-var builds := {}                          # node id -> [structure, tier] last frame (a build_done = upgrade or build)
-var shot_t := {}                          # machinegoon node id -> its last shot stamp
+var log_played: Array = []                # the last sounds [msec, event, rank, voice]
+var last_play := {}                       # event -> msec
+var last_say := -100000                   # msec of the last voice
+var take := {}                            # event -> its next take
+var wants: Array = []                     # this frame's candidates [event, rank]
+var owners := {}                          # node id -> owner last frame
+var pouring := {}                         # rival line id -> pouring into my platform last frame
+var attacked := {}                        # my node id -> match time of its last attack
+var rockets := {}                         # rocket ids seen
+var ready_slots := {}                     # skill slot -> was ready last frame
+var ended := false                        # my end was played (knocked out, or the match over)
 var was_over := false
-var duck_until := 0                       # msec: the bed stays quiet until then (a cue just played)
 var human := "A"                          # the viewer's seat (main.HUMAN, read each frame)
 
 
@@ -216,9 +196,7 @@ static func _can_play(n: Node) -> bool:
 
 static func _stream(f: String) -> AudioStream:
 	if not _streams.has(f):
-		var p := ROOT + f + ".wav"                     # 0.23.4: PCM (web STREAM playback mixes it for nothing; a Vorbis
-		if not ResourceLoader.exists(p):               # stream would be decoded on the main thread per voice, the no-threads
-			p = ROOT + f + ".ogg"                      # web build - the 0.22.1 music lag); the .ogg originals stay as sources
+		var p := ROOT + f + ".wav"                     # PCM: the web's STREAM playback mixes it for nothing (Vorbis would decode on the main thread)
 		_streams[f] = load(p) if ResourceLoader.exists(p) else null
 		if _streams[f] == null:
 			push_warning("Sfx: missing " + p)
@@ -245,17 +223,26 @@ static func on_fx(ev: Dictionary) -> void:
 
 
 func _ready() -> void:
-	for i in range(Rules.SOUND_VOICES + Rules.SOUND_PRIORITY_VOICES):   # the last ones: the priority sounds' spares
+	for i in range(Rules.SOUND_VOICES):
 		var p := AudioStreamPlayer.new()
 		p.bus = Rules.SOUND_SFX_BUS
 		add_child(p)
 		voices.append(p)
-		voice_info.append([0, "", false])
+		voice_event.append("")
 		envelopes.append(null)
-	for ev in FILES:                                   # load the set now, not on the first fight
-		_stream(FILES[ev])                             # (0.23.4: no WebAudio sample registration any more - the web plays
-		                                               # effects as streams, project.godot [audio]; the sample chain was
-		                                               # silent on Daniele's phone, its output 15x over full scale)
+	for f in files():                                  # load the set now, not in the first fight
+		_stream(f)
+
+
+static func files() -> Array:
+	## Every match sound's file.
+	var out := []
+	for ev in Rules.SOUND_EVENTS:
+		if not ev in Rules.SOUND_SAY_ALWAYS:
+			out.append(ev)
+		for i in range(int(Rules.SOUND_SAY.get(ev, 0))):
+			out.append("%s_say%d" % [ev, i + 1])
+	return out + Rules.SOUND_SAY_ALWAYS
 
 
 func _exit_tree() -> void:
@@ -274,200 +261,215 @@ func _process(_delta: float) -> void:
 		pending.clear()                                # learned afresh, silently, when the sound comes back on
 		sim = null
 		return
+	human = str(main.get("HUMAN"))
+	hear(s, Time.get_ticks_msec(), bool(main.get("demo")))
+
+
+func hear(s: Sim, now_ms: int, demo := false) -> void:
+	## One frame of the match: what happened to `human`, and at most one sound for it. (tests/test_sfx.gd drives this headless.)
 	if s != sim:                                       # a new match (or a rebuilt Sim): learn the board silently
 		sim = s
 		pending.clear()
-		_remember()
+		attacked = {}
+		ended = false
 		was_over = sim.over
+		_remember()
 		return
-	human = str(main.get("HUMAN"))
-	var taken := {}                                    # nodes a monster took this frame (its own sound says it)
-	var gone := {}                                     # lines recalled / ghosts ended: not wiped out
-	var fell := false
-	for ev in pending:
-		match str(ev.get("type", "")):
-			"monster_take":
-				taken[int(ev.get("node", -1))] = true
-			"recall", "ghost_end":
-				gone[int(ev.get("hid", -1))] = true
-			"fall", "fling":
-				fell = true
+	wants = []
 	for ev in pending:
 		if ev.has("private") and str(ev["private"]) != human:
 			continue                                   # another seat's secret (Ghost Line): not ours to hear
+		var id := int(ev["node"]) if typeof(ev.get("node")) in [TYPE_INT, TYPE_FLOAT] else -1
+		var n: Dictionary = sim.nodes[id] if id >= 0 and id < sim.nodes.size() else {}
+		var own: bool = not n.is_empty() and str(n["owner"]) == human
 		match str(ev.get("type", "")):
-			"capture":
-				# by side (code audit A3): you took it = capture, you lost it = node lost, the
-				# rivals among themselves (or off a neutral) = a quiet generic cue, only when on screen
-				var id := int(ev["node"])
-				if taken.has(id):
-					continue
-				var was := str(owners.get(id, ""))
-				if sim.allied(str(ev.get("seat", "")), human):
-					_play("capture")
-				elif was != "" and sim.allied(was, human):
-					_play("node_lost")
-				else:
-					_play("rival_capture", _near(false, sim.nodes[id]["pos"]))
-			"build_done":
-				var id := int(ev["node"])
-				var n: Dictionary = sim.nodes[id]
-				var b: Array = builds.get(id, ["", 0])
-				_play("upgrade" if str(b[0]) == str(n.get("structure", "")) and int(n.get("tier", 0)) > int(b[1]) else "build")
+			"skill":
+				if str(ev.get("seat", "")) == human:
+					_want("skill")
+			"collapse_warning":
+				if own:
+					_want("leaving")
+			"collapse":
+				if str(ev.get("from", owners.get(id, ""))) == human:
+					_want("lift_mine")
+			"relay_warning":
+				if not n.is_empty():
+					_want(str(RELAY_SOUND.get(str(n["relay"]), "bridge")), Rules.SOUND_RANK_UNDER_ME if _under_me(n) else -1.0)
 			"cannon":
-				_play("laser")
-			"monster_launch", "monster_take", "monster_fall", "skill", "relay_warning", "fall", "collapse_warning", \
-					"collapse", "last_stand", "very_last_stand", "eliminated":
-				_play(str(ev["type"]))
-			"monster_kick":
-				_play("monster_stomp")
-			"relay_tick":
-				_play("relay_switch")
+				if own:
+					_want("laser")
+			"turned":                                  # vat <-> Gooket (the skill's own fx event)
+				if own:
+					_want("turned_back" if bool(ev.get("back", false)) else "turned")
+			"last_stand", "very_last_stand":
+				_want(str(ev["type"]))
+			"eliminated":
+				if str(ev.get("seat", "")) == human and not ended:
+					ended = true
+					_want("defeat")
 	pending.clear()
-	# the board: lines sent, fights starting (a clash on a deck, or pouring into a hostile node at its door), lines
-	# wiped out (gone short of their door while fighting or marching - a landing pours in at the door first)
-	var now := {}
-	for h in sim.hordes:
-		var id := int(h["id"])
-		var to := int(h.get("target", -1))
-		if to >= 0 and str(h.get("state", "")) == "absorb":
-			to = sim.pours_at(h)                      # TUNNEL: they land at the exit
-		var tn: Dictionary = sim.nodes[to] if to >= 0 else {}
-		var hostile: bool = str(h.get("state", "")) == "absorb" and float(h.get("units", 0.0)) > 0.0 \
-				and not tn.is_empty() and not sim.collapsed.get(tn["id"], false) and not sim.allied(str(tn["owner"]), str(h["owner"]))
-		var st := str(h.get("state", ""))
-		var was: Array = lines.get(id, [])
-		var mine: bool = sim.allied(str(h["owner"]), human) or (not tn.is_empty() and sim.allied(str(tn["owner"]), human))
-		var at: Vector3 = Sim.sample(h, float(h.get("s", 0.0)))[0] if h.has("pts") and (h["pts"] as PackedVector3Array).size() > 1 else Vector3.INF
-		var near := _near(mine, at)
-		if was.is_empty():
-			_play("send", near)
-		elif (st == "fight" and str(was[0]) != "fight") or (hostile and not bool(was[3])):
-			_play("fight", near)
-		now[id] = [st, float(h.get("s", 0.0)), float(h.get("L", 0.0)), hostile, near]
-	for id in lines:
-		if now.has(id) or gone.has(id):
+	for n in sim.nodes:                                # platforms taken and lost: who holds them now (a flip and back inside one frame is nothing)
+		var was := str(owners.get(n["id"], ""))
+		var is_now := str(n["owner"])
+		if is_now == was or is_now == "":              # ("": it left in the Last Stand - "collapse" says it)
 			continue
-		var was: Array = lines[id]
-		if str(was[0]) == "fight" or (str(was[0]) == "move" and float(was[1]) < float(was[2]) - HIT_MARGIN and not fell):
-			_play("hit", was.size() < 5 or bool(was[4]))
-	lines = now
-	for n in sim.nodes:                                # machinegoon streams: a new shot stamp every firing frame
-		if str(n.get("structure", "")) == "machinegoon":
-			var shot: Dictionary = n.get("shot", {})
-			if not shot.is_empty():
-				var t := float(shot.get("t", -1.0))
-				if t != float(shot_t.get(n["id"], -1.0)):
-					shot_t[n["id"]] = t
-					_play("machinegoon", _near(sim.allied(str(n["owner"]), human), n["pos"]))
-	_remember_nodes()
-	if sim.over and not was_over:                      # the win jingle for your side (every side in an all-AI demo)
-		var w := str(sim.winner)
-		if w != "" and (bool(main.get("demo")) or w == human or sim.allied(w, human)):
-			_play("win")
+		if _mine(is_now) and not _mine(was):
+			_want("capture")
+		elif _mine(was) and not _mine(is_now):
+			_want("lost")
+	var now := _pouring()
+	for h in now:                                      # a rival line starts pouring into my platform
+		if not pouring.has(h):
+			var at: int = now[h]
+			if sim.time - float(attacked.get(at, -1000.0)) > Rules.SOUND_ATTACK_AGAIN:
+				_want("attack")
+			attacked[at] = sim.time
+	for r in sim.rockets:
+		if not rockets.has(r["id"]) and str(r["seat"]) == human:
+			_want("gooket")
+	var rs := _ready_slots()
+	for slot in rs:
+		if rs[slot] and not ready_slots.get(slot, false):
+			_want("ready")
+	if sim.over and not was_over and not ended:
+		ended = true
+		_want("win" if demo or (str(sim.winner) != "" and _mine(str(sim.winner))) else "defeat")
 	was_over = sim.over
+	_remember()
+	wants.sort_custom(func(a, b): return a[1] > b[1])
+	for w in wants:
+		if _decide(w[0], w[1], now_ms):
+			break                                      # the same moment: only the most important one
+
+
+func _mine(seat: String) -> bool:
+	return seat != "" and sim.allied(seat, human)
+
+
+func _want(event: String, rank := -1.0) -> void:
+	wants.append([event, rank if rank >= 0.0 else float(Rules.SOUND_EVENTS[event][2])])
 
 
 func _remember() -> void:
-	lines = {}
-	for h in sim.hordes:
-		lines[int(h["id"])] = [str(h.get("state", "")), float(h.get("s", 0.0)), float(h.get("L", 0.0)), false]
-	shot_t = {}
-	for n in sim.nodes:
-		shot_t[n["id"]] = float((n.get("shot", {}) as Dictionary).get("t", -1.0))
-	_remember_nodes()
-
-
-func _remember_nodes() -> void:
 	for n in sim.nodes:
 		owners[n["id"]] = str(n.get("owner", ""))
-		builds[n["id"]] = [str(n.get("structure", "")), int(n.get("tier", 0))]
+	pouring = _pouring()
+	rockets = {}
+	for r in sim.rockets:
+		rockets[r["id"]] = true
+	ready_slots = _ready_slots()
 
 
-func _near(mine: bool, at: Vector3) -> bool:
-	## A bed sound is heard for your side's lines (and lines at your nodes) or ones on screen (the Last Stand's zoom
-	## leaves part of the map out).
-	if mine:
-		return true
-	var cam: Camera3D = main.get("cam") if main != null else null
-	return at == Vector3.INF or cam == null or cam.is_position_in_frustum(at)
+func _pouring() -> Dictionary:
+	## Rival lines pouring into a platform of my side now: line id -> node id.
+	var out := {}
+	for h in sim.hordes:
+		if str(h.get("state", "")) != "absorb" or float(h.get("units", 0.0)) <= 0.0 or _mine(str(h["owner"])) or int(h.get("target", -1)) < 0:
+			continue
+		var to := sim.pours_at(h)                      # TUNNEL: they land at the exit
+		if to >= 0 and not sim.collapsed.get(to, false) and _mine(str(sim.nodes[to]["owner"])):
+			out[h["id"]] = to
+	return out
+
+
+func _ready_slots() -> Dictionary:
+	var cds: Dictionary = sim.skill_cd.get(human, {})
+	return {"active": float(cds.get("active", 1.0)) <= 0.0, "map": float(cds.get("map", 1.0)) <= 0.0, "ultimate": sim.charge(human) >= 1.0}
+
+
+func _under_me(n: Dictionary) -> bool:
+	## One of my side's lines has bodies on a deck this relay is about to take away.
+	var full: bool = int(n["relay_pending"]) == int(n["relay_index"])
+	for i in sim.controlled_edges(n["id"]):
+		if not sim._edge_open_at(i, int(n["relay_index"])) or (sim._edge_open_at(i, int(n["relay_pending"])) and not full):
+			continue
+		for h in sim.hordes:
+			if _mine(str(h["owner"])):
+				for sp in h.get("spans", []):
+					if int(sp["edge"]) == i and sim._overlap(h, sp["s0"], sp["s1"]) > 0.0:
+						return true
+	return false
 
 
 # ------------------------------------------------------------------ playback
-func _play(event: String, heard := true) -> void:
-	var now_ms := Time.get_ticks_msec()
-	var bed: bool = event in Rules.SOUND_BED
-	if bed and (not heard or now_ms < duck_until):
-		return                                         # not your side's and off screen, or a cue is speaking
-	var gap := float(Rules.SOUND_GAP.get(event, Rules.SOUND_GAP_DEFAULT))
-	if now_ms - int(last_play.get(event, -100000)) < int(gap * 1000.0):
-		return
-	var st := _stream(str(FILES.get(event, "")))
-	if st == null:
-		return
-	var prio: bool = event in Rules.SOUND_PRIORITY
-	var vi := -1
-	var usable := voices.size() if prio else Rules.SOUND_VOICES
-	for i in range(usable):
+func _decide(event: String, rank: float, now_ms: int) -> bool:
+	## The lean rules (Rules' SOUND block): plays it, or drops it for good.
+	if now_ms - int(last_play.get(event, -100000)) < int(float(Rules.SOUND_EVENTS[event][1]) * 1000.0):
+		return false
+	while not log_played.is_empty() and now_ms - int(log_played[0][0]) >= int(Rules.SOUND_WINDOW * 1000.0):
+		log_played.pop_front()
+	var replaced := []
+	if not log_played.is_empty():
+		var last: Array = log_played[-1]
+		var since := now_ms - int(last[0])
+		if since < int(Rules.SOUND_SPACE * 1000.0):
+			if rank <= float(last[2]):
+				return false
+			if since < int(Rules.SOUND_SOON * 1000.0):
+				replaced = last
+	if rank < Rules.SOUND_KEEP and log_played.size() - (0 if replaced.is_empty() else 1) >= Rules.SOUND_MOST:
+		return false
+	if not replaced.is_empty():
+		log_played.pop_back()
+		last_play.erase(replaced[1])
+		_fade_out(int(replaced[3]))
+	last_play[event] = now_ms
+	log_played.append([now_ms, event, rank, _start(event, now_ms)])
+	played[event] = int(played.get(event, 0)) + 1
+	if event in Rules.MUSIC_DUCK_EVENTS:
+		Music.duck()
+	return true
+
+
+func _start(event: String, now_ms: int) -> int:
+	## Plays the event's file (or one of its voices) on a free player; returns the player.
+	var f := event
+	if event in Rules.SOUND_SAY_ALWAYS:
+		last_say = now_ms
+	elif Rules.SOUND_SAY.has(event) and now_ms - last_say >= int(Rules.SOUND_SAY_GAP * 1000.0):
+		var i := int(take.get(event, 0))
+		take[event] = i + 1
+		last_say = now_ms
+		f = "%s_say%d" % [event, i % int(Rules.SOUND_SAY[event]) + 1]
+	if log_on:
+		print("SFX t=%.1f %s -> %s.wav" % [sim.time if sim else 0.0, event, f])
+	if voices.is_empty():
+		return -1                                      # (tests: the rules without players)
+	var vi := 0
+	for i in range(voices.size()):
 		if not voices[i].playing:
 			vi = i
 			break
-	if vi < 0:
-		if not prio:
-			return                                     # every voice busy: drop it (a busy map stays readable)
-		var oldest := now_ms + 1
-		for i in range(voices.size()):
-			if int(voice_info[i][0]) < oldest and not str(voice_info[i][1]) in Rules.SOUND_PRIORITY:
-				oldest = int(voice_info[i][0])
-				vi = i
-		if vi < 0:
-			return
-	for i in range(voices.size()):                     # the same event still sounding: it fades out under the new one
-		if i != vi and voices[i].playing and str(voice_info[i][1]) == event and not bool(voice_info[i][2]):
-			_fade_out(i, Rules.SOUND_XFADE)
-	last_play[event] = now_ms
-	var p := voices[vi]
+	var st := _stream(f)
+	if st == null:
+		return -1
 	if envelopes[vi] != null:
 		(envelopes[vi] as Tween).kill()
+		envelopes[vi] = null
+	var p := voices[vi]
 	p.stop()
 	p.stream = st
-	var level := float(Rules.SOUND_VOL.get(event, -6.0))
-	p.pitch_scale = (1.0 + randf_range(-Rules.SOUND_BED_PITCH, Rules.SOUND_BED_PITCH)) if bed else 1.0
-	if event in Rules.SOUND_CUES:
-		duck_until = now_ms + int(Rules.SOUND_DUCK * 1000.0)
-	p.volume_db = level - Rules.SOUND_ATTACK_DB
+	p.volume_db = float(Rules.SOUND_EVENTS[event][0])
 	p.play()
-	voice_info[vi] = [now_ms, event, false]
-	# the envelope: in over SOUND_FADE_IN, hold, the tail's last SOUND_FADE_OUT down by SOUND_TAIL_DB (the sample ends)
-	var length := st.get_length() / maxf(p.pitch_scale, 0.01)
-	var tail := minf(Rules.SOUND_FADE_OUT, length * 0.5) if length > 0.0 else 0.0
-	var tw := create_tween()
-	tw.tween_property(p, "volume_db", level, Rules.SOUND_FADE_IN)
-	if tail > 0.0:
-		tw.tween_interval(maxf(length - tail - Rules.SOUND_FADE_IN, 0.0))
-		tw.tween_property(p, "volume_db", level - Rules.SOUND_TAIL_DB, tail).set_ease(Tween.EASE_IN)
-	envelopes[vi] = tw
-	played[event] = int(played.get(event, 0)) + 1
-	if event in Rules.MUSIC_DUCK_EVENTS:
-		Music.duck()                                   # MUSIC: the soundtrack dips under the big cues
-	if log_on:
-		print("SFX t=%.1f %s -> %s.ogg" % [sim.time if sim else 0.0, event, FILES[event]])
+	voice_event[vi] = event
+	return vi
 
 
-func _fade_out(i: int, seconds: float) -> void:
-	## Voice i fades SOUND_TAIL_DB down over `seconds`, then stops (a crossfade under a repeat of its event).
+func _fade_out(i: int) -> void:
+	## Player i fades out (a more important sound replaces it), then stops.
+	if i < 0 or i >= voices.size() or not voices[i].playing:
+		return
 	if envelopes[i] != null:
 		(envelopes[i] as Tween).kill()
-	voice_info[i][2] = true
 	var p := voices[i]
 	var tw := create_tween()
-	tw.tween_property(p, "volume_db", p.volume_db - Rules.SOUND_TAIL_DB, seconds).set_ease(Tween.EASE_IN)
+	tw.tween_property(p, "volume_db", p.volume_db - Rules.SOUND_TAIL_DB, Rules.SOUND_XFADE).set_ease(Tween.EASE_IN)
 	tw.tween_callback(p.stop)
 	envelopes[i] = tw
 
 
 static func play_ui(kind: String, force := false) -> void:
-	## A menu sound ("tap" | "confirm" | "back" | "error"); UiKit's buttons call it. Its players live under the tree
+	## A menu sound (UI_FILES); UiKit's buttons call it. Its players live under the tree
 	## root, so a button that reloads the scene (DEPLOY, PLAY AGAIN) still finishes its sound.
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null or tree.root == null or not _can_play(tree.root):

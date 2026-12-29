@@ -20,7 +20,7 @@ extends Node
 ## very_last_stand_active / time), HUMAN, demo. An online guest's sim is the host's snapshots, so a guest hears the
 ## same slots; the room server (Net.dedicated) and headless runs build nothing (Sfx._can_play).
 ## Two AudioStreamPlayers crossfade (equal power) on the "Music" bus (Sfx.ensure_buses); Sfx calls Music.duck() when
-## it plays one of Rules.MUSIC_DUCK_EVENTS (capture, Last Stand, Very Last Stand, win), which dips the bus
+## it plays one of Rules.MUSIC_DUCK_EVENTS (none since the sound pass, 2026-12-28), which dips the bus
 ## Rules.MUSIC_DUCK_DB for a moment.
 ## The tracks are not in git (the repo is public; tools/copy_music.py copies them into Rules.MUSIC_DIR before an import /
 ## export). Native and editor runs load them straight from res:// and play them on two AudioStreamPlayers.
