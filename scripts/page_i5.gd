@@ -498,17 +498,19 @@ func top(title: String, sub: String, back := Callable(), back_word := "") -> voi
 		q._top(title, sub, back, back_word)
 
 
-func sides(reach := 200.0) -> void:
-	## The pipes from the screen's sides to the page's panel.
+func sides(reach := 200.0, joined := false) -> void:
+	## The pipes from the screen's sides to the page's panel. joined = the left one ends in a collar of the page's own (the vat window's).
 	var f: MenuFrame = m.frame_i5()
-	f.part("side", self, str(reach), func(p): p.sides(reach))
+	f.part("side", self, "%s|%s" % [reach, joined], func(p): p.sides(reach, joined))
 	var q := f.page_of("side")
 	if q == null:
 		return
 	var x0 := (-page.x - o.x) / u
 	q.pipe(x0, reach, 383, 114)
 	q.pipe(2500.0 - reach if reach <= 200.0 else 2532.0 - reach, x0 + full.x / u, 383, 114, true)
-	q.both(func(x: Callable, fl: bool): q.sleeve(x.call(38.0), 440.0, 136, fl))
+	q.both(func(x: Callable, fl: bool):
+		if fl or not joined:
+			q.sleeve(x.call(38.0), 440.0, 136, fl))
 
 
 static var _ink := {}

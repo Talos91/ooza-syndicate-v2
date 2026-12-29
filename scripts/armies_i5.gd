@@ -4,7 +4,7 @@ extends RefCounted
 ## plate, the five armies, the fixed skill with RESET, seven active and seven map skills. Same calls as Menu.show_armies.
 
 const KEY_X := [676.0, 1052.0, 1428.0, 1804.0, 2180.0]   # the five armies across the panel under them
-const HOLE := Rect2(90, 158, 576, 576)
+const VAT := Vector2(366, 440)                       # the middle of the vat window: on the side pipe's middle line
 
 
 static func draw(m, sub: bool, rlock: bool) -> void:
@@ -17,19 +17,20 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 	var seat := PageI5.lit(f)
 	# --- the pipes behind the page
 	p.row(2)
-	p.sides()
-	# --- the round window: water of its goo, the living unit, the glass, the ring
-	window(p, HOLE, f, m._picked != "" and m._picked != f)
+	p.sides(200.0, true)
+	# --- the vat window: pool, the living unit, the pouring stream, glass; its metal comes over the plate with the numbers
+	VatWindow.draw(p, VAT, f, m._picked != "" and m._picked != f)
 	m._picked = f
-	# --- the plate under it: one frame, tab and all
-	var plate := Rect2(90, 690, 552, 303)
+	# --- ring and name plate; the numbers stand under the plate, as wide as it, and nothing lies over anything
+	p.put("machine-card", Rect2(102, 764, 528, 231))
+	VatWindow.ring(p, VAT)
 	var subn := str(UiKit.SUBS.get(f, ""))
 	subn = subn if subn != "" else "OOZE"
-	p.tab_words(plate, subn, str(UiKit.NAMES[f]))
-	p.say(str(Rules.faction_trait(f)[0]).to_upper(), Rect2(146, 793 if p.tight else 776, 460, 42), 13.0, Kit45.INK44, true, -1)
+	VatWindow.words(p, VAT, subn, str(UiKit.NAMES[f]))
+	p.say(str(Rules.faction_trait(f)[0]).to_upper(), Rect2(146, 793 if p.tight else 783, 460, 42), 13.0, Kit45.INK44, true, -1)
 	var stats := [["speed", "SPD"], ["health", "HP"], ["attack", "ATK"], ["garrison", "GAR"]]
 	for j in range(4):
-		var y := 836.0 + 38.0 * j
+		var y := 844.0 + 37.0 * j
 		var v := Rules.stat(f, str(stats[j][0]))
 		var ics := str(stats[j][0])
 		if p.tight:                                      # a small phone: two and two, no bars (the letters are taller than the painted lines)
