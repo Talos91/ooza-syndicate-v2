@@ -64,6 +64,8 @@ static func _note(r: Dictionary) -> String:
 		parts.append("TEST MAP - unranked, no challenges")
 	elif r.get("unranked", false):                      # 0.20.13: a browser-hosted room isn't recorded online
 		parts.append("UNRANKED - this room ran in a browser, so it doesn't count online")
+	elif r.get("unranked_map", false):                  # MapPool.UNRANKED (12-29)
+		parts.append("UNRANKED MAP - this win or loss doesn't count for the season")
 	for item in r.get("unlocked", []):
 		parts.append("%s VAT UNLOCKED" % str(item).get_slice(":", 2).to_upper())
 	var done: Array = r.get("challenges", [])

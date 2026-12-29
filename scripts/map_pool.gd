@@ -72,7 +72,9 @@ static func battlefield() -> Array:
 		return _battlefield_cache
 	var offered := all().filter(func(p): return not p.get_file().substr(0, 4) in TUTORIAL_ONLY and not archived(p) and not rework(p))
 	if not POOL3.is_empty():                          # OOZE 3.0: the POOL3 maps only, on every build line (release, -dev, demo, proto)
-		_battlefield_cache = offered.filter(func(p): return p.get_file().substr(0, 4) in POOL3 or p.get_file().substr(0, 4) in test_maps())
+		var order: Array = Array(POOL3) + Array(test_maps())
+		_battlefield_cache = offered.filter(func(p): return p.get_file().substr(0, 4) in order)
+		_battlefield_cache.sort_custom(func(a, b): return order.find(a.get_file().substr(0, 4)) < order.find(b.get_file().substr(0, 4)))
 		return _battlefield_cache
 	if Rules.demo:                                    # DEMO BUILD: R-01 STRAIT only
 		_battlefield_cache = offered.filter(func(p): return p.get_file().substr(0, 4) in DEMO)
@@ -114,6 +116,10 @@ static func test_maps() -> Array[String]:
 
 static func is_test(code_or_path: String) -> bool:
 	return code_or_path.get_file().substr(0, 4) in TEST_MAPS
+
+
+static func is_unranked(code_or_path: String) -> bool:
+	return code_or_path.get_file().substr(0, 4) in UNRANKED or is_test(code_or_path)
 
 
 static func random_pool() -> Array:
@@ -164,12 +170,17 @@ const PROTO: Array[String] = ["G-01", "G-02", "G-03", "G-04", "G-05", "G-06", "G
 # angle (so reduce nodes, cluster them, fix relay etc)"): group "Y" = G-01..G-19 re-built for 3.0 (same names and numbers; each map
 # json says `was`) by References/Ooze Syndicate maps 3.0/generator/gmaps3.py, next to the Z maps (Daniele decides later whether Z stays).
 const POOL3: Array[String] = ["Z-01", "Z-02", "Z-03", "Z-04", "Z-05", "Z-06", "Z-07", "Z-08",
-	"Y-01", "Y-02", "Y-03", "Y-04", "Y-05", "Y-06", "Y-07", "Y-08", "Y-09", "Y-10", "Y-11", "Y-12", "Y-13", "Y-14", "Y-15", "Y-16", "Y-17", "Y-18", "Y-19"]
+	"Y-01", "Y-02", "Y-03", "Y-04", "Y-05", "Y-06", "Y-07", "X-02", "Y-08", "Y-09", "Y-10", "Y-11", "Y-12", "Y-13", "Y-14", "Y-15", "Y-16", "Y-17", "Y-18", "Y-19"]
+# X-02 MILL (Daniele 2026-12-29: "mill becomes a map"): a map like the others, next to the 11-platform STRAIT 2 and FERRY; the id stays.
+# THE ORDER OF THIS LIST is the picker's order (battlefield()).
+# UNRANKED (2026-12-29): the room server does not report a round on these, so it moves no season win; challenges, XP and the match
+# history of the device count as on any map. X-02: in AI matches the first owner of its rotor won 69 %.
+const UNRANKED: Array[String] = ["X-02"]
 # TEST MAPS (Daniele 2026-12-28, rotor maps: "Yes, medium"): offered after the POOL3 maps, marked TEST in the picker, against AI and in
 # rooms. Never a RANDOM pick; a match on one is not reported (unranked) and moves no challenge. THE SWITCH: TEST_MAPS_ON = false before
 # a release goes LIVE - the picker, the rooms and the suites then know POOL3 only.
 const TEST_MAPS_ON := true
-const TEST_MAPS: Array[String] = ["X-02"]   # X-02 MILL; X-01 / X-03 are kept out of the web pack (export_presets.cfg)
+const TEST_MAPS: Array[String] = []   # none since X-02 MILL became a map (12-29); X-01 / X-03 are kept out of the web pack (export_presets.cfg)
 # THEMES (2026-11-13): map code -> LookTheme id (corporate_campus / golden_hour / quota_parade / wellness_retreat). Empty = the slate look
 # on every map until Daniele assigns the round-32 settings; dev --theme=<id> forces one for shots.
 const THEMES := {}

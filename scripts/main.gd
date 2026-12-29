@@ -2358,6 +2358,7 @@ func _record_progress() -> void:
 	# (Net.server_hosted() comes from the server session; until it exists nothing is claimed)
 	if online and Net.has_method("server_hosted") and not bool(Net.call("server_hosted")):
 		rewards["unranked"] = true
+	rewards["unranked_map"] = online and MapPool.is_unranked(str(map.get("code", "")))
 	rewards["ai_level"] = info["ai_level"]
 	_telemetry_match(false)                            # PROGRESSION (Alpha 21): the shared match event
 

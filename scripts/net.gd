@@ -1709,8 +1709,8 @@ func _report_round() -> void:
 	var url := OS.get_environment("OOZE_SUPABASE_URL")
 	if secret == "" or url == "" or sim == null:
 		return
-	if MapPool.is_test(str(match_info.get("map", ""))):
-		print("round %d: a test map - not reported" % match_round)
+	if MapPool.is_unranked(str(match_info.get("map", ""))):
+		print("round %d: an unranked map - not reported" % match_round)
 		return
 	var users := {}
 	var left := {}
