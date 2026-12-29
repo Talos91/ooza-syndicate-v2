@@ -1039,17 +1039,17 @@ func _test_rooms_more() -> void:
 
 
 func _test_test_map() -> void:
-	## TEST MAPS (Daniele 2026-12-28): a room on each offered test map (MILL): picked, launched, and host and guest see the same rotor
+	## A ROTOR MAP ONLINE (12-28; MILL a normal map since 12-29): a room on MILL: picked, launched, and host and guest see the same rotor
 	## and the same moving bridges for 100 s of play, the rotor turned whenever it may.
 	var dir0 := MapPool.dir
 	var cache0: Array = MapPool._battlefield_cache
 	var wait0 := Rules.rotor_wait
 	MapPool.dir = MapPool.DIR
 	MapPool._battlefield_cache = []
-	for code in MapPool.test_maps():
+	for code in ["X-02"]:
 		_open_room("1v1")
 		var hit: Array = host.maps_for("1v1").filter(func(p): return p.get_file().begins_with(code))
-		check(hit.size() == 1 and not MapPool.is_test(host.maps_for("1v1")[0]), "%s: a room may play it, a new room does not start on it" % code)
+		check(hit.size() == 1 and MapPool.is_unranked(hit[0]), "%s: a room may play it, unranked" % code)
 		if hit.is_empty():
 			continue
 		var g := _join("t1", "ember")

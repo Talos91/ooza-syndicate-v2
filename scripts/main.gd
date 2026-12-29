@@ -2276,6 +2276,7 @@ func _record_progress() -> void:
 	# (Net.server_hosted() comes from the server session; until it exists nothing is claimed)
 	if online and Net.has_method("server_hosted") and not bool(Net.call("server_hosted")):
 		rewards["unranked"] = true
+	rewards["unranked_map"] = online and MapPool.is_unranked(str(map.get("code", "")))
 	rewards["ai_level"] = info["ai_level"]
 	_telemetry_match(false)                            # PROGRESSION (Alpha 21): the shared match event
 
@@ -2843,10 +2844,9 @@ func _world_probe_step() -> void:
 				wmax = maxf(wmax, float(c[0]))
 			var nn := maxf((_probe_cost[ph] as Array).size(), 1.0)
 			out[ph] += " [world sync avg %.3f ms max %.3f, render cpu avg %.2f ms]" % [wl / nn / 1000.0, wmax / 1000.0, rc / nn]
-		print("WORLD PROBE world=%s map=%s | before fall: %s | after fall: %s | splats %d blobs %d riders %d zaps %d" % [
+		print("WORLD PROBE world=%s map=%s | before fall: %s | after fall: %s | splats %d" % [
 				Rules.world_layer, map_path.get_file(), out[0], out[1],
-				world_layer.splats_made if world_layer else 0, world_layer.blobs_made if world_layer else 0,
-				world_layer.riders_done if world_layer else 0, world_layer.zaps_done if world_layer else 0])
+				world_layer.splats_made if world_layer else 0])
 		_world_probe = -1.0
 		get_tree().quit()
 

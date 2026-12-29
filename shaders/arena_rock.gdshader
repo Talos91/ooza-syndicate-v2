@@ -22,6 +22,13 @@ uniform float edge_w = 0.30;                                     // its width in
 uniform float edge_dir = 0.0;                                    // 0 = every edge alike, 1 = only edges that face the light, broken by the paint
 uniform float top_px = 0.0;                                      // > 0: tops take their paint straight from above at this many sheet pixels a metre
 uniform float cap = 0.24;                                        // tops above this brightness are held back
+uniform float deep = 1.0;                                        // x the painted pit's drain (Pit3D.FLOOR_K): the light's story runs on the drained share
+uniform float haze_m = 46.0;                                     // m under the full lake where the haze is full
+uniform float haze_k = 0.0;                                      // 0 = none
+uniform vec3 haze = vec3(0.05, 0.1, 0.09);
+uniform vec4 decks[24];                                          // the bed only: x, z, -, there 0-1 (Hover): the platforms' shadows
+uniform int deck_n = 0;
+varying float shade;
 varying vec3 top_edge;
 varying float is_top;
 varying vec3 plate_n;
@@ -49,8 +56,13 @@ void vertex() {
 	pool = COLOR.g * bed;
 	facing = 1.0 - 0.75 * up;
 	rim = COLOR.ba * bed;
-	float dry = 1.0 - smoothstep(-13.0, -4.0, lake_level);       // no more light from the lake: the back falls into the dark
+	float dry = 1.0 - smoothstep(-13.0, -4.0, -2.9 + (lake_level + 2.9) / deep);       // no more light from the lake: the back falls into the dark
 	lit *= 1.0 - (1.0 - bed) * dry * (0.22 + 0.33 * smoothstep(-12.0, -34.0, wpos.z));
+	shade = 0.0;
+	if (bed > 0.5) for (int i = 0; i < deck_n; i++) {
+		float there = decks[i].w;
+		shade = max(shade, there * (1.0 - smoothstep(4.0 * there, 9.5 * there + 0.01, length(wpos.xz - decks[i].xy))));
+	}
 }
 void fragment() {
 	float y = wpos.y - (map_origin_y + lake_level * map_scale);  // height over the goo now
@@ -92,13 +104,15 @@ void fragment() {
 		c += vec3(0.20, 0.27, 0.33) * edge_k * edge_lit * drawn * ragged * max(e.x * toward.x, max(e.y * toward.y, e.z * toward.z)) * smoothstep(0.02, 0.15, y);
 	}
 	float below = clamp((full_y - wpos.y) * 2.0, 0.0, 1.0);      // was under goo at the start: stained, with 5 tide marks
-	float tide = smoothstep(0.80, 0.97, fract((full_y - wpos.y) / 2.6)) * below;
+	float tide = smoothstep(0.80, 0.97, fract((full_y - wpos.y) / (2.6 * deep))) * below;
 	c = mix(c, c * vec3(0.84, 0.88, 0.82), below * 0.35);
 	c = mix(c, glow * 0.40, tide * 0.18 * facing);
 	float wob = 0.18 * sin(wpos.x * 1.7 + TIME * 0.5) + 0.14 * sin(wpos.z * 2.1 - TIME * 0.4);
 	c *= 1.0 - (0.40 + 0.45 * k.a) * smoothstep(1.3 + wob, 0.9 + wob, y);   // wet band, 1 m
-	float late = mix(0.22, 1.0, smoothstep(-13.0, -4.0, lake_level));   // the last goo is dull: a calm bed late in the match
+	float late = mix(0.22, 1.0, smoothstep(-13.0, -4.0, -2.9 + (lake_level + 2.9) / deep));   // the last goo is dull: a calm bed late in the match
 	c += late * glow * (exp(-max(y, 0.0) / glow_h * 2.0) * facing * facing + 0.55 * pool * (0.4 + 0.6 * facing)) * (0.55 + 1.0 * dot(k.rgb, vec3(1.0)));
 	c = mix(c, shore, smoothstep(0.34 + wob * 0.6, 0.05, y) * 0.9 * (0.4 + 0.6 * late) * clamp(facing * 2.0 - 0.7, 0.0, 1.0));
+	c = mix(c, haze, haze_k * smoothstep(0.0, 1.0, (full_y - wpos.y) / haze_m));
+	c *= 1.0 - 0.70 * shade * step(0.01, haze_k);      // the depth: every metre down is hazier
 	ALBEDO = to_scene(c);
 }

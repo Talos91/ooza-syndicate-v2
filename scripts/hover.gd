@@ -17,6 +17,7 @@ const GONE := 2.2               # s: the goo closes over after a departure
 
 var sim: Sim
 var mat: ShaderMaterial              # the currents' goo (null: shadows only)
+var bed: ShaderMaterial              # the drained bed: it shows the platforms' shadows (null: none)
 var mm: MultiMesh                    # the shadows (null: the currents' shader draws them)
 var _ids: Array = []
 var _s := PackedFloat32Array()   # pull now, 0..1
@@ -61,6 +62,7 @@ static func start(pit: Node3D, sm: Sim, m: ShaderMaterial) -> void:
 	h.name = "HoverView"
 	h.sim = sm
 	h.mat = m
+	h.bed = pit.get_meta("bed_mat") if pit.has_meta("bed_mat") else null
 	var lo := Vector2(INF, INF)
 	var hi := -lo
 	for n in sm.nodes:
@@ -191,3 +193,6 @@ func _send() -> void:
 	mat.set_shader_parameter("decks", d)
 	mat.set_shader_parameter("deck_col", c)
 	mat.set_shader_parameter("deck_n", _ids.size())
+	if bed != null:
+		bed.set_shader_parameter("decks", d)
+		bed.set_shader_parameter("deck_n", _ids.size())

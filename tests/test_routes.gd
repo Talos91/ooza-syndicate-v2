@@ -2,7 +2,7 @@ extends SceneTree
 ## ROUTED BRIDGES (0.30.7, bridges-0307; Daniele 2026-12-02: spread + routed bridges on every map, "Keep travel times").
 ##   Godot --headless --path . --script res://tests/test_routes.gd [-- maps=Y-07,Z-03] [-- no-view]
 ## Exit 0 = all passed. For every MapPool.POOL3 map:
-## - ROUTES: every deck except a rotation relay's is routed; its path starts / ends on the platform rims (R), leaves and enters
+## - ROUTES: every deck except a rotation relay's and a moving bridge (X-02 MILL) is routed; its path starts / ends on the platform rims (R), leaves and enters
 ##   RADIALLY (heading = port angle, 0.5 deg), arcs only on the bridge kit's radii, ports on a platform >= 40 deg apart (and
 ##   >= 35 from a joint's contact point);
 ## - TRAVEL: every deck's nominal (nomL) = its 0.30.6 length (tests/fixtures/deck_lengths_0306.json): 0 diffs; Sim's path over the
@@ -96,9 +96,9 @@ func _data(code: String, m: Dictionary, before: Dictionary) -> Dictionary:
 		if bf.is_empty() or not g.has("nomL") or absf(float(g["nomL"]) - float(bf[0])) >= 0.001:
 			st["diffs"] += 1
 		st["nom"] += float(g.get("nomL", 0.0))
-		var is_rot: bool = e.get("relay") != null and rot.has(int(e["relay"]))
+		var is_rot: bool = (e.get("relay") != null and rot.has(int(e["relay"]))) or str(e.get("proto", "")) == "ferry"   # (MILL's moving bridge: one flat sliding piece)
 		if is_rot:
-			check(not g.has("route"), "%s: rotation relay deck %d stays straight" % [code, k])
+			check(not g.has("route"), "%s: rotation relay / moving deck %d stays straight" % [code, k])
 			for end in range(2):
 				var q := Vector2(float(g["A" if end == 0 else "B"][0]), float(g["A" if end == 0 else "B"][1]))
 				var c: Vector2 = nodes[a if end == 0 else b]

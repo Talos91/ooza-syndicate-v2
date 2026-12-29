@@ -159,9 +159,12 @@ func _pool3() -> void:
 
 
 func _test_maps() -> void:
-	## TEST MAPS (Daniele 2026-12-28): offered last, never by a random rematch, no challenge moves on one, X-01 / X-03 offered nowhere.
+	## X-02 MILL is a map like the others (Daniele 2026-12-29), only unranked; X-01 / X-03 offered nowhere. TEST MAPS (12-28; none now):
+	## offered last, never by a random rematch, no challenge moves on one.
 	var on := MapPool.test_maps()
-	check(on.is_empty() != MapPool.TEST_MAPS_ON, "the switch TEST_MAPS_ON = %s offers %s" % [str(MapPool.TEST_MAPS_ON), str(on)])
+	check(on.is_empty() == (MapPool.TEST_MAPS.is_empty() or not MapPool.TEST_MAPS_ON), "the switch TEST_MAPS_ON = %s offers %s" % [str(MapPool.TEST_MAPS_ON), str(on)])
+	check("X-02" in MapPool.POOL3 and not MapPool.is_test("X-02") and MapPool.random_pool().any(func(p): return p.get_file().begins_with("X-02")), "MILL: in the pool with the test maps on or off, a random rematch may pick it")
+	check(MapPool.is_unranked("X-02") and MapPool.POOL3.filter(func(c): return MapPool.is_unranked(c)) == ["X-02"], "MILL is the only unranked map")
 	for code in ["X-01", "X-03"]:
 		check(not MapPool.mode_offered(code, "1v1") and not MapPool.battlefield().any(func(p): return p.get_file().begins_with(code)), "%s: offered nowhere" % code)
 	check(MapPool.random_pool().size() == MapPool.POOL3.size() and not MapPool.random_pool().any(func(p): return MapPool.is_test(p)), "a random rematch picks from the %d POOL3 maps only" % MapPool.POOL3.size())
