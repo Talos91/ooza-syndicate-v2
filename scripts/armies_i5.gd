@@ -24,9 +24,7 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 	# --- ring and name plate; the numbers stand under the plate, as wide as it, and nothing lies over anything
 	p.put("machine-card", Rect2(102, 764, 528, 231))
 	VatWindow.ring(p, VAT)
-	var subn := str(UiKit.SUBS.get(f, ""))
-	subn = subn if subn != "" else "OOZE"
-	VatWindow.words(p, VAT, subn, str(UiKit.NAMES[f]))
+	VatWindow.word(p, VAT, str(UiKit.NAMES[f]))
 	p.say(str(Rules.faction_trait(f)[0]).to_upper(), Rect2(146, 793 if p.tight else 783, 460, 42), 13.0, Kit45.INK44, true, -1)
 	var stats := [["speed", "SPD"], ["health", "HP"], ["attack", "ATK"], ["garrison", "GAR"]]
 	for j in range(4):

@@ -18,7 +18,6 @@ const UI_FONT := preload("res://assets/fonts/Rajdhani-SemiBold.ttf")
 const HEAD_FONT := preload("res://assets/fonts/RussoOne-Regular.ttf")
 const FACTIONS := ["vex", "null", "bloom", "ember", "solar"]
 const K := 1280.0 / 1672.0
-const NAMES := {"vex": "VEX\nR&D", "null": "NULL\nFINANCE", "bloom": "BLOOM\nPEOPLE & CULTURE", "ember": "EMBER\nOPERATIONS", "solar": "AEGIS\nCOMPLIANCE"}
 
 var main: Node3D
 var content: Control
@@ -1438,7 +1437,7 @@ var _picked := ""                                # the army ARMIES / ARMY PICK s
 
 func show_factions() -> void:
 	## OLD-SCREENS (round 04, OLD-06 ARMY PICK, Daniele LOCKED 2026-12-03): five hero cards at full height (the picture card,
-	## the department line in the faction colour, the name), NO goo pool (Daniele 2026-12-03); selected = the lamp (the
+	## the name), NO goo pool (Daniele 2026-12-03); selected = the lamp (the
 	## card's bottom 7 pt left free); BACK cancels, Dr. Vesk's line, the gold CONFIRM keeps it. (No faction is locked
 	## today, so no level badge shows; the loadout is edited in ARMIES.)
 	_last_show = show_factions                  # a resize that changes the phone sizing rebuilds it (_fit)
@@ -1460,10 +1459,8 @@ func show_factions() -> void:
 		k.text = str(UiKit.NAMES[f])                   # (tests find the keys by their text)
 		Sfx.mark(k, "select")
 		Life44.unit_card(k, f, 0.165 if not HudI5.on() else 0.205 * cw / 151.0, Vector2(0.5, 0.68 if not HudI5.on() else 0.72), f == faction and _picked != "" and _picked != f, f == faction and not HudI5.on())
-		var tx := 12.0 if fl < 13.0 else (7.0 if HudI5.on() else 6.0)
-		var ty := 62.0 + ch - (39.0 if HudI5.on() else 48.0)          # (the two lines stand midway between the unit's foot and the rim)
-		_t44(st, kx + tx, ty - 2.0 - fl, cw - (24.0 if fl < 13.0 else 8.0), str(UiKit.SUBS[f]), 10.0, UiKit.accent(f))
-		_t44(st, kx + (tx if HudI5.on() else 12.0), ty, cw - 24.0, str(UiKit.NAMES[f]), 18.0, Kit45.INK44, true)
+		var ty := 62.0 + ch - (39.0 if HudI5.on() else 48.0) - (2.0 + fl) / 2.0          # (the name stands midway between the unit's foot and the rim)
+		_t44(st, kx + cw / 2.0, ty, cw - 24.0, str(UiKit.NAMES[f]), 18.0, Kit45.INK44, true, 1)
 	if faction in FACTIONS and not HudI5.on():
 		Life44.chosen_frame(st, 22.0 + FACTIONS.find(faction) * (cw + 8.0), 62, cw, ch, faction)
 	_picked = faction
@@ -1531,20 +1528,16 @@ func _roster_tile(f: String, pos: Vector2, dims: Vector2) -> void:
 	var with_em := hs + 14.0 + nh + 6.0 + name_w + 8.0 <= b.size.x
 	hs = clampf(b.size.x - 14.0 - (nh + 6.0 if with_em else 0.0) - name_w - 8.0, hs * 0.55, hs)
 	b.add_child(_cutout_mark(f, Vector2(6, (b.size.y - hs) / 2.0), Vector2(hs, hs)))
-	var two := nh + UiKit.line_h(self, 12) <= b.size.y - 6.0
-	var ty := (b.size.y - (nh + (UiKit.line_h(self, 12) if two else 0.0))) / 2.0
+	var ty := (b.size.y - nh) / 2.0
 	if with_em:
 		b.add_child(UiKit.emblem_node(f, nh, Vector2(hs + 14.0, ty)))   # the race emblem before the name
 	var tx := hs + 14.0 + (nh + 6.0 if with_em else 0.0)
 	var nm := UiKit.label(self, UiKit.NAMES[f], 15, UiKit.accent(f) if picked else UiKit.INK, true)
-	var sl := UiKit.label(self, UiKit.SUBS[f], 12, UiKit.MUTED)
-	for l in ([nm, sl] if two else [nm]):
-		l.clip_text = true
-		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		l.position = Vector2(tx, ty)
-		l.size = Vector2(maxf(10.0, b.size.x - tx - 8.0), l.get_minimum_size().y)
-		b.add_child(l)
-		ty += nh
+	nm.clip_text = true
+	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	nm.position = Vector2(tx, ty)
+	nm.size = Vector2(maxf(10.0, b.size.x - tx - 8.0), nm.get_minimum_size().y)
+	b.add_child(nm)
 
 
 func _faction_card(pos: Vector2, dims: Vector2) -> void:
@@ -1581,7 +1574,7 @@ func _faction_card(pos: Vector2, dims: Vector2) -> void:
 		labels = []
 		hts = []
 		total = 0.0
-		var lines := [[UiKit.SUBS[faction], 12, acc, true, 3], [UiKit.NAMES[faction], 38, acc, true, 0]]
+		var lines := [[UiKit.NAMES[faction], 38, acc, true, 0]]
 		if at[0]:
 			lines.append([Rules.FACTION_TAGLINES[faction], 15, UiKit.MUTED, false, 0])
 		if at[1]:
@@ -2668,14 +2661,12 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 	## LIFE PASS Part 2 (LIFE-03): the army's hero as a picture card (no goo pool; sub-line + name on it), the trait, and four
 	## stat rows (the game's speed / health / attack / garrison icons, a bar in the faction colour, the value).
 	_panel44(st, 22, 114, 170, 195)
-	var subn := str(UiKit.SUBS.get(_army, ""))
 	var hc := st.key("KEY44", 30, 122, 154, 108, "", Callable())
 	hc.text = "HERO " + str(UiKit.NAMES[_army])
 	hc.focus_mode = Control.FOCUS_NONE
 	Life44.unit_card(hc, _army, 0.125, Vector2(0.66, 0.93), _picked != "" and _picked != _army)
 	_picked = _army
-	_t44(st, 40, 190, 136, subn if subn != "" else "OOZE", 11.0, Kit45.TEAL44)
-	_t44(st, 40, 202, 136, str(UiKit.NAMES[_army]), 16.0, Kit45.INK44, true)
+	_t44(st, 40, 198, 136, str(UiKit.NAMES[_army]), 16.0, Kit45.INK44, true)
 	var ftrait: Array = Rules.faction_trait(_army)
 	_t44(st, 34, 237, 150, str(ftrait[0]).to_upper(), 12.5, Kit45.INK44, true)
 	var stats := [["speed", "SPD", "speed"], ["health", "HP", "health"], ["attack", "ATK", "attack"], ["garrison", "GAR", "garrison"]]
@@ -3892,10 +3883,7 @@ func _setup_faction(pos: Vector2, dims: Vector2) -> void:
 		skill_icon(ids[i], Vector2(10.0 + i * (isz + 6.0), (ab.size.y - isz) / 2.0), Vector2(isz, isz), ic, ab)
 	var tx := pos.x + pad + hs + 12.0
 	var tw := ab.position.x - 8.0 - tx
-	var sub := "%s  ·  SEAT A" % UiKit.SUBS[faction]
-	if UiKit.text_w(self, sub, 13) > tw:                 # a narrow phone column (the iPhone SE): the name alone
-		sub = UiKit.SUBS[faction]
-	var lines := [[UiKit.NAMES[faction], 17, acc, true], [sub, 13, UiKit.MUTED, false]]
+	var lines := [[UiKit.NAMES[faction], 17, acc, true], ["SEAT A", 13, UiKit.MUTED, false]]
 	if not Rules.abilities_on:
 		lines.append(["ABILITIES OFF", 12, UiKit.DIM, false])
 	elif eff["swapped"] != "":
@@ -4509,8 +4497,7 @@ func _room_seat_sheet(host: bool, slot: int) -> void:
 	var y: float = o[2]
 	Life44.inset(st, Life44.hero_tex(f), x + 16.0, y + 54.0, 104, 128, 4.5, Vector2(0.5, 0.42))
 	Life44.ring(st, st.R(x + 16.0, y + 54.0, 104, 128), st.u)
-	_t44(st, x + 134.0, y + 56.0, 310, str(UiKit.NAMES[f]), 18.0, UiKit.accent(f), true)
-	_t44(st, x + 134.0, y + 78.0, 310, str(UiKit.TAGS[f]), 12.0, Kit45.MUTED44)
+	_t44(st, x + 134.0, y + 64.0, 310, str(UiKit.NAMES[f]), 18.0, UiKit.accent(f), true)
 	_t44(st, x + 134.0, y + 98.0, 200, "LOADOUT", 11.0, Kit45.TEAL44)
 	var lo = Net.roster[id].get("loadout", {})
 	var eff := ArmyPresets.effective(f, lo if lo is Dictionary else {}, ArmyPresets.map_has_relays(_selected_map()))

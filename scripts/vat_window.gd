@@ -62,22 +62,9 @@ static func ring(p: PageI5, mid: Vector2) -> void:
 	_part(p, "vat-plate", all)
 
 
-static func words(p: PageI5, mid: Vector2, small: String, big: String) -> void:
-	## The army's two names, together in the middle of the plate; on a small phone, when both do not fit, the name alone.
-	var r := Rect2(mid + (PLATE.position - MID) * K, PLATE.size * K)
-	var fl := Kit45.floor_px(p.m) / p.u
-	var room: float = r.size.x - 2.0 * 42.0                 # between the screws
-	for s: Array in [[39.0, 51.0, 26.0], [37.5, 46.0, 16.0]]:
-		var a := maxf(s[0], fl)
-		var b := maxf(s[1], fl)
-		var w1 := UiKit.BODY.get_string_size(small, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0 * a
-		var w2 := UiKit.HEAD.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0 * b
-		var x: float = r.get_center().x - (w1 + s[2] + w2) / 2.0
-		if w1 + s[2] + w2 <= room:
-			p.say(small, Rect2(x, r.position.y + 9, w1 + 2, 48), s[0] / 3.0, Kit45.TEAL44, false, -1)
-			p.say(big, Rect2(x + w1 + s[2], r.position.y + 5, w2 + 2, 56), s[1] / 3.0, Kit45.INK44, true, -1)
-			return
-	p.say(big, Rect2(r.position + Vector2(42, 5), Vector2(room, 56)), 17.0, Kit45.INK44, true)
+static func word(p: PageI5, mid: Vector2, t: String) -> void:
+	## The army's name, in the middle of the plate.
+	p.say(t, Rect2(mid + (PLATE.position - MID) * K + Vector2(42, 5), Vector2(PLATE.size.x * K - 84.0, 56)), 17.0, Kit45.INK44, true)
 
 
 static func _part(p: PageI5, n: String, all: Rect2) -> void:

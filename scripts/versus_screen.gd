@@ -272,7 +272,7 @@ func _sides() -> Array:
 
 func _build() -> void:
 	## Round 04 (old-screens, OLD-10 VERSUS / LOADING, Daniele LOCKED 2026-12-03): a 44 stage over the dimmed room plate -
-	## two hero cards (yours left, the rival right; the department line in the faction colour, the name), the gold VS, the
+	## two hero cards (yours left, the rival right; the name), the gold VS, the
 	## map card (its shot, ring, name · mode), the gold ENTER BATTLE, the loading bar (PROGRESS44) and the line under it.
 	## No goo pool under the heroes (Daniele 2026-12-03). A tap anywhere still goes on (offline).
 	if _gone:
@@ -591,13 +591,12 @@ func _title_of(seat: String, f: String) -> Array:
 	## instead of his faction only"): a human by the player's name over the faction; an AI by its faction over its
 	## level ("MAW  ·  VETERAN AI").
 	var nm: String = UiKit.NAMES.get(f, f.to_upper())
-	var sub: String = UiKit.SUBS.get(f, "")
 	var w: Dictionary = main.seat_who(seat) if main.has_method("seat_who") else {}
 	if bool(w.get("human", false)):
-		return [str(w["name"]) if str(w["name"]) != "" else "PLAYER", "%s  ·  %s" % [nm, sub]]
+		return [str(w["name"]) if str(w["name"]) != "" else "PLAYER", nm]
 	if not w.is_empty():
-		return [nm, "%s  ·  %s" % [sub, str(w["tag"])]]
-	return [nm, "%s  ·  SEAT %s" % [sub, seat]]
+		return [nm, str(w["tag"])]
+	return [nm, "SEAT %s" % seat]
 
 
 func _compact_of(seat: String, f: String) -> String:

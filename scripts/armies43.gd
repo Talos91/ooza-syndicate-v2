@@ -392,7 +392,7 @@ func _text_for(e: Dictionary) -> Array:
 	var ult: String = Rules.FACTION_ULTIMATE_ID.get(army, "")
 	var ftrait: Array = Rules.faction_trait(army)
 	match e["id"]:
-		"e054": return [str(UiKit.SUBS.get(army, "")) if str(UiKit.SUBS.get(army, "")) != "" else "OOZE"]
+		"e054": return []                                # (was a second word over the name; the name stands alone)
 		"e055": return [UiKit.NAMES[army]]
 		"e059":                                         # the remake: TRAIT / name, then the stats table (_draw_stats)
 			var full := "TRAIT  /  " + str(ftrait[0]).to_upper()

@@ -141,7 +141,7 @@ func tab_words(plate_r: Rect2, small: String, big: String) -> float:
 	var fl := Kit45.floor_px(m) / u
 	var w1 := UiKit.BODY.get_string_size(small, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0 * maxf(39.0, fl)
 	var w2 := UiKit.HEAD.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0 * maxf(51.0, fl)
-	if 46.0 + w1 + 12.0 + w2 + 36.0 > 500.0:              # two long words (PEOPLE & CULTURE BLOOM): the head goes over the whole width, no tab and no screws
+	if 46.0 + w1 + 12.0 + w2 + 36.0 > 500.0:              # two long words (FAVOURITE and a long name): the head goes over the whole width, no tab and no screws
 		var full := plate_r.size.x
 		var at0 := plate_r.position
 		w1 *= maxf(37.5, fl) / maxf(39.0, fl)

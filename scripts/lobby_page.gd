@@ -414,9 +414,8 @@ static func _choose(m, st: Kit45.Stage, mine: Dictionary, locked: bool, lw: floa
 	MenuBits.shade(st, Rect2(st.P(px - 60, 0).x, -m.content.position.y / m.content.scale.y, st.size.x + 400.0, m.get_viewport().get_visible_rect().size.y / m.content.scale.y),
 			Vector2(0.12, 0), Vector2(0, 0), 0.86)
 	MenuBits.tap_out(st, m.content, close)
-	MenuBits.plate(st, L, 8, maxf(MenuBits.width(str(NAMES.get(f, UiKit.NAMES[f])), 22.0), MenuBits.width(str(UiKit.SUBS[f]), 12.5, false)) + 16.0, 44, Color("96623a"), 0.80)
-	st.txt(str(NAMES.get(f, UiKit.NAMES[f])), L + 8, 7.5, lw, 30, 22.0, col, true)
-	st.txt(str(UiKit.SUBS[f]), L + 8, 31.5, lw, 18, 12.5, Kit45.MUTED44, false)
+	MenuBits.plate(st, L, 8, MenuBits.width(str(NAMES.get(f, UiKit.NAMES[f])), 22.0) + 16.0, 34, Color("96623a"), 0.80)
+	st.txt(str(NAMES.get(f, UiKit.NAMES[f])), L + 8, 10.0, lw, 30, 22.0, col, true)
 	var eff := ArmyPresets.effective(f, ArmyPresets.loadout_for(f), ArmyPresets.map_has_relays(m._selected_map()))
 	var uy := st.H - 53.0 - 36.0 - 4.0
 	MenuBits.plate(st, L + 2, uy, lw - 4, 36, col, 0.88)
