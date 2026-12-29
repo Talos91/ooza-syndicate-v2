@@ -30,7 +30,7 @@ const SPIN_IDLE := 2.4               # rad/s while it is owned
 const SPIN_FED := 15.0               # while bodies go in
 const ENGINE_IDLE := 1.5             # the Dynamo juicer's jet engine: slow while it is owned,
 const ENGINE_RUN := 1.3              # s an engine keeps racing after the last body: it does not cough between two rows of a column
-const ENGINE_FED := 8.5              # this fast on screen while bodies go in (faster and sixteen blades seem to stand still); the soft disc shows the rest
+const ENGINE_FED := 8.5              # this fast on screen while bodies go in (much faster and the blades seem to stand still); the soft disc shows the rest
 const FED_T := 0.45                  # s it keeps racing after the last one
 # the splash
 const SPLASH_T := 0.42

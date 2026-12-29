@@ -4,7 +4,7 @@ extends "res://tests/low_bridges.gd"
 func _run() -> void:
 	root.size = Vector2i(int(float(_arg("pw", "844")) * 2), 780)
 	await _frames(3)
-	var kinds := [["vat", 1], ["vat", 2], ["vat", 3], ["vat", 4], ["machinegoon", 1], ["machinegoon", 2], ["machinegoon", 3], ["laser", 1]]
+	var kinds := [["vat", 1], ["vat", 2], ["vat", 3], ["vat", 4], ["machinegoon", 1], ["machinegoon", 2], ["machinegoon", 3], ["laser", 1], ["forge", 1]]
 	var sum := {}
 	for code in _arg("maps", "Y-07").split(","):
 		for f in DirAccess.get_files_at("res://maps4/"):

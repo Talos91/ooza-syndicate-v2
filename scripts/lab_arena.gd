@@ -128,7 +128,7 @@ func _build(home: bool) -> void:
 		_key(doors, "WayIn", Rect2(3, 2, 75, 44), "IN: " + UnitDoors.way_in, UnitDoors.way_in == "B", way_in)
 		_key(doors, "WayOut", Rect2(82, 2, 75, 44), "OUT: " + ("NEW" if UnitDoors.way_out else "NOW"), UnitDoors.way_out, way_out)
 		_key(doors, "Rockets", Rect2(3, 48, 75, 44), "ROCKETS" if Rules.GAT_ROCKETS_FLAG else "GATLING", Rules.GAT_ROCKETS_FLAG, rockets)
-		_key(doors, "Machines", Rect2(82, 48, 75, 44), "MACH: " + ("NEW" if Family.on else "OLD"), Family.on, machines)
+		if Family.old_there: _key(doors, "Machines", Rect2(82, 48, 75, 44), "MACH: " + ("NEW" if Family.on else "OLD"), Family.on, machines)
 
 
 func _inset() -> float:

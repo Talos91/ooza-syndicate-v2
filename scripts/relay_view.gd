@@ -147,7 +147,7 @@ static func _clear(sim: Sim, p: Vector3) -> bool:
 			var a: Vector3 = line[k - 1]
 			var b: Vector3 = line[k]
 			var q := Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), Vector2(a.x, a.z), Vector2(b.x, b.z))
-			if q.distance_to(Vector2(p.x, p.z)) < Rules.RELAY_BUTTON_CLEAR:
+			if q.distance_to(Vector2(p.x, p.z)) < Rules.RELAY_BUTTON_CLEAR + 0.2:      # (the painted road is a little wider than W)
 				return false
 	return true
 

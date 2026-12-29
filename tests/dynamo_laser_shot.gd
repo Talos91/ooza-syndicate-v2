@@ -16,7 +16,7 @@ func _run() -> void:
 	var b: Vector3 = m.sim.nodes[m.sim.homes["B"]]["pos"]
 	var ids := []
 	for n in _vats():
-		n["owner"] = "A" if (n["pos"] as Vector3).distance_to(a) < (n["pos"] as Vector3).distance_to(b) else "B"
+		n["owner"] = "A" if ((n["pos"] as Vector3).distance_to(a) < (n["pos"] as Vector3).distance_to(b)) != (_arg("swap", "") != "") else "B"
 		n["structure"] = "laser"
 		n["tier"] = 1
 		n["units"] = 40.0
@@ -48,7 +48,7 @@ func _run() -> void:
 		await process_frame
 		if hot < 0:
 			for id in ids:
-				if float(m.sim.nodes[id]["cannon_burst"]) > 0.0 and m.sim.nodes[id]["owner"] == "A": hot = id
+				if float(m.sim.nodes[id]["cannon_burst"]) > 0.0 and m.sim.nodes[id]["owner"] == ("B" if _arg("swap", "") != "" else "A"): hot = id
 			if hot < 0: continue
 			print("FIRES ", hot, " after ", i, " frames")
 			_log_from = i
@@ -66,7 +66,7 @@ func _run() -> void:
 				if not fx.is_empty(): print("BEAM ", own, " laser ", id, " starts ", (fx[0]._emitter(m.sim.nodes[id]) as Vector3).distance_to(at), " m from the crystal's middle, on the screen ", (m.cam as Camera3D).unproject_position(fx[0]._emitter(m.sim.nodes[id])).distance_to((m.cam as Camera3D).unproject_position(at)), " px")
 				for k in range(8): await process_frame
 				await _from_match(at, "firing-match-" + own)
-		if i - _log_from == 12: await _near(m.vis[hot]["vat_node"], "firing-near-A", 45.0, 13.0, 3.2, 0.0)
+		if i - _log_from == 12: await _near(m.vis[hot]["vat_node"], "firing-near-" + str(m.sim.nodes[hot]["owner"]), 45.0, 13.0, 3.2, 0.0)
 		if i - _log_from > 170: break
 	print("SHOTS DONE")
 	quit()

@@ -972,6 +972,7 @@ static func build3_paced(parent: Node3D, sim: Sim, map: Dictionary, pace: Callab
 			if from.distance_to(to) > Rules.RELAY_LINK_NEAR:
 				vis["conduits"][i] = rv.add_link(ctrl, i, from, to)
 	for ctrl in kit3_swings:                          # KIT3 (0.30.4): the r1 rotor on every rotation relay, turning with its swing deck
+		if RelayLook.on: break                        # (the Dynamo rotor is RelayLook's own)
 		var rot := Kit3Relay.rotor(sim.nodes[ctrl]["pos"], kit3_swings[ctrl])
 		parent.add_child(rot)
 		(vis[ctrl]["state_hosts"] as Array).append(rot)

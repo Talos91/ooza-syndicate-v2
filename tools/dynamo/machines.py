@@ -24,7 +24,7 @@ SPEC = {
     'Dynamo_Laser_Vat': dict(tanks=[(0, -1.02)], mid=['basin', ('mast', (0, -.65, -1.92)), ('claser', (0, -.65, -1.92), 1.3), ('crown', (0, -.50, .10)), 'screen'], src='Laser', lid='drum', goo=2.65),      # the tower stands in one short, very wide vat, units jump in all round it (Daniele's drawing, 2026-12-28)
     'Dynamo_Juicer': dict(tanks=[(0, -1.02)], mid=['drum', 'stator', ('crown', (0, -.25, .10)), 'screen'], src='Juicer', lid='drum', goo=2.86),      # one very large open vat, the fan on its goo; as wide as the laser's, its rim half way between that one and the first juicer's (Daniele 2026-12-28)
 }
-FAN = {'Dynamo_Juicer': ('fanA', 16)}      # the jet engine: sixteen slim blades (Daniele 2026-12-29)
+FAN = {'Dynamo_Juicer': ('fanB', 9)}      # the jet engine: nine broad blades (Daniele 2026-12-29: "I like B")
 for s in SPEC.values(): s.setdefault('dy', 0); s.setdefault('goo', 3.62); s.setdefault('sc', 1.); s.setdefault('lid', 'iris'); s.setdefault('turret', 0); s.setdefault('src', ''); s.setdefault('cannon', 0)
 DRUMS = {      # glass: radius, from, to; goo: radius; bowl: the goo's middle, the opening, the rim's height
     'Dynamo_Juicer': dict(at=(0, -1.02), wider=.53, higher=-1.15, strap=(2.91, 3.82), arm=3.61, crown=(0, -.25, .10), glass=(2.91, .96, 3.40), goo=2.85, slim=.09, bowl=[0., 3.80, -1.02, 5.60, 4.15], shift=(0, 3.80 - 4.156, -1.02 - .623), engine=1),
