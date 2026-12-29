@@ -19,6 +19,8 @@ func _run() -> void:
 	sim = m.sim
 	if _arg("scene", "capture") == "capture":
 		await _capture()
+	elif _arg("scene", "") == "wave":
+		await _wave()
 	else:
 		await _depart()
 	for k in _kept:
@@ -63,6 +65,46 @@ func _capture() -> void:
 		return
 	printerr("CAST captured ", ids.size(), " owners ", ids.map(func(i): return sim.nodes[i]["owner"]))
 	for x in [[0.2, "1-drains"], [0.3, "2-empty"], [0.4, "3-shoots-up"], [0.56, "4-thump"], [1.6, "5-settled"]]:
+		await _until(t0 + x[0])
+		await _shot(x[1])
+
+
+func _wave() -> void:
+	## A captured juicer: drain, rise, thump, then the winner's wave (and the loser's in ash). Both sides have lines out on the bridges.
+	var j := -1
+	for n in sim.nodes:
+		if n["attachment"] == "forge" or "forge" in n["buildable"]:
+			j = n["id"]
+	if j < 0:
+		printerr("STUCK no juicer")
+		return
+	var jn: Dictionary = sim.nodes[j]
+	jn["structure"] = "forge"
+	Sim._sync_legacy(jn)
+	_own(j, "B", 20.0)
+	for n in sim.nodes:
+		if n["id"] != j and str(n["relay"]) == "":
+			_own(n["id"], "A" if n["pos"].x < jn["pos"].x - 1.0 else "B", 60.0)
+	await _frames(45)
+	var sent := 0
+	for n in sim.nodes:                                 # lines between own platforms: units of both colours on the way
+		if n["owner"] == "" or n["id"] == j:
+			continue
+		for l in sim.adj[n["id"]]:
+			var o: Dictionary = sim.nodes[l[0]]
+			if o["owner"] == n["owner"] and int(l[0]) != j and sim.is_edge_open(l[1]) and n["streaming"].is_empty() and not sim.send(n["id"], l[0], 0.6).is_empty():
+				sent += 1
+				break
+	await _until(sim.time + 2.6)
+	await _shot("0-before")
+	var t0 := sim.time
+	sim._capture(jn, "A", 60.0)
+	sim.captured.emit(j, "A", "B")
+	printerr("CAST captured juicer ", j, " structure ", jn["structure"], " ", jn["attachment"], " lines ", sent, " owners ", sim.nodes.map(func(x): return x["owner"]))
+	if _arg("film", "") != "":
+		await _film(3.6, "wave")
+		return
+	for x in [[0.2, "1-drains"], [0.4, "2-shoots-up"], [0.55, "3-thump"], [0.8, "4-wave"], [1.1, "5-wave"], [1.45, "6-wave"], [1.9, "7-wave"], [3.2, "8-settled"]]:
 		await _until(t0 + x[0])
 		await _shot(x[1])
 

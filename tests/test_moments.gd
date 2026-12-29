@@ -64,6 +64,56 @@ func _ready() -> void:
 					var m = mi.get_surface_override_material(s)
 					own += 1 if m and m.has_meta("flip") else 0
 			check(own == 0, what + ": no material of its own stays behind")
+	# a captured juicer: drain, rise, thump, THEN the winner's wave and the loser's in ash
+	var fp: ForgePulse = main.forge_pulse
+	var said := []
+	fp.online.connect(func(seat, node, first): said.append([seat, node, first]))
+	var waves := func(lost: bool) -> Array: return fp._pulses.filter(func(p): return p.get("lost", false) == lost).map(func(p): return p["seat"])
+	var j: Dictionary = free[0]
+	var j2: Dictionary = free[1]
+	for n in sim.nodes:
+		if n["attachment"] == "forge":
+			n["structure"] = "vat"
+			Sim._sync_legacy(n)
+	await _frames(70)
+	j["structure"] = "forge"
+	Sim._sync_legacy(j)                                 # B builds one
+	await _frames(2)
+	check(waves.call(false) == ["B"] and not fp._pulses[0]["taken"] and said.size() == 1, "juicer: a newly built one plays its wave at once, as before")
+	await _frames(70)
+	sim._capture(j, "A", 60.0)
+	sim.captured.emit(j["id"], "A", "B")
+	await _frames(12)
+	check(fp._pulses.is_empty() and said.size() == 1, "juicer: captured, no wave and no words before the thump")
+	await _frames(6)
+	check(waves.call(false) == ["A"] and waves.call(true) == ["B"] and said.size() == 2 and said[1] == ["A", j["id"], true], "juicer: at the thump the winner's wave, the loser's ash and the words")
+	check(fp._pulses.any(func(p): return p.get("lost", false) and p["origin"] == fp._heart("B", j["pos"])) , "juicer: the ash starts from the loser's own side")
+	await _frames(70)
+	j2["structure"] = "forge"
+	Sim._sync_legacy(j2)                                # A takes a second one, B keeps none / B takes one of A's two
+	j2["owner"] = "A"
+	await _frames(70)
+	said.clear()
+	sim._capture(j, "B", 60.0)
+	sim.captured.emit(j["id"], "B", "A")
+	await _frames(20)
+	check(waves.call(false) == ["B"] and waves.call(true) == [], "juicer: the loser still holds another one: no ash wave")
+	await _frames(70)
+	sim._capture(j, "A", 60.0)
+	sim.captured.emit(j["id"], "A", "B")
+	await _frames(20)
+	check(waves.call(false) == ["A"] and fp._pulses.filter(func(p): return not p.get("lost", false)).all(func(p): return p["node"] == j["id"]) and said[-1] == ["A", j["id"], false], "juicer: the winner already holds another one: one wave, from the captured one, BONUS KEPT")
+	await _frames(70)
+	said.clear()
+	sim._capture(j, "B", 60.0)
+	sim.captured.emit(j["id"], "B", "A")
+	await _frames(8)
+	sim._capture(j, "A", 60.0)
+	sim.captured.emit(j["id"], "A", "B")
+	await _frames(22)
+	check(waves.call(false) == ["A"] and said.size() == 1, "juicer: taken back before the thump: only the last one's wave")
+	await _frames(70)
+	check(fp._pulses.is_empty() and fp._due.is_empty(), "juicer: all over after two seconds")
 	# the departure
 	for n in sim.nodes:
 		if n["owner"] == "" and str(n["relay"]) == "":

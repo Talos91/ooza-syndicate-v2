@@ -264,6 +264,9 @@ func capture_sparks(node_id: int, new_owner: String) -> int:
 	if combat == null or new_owner == "" or reduced():
 		return 0
 	var col: Color = Rules.seat_color(new_owner).lerp(Color.WHITE, 0.5) * 1.6   # whiter than the vat, still its seat's hue
+	var wave: bool = sim.nodes[node_id]["attachment"] == "forge"      # a juicer: its wave follows, so no white over it (Daniele 2026-12-29)
+	if wave:
+		col = Rules.seat_color(new_owner) * 0.8
 	var top: Vector3 = _top_of(node_id)
 	_burst_top = top
 	var sk: Dictionary = spark_look
@@ -273,7 +276,8 @@ func capture_sparks(node_id: int, new_owner: String) -> int:
 		var dv := Vector3(cos(a), randf_range(sk["up"][0], sk["up"][1]), sin(a)).normalized()
 		combat._spark(top + dv * float(sk["r0"]), dv * randf_range(sk["v"][0], sk["v"][1]), col, randf_range(sk["size"][0], sk["size"][1]),
 				randf_range(sk["life"][0], sk["life"][1]), sk["grav"])
-	combat._spark(top, Vector3.ZERO, Rules.seat_color(new_owner).lerp(Color.WHITE, 0.35) * 1.4, sk["flash"], sk["flash_life"], 0.0)
+	if not wave:
+		combat._spark(top, Vector3.ZERO, Rules.seat_color(new_owner).lerp(Color.WHITE, 0.35) * 1.4, sk["flash"], sk["flash_life"], 0.0)
 	sparks_made += n
 	return n
 

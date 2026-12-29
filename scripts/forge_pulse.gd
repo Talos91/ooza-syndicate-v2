@@ -17,6 +17,9 @@ extends Node3D
 ## dying-ember red - the forge coughs out falling embers, each structure's flash dims and the model sags
 ## instead of pumping, each unit's glow gutters out and the body sinks a little. Detected from the state
 ## like the online pulse (every snapshot carries it), so guests see it too.
+## CAPTURED (Daniele 2026-12-29: "bring it back", without the white flash): the machine first drains, rises and thumps like every other
+## building; at the thump the wave runs out in the new owner's own colour - no flare, no spark column, nothing over the machine itself.
+## The loser's ash wave starts at the same moment from the loser's home (from the same platform the two could not be told apart).
 
 signal online(seat: String, node_id: int, first: bool)   # main.gd: the toast
 
@@ -36,8 +39,10 @@ const FLASH_Y := 3.4              # m above the platform: the flash over a struc
 const MAX_GLOWS := 1024
 const MAX_PULSES := 4
 const ASH := Color(0.42, 0.13, 0.09)       # forge lost: the glow draining away
+const AFTER_CAPTURE := 0.52                # s from a capture to its waves: Juice.THUMP_AT, the new goo hitting the lids
 const LOST_SAG := 0.35                     # a lost pulse's hit lowers units / pumps structures down by this share
 
+static var ash_home := not "--ash=same" in OS.get_cmdline_user_args()  # captured: the loser's ash wave starts from its home; from the lost machine the two run as one near-white ring
 static var live := false          # a pulse is playing: the views' one check
 static var _me: ForgePulse
 
@@ -48,6 +53,7 @@ var _pulses: Array = []            # {seat, node, origin, t, reach, col}
 var _forge_owner := {}             # node id -> the seat holding a finished forge there last frame ("" none)
 var _forge_had := {}               # node id -> a finished forge stood there last frame, whoever held it (built or captured?)
 var _forge_seats := {}             # seat -> node id of one finished forge it held last frame (forge lost)
+var _due: Array = []               # waves waiting for the thump: {in, seat, node, lost}
 var _primed := false
 var _last_time := -1.0
 var _cam: Camera3D
@@ -164,6 +170,7 @@ func _hit(p: Dictionary, pos: Vector3) -> float:
 func sync(dt: float, cam: Camera3D) -> void:
 	var _pt := Time.get_ticks_usec()                 # perf pass: PerfProfile.lap (off in play)
 	_cam = cam
+	_fire_due(dt)
 	_detect()
 	var i := 0
 	while i < _pulses.size():
@@ -187,20 +194,19 @@ func _detect() -> void:
 	## were already there.
 	var jumped := _last_time >= 0.0 and absf(sim.time - _last_time) > 1.0
 	_last_time = sim.time
+	if jumped:
+		_due.clear()
 	for n in sim.nodes:
 		var id: int = n["id"]
 		var now: String = n["owner"] if n["attachment"] == "forge" and n["owner"] != "" \
 				and not sim.collapsed.get(id, false) else ""
 		var was: String = _forge_owner.get(id, "")
 		if _primed and not jumped and now != "" and now != was:
-			var first := true
-			for other in _forge_owner:
-				if other != id and _forge_owner[other] == now:
-					first = false
-			if _forge_had.get(id, false):              # CAPTURED (2026-12-28): the machine's own drain / rise / thump tells it (Scenery.flip,
-				online.emit(now, id, first)            # Juice.capture), like every other building's: the text, no pulse
+			if _forge_had.get(id, false):              # captured: after the machine's own drain / rise / thump
+				_due = _due.filter(func(d): return d["lost"] or d["node"] != id)      # (taken again meanwhile: only the last one counts)
+				_due.append({"in": AFTER_CAPTURE, "seat": now, "node": id, "lost": false})
 			else:
-				_start(now, n, first)
+				_start(now, n, _only(now, id))
 		_forge_owner[id] = now
 		_forge_had[id] = n["attachment"] == "forge"
 	# forge lost: a seat that held a finished forge last frame holds none now (built over, captured, collapsed)
@@ -210,15 +216,43 @@ func _detect() -> void:
 			seats[_forge_owner[id]] = id
 	if _primed and not jumped:
 		for seat in _forge_seats:
+			if seats.has(seat):
+				continue
 			var last: Dictionary = sim.nodes[_forge_seats[seat]]
-			var taken: bool = last["attachment"] == "forge" and str(last["owner"]) != "" and not sim.collapsed.get(last["id"], false)
-			if not seats.has(seat) and not taken:         # (captured: no ash wave over the capture either)
-				_start_lost(seat, sim.nodes[_forge_seats[seat]])
+			if last["attachment"] == "forge" and str(last["owner"]) != "" and not sim.collapsed.get(last["id"], false):
+				_due.append({"in": AFTER_CAPTURE, "seat": seat, "node": last["id"], "lost": true})      # captured: with the winner's wave
+			else:
+				_start_lost(seat, last)
 	_forge_seats = seats
 	_primed = true
 
 
-func _start(seat: String, n: Dictionary, first: bool) -> void:
+func _only(seat: String, id: int) -> bool:
+	## No other finished forge in this seat's hands (the bonus does not stack: the words say so).
+	for other in _forge_owner:
+		if other != id and _forge_owner[other] == seat:
+			return false
+	return true
+
+
+func _fire_due(dt: float) -> void:
+	## The waves of a capture, at its thump - if it still holds: the winner has the machine, the loser has no other.
+	if _due.is_empty():
+		return
+	for d in _due:
+		d["in"] -= dt
+	var now := _due.filter(func(d): return d["in"] <= 0.0)
+	_due = _due.filter(func(d): return d["in"] > 0.0)
+	for d in now:
+		var n: Dictionary = sim.nodes[d["node"]]
+		if d["lost"]:
+			if not _forge_owner.values().has(d["seat"]):
+				_start_lost(d["seat"], n, true)
+		elif n["attachment"] == "forge" and n["owner"] == d["seat"] and not sim.collapsed.get(n["id"], false):
+			_start(d["seat"], n, _only(d["seat"], n["id"]), true)
+
+
+func _start(seat: String, n: Dictionary, first: bool, taken := false) -> void:
 	if _pulses.size() >= MAX_PULSES:
 		_pulses.pop_front()
 	var origin: Vector3 = n["pos"]
@@ -232,10 +266,10 @@ func _start(seat: String, n: Dictionary, first: bool) -> void:
 			reach = maxf(reach, Vector2(hp.x - origin.x, hp.z - origin.z).length())
 	var col := Rules.seat_color(seat)
 	_pulses.append({"seat": seat, "node": n["id"], "origin": origin, "t": 0.0, "reach": reach, "col": col,
-			"hot": col.lerp(FORGE_HOT, 0.6)})
+			"hot": col if taken else col.lerp(FORGE_HOT, 0.6), "taken": taken})
 	live = true
 	# the forge ignites: a column of white-hot and forge-orange sparks off its top
-	if combat:
+	if combat and not taken:
 		var top := origin + Vector3(0, 5.0, 0)
 		for i in range(40 if not Rules.low_detail else 20):
 			var a := randf() * TAU
@@ -247,26 +281,42 @@ func _start(seat: String, n: Dictionary, first: bool) -> void:
 	online.emit(seat, n["id"], first)
 
 
-func _start_lost(seat: String, n: Dictionary) -> void:
+func _start_lost(seat: String, n: Dictionary, taken := false) -> void:
 	## The forge bonus is gone: the wave runs out in ash from where the last forge stood.
 	if _pulses.size() >= MAX_PULSES:
 		_pulses.pop_front()
 	var origin: Vector3 = n["pos"]
+	if taken and ash_home:
+		origin = _heart(seat, origin)
 	var reach := MIN_REACH
 	for m in sim.nodes:
 		if m["owner"] == seat and not sim.collapsed.get(m["id"], false):
 			reach = maxf(reach, Vector2(m["pos"].x - origin.x, m["pos"].z - origin.z).length())
 	var col := Rules.seat_color(seat)
 	_pulses.append({"seat": seat, "node": n["id"], "origin": origin, "t": 0.0, "reach": reach,
-			"col": col.lerp(ASH, 0.65), "hot": ASH.lerp(FORGE_HOT, 0.25), "lost": true})
+			"col": col.lerp(ASH, 0.65), "hot": ASH.lerp(FORGE_HOT, 0.25), "lost": true, "taken": taken})
 	live = true
-	if combat:                                        # the forge coughs out its last embers, falling
+	if combat and not taken:                          # the forge coughs out its last embers, falling
 		var top := origin + Vector3(0, 4.5, 0)
 		for i in range(26 if not Rules.low_detail else 13):
 			var a := randf() * TAU
 			var v := Vector3(cos(a), randf_range(0.2, 0.9), sin(a)).normalized()
 			combat._spark(top + Vector3(randf_range(-1, 1), randf_range(-1.0, 0.5), randf_range(-1, 1)),
 					v * randf_range(2.0, 5.0), (FORGE_HOT if randf() < 0.4 else ASH) * 1.1, randf_range(0.14, 0.3), randf_range(0.8, 1.4), 9.0)
+
+
+func _heart(seat: String, from: Vector3) -> Vector3:
+	## Where the loser's own side is: its home, else its nearest platform, else the machine it lost.
+	var h: int = sim.homes.get(seat, -1)
+	if h >= 0 and sim.nodes[h]["owner"] == seat and not sim.collapsed.get(h, false):
+		return sim.nodes[h]["pos"]
+	var best := from
+	var d := INF
+	for m in sim.nodes:
+		if m["owner"] == seat and not sim.collapsed.get(m["id"], false) and from.distance_to(m["pos"]) < d:
+			d = from.distance_to(m["pos"])
+			best = m["pos"]
+	return best
 
 
 func _draw_waves() -> void:
@@ -287,8 +337,11 @@ func _draw_waves() -> void:
 		# the shock wave on the ground (the band sits at r 0.82 of the plane's half size): a thin white-hot
 		# forge edge at the front, the owner's colour in a wider band just behind it
 		var k := clampf(t / WAVE_TIME, 0.0, 1.0)
-		var r: float = maxf(float(p["reach"]) * k, 1.0)
+		var taken: bool = p.get("taken", false)
+		var r: float = maxf(float(p["reach"]) * k, Rules.R if taken else 1.0)      # (a capture's wave leaves from the rim: nothing glows over the machine)
 		var fade := 1.0 - smoothstep(WAVE_TIME * 0.7, WAVE_TIME + 0.15, t)   # gone before it runs past the map
+		if taken:
+			fade *= smoothstep(Rules.R * 1.1, Rules.R * 1.9, r)
 		var size := r * 2.0 / 0.82
 		edge.visible = fade > 0.0
 		edge.position = origin + Vector3(0, 0.6, 0)
@@ -296,8 +349,8 @@ func _draw_waves() -> void:
 		var emat: ShaderMaterial = w["emat"]
 		emat.set_shader_parameter("thickness", clampf(0.6 / (size * 0.5), 0.01, 0.2))
 		var lost: bool = p.get("lost", false)
-		emat.set_shader_parameter("color", ASH if lost else FORGE_HOT)
-		emat.set_shader_parameter("intensity", (0.8 if lost else 1.2) * fade)
+		emat.set_shader_parameter("color", ASH if lost else (col if taken else FORGE_HOT))
+		emat.set_shader_parameter("intensity", (0.8 if lost else 0.6 if taken else 1.2) * fade)
 		var rsize := maxf(r - 1.6, 0.5) * 2.0 / 0.82
 		ring.visible = fade > 0.0
 		ring.position = origin + Vector3(0, 0.55, 0)
@@ -305,10 +358,10 @@ func _draw_waves() -> void:
 		var rmat: ShaderMaterial = w["rmat"]
 		rmat.set_shader_parameter("thickness", clampf(1.5 / (rsize * 0.5), 0.015, 0.25))
 		rmat.set_shader_parameter("color", col)
-		rmat.set_shader_parameter("intensity", 0.75 * fade * (1.0 - 0.3 * k))
+		rmat.set_shader_parameter("intensity", (0.6 if taken and not lost else 0.75) * fade * (1.0 - 0.3 * k))
 		# the ignition flare over the forge
 		var ig := 1.0 - smoothstep(0.0, 0.7, t)
-		core.visible = ig > 0.0
+		core.visible = ig > 0.0 and not taken
 		var up := origin + Vector3(0, 4.5, 0)
 		core.position = up + _to_cam(up) * 2.5
 		core.scale = Vector3.ONE * ((9.0 * ig + 2.0) if lost else (9.0 + 10.0 * (1.0 - ig)))   # lost: the flare shrinks away
@@ -326,9 +379,10 @@ func _draw_structures() -> void:
 		var u := -1.0
 		var col := Color.WHITE
 		var lost := false
+		var taken := false
 		if live and n["owner"] != "" and not sim.collapsed.get(id, false):
 			for p in _pulses:
-				if p["seat"] != n["owner"]:
+				if p["seat"] != n["owner"] or p.get("taken", false) and p["node"] == id:      # (the captured machine has had its thump)
 					continue
 				var pu := (float(p["t"]) - _arrival(p, n["pos"])) / HIT
 				var pb := _envelope(pu)
@@ -337,6 +391,7 @@ func _draw_structures() -> void:
 					u = pu
 					col = p["col"]
 					lost = p.get("lost", false)
+					taken = p.get("taken", false)
 		if u < 0.0 or u >= 1.0:
 			if _nodes.has(id):
 				var v0: Dictionary = _nodes[id]
@@ -363,7 +418,7 @@ func _draw_structures() -> void:
 					var a := randf() * TAU
 					var dv := Vector3(cos(a), randf_range(0.8, 2.0), sin(a)).normalized()
 					combat._spark(top + Vector3(randf_range(-1, 1), randf_range(-1.5, 0.3), randf_range(-1, 1)),
-							dv * randf_range(4.0, 9.0), (WHITE_HOT if randf() < 0.3 else (FORGE_HOT if randf() < 0.5 else col)) * 1.3,
+							dv * randf_range(4.0, 9.0), (col if taken else WHITE_HOT if randf() < 0.3 else (FORGE_HOT if randf() < 0.5 else col)) * 1.3,
 							randf_range(0.14, 0.28), randf_range(0.35, 0.7), 14.0)
 		# the centre model (vat / cannon / forge / socket) pumps: up fast, a small undershoot, settled by
 		# the end. Fx._construction and the tier-down set its scale first each frame; this multiplies in.
@@ -377,7 +432,7 @@ func _draw_structures() -> void:
 		flash.position = fp + _to_cam(fp) * 3.0           # in front of the model, or the model hides it
 		flash.scale = Vector3.ONE * (4.0 + 3.5 * b)
 		var fmat: ShaderMaterial = v["fmat"]
-		fmat.set_shader_parameter("color", ASH.lerp(col, 0.3) if lost else FORGE_HOT.lerp(col, 0.3))
+		fmat.set_shader_parameter("color", ASH.lerp(col, 0.3) if lost else (col if taken else FORGE_HOT.lerp(col, 0.3)))
 		fmat.set_shader_parameter("intensity", (0.6 if lost else 1.0) * b)
 		fmat.set_shader_parameter("spin", u * 2.0 + float(id))
 		var ring: MeshInstance3D = v["ring"]          # a ring runs off the platform's rim
