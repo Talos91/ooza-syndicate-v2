@@ -1016,7 +1016,7 @@ const SKILLS := {
 			"desc": "One node's garrison takes 1.65x less damage for 10 s.", "div": 1.65, "dur": 10.0},
 	# PIVOT (Daniele 2026-12-28, in Brace's place: "turn vat into goket of same level instantly"; name proposed, cd = Brace's until the AI study)
 	"pivot": {"name": "Pivot", "slot": "active", "cd": 35.0, "target": "own_vat",
-			"desc": "One vat becomes a " + GAT_NAME + " of its level at once, for 15 s. It makes no units meanwhile.", "dur": 15.0},
+			"desc": "One vat becomes a " + GAT_NAME + " of its level at once, for 15 s, and keeps making units.", "dur": 15.0},
 	# Alpha 11 Scorch: 25 HP/s per unit caught (100 HP a unit), at most 1000 HP (10 units) per cast
 	# 0.23.21 (set R1): cd 32 -> 45 (lift +20 -> +13)
 	"scorch": {"name": "Torch", "slot": "active", "cd": 45.0, "target": "deck",
