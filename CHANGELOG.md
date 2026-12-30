@@ -1,5 +1,10 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.36.3 "Pivot keeps producing" - 2026-12-30 (for STAGING and LAB; live stays 0.31.21)
+
+- Release = 0.36.2 + pivot-capture 065d84d3. A rule changed, so the room pack is re-keyed to 0.36.3 (protocol unchanged).
+  - PIVOT: the vat it turns into a Gooket Launcher keeps making units at its normal rate, as HALO's vats do since 0.36.2.
+
 ## 0.36.2 "Halo keeps producing" - 2026-12-29 (for STAGING and LAB; live stays 0.31.21)
 
 - Release = 0.36.1 + pivot-capture 62f3eaff. A rule changed, so the room pack is re-keyed to 0.36.2 (protocol unchanged).
