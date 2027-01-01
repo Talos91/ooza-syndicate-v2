@@ -177,10 +177,10 @@ async def sheet(ph):
 async def fail(ph):
     """The film late, missing, damaged; then a match."""
     await ph.menu(); await key(ph, "ARMIES", 2.0)
-    for how in ("slow", "missing", "broken"):
-        broken["how"] = how; await key(ph, "WRECK", 1.5); s = await state(ph); im = await ph.shot("6-" + how)
+    for how in ("missing", "broken", "slow"):              # (the good film last: Chrome keeps it in the page and would not ask again)
+        was = len(asked); broken["how"] = how; await key(ph, "WRECK", 1.5); s = await state(ph); im = await ph.shot("6-" + how)
         ok("%s: the still shows" % how, not s["shown"] and len(await ph.video()) == (1 if how == "slow" else 0), str(s))
-        n = len(asked); await asyncio.sleep(1.5); ok("%s: not asked again and again" % how, len(asked) - n <= 1)
+        ok("%s: the site was asked" % how, len(asked) > was); n = len(asked); await asyncio.sleep(1.5); ok("%s: not asked again and again" % how, len(asked) - n <= 1)
         if how == "slow": await shown(ph); ok("slow: the film comes late", (await state(ph))["shown"])
         broken["how"] = ""; await key(ph, "DONE")
     await key(ph, "WRECK"); await shown(ph); ok("good again at the next opening", (await state(ph))["shown"])
