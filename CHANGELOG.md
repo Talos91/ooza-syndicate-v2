@@ -1,9 +1,9 @@
 # Ooze Syndicate 2.0 - changelog
 
-## 0.36.4 "DRAFT, not released" - 2027-01 (for STAGING and LAB; live stays 0.31.21)
+## 0.36.4 "the finger takes the vat" - 2027-01-02 (for STAGING and LAB; live stays 0.31.21)
 
-- Release = 0.36.3 + numbers-0364 933a8c92 + optimise-0364 26296e4c + balance-0364 (SHA to confirm) + touch-offset (SHA to confirm). Rules changed, so the room pack is re-keyed to 0.36.4.
-- Fixed: on a folded foldable phone the place to drag from a vat could drift away from the vat, worst on the top ones. (DRAFT: wording waits for the touch-offset fix.)
+- Release = 0.36.3 + numbers-0364 933a8c92 + optimise-0364 26296e4c + balance-0364 032ae39d + touch-offset 6624465d + menu-first-dark 511c539e. Rules changed, so the room pack is re-keyed to 0.36.4 (protocol unchanged).
+- Fixed: your finger now takes the vat you touch, everywhere on the machine and its platform (the press was read beside the spot, worst on some maps and top vats).
 - Balance
   - VEX is weaker: Blitz charges in 105 s (was 90) and makes lines 1.8x as fast (was 2x).
   - AEGIS is stronger: its lines are a little faster (0.93, was 0.90) and HALO lasts 20 s (was 15).
@@ -15,6 +15,7 @@
   - ARMIES: tap an army's trait to read its full text.
   - AEGIS's lit keys are gold, and HALO has a new icon.
   - The defeat card shows the winner's name (or the army).
+  - HOME's bottom bar is no longer dark the first time it opens and after a match.
 - Faster and lighter (measured on a PC emulating a phone, not on a real phone)
   - Smoother matches: less drawn twice, less waiting for the graphics chip.
   - The second visit starts from the phone's cache, about twice as fast.
