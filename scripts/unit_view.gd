@@ -601,6 +601,8 @@ const POP_DROPS := 5                 # goo droplets a popped body bursts into
 
 var _now := 0.0
 var ahead := {}                      # line id -> units of it that are in their goal's machine and not counted by the sim yet (VatForecast)
+var foe := {}                        # HordeView, per line: {"seat", "faction", "ratio", "left"} of a garrison its bodies still trade with, {} = none
+var _owed := {}                      # line id -> defenders taken, not yet seen to go (fractions)
 var _front := {}                     # horde id -> {"P", "mask", "L", "fc"}: which front bodies are gone
 var _fl_key := PackedStringArray()   # "faction|seat" per slot
 var _fl_p := PackedVector3Array()    # start position
@@ -625,11 +627,38 @@ func _went_in(h: Dictionary, j: int, lane: float, time: float) -> void:
 	plan_in["done"][j] = true
 	if not fog.is_empty() and fogged(fog, in_centre):
 		return
+	if not foe.is_empty():
+		_trade(h, j, lane, time)
 	if juicer_in != LowStructures.NONE:
 		LowStructures.fed(int(h["route"][-1]), h["owner"], juicer_in, UnitDoors.landing(plan_in, j, lane), time, Juice.reduced())
 		UnitDoors.landed += 1
 	else:
 		UnitDoors.in_now(h["owner"], plan_in, j, lane, time)
+
+
+func _trade(h: Dictionary, j: int, lane: float, time: float) -> void:
+	## A body went into a garrison that still stands: it dies there, and the defenders it takes with it - the cannon's pop, at the opening.
+	var at := UnitDoors.landing(plan_in, j, lane) + Vector3.UP * 0.5
+	var yaw := TAU * _rnd(int(h["id"]), j)
+	_pop_at(h["faction"], h["owner"], at, yaw, time)
+	if str(foe["seat"]) == "":
+		return
+	var owed := minf(float(_owed.get(h["id"], 0.0)) + float(foe["ratio"]), 3.0)
+	while owed >= 1.0:
+		owed -= 1.0
+		var a := yaw + 2.0 + owed
+		_pop_at(foe["faction"], foe["seat"], at + Vector3(cos(a), 0.5, sin(a)) * 0.9, a, time)
+	_owed[h["id"]] = owed
+
+
+func _pop_at(faction: String, seat: String, at: Vector3, yaw: float, time: float) -> void:
+	if not _mesh.has(faction):
+		return
+	var key := "%s|%s" % [faction, seat]
+	if not _mm.has(key):
+		_instance(faction, seat)
+	pops += 1
+	_put_faller(key, at, Vector3.ZERO, Vector3.ZERO, time, yaw, 1)
 
 
 func _holes(h: Dictionary, tr: Dictionary, head: float, front: int, count: int, time: float) -> Array:
@@ -852,6 +881,7 @@ func flush() -> void:
 	for id in _front.keys():
 		if not _seen.has(id):
 			_front.erase(id)
+			_owed.erase(id)
 	_draw_fallers()
 	for seat in _blob:
 		_send(_blob_xf[seat], (_blob[seat] as MultiMeshInstance3D).multimesh)
