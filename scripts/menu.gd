@@ -2877,6 +2877,16 @@ func _skill_popup(id: String, at: Rect2, slot: String) -> void:
 		_t44(st, tx, y + 148.0, 300, state, 12.0, Kit45.TEAL44 if not locked else DANGER44, true)
 
 
+func _trait_sheet() -> void:
+	## ARMIES: what the army's trait does, in the words Rules.faction_trait() writes from the numbers in play. Any tap outside or DONE closes it.
+	var t: Array = Rules.faction_trait(_army)
+	var close := func():
+		_skill_tip = ""
+		show_skills(_skills_slot)
+	var o := _s44(str(t[0]).to_upper(), "%s · TRAIT" % str(UiKit.NAMES[_army]), 520, 140, 84, close, close, "DONE", close)
+	(o[0] as Kit45.Stage).txt(str(t[1]), float(o[1]) + 16.0, float(o[2]) + 56.0, 488, 74, 15.0, Kit45.INK44, false, 0, 4)
+
+
 func _check(parent: Control, pos: Vector2, s: float, col: Color) -> void:
 	## The check mark (assets/icons/check.png) in a colour.
 	var r := TextureRect.new()
