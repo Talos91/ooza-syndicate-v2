@@ -112,6 +112,7 @@ func _run() -> void:
 	var lines: int = h.hordes.size()
 	var kept: float = h.nodes[ways[0]]["units"]
 	check(h.send(ways[0], gun, 1.0) and h.hordes.size() == lines + 1 and kept > 0.0, "Halo: they can be sent from a turned vat")
+	_steps(h, 5.0)                                         # Halo 20 s (0.36.4): Pivot at 10 s ends at 25 s
 	h.cast("A", "active", gun)
 	_steps(h, 10.2)
 	check(h.nodes[gun]["structure"] == "machinegoon" and mine["structure"] == "vat", "Halo then Pivot: the longer time counts")

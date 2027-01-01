@@ -795,7 +795,7 @@ static var FACTION_STATS := {
 	"null": {"production": 1.03},
 	"bloom": {"speed": 0.95, "production": 1.00},   # speed 0.90 -> 0.95 (0.31.17 balance pass); production 1.06 -> 1.00 (0.23.21 balance, Daniele 2026-11-01 Hub Desk bal-abilities (a): set R1)
 	"ember": {"attack": 1.07, "production": 0.90},   # attack 1.10 -> 1.07 (0.31.17: pays for the stronger Burnout); 1.02 -> 1.10 (0.23.21, set R1; reverses Daniele's 0.23.15 EMBER attack, accepted via (a))
-	"solar": {"health": 1.10, "garrison": 1.05, "speed": 0.90, "production": 0.94},   # production 0.915 -> 0.94 (0.31.17 balance pass: AEGIS was last at Expert); 0.93 -> 0.915 (bal-02321-c2 proposal: SOLAR 58 -> 50 %)
+	"solar": {"health": 1.10, "garrison": 1.05, "speed": 0.93, "production": 0.94},   # speed 0.90 -> 0.93 (0.36.4, with Halo 20 s; Daniele 2027-01-01: AEGIS "majorly underpowered"); production 0.915 -> 0.94 (0.31.17 balance pass: AEGIS was last at Expert); 0.93 -> 0.915 (bal-02321-c2 proposal: SOLAR 58 -> 50 %)
 }
 
 # BALANCE PRESETS (0.18.7 balance study - Daniele: "another thing we should revisit is balancing ... vat
@@ -972,11 +972,11 @@ static func faction_trait(faction: String) -> Array:
 	line = (line.substr(0, 1).to_upper() + line.substr(1) + ".") if line != "" else "No stat leans."
 	return [FACTION_TRAIT_NAMES.get(faction, ""), line]
 # the approved ultimates (SKILLS-2.0-DRAFT sec5 / sec5.2, Daniele 2026-09-26); [name, one short line]
-const FACTION_ULTIMATE := {"vex": ["Blitz", "every line 2x speed, fire any 3 relays"],
+const FACTION_ULTIMATE := {"vex": ["Blitz", "every line 80 % faster, fire any 3 relays"],
 		"null": ["Echoes", "moving lines spawn jamming decoys"],
 		"bloom": ["Bonanza", "every vat 2x for 12 s"],
 		"ember": ["Burnout", "sacrifice part of a line to gut a garrison"],
-		"solar": ["Halo", "vats around a node become " + GAT_NAME + "s for 15 s"]}
+		"solar": ["Halo", "vats around a node become " + GAT_NAME + "s for 20 s"]}
 
 # ------------------------------------------------------------------ SKILLS 2.0 (0.18.7)
 # Daniele (0.18.7): "time to add armies presets and skills (its own new menu item where you select
@@ -1088,9 +1088,11 @@ const SKILLS := {
 	# 0.23.21 (bal-rewire (a)): dur 12 -> 15, mult 1.75 -> 2.0, door 2 -> 3, and its own charge: "charge" 75 s natural
 	# (ULT_CHARGE_TIME 120 for the others), "charge_min" 60 s (ULT_MIN_TIME 90). AI lift +5 -> +17 (bal-audit).
 	# 0.31.17 balance pass: charge 75 -> 90, charge_min 60 -> 75 (the strongest ultimate, and 5 casts a match to the others' 3)
-	"overdrive": {"name": "Blitz", "slot": "ultimate", "faction": "vex", "cd": 90.0, "target": "none",
-			"desc": "15 s: all your lines move twice as fast and pour through doors 3x as fast; fire up to 3 relays anywhere, enemy ones too.",
-			"dur": 15.0, "mult": 2.0, "door": 3.0, "fires": 3, "charge": 90.0, "charge_min": 75.0},
+	# 0.36.4 balance (Daniele 2027-01-01: "increase ulti reload timer and reduce a bit the speed"): charge 90 -> 105,
+	# charge_min 75 -> 88, mult 2.0 -> 1.8 (Rush's speed). 120 / 100 was measured too and took VEX too low.
+	"overdrive": {"name": "Blitz", "slot": "ultimate", "faction": "vex", "cd": 105.0, "target": "none",
+			"desc": "15 s: all your lines move 80 % faster and pour through doors 3x as fast; fire up to 3 relays anywhere, enemy ones too.",
+			"dur": 15.0, "mult": 1.8, "door": 3.0, "fires": 3, "charge": 105.0, "charge_min": 88.0},
 	"echo_split": {"name": "Echoes", "slot": "ultimate", "faction": "null", "cd": 120.0, "target": "none",
 			"desc": "Up to 3 moving lines spawn decoy echoes; an echo landing on an enemy node stops its vat, Laser tower and " + GAT_NAME + " for 12 s.",
 			"echoes": 3, "disrupt": 12.0},   # disrupt 8 -> 12 (0.31.17 balance pass)
@@ -1112,10 +1114,10 @@ const SKILLS := {
 	# the node + its adjacent own nodes: garrison damage / div, production x prod, the decks between them anchored
 	# and any relay among them locked (nobody can fire it)
 	# ULTIMATES REWORK (proposal, 2026-10-27; was div 1.8, prod 1.2, 12 s). "rings" = how many bridges out it reaches (1; 2 rings
-	# was measured and lost value: it also locks more of your own relays and decks)
+	# was measured and lost value: it also locks more of your own relays and decks). 0.36.4 balance: dur 15 -> 20
 	"relay_aegis": {"name": "Halo", "slot": "ultimate", "faction": "solar", "cd": 120.0, "target": "own_node",
-			"desc": "A node and its neighbours for 15 s: vats become " + GAT_NAME + "s and keep making units, 2.5x less garrison damage, decks locked.",
-			"div": 2.5, "dur": 15.0, "rings": 1},
+			"desc": "A node and its neighbours for 20 s: vats become " + GAT_NAME + "s and keep making units, 2.5x less garrison damage, decks locked.",
+			"div": 2.5, "dur": 20.0, "rings": 1},
 }
 const ACTIVE_SKILLS := ["surge", "spore_burst", "pivot", "scorch", "ghost_line", "sinkhole", "evac"]   # POWERS: 5 -> 7
 const MAP_SKILLS := ["demolish", "relay_hack", "quake", "sever", "backwash", "fog", "portal"]   # POWERS: 5 -> 10; 0.23.21: 10 -> 7
@@ -1187,12 +1189,12 @@ const ULT_KILL_SECONDS := 0.3
 
 
 static func ult_charge_time(id: String) -> float:
-	## An ultimate's natural charge (s): its own "charge" (Overdrive 90) or ULT_CHARGE_TIME.
+	## An ultimate's natural charge (s): its own "charge" (Overdrive 105) or ULT_CHARGE_TIME.
 	return float(SKILLS.get(id, {}).get("charge", ULT_CHARGE_TIME))
 
 
 static func ult_min_time(id: String) -> float:
-	## The least time between two casts of that ultimate: its own "charge_min" (Overdrive 75) or ULT_MIN_TIME.
+	## The least time between two casts of that ultimate: its own "charge_min" (Overdrive 88) or ULT_MIN_TIME.
 	return float(SKILLS.get(id, {}).get("charge_min", ULT_MIN_TIME))
 # Superbloom variant (Daniele, 0.18.7, "cap" chosen): "cap" = castable any time, extra production capped
 # at SKILLS.superbloom.cap_shown; "under_attack" = no cap, castable only while one of your nodes is under
