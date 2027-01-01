@@ -200,6 +200,7 @@ func begin(now := -1.0) -> void:
 	for k in _blob_xf:
 		(_blob_xf[k] as Batch).n = 0
 	_seen.clear()
+	ahead.clear()
 	if now >= 0.0:
 		_now = now
 
@@ -334,6 +335,7 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 	var P: int = tr["P"]
 	var mask: int = tr["mask"]
 	var drawn := 0
+	var early_in := 0                                 # in by a jump before the sim counts them
 	var owner: String = h["owner"]
 	var batch: Batch = _batch(h["faction"], owner) if _mesh.has(h["faction"]) else null   # the column's key, once
 	var model_scale: float = _scale.get(h["faction"], 1.0)
@@ -425,6 +427,7 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 			var ip := UnitDoors.into(plan_in if goes_in else plan_out, owner, j, _lane(col, lanes), spread, L - travel if goes_in else travel, body, time)
 			if goes_in and not ip.is_empty() and ip[1] <= 0.0:   # in already, a little before the sim counts it
 				_went_in(h, j, _lane(col, lanes), time)
+				early_in += 1
 				continue
 			if not ip.is_empty():
 				var iw := 0.0 if ip[4] else maxf(0.0, sin(time * WAVE + fmod(j * 0.618 + float(id) * 0.137, 1.0) * TAU)) * HOP
@@ -475,6 +478,18 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 		P += 1
 	tr["P"] = P
 	tr["mask"] = mask
+	if absorb or not plan_in.is_empty():              # THE NUMBER FOLLOWS THE UNITS: what has gone in, less what the sim has taken off the line
+		var out := count - P - early_in
+		var bits := mask
+		while bits:
+			out -= bits & 1
+			bits >>= 1
+		var own := Rules.shown_f(float(h["units"]))
+		if not absorb:
+			out -= maxi(0, n - int(ceil(own)))         # (losses the drawn count is still catching up with)
+		out += maxi(0, int(ceil(own)) - MAX_PER_HORDE)    # (those not drawn at all)
+		var blind := not fog.is_empty() and fogged(fog, in_centre)
+		ahead[id] = 0.0 if blind else clampf((own - out) * Rules.SCALE, 0.0, float(h["units"]))
 	if dropping and h["streaming"]:
 		_drop_bodies(h, drop, head, count, time)
 	_ghost = false
@@ -585,6 +600,7 @@ const POP_T := 0.24                  # a popped body: swells, then is gone
 const POP_DROPS := 5                 # goo droplets a popped body bursts into
 
 var _now := 0.0
+var ahead := {}                      # line id -> units of it that are in their goal's machine and not counted by the sim yet (VatForecast)
 var _front := {}                     # horde id -> {"P", "mask", "L", "fc"}: which front bodies are gone
 var _fl_key := PackedStringArray()   # "faction|seat" per slot
 var _fl_p := PackedVector3Array()    # start position

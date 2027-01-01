@@ -28,11 +28,13 @@ extends Node
 ## demo, the tutorial and online) and from sim.events (send, relay fired, powers, monster). AiScreens' PERSONA energy scales
 ## each faction's motion.
 
+const VatForecast := preload("res://scripts/vat_forecast.gd")
 const TICK := 0.1                  # s: 10 Hz is live enough for a count
 const FLASH_S := 1.8               # s a notice word holds the screen
 const CYCLE_S := 2.4               # s of one Last Stand cycle on a warned screen: NOTICE_S the seconds, then the count
 const NOTICE_S := 1.6
 const BLINK_HZ := 2.0              # the under-attack / next-launch frame blink
+const KEEP_S := 2.5                # s after a line has gone in, or a capture, the number still stays (Daniele 2026-12-31: it was away when it mattered)
 const WORD_CHARS := 11             # a notice line wraps past this many characters (two lines at most)
 const GAP := 1.0                   # s between two reaction starts on one node (the end / a capture excepted)
 const IDLE_MIN := 20.0             # s: an idle peek at most this often per node ...
@@ -91,6 +93,7 @@ var started := {}                  # node id -> _clock of the last start (GAP)
 var idle_next := {}                # node id -> _clock of its next idle peek
 var log_: Array = []               # [clock, node, reaction, seat]: every start (tests / the report)
 var missing := {}                  # node id -> the structure key without a screen mesh (no_screen())
+var _keep := {}                    # node id -> _clock until which its number may not be covered (a line goes in, a capture)
 var _last_idle := -99.0
 var _tiers := {}
 var _booted := false
@@ -184,7 +187,13 @@ func _process(dt: float) -> void:
 		return
 	_t += dt
 	_clock += dt
+	_lines_in()
 	for id in flashes.keys():
+		if counting(id):                               # (a word waits for the number, a stale one goes)
+			flashes[id]["wait"] = float(flashes[id].get("wait", 0.0)) + dt
+			if float(flashes[id]["wait"]) > KEEP_S:
+				flashes.erase(id)
+			continue
 		flashes[id]["t"] = float(flashes[id]["t"]) - dt
 		if float(flashes[id]["t"]) <= 0.0:
 			flashes.erase(id)
@@ -196,8 +205,8 @@ func _process(dt: float) -> void:
 		_triggers()
 		sync()
 	else:
-		for id in playing:                            # a playing reaction animates every frame
-			if screens.has(id):
+		for id in screens:                            # a playing reaction animates every frame, a number with a line going in counts it body by body
+			if playing.has(id) or counting(id):
 				_show(main.sim.nodes[id], screens[id], _tiers)
 	for id in screens:
 		(screens[id]["vp"] as VatScreen).tick(dt)
@@ -307,18 +316,72 @@ func screen_shown(id: int) -> bool:
 			and not main.sim.collapsed.get(id, false)
 
 
+# ------------------------------------------------------------------ the number while a line goes in
+func _ahead() -> Dictionary:
+	var hv = main.get("hordes")
+	return hv.units.ahead if hv != null and is_instance_valid(hv) and hv.units != null else {}
+
+
+func _lines_in() -> void:
+	## Every frame: the nodes a line is going into keep their number on the screen (from its first steps on the platform).
+	var ahead := _ahead()
+	if ahead.is_empty():
+		return
+	for h in main.sim.hordes:
+		if ahead.has(h["id"]):
+			_keep[int(h["target"])] = _clock + KEEP_S
+
+
+func counting(id: int) -> bool:
+	return _clock < float(_keep.get(id, -1.0)) and not _ended
+
+
+func _steady(s: Dictionary, text: String, owner: String, busy: bool) -> String:
+	## A number that runs up (or down) while a line goes in does not take one unit back: that is only the rounding.
+	var was: Dictionary = s.get("run", {})
+	if not busy or not text.is_valid_int():
+		s["run"] = {}
+		return text
+	var v := int(text)
+	if was.is_empty() or was["owner"] != owner:
+		s["run"] = {"owner": owner, "v": v, "way": 0}
+		return text
+	var step := v - int(was["v"])
+	if absi(step) == 1 and signi(step) == -int(was["way"]):
+		return str(was["v"])
+	if step != 0:
+		was["v"] = v
+		was["way"] = signi(step)
+	return text
+
+
 # ------------------------------------------------------------------ what the screen shows
 func _show(n: Dictionary, s: Dictionary, tiers: Dictionary) -> void:
 	var sim = main.sim
 	var id: int = n["id"]
+	var soon: Dictionary = VatForecast.of(sim, n, _ahead())       # with the bodies that are in already
+	if soon["owner"] != n["owner"] or soon["units"] != float(n["units"]):
+		n = n.duplicate()
+		n["hidden_units"] = float(n["units"]) - float(sim.visible_units(n, hud.human if hud != null else "A"))
+		if soon["owner"] != n["owner"]:
+			n["build_kind"] = ""
+			n["hidden_units"] = 0.0
+		n["owner"] = soon["owner"]
+		n["units"] = soon["units"]
 	var owner: String = n["owner"]
+	if owner != str(s.get("shown_owner", owner)) and owner != "":   # taken: the number beats once in the new colour
+		s["pulse_t"] = _clock
+		_keep[id] = _clock + KEEP_S
+	s["shown_owner"] = owner
 	var ink := face_ink(owner)
 	var text := count_text(n)
 	var st := screen_state(n, s, tiers)                # the LOCKED 10 states (VatScreen._draw_state): what is going on here
 	var mode := "state"
 	var human: String = hud.human if hud != null else "A"
 	var look := {}
-	var f: Dictionary = flashes.get(id, {})
+	var busy := counting(id)
+	text = _steady(s, text, owner, busy and _clock < float(_keep[id]) - KEEP_S + 0.3)   # (the line is in: what it makes now counts up)
+	var f: Dictionary = {} if busy else flashes.get(id, {})
 	if not f.is_empty():
 		text = f["text"]
 		ink = f["col"]
@@ -334,6 +397,9 @@ func _show(n: Dictionary, s: Dictionary, tiers: Dictionary) -> void:
 		sym = "fx_relay_ready"
 		sym_col = Color(RELAY_ACCENT, 0.55 + 0.45 * bob)
 	var p: Dictionary = playing.get(id, {})
+	if busy and not p.is_empty() and int(p["prio"]) < 7:   # no face, no banner over a number that is changing
+		playing.erase(id)
+		p = {}
 	if not p.is_empty() and owner != "" and f.is_empty() and not override.has(id):   # REACT faces / banners over any state
 		var r: Dictionary = REACT[p["id"]]
 		var age := _clock - float(p["t0"])
@@ -663,7 +729,7 @@ func count_text(n: Dictionary) -> String:
 		return "?"
 	if masked:
 		return "??"
-	var units: float = sim.visible_units(n, human)
+	var units: float = maxf(float(n["units"]) - float(n["hidden_units"]), 0.0) if n.has("hidden_units") else sim.visible_units(n, human)
 	return str(Rules.shown(units))
 
 
