@@ -147,9 +147,11 @@ func _out(n: Dictionary, h: Dictionary) -> void:
 	ways["out"] += 1
 	if (w["ports"] as Array).size() < 2 or float(w["join"]) >= float(h["spans"][0]["s0"]): ways["short"] += 1
 	ways["soon"] = maxf(ways["soon"], float(w["ports"][0][1]) / Rules.move_speed())
+	var rings := UnitDoors.rings(m.sim, h, m.vis)
 	for j in range((w["ports"] as Array).size()):
 		var join := UnitDoors.join_of(w, j)
-		var place: Vector3 = Sim.sample(h, join)[0]
+		var fwd := ((Sim.sample(h, join + UnitView.BEND)[0] as Vector3) - (Sim.sample(h, join - UnitView.BEND)[0] as Vector3)) * Vector3(1, 0, 1)
+		var place := UnitDoors.on_slabs(rings, Sim.sample(h, join)[0], fwd.normalized(), UnitDoors.half_width(h["faction"]), 0.0)   # clear of the machine, as UnitView has it
 		var was := Vector3.INF
 		for i in range(int(join / 0.02) + 1):
 			var a := UnitDoors.out_of(w, "A", j, i * 0.02, place, 0.0)
