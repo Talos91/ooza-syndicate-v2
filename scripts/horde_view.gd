@@ -51,6 +51,7 @@ func sync(sim: Sim, viewer: String) -> void:
 	if units == null:
 		units = UnitView.new()
 		add_child(units)
+	_held = units.ahead.duplicate()
 	units.begin(sim.time)
 	var dt := 0.0 if _last_time < 0.0 else maxf(sim.time - _last_time, 0.0)
 	_last_time = sim.time
@@ -78,6 +79,7 @@ func sync(sim: Sim, viewer: String) -> void:
 			var goal: Dictionary = sim.nodes[int(h["route"][-1])]
 			units.in_centre = goal["pos"]
 			units.plan_in = UnitDoors.plan_of(goal, vis.get(int(goal["id"]), {}), h, true)
+			units.foe = _foe(h, goal) if not units.plan_in.is_empty() else {}
 			var home: Dictionary = sim.nodes[int(h["route"][0])]
 			if home.get("structure", "") == "forge" and float(h["s"]) - Sim.chain_length(h) < 20.0:   # the juicer's jump out over its rim
 				units.plan_out = UnitDoors.plan_of(home, vis.get(int(home["id"]), {}), h, false)
@@ -101,6 +103,22 @@ func sync(sim: Sim, viewer: String) -> void:
 	UnitDoors.step(self, units, sim, vis, dt)
 	units.flush()
 	PerfProfile.lap("horde", _pt)
+
+
+const VatForecast := preload("res://scripts/vat_forecast.gd")
+var _held := {}                      # UnitView.ahead of the frame before
+
+
+func _foe(h: Dictionary, goal: Dictionary) -> Dictionary:
+	## The garrison line h's next body meets at its goal: {} = its own, a decoy's walk-through, or none left.
+	if h.get("decoy", false) or h.has("portal") or h["owner"] == goal["owner"]:
+		return {}
+	var f: Dictionary = VatForecast.of(_sim, goal, _held)
+	if f["owner"] != goal["owner"] or float(f["units"]) < Rules.SCALE * 0.5:
+		return {}
+	var seat := str(goal["owner"])
+	var faction := str(_sim.factions.get(seat, ""))
+	return {"seat": seat, "faction": faction, "ratio": VatForecast.ratio(_sim, goal, h, seat, 1.0 if seat == "" else _sim.garrison_div(goal))}
 
 
 # ------------------------------------------------------------------ the line

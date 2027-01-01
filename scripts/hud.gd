@@ -3216,7 +3216,8 @@ func _end_scene(winner: String, won: bool, draw: bool, why: String) -> Dictionar
 	var notes := []
 	if not foes.is_empty():
 		notes.append(("vs " + foes[0] + ("" if foes.size() == 1 else " +%d more" % (foes.size() - 1))) if won or draw else
-				("%s vs YOU · %s" % [str(w["tag"]) if not bool(w["human"]) else "PLAYER", str(UiKit.NAMES.get(mine, mine.to_upper()))]))
+				("%s vs YOU · %s" % [str(w["tag"]) if not bool(w["human"]) else (str(w["name"]) if str(w["name"]) != "" else str(w["faction"])),
+						str(UiKit.NAMES.get(mine, mine.to_upper()))]))   # (the player's name as above it; not known: the army)
 	if draw and sim.draw_line != "":
 		notes.append(str(sim.draw_line))
 	var how := why.get_slice("  ·  ", 0)
