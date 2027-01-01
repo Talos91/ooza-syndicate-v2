@@ -1,12 +1,13 @@
 extends "res://tests/unit_clip.gd"
-## UNITS IN / OUT (UnitDoors, view only). Headless, the real match scene on Y-17, the same scripted lines in every setting:
+## UNITS IN / OUT (UnitDoors, view only). Headless, the real match scene on Y-17 (Y-07 for a juicer's relay), the same scripted lines in every setting:
 ##   godot --headless --fixed-fps 30 --path . -s res://tests/test_unit_doors.gd -- --no-telemetry --no-account [dump=<json>]
 ## 1. no drawn body touches a machine: all nine and both relay types, 0 overlaps (tests/unit_clip.gd's count, at the current machines);
 ## 2. each way itself, in fine steps: no skips, clear of the circle, into an opening, up a portal at once, true at the bridge;
-## 3. the sim is the same, step for step, in A, B, C and with the portals; every body goes in, none twice.   [only=clip / only=sim / only=baked]
+## 3. the sim is the same, step for step, in A, B, C and with the portals; every body goes in, none twice.   [only=clip / only=sim / only=baked; kinds=vat1,laser1: a part of the clip count]
 const MATCH := [["vat", 1], ["vat", 2], ["vat", 3], ["vat", 4], ["machinegoon", 1], ["machinegoon", 2], ["machinegoon", 3], ["laser", 1], ["forge", 1]]
 const SIZES := {19: 1, 20: 2, 39: 2, 40: 3, 69: 3, 70: 99}    # column (units as shown): openings at most (Daniele 2026-12-27)
 var bad := 0
+var _lines_on := true                 # the ways in fine steps: on the first map only
 var ways := {"in": 0, "out": 0, "none": 0, "short": 0, "fast in": 0.0, "fast out": 0.0, "from": 0.0, "end": 0.0, "circle": INF, "soon": 0.0, "true": 0.0, "portal": INF}
 var opens := {}                       # machine -> {openings a line of each size uses: lines}, and what it costs
 func check(ok: bool, what: String) -> void:
@@ -79,6 +80,7 @@ func _match(way: String, out: bool) -> Dictionary:
 	res["in"] = UnitDoors.landed
 	return res
 func _lines(sim: Sim, kind: String) -> void:
+	if not _lines_on: return
 	if opens.keys().any(func(k): return k.begins_with(kind + " ")): return    # (once per machine)
 	for e in sim.edges:
 		for d in [[int(e["a"]), int(e["b"])], [int(e["b"]), int(e["a"])]]:
@@ -145,9 +147,11 @@ func _out(n: Dictionary, h: Dictionary) -> void:
 	ways["out"] += 1
 	if (w["ports"] as Array).size() < 2 or float(w["join"]) >= float(h["spans"][0]["s0"]): ways["short"] += 1
 	ways["soon"] = maxf(ways["soon"], float(w["ports"][0][1]) / Rules.move_speed())
+	var rings := UnitDoors.rings(m.sim, h, m.vis)
 	for j in range((w["ports"] as Array).size()):
 		var join := UnitDoors.join_of(w, j)
-		var place: Vector3 = Sim.sample(h, join)[0]
+		var fwd := ((Sim.sample(h, join + UnitView.BEND)[0] as Vector3) - (Sim.sample(h, join - UnitView.BEND)[0] as Vector3)) * Vector3(1, 0, 1)
+		var place := UnitDoors.on_slabs(rings, Sim.sample(h, join)[0], fwd.normalized(), UnitDoors.half_width(h["faction"]), 0.0)   # clear of the machine, as UnitView has it
 		var was := Vector3.INF
 		for i in range(int(join / 0.02) + 1):
 			var a := UnitDoors.out_of(w, "A", j, i * 0.02, place, 0.0)
@@ -226,7 +230,10 @@ func _run() -> void:
 	root.size = Vector2i(1688, 780)
 	await _frames(3)
 	if _arg("only", "") in ["", "clip"]:
-		check(await _count(KINDS, ["Y-17"]) == 0, "no body touches a machine, stands in its circle or over the edge: nine machines and the relays")
+		var clips := await _count(Array(_arg("kinds", ",".join(KINDS)).split(",")), ["Y-17"])
+		_lines_on = false
+		clips += await _count(["vat1"], ["Y-07"])        # (its relay holds a juicer; the redrawn Y-17 has lasers only)
+		check(clips == 0, "no body touches a machine, stands in its circle or over the edge: nine machines and the relays")
 		for r in ["relay laser", "relay forge"]:
 			check(sum.keys().any(func(k): return k.begins_with(r)), "%s seen" % r)
 		_ways()

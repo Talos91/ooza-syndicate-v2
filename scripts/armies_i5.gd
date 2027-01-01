@@ -26,6 +26,14 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 	VatWindow.ring(p, VAT)
 	VatWindow.word(p, VAT, str(UiKit.NAMES[f]))
 	p.say(str(Rules.faction_trait(f)[0]).to_upper(), Rect2(146, 793 if p.tight else 783, 460, 42), 13.0, Kit45.INK44, true, -1)
+	# the whole card says what the army's trait does (the name alone told nobody that AEGIS's Gookets reach further)
+	var info := p.at(Rect2(566, 786 if p.tight else 783, 42, 42))
+	p.art.calls.append(func(ci):
+		var ic := info.get_center()
+		ci.draw_arc(ic, info.size.x * 0.44, 0.0, TAU, 40, Kit45.TEAL44, info.size.x * 0.08, true)
+		ci.draw_circle(ic - Vector2(0.0, info.size.x * 0.19), info.size.x * 0.06, Kit45.TEAL44, true, -1.0, true)
+		ci.draw_line(ic - Vector2(0.0, info.size.x * 0.05), ic + Vector2(0.0, info.size.x * 0.24), Kit45.TEAL44, info.size.x * 0.1, true))
+	p.hit(Rect2(112, 770, 508, 219), "TRAIT", func(): m._toggle_tip("trait", m._skills_slot))
 	var stats := [["speed", "SPD"], ["health", "HP"], ["attack", "ATK"], ["garrison", "GAR"]]
 	for j in range(4):
 		var y := 844.0 + 37.0 * j
@@ -69,6 +77,8 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 	p.bar("armies")
 	if m._skill_tip != "" and rects.has(m._skill_tip):
 		m._skill_popup(m._skill_tip, rects[m._skill_tip], m._skills_slot)
+	elif m._skill_tip == "trait":
+		m._trait_sheet()
 
 
 static func _skills(m, p: PageI5, f: String, seat: Color, rlock: bool, rects: Dictionary) -> void:

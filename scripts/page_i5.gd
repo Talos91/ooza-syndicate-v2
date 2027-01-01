@@ -10,8 +10,8 @@ const CARD_RIM := 10.0
 const CARD_BG := Color(0.016, 0.031, 0.043)
 static var _rim: ImageTexture
 ## THE LIGHT of every chosen key, tab, tile and toggle of the menus = the player's army (Daniele 2026-12-28); the match keeps the players' colours.
-## Close to the armies' own colours; AEGIS leans to lemon and EMBER to red, away from the gold keys. No page writes its own: lit() is the one source.
-const LIGHTS := {"vex": Color("12d8f2"), "null": Color("ff1fa0"), "bloom": Color("52f01e"), "ember": Color("ff5208"), "solar": Color("fff200")}
+## Close to the armies' own colours; EMBER leans to red, away from the gold keys; AEGIS is its units' gold (lemon turned olive on the lit glass, 0.36.4). No page writes its own: lit() is the one source.
+const LIGHTS := {"vex": Color("12d8f2"), "null": Color("ff1fa0"), "bloom": Color("52f01e"), "ember": Color("ff5208"), "solar": Color("ffa814")}
 const LIGHT_NONE := Color("a9bcc4")                   # no army yet (RANDOM)
 const GLASS_MAX := 0.215                              # how bright the lit glass may be, so that the ivory words read on all five
 static var menu: WeakRef                              # the menu that is open: it knows whose army the page shows
