@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dmnb7r8880u1d"
-path="res://.godot/imported/glove.png-ba81ef2a9b354f63ba5e54fb33906051.ctex"
+uid="uid://b5woj37meugkd"
+path="res://.godot/imported/hand-drag-lights.png-92862bf99e9a1eea337e4b0991e3b24a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/tutorial/glove.png"
-dest_files=["res://.godot/imported/glove.png-ba81ef2a9b354f63ba5e54fb33906051.ctex"]
+source_file="res://assets/ui/tutorial/hand-drag-lights.png"
+dest_files=["res://.godot/imported/hand-drag-lights.png-92862bf99e9a1eea337e4b0991e3b24a.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dfcy6aooscd2j"
-path="res://.godot/imported/glove-glow.png-694ce4d2a685c0ec708fbda8afd4a1c3.ctex"
+uid="uid://cuk53dpv6x0of"
+path="res://.godot/imported/hand-point-hand.png-9d5b6bc8c06b90d305be056e2a353984.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/tutorial/glove-glow.png"
-dest_files=["res://.godot/imported/glove-glow.png-694ce4d2a685c0ec708fbda8afd4a1c3.ctex"]
+source_file="res://assets/ui/tutorial/hand-point-hand.png"
+dest_files=["res://.godot/imported/hand-point-hand.png-9d5b6bc8c06b90d305be056e2a353984.ctex"]
 
 [params]
 

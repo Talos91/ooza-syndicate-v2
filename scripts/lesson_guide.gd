@@ -5,7 +5,7 @@ extends CanvasLayer
 ## main.gd asks it three things: tick() (how much match time passes), allows() (is this order part of the step) and can_inspect().
 ## A wrong tap never costs anything: the order is not taken, and the hand shows the move again 4 s after the last touch. Numbers and
 ## rules are the match's own; only the staging (garrisons, the rival's two waves) is set here.
-## Goo stays the faction's colour; the glove's neon, the ring and the title are the player's (neon = player).
+## Goo stays the faction's colour; the hand's lights, the ring and the title are the player's (neon = player).
 
 const MAP := "res://maps4/Y-14-twin-stars.json"
 const PARTS := ["TAKE", "GROW", "SHOOT", "DROP", "5:00", "WIN"]
@@ -532,6 +532,9 @@ func _scr(id: int) -> Vector2:
 	return main.cam.unproject_position(sim.nodes[id]["pos"])
 
 
+const HAND_TIP := Vector2(0.1703, 0.1363)              # the claw tip in the hand's pictures (218, 218 of 1280 x 1600)
+
+
 static func tex(n: String) -> Texture2D:
 	if not _tex.has(n):
 		_tex[n] = load("res://assets/ui/tutorial/%s.png" % n)
@@ -605,7 +608,7 @@ func _draw_hint(h: Dictionary, u: float, vp: Vector2, me: Color) -> void:
 		art.draw_line(a, tip, Color(0.03, 0.04, 0.05, 0.55 * fade), 20.0 * u, true)
 		art.draw_line(a, tip, Color(me, fade), 9.0 * u, true)
 		art.draw_circle(a, 16.0 * u, Color(me, fade), true, -1.0, true)
-		_glove(tip, u, vp, me, fade)
+		_hand("drag", tip, u, vp, me, fade)
 		return
 	var at: Vector2 = h["tap"]
 	var n: int = h["n"]
@@ -618,17 +621,18 @@ func _draw_hint(h: Dictionary, u: float, vp: Vector2, me: Color) -> void:
 			push = 1.0 - absf(q) / 0.12
 		if q >= 0.0 and q < 0.55:
 			art.draw_arc(at, (30.0 + 110.0 * q) * u, 0, TAU, 56, Color(HudP1.INK, 1.0 - q / 0.55), 8.0 * u, true)
-	_glove(at + Vector2(0.15, 1.0) * 26.0 * u * (1.0 - push), u, vp, me, 1.0)
+	_hand("press" if push > 0.4 else "point", at + Vector2(0.15, 1.0) * 26.0 * u * (1.0 - push), u, vp, me, 1.0)
 
 
-func _glove(tip: Vector2, u: float, vp: Vector2, me: Color, a: float) -> void:
-	## The ivory glove, its fingertip at `tip`, its neon in the player's colour; turned inwards at the right and the lower edge.
+func _hand(pose: String, tip: Vector2, u: float, vp: Vector2, me: Color, a: float) -> void:
+	## The Overseer's hand (point / press / drag), its claw tip at `tip`, its glow and lights in the player's colour; turned inwards at
+	## the right and the lower edge.
 	var sz := Vector2(264.0, 330.0) * u
 	var flip := tip.x + sz.x * 0.72 > vp.x
 	var turn := -1.3 if tip.y + sz.y * 0.8 > vp.y else 0.0
 	art.draw_set_transform(tip, -turn if flip else turn, Vector2(-1.0 if flip else 1.0, 1.0))
-	var r := Rect2(-Vector2(sz.x * 0.2780, sz.y * 0.1507), sz)
-	art.draw_texture_rect(tex("glove-glow"), r, false, Color(me, a))
-	art.draw_texture_rect(tex("glove"), r, false, Color(1, 1, 1, a))
-	art.draw_texture_rect(tex("glove-neon"), r, false, Color(me, a))
+	var r := Rect2(-sz * HAND_TIP, sz)
+	art.draw_texture_rect(tex("hand-%s-glow" % pose), r, false, Color(me, a))
+	art.draw_texture_rect(tex("hand-%s-hand" % pose), r, false, Color(1, 1, 1, a))
+	art.draw_texture_rect(tex("hand-%s-lights" % pose), r, false, Color(me, a))
 	art.draw_set_transform(Vector2.ZERO)
