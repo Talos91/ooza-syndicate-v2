@@ -339,6 +339,7 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 	var model_scale: float = _scale.get(h["faction"], 1.0)
 	var lanes := Rules.look_across(h["faction"])         # FACTION LOOK: lanes and lane width per race
 	var lane_w := LANE * Rules.look_size(h["faction"])
+	var half_w := UnitDoors.half_width(h["faction"])
 	var cum: PackedFloat32Array = h["cum"]
 	var pts: PackedVector3Array = h["pts"]
 	var walk := cum.size() >= 2                       # (a one-point path: Sim.sample itself)
@@ -417,11 +418,11 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 		var lateral := (col - (row_size - 1) * 0.5) * lane_w * expansion
 		var yaw := face_yaw(fwd, to_cam, screen_right)
 		var spread := (lanes - 1) * 0.5 * lane_w * expansion
-		var body := at + side * lateral
-		if not rings.is_empty():                      # round the machines on the slabs, never inside the circle they stand in
-			body = UnitDoors.on_slabs(rings, body, fwd, UnitDoors.half_width(h["faction"]), spread)
 		var goes_in: bool = not plan_in.is_empty() and h["state"] != "fight" and L - travel < UnitDoors.far(plan_in, j)
 		if goes_in or (not plan_out.is_empty() and travel < UnitDoors.far(plan_out, j)):   # UNITS IN: up into the machine's openings (or out of a juicer)
+			var body := at + side * lateral
+			if not rings.is_empty():                      # round the machines on the slabs, never inside the circle they stand in
+				body = UnitDoors.on_slabs(rings, body, fwd, half_w, spread)
 			var ip := UnitDoors.into(plan_in if goes_in else plan_out, owner, j, _lane(col, lanes), spread, L - travel if goes_in else travel, body, time)
 			if goes_in and not ip.is_empty() and ip[1] <= 0.0:   # in already, a little before the sim counts it
 				_went_in(h, j, _lane(col, lanes), time)
@@ -450,7 +451,7 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 			var jx := clampf(minf(js, L - js) / Rules.BRAWL_EXPAND, 0.0, 1.0)
 			var jf := ((Sim.sample(h, js + BEND)[0] as Vector3) - (Sim.sample(h, js - BEND)[0] as Vector3)) * Vector3(1, 0, 1)
 			var place := (Sim.sample(h, js)[0] as Vector3) + jf.normalized().cross(Vector3.UP) * (col - (row_size - 1) * 0.5) * lane_w * jx
-			place = UnitDoors.on_slabs(rings, place, jf.normalized(), UnitDoors.half_width(h["faction"]), (lanes - 1) * 0.5 * lane_w * jx)
+			place = UnitDoors.on_slabs(rings, place, jf.normalized(), half_w, (lanes - 1) * 0.5 * lane_w * jx)
 			var op := UnitDoors.out_of(way_out, owner, j, travel, place, time)
 			if not op.is_empty():
 				var ow := sin(time * WAVE + fmod(j * 0.618 + float(id) * 0.137, 1.0) * TAU)
@@ -467,7 +468,7 @@ func add_horde(h: Dictionary, shown_units: float, time: float, drop := {}, ghost
 				Juice.hops += 1
 		var spot := at + side * lateral * door + Vector3.DOWN * 0.35 * (1.0 - door)
 		if not rings.is_empty():
-			spot = UnitDoors.on_slabs(rings, spot, fwd, UnitDoors.half_width(h["faction"]), spread)
+			spot = UnitDoors.on_slabs(rings, spot, fwd, half_w, spread)
 		_put_unit(batch, model_scale, owner, spot, yaw,
 				maxf(0.0, wave) * HOP * door, wave * ROLL, wave * SQUASH * soft, lerpf(0.12, 1.0, door))
 	while mask & 1:                                # the gone prefix is done with
