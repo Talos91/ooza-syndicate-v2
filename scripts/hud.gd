@@ -3157,6 +3157,9 @@ func _build_end() -> void:
 	if not main.online:                                # UX pass (board 07): PLAY AGAIN = the same setup, one tap
 		primary = ["PLAY AGAIN  →", main.restart]
 		quiet = [["HOME", main.to_menu], ["RANDOM MAP", main.rematch_random], ["CHANGE SETUP", func(): main.to_menu("setup")]]
+	if main.get("lesson") != null:                     # THE TUTORIAL's end: on to a real match
+		primary = ["FIRST MATCH  →", main.start_first_match]
+		quiet = [["HOME", main.to_menu]]
 	if _end_page == "details":
 		s.details({"name": str(main.map.get("name", "")), "sub": where, "outcome": outcome, "primary": primary,
 				"back": func():
@@ -3193,7 +3196,7 @@ func _build_end() -> void:
 			"metrics": [[MatchScreens.clock(sim.time), "Match time"],
 					["%d / %d" % [MatchScreens.nodes_held(sim, human), sim.nodes.size()], "Nodes held"], third],
 			"primary": primary, "details": show_end_details, "quiet": quiet, "extras": extras,
-			"rewards": main.get("rewards"), "scene": _end_scene(winner, won, draw, why)})
+			"rewards": main.get("rewards"), "scene": _end_scene(winner, won, draw, why), "lesson": main.get("lesson") != null})
 	if main.online:
 		_end_rematch_btn = out.get("primary") as Button
 		_rematch_texts()
@@ -3227,7 +3230,7 @@ func _end_scene(winner: String, won: bool, draw: bool, why: String) -> Dictionar
 	if main.online:
 		notes.append("ROOM %s" % Net.room_code)
 	var turn := TurningPoint.line(sim, human)          # what decided it, from counted facts; nothing stands out: when it was decided
-	if turn == "":
+	if turn == "" and main.get("lesson") == null:       # (the tutorial shows 5:00 on its own clock)
 		notes.append("decided on Collection Day" if sim.last_stand_active else "decided before Collection Day")
 	return {"f": mine, "col": Rules.seat_color(human), "winner": str(sim.factions.get(first, mine)), "who": ["NO WINNER" if draw else ("WINNER" if won else "BEATEN BY"), Rules.seat_color(first), who],
 			"notes": notes, "turn": turn, "map": _end_map(), "main": main, "map_name": str(main.map.get("name", ""))}

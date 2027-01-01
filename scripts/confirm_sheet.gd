@@ -63,6 +63,7 @@ func _build(kicker: String, question: String, consequence: String, safe_text: St
 	db.add_theme_stylebox_override("hover", UiKit.sb(Color(WARN.darkened(0.78), 0.96), WARN.lightened(0.15), 1))
 	db.add_theme_stylebox_override("pressed", UiKit.sb(Color(WARN.darkened(0.6), 0.96), WARN, 1))
 	db.add_theme_stylebox_override("hover_pressed", db.get_theme_stylebox("pressed"))
+	db.add_theme_color_override("font_color", UiKit.INK)   # (the secondary key's own ink is dark: unreadable on this plate)
 	db.add_theme_color_override("font_hover_color", WARN.lightened(0.3))
 	db.position = Vector2(pos.x + pad + bw + 12.0, y)
 	add_child(db)
