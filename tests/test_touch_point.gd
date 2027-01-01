@@ -12,7 +12,7 @@ const STEPS := [
 	["cover", 840, 360, [0, 0, 0, 0]], ["cover, browser bar in", 840, 304, [0, 0, 0, 0]], ["cover, browser bar out", 840, 360, [0, 0, 0, 0]],
 	["cover, full screen, cut-out left", 840, 360, [32, 0, 0, 0]], ["cover, cut-out right", 840, 360, [0, 0, 32, 0]],
 	["unfolded", 1092, 984, [0, 0, 0, 0]], ["scale:0.75"], ["unfolded, bar in", 1092, 900, [0, 0, 0, 0]], ["folded again", 840, 360, [0, 0, 0, 0]], ["scale:0.6"],
-	["cover 916", 916, 393, [0, 0, 0, 0]], ["cover 916, cut-out left", 916, 393, [18, 0, 0, 0]], ["cover 916, cut-out right", 916, 393, [0, 0, 18, 0]],
+	["cover 916", 916, 393, [0, 0, 0, 0]], ["cover 916, cut-out left", 916, 393, [18, 0, 0, 0]], ["cover 916, cut-out right", 916, 393, [0, 0, 18, 0]], ["sends"],
 	["the other phone", 891, 673, [0, 0, 0, 0]],
 	["notch left", 844, 390, [47, 0, 0, 21]], ["notch right", 844, 390, [0, 0, 47, 21]], ["upright", 390, 844, [0, 47, 0, 34]], ["back", 844, 390, [47, 0, 0, 21]],
 	["big phone", 932, 430, [59, 0, 0, 21]], ["last stand"],
@@ -94,6 +94,57 @@ func _measure(m: Node, code: String, name: String) -> void:
 		print(line)
 
 
+func _sends(m: Node, code: String) -> void:
+	## The whole gesture, to the order itself: press a platform's rim where it is DRAWN, drag to another platform's drawn rim, let go.
+	var owners := {}
+	for n in m.sim.nodes:
+		owners[n["id"]] = n["owner"]
+		if n.get("node_kind", "") != "junction":
+			n["owner"] = m.HUMAN
+	var sent := 0
+	var bad: Array = []
+	for n in m.sim.nodes:
+		var mine := 0
+		for to in m.sim.nodes:
+			if mine >= 3 or to["id"] == n["id"] or n.get("node_kind", "") == "junction" or to.get("node_kind", "") == "junction" or m.sim.find_route(n["id"], to["id"]).is_empty():
+				continue
+			mine += 1
+			var side := Vector3(cos(TAU * (sent + mine) / 8.0), 0.0, sin(TAU * (sent + mine) / 8.0)) * Rules.R * 0.85
+			var a: Vector2 = m.cam.unproject_position(n["pos"] + side)
+			var b: Vector2 = m.cam.unproject_position(to["pos"] + side)
+			if TapPick.nearest(m.sim, n["pos"] + side, true) != n["id"] or TapPick.nearest(m.sim, to["pos"] + side, true) != to["id"] or m.hud.pointer_over_ui(a) or m.hud.pointer_over_ui(b):
+				continue
+			n["units"] = 40.0
+			n["streaming"] = {}
+			m._end_drag()
+			m._tap_node = -1
+			m._swallow_release = false
+			_click(m, a, true)
+			var mv := InputEventMouseMotion.new()
+			mv.position = b
+			m._unhandled_input(mv)
+			_click(m, b, false)
+			var st: Dictionary = n["streaming"]
+			var h: Dictionary = m.sim._horde(int(st["hid"])) if not st.is_empty() else {}
+			var got := int(h["route"][-1]) if not h.is_empty() else -1
+			m.sim.hordes.erase(h)
+			n["streaming"] = {}
+			sent += 1
+			if got != to["id"]:
+				bad.append("%d>%d=%d" % [n["id"], to["id"], got])
+	for n in m.sim.nodes:
+		n["owner"] = owners[n["id"]]
+	_check(bad.is_empty() and sent >= 10, "%s: press a vat's rim, drag, let go: %d of %d orders went elsewhere or nowhere %s" % [code, bad.size(), sent, bad.slice(0, 6)])
+
+
+func _click(m: Node, p: Vector2, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.position = p
+	m._unhandled_input(e)
+
+
 func _check(ok: bool, what: String) -> void:
 	fails += 0 if ok else 1
 	print("%s %s" % ["PASS" if ok else "FAIL", what])
@@ -127,6 +178,9 @@ func _run() -> void:
 		m.mobile = true
 		for s in STEPS:
 			if _arg("steps", "") != "" and not str(s[0]) in _arg("steps", "").split(";"):
+				continue
+			if s[0] == "sends":
+				_sends(m, code)
 				continue
 			if str(s[0]).begins_with("scale:"):
 				var f := float(str(s[0]).substr(6))
