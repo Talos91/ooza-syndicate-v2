@@ -31,7 +31,7 @@ def port():
 
 class Page:
     async def open(self, name, url):
-        self.name = name; self.prof = tempfile.mkdtemp(prefix="ooze-chat-"); dbg = port(); self.logs = []; self.id = 0; self.wait = {}
+        self.name = name; self.prof = tempfile.mkdtemp(prefix="ooze-chat-"); dbg = self.dbg = port(); self.logs = []; self.id = 0; self.wait = {}
         self.p = subprocess.Popen([CHROME, "--headless=new", "--remote-debugging-port=%d" % dbg, "--user-data-dir=" + self.prof, "--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist",
                                    "--mute-audio", "--no-first-run", "--window-size=1400,1200", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(80):
@@ -72,6 +72,13 @@ async def until(f, t, step=0.4):
     return None
 
 
+def away(dbg, s=3):
+    """Another tab in front for s seconds, then back (the page is hidden and shown again, as when the player switches apps)."""
+    get = lambda path, m="GET": urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:%d/json%s" % (dbg, path), method=m), timeout=10).read()
+    me = [t for t in json.loads(get("")) if t["type"] == "page"][0]["id"]; other = json.loads(get("/new?about:blank", "PUT"))["id"]
+    get("/activate/" + other); time.sleep(s); get("/activate/" + me); get("/close/" + other)
+
+
 def marks(im):      # pure magenta, round, whole
     a = np.asarray(im).astype(int); m = (a[..., 0] > 235) & (a[..., 2] > 235) & (a[..., 1] < 25); lab, cnt = nd.label(m); out = []
     for i, z in enumerate(nd.find_objects(lab)):
@@ -94,7 +101,7 @@ async def change(p, steps):
             await p.cmd("Emulation.setDeviceMetricsOverride", width=s[0], height=s[1], deviceScaleFactor=s[2], mobile=True, screenWidth=s[0], screenHeight=s[1], screenOrientation={"type": "landscapePrimary" if land else "portraitPrimary", "angle": 90 if land else 0})
         elif s == "full": await p.js("document.documentElement.requestFullscreen({navigationUI:'hide'}).then(()=>1,e=>String(e))")
         elif s == "exit": await p.js("document.exitFullscreen().then(()=>1,e=>String(e))")
-        elif s == "away": await p.cmd("Page.setWebLifecycleState", state="frozen"); await asyncio.sleep(3); await p.cmd("Page.setWebLifecycleState", state="active")
+        elif s == "away": await asyncio.to_thread(away, p.dbg); print("      %s away and back: page %s" % (p.name, await p.js("document.visibilityState")), flush=True)
         else: await asyncio.sleep(s)
 
 
@@ -102,8 +109,9 @@ async def measure(p, name):
     await asyncio.sleep(1.8); im = await p.shot(re.sub(r"\W+", "-", name)); v = last(p, "TAPVIEW "); inner = await p.js("innerWidth"); k = im.width / inner; s = inner / v["view"][0]
     worst = {}; wrong = 0; presses = drags = 0; own = None
     for x, y in [(x / k, y / k) for x, y in marks(im)]:
-        n0 = sum(l.startswith("TAPPROBE ") for l in p.logs); await touch(p, "touchStart", x, y); await touch(p, "touchEnd")
-        if await until(lambda: asyncio.sleep(0, sum(l.startswith("TAPPROBE ") for l in p.logs) > n0), 3, 0.05) is None: wrong += 1; continue
+        n0 = sum(l.startswith("TAPPROBE ") for l in p.logs); await touch(p, "touchStart", x, y)
+        got = await until(lambda: asyncio.sleep(0, sum(l.startswith("TAPPROBE ") for l in p.logs) > n0), 3, 0.05); await touch(p, "touchEnd")   # (held until the game answered: a lift in the same frame hides the send it began)
+        if got is None: wrong += 1; continue
         q = last(p, "TAPPROBE "); v = last(p, "TAPVIEW "); near = min(v["at"], key=lambda g: (v["at"][g][0] * s - x) ** 2 + (v["at"][g][1] * s - y) ** 2); presses += 1
         worst[near] = ((q["gx"] * s - x) ** 2 + (q["gy"] * s - y) ** 2) ** 0.5; wrong += str(q["node"]) != near
         if q.get("drag", -1) >= 0: own = (near, x, y)

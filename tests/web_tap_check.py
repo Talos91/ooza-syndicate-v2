@@ -36,6 +36,13 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
     def end_headers(self): self.send_header("Cache-Control", "no-store"); super().end_headers()
 
 
+def away(dbg, s=3):
+    """Another tab in front for s seconds, then back (the page is hidden and shown again, as when the player switches apps)."""
+    get = lambda path, m="GET": urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:%d/json%s" % (dbg, path), method=m), timeout=10).read()
+    me = [t for t in json.loads(get("")) if t["type"] == "page"][0]["id"]; other = json.loads(get("/new?about:blank", "PUT"))["id"]
+    get("/activate/" + other); time.sleep(s); get("/activate/" + me); get("/close/" + other)
+
+
 def marks(im):      # pure magenta, round or square, whole
     a = np.asarray(im).astype(int); m = (a[..., 0] > 235) & (a[..., 2] > 235) & (a[..., 1] < 25); lab, cnt = nd.label(m); out = []
     for i, z in enumerate(nd.find_objects(lab)):
@@ -94,9 +101,11 @@ async def run(kind, name, steps, port, dbg):
                 v = view[0]; off = []; miss = 0; own = None; dr = ""; worst = {}
                 while not probes.empty(): probes.get_nowait()
                 for x, y in spots:
-                    await cmd("Input.dispatchTouchEvent", type="touchStart", touchPoints=[{"x": x, "y": y, "id": 1}]); await cmd("Input.dispatchTouchEvent", type="touchEnd", touchPoints=[])
-                    try: q = await asyncio.wait_for(probes.get(), 3)
-                    except asyncio.TimeoutError: miss += 1; notes.append("no answer at %.0f,%.0f" % (x, y)); continue
+                    await cmd("Input.dispatchTouchEvent", type="touchStart", touchPoints=[{"x": x, "y": y, "id": 1}]); q = None
+                    try: q = await asyncio.wait_for(probes.get(), 3)   # (held until the game answered: a lift in the same frame hides the send it began)
+                    except asyncio.TimeoutError: pass
+                    await cmd("Input.dispatchTouchEvent", type="touchEnd", touchPoints=[])
+                    if q is None: miss += 1; notes.append("no answer at %.0f,%.0f" % (x, y)); continue
                     v = view[0]; got = str(q.get("node", q.get("key"))); s = c["inner"][0] / v["view"][0]
                     if "gx" in q and got in v["at"]:       # the mark on the browser's picture against the ground the match read there
                         e = ((q["gx"] * s - x) ** 2 + (q["gy"] * s - y) ** 2) ** 0.5; worst[got] = max(worst.get(got, 0), e)
@@ -164,7 +173,7 @@ async def run(kind, name, steps, port, dbg):
                 if isinstance(s, str) and s[0] == "@": name = s[1:]; n = 0
                 elif s[0] == "cpu" if isinstance(s, tuple) else False: await cmd("Emulation.setCPUThrottlingRate", rate=s[1])
                 elif s[0] == "cut" if isinstance(s, tuple) else False: await cmd("Emulation.setSafeAreaInsetsOverride", insets={"top": 0, "left": s[1], "bottom": 0, "right": s[2]})
-                elif s == "away": await cmd("Page.setWebLifecycleState", state="frozen"); await asyncio.sleep(3); await cmd("Page.setWebLifecycleState", state="active")
+                elif s == "away": await asyncio.to_thread(away, dbg); print("      away and back: page %s" % await js("document.visibilityState"), flush=True)
                 elif s[0] == "watch" if isinstance(s, tuple) else False: await watch(s[1])
                 elif s == "tap": n += 1; await taps(n)
                 elif s == "full": await js("document.documentElement.requestFullscreen({navigationUI:'hide'}).then(()=>1,e=>String(e))", True); await asyncio.sleep(0.8)
