@@ -19,6 +19,12 @@ func _wait(n := 30) -> void:
 		await process_frame
 
 
+func _layers(when: String) -> void:
+	## From the back: the room, what the page draws under the frame (HOME: the shade at the foot), the frame with the bottom bar, the page. The first HOME
+	## had its shade over the bar: dark until you went to another page and back (Daniele 2027-01-02).
+	_ok("%s: room, shade, frame, page lie in this order" % when, m.scene.get_index() < m.under.get_index() and m.under.get_index() < m._frame.get_index() and m._frame.get_index() < m.content.get_index())
+
+
 func _key(word: String) -> Button:
 	for b in m._play_pick.find_children("*", "Button", true, false):
 		if b.text == word:
@@ -33,6 +39,8 @@ func _run() -> void:
 	root.add_child(main)
 	await _wait(20)
 	m = root.find_children("*", "", true, false).filter(func(n): return n.has_method("show_armies"))[0]
+	_ok("the game opens on HOME", m._page == "home")
+	_layers("HOME just opened")
 	m._warm_done = true
 	m.show_main()
 	await _wait()
@@ -42,6 +50,7 @@ func _run() -> void:
 		_ok("%s: the frame stands in the same frame" % id, m._frame.parts.has("bar") and m._frame.parts["bar"]["node"].modulate.a == 1.0 and m._page == id)
 		await _wait()
 		_ok("%s: one page on the tree, whole" % id, m._old.is_empty() and m.content.modulate.a == 1.0)
+		_layers(id)
 	_ok("the lit key moved (the bar was drawn anew)", m._frame.parts["bar"]["node"] != bar)
 	var top = null
 	m._on_tab("profile")
@@ -140,6 +149,14 @@ func _run() -> void:
 	m.show_main()
 	await _wait()
 	_ok("back from it HOME stands in its room", m._frame.parts.has("bar") and m.scene.kind == "main" and m.scene.visible)
+	_layers("HOME after the lobby")
+	main.queue_free()                                  # a match ends: the scene, and the menu with it, is made anew
+	await _wait(3)
+	main = (load("res://main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+	await _wait(20)
+	m = root.find_children("*", "", true, false).filter(func(n): return n.has_method("show_armies"))[0]
+	_layers("HOME of a new menu")
 	print("test_menu_pages: %s" % ("PASS" if bad == 0 else "%d FAILED" % bad))
 	main.queue_free()
 	await _wait(3)

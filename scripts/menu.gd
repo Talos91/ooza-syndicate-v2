@@ -216,6 +216,7 @@ func clear_page(art: String) -> void:
 	content = Control.new()
 	if HudI5.on():
 		content.mouse_filter = Control.MOUSE_FILTER_IGNORE   # (the frame's keys lie under the page)
+		frame_i5()                                     # (there before `under`: made after it, the first HOME got its shade over the bar)
 		under = Control.new()
 		under.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(under)
