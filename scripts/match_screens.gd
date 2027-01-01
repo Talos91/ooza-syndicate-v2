@@ -115,12 +115,12 @@ func _wrapped(text: String, size: float, col: Color, pos: Vector2, w: float, hea
 
 
 func _hero_block(x0: float, x1: float, top: float, bottom: float, mood := "") -> void:
-	## 40B2: the faction's AI mark in the 200 socket (seat-colour rim), and its tag plate under it.
+	## The faction's unit, and its tag plate under it.
 	var tag := str(UiKit.TAGS.get(f, ""))
 	var tag_h := UiKit.line_h(self, 14, true) + 14.0
 	var hs := minf(x1 - x0, bottom - top - tag_h - 8.0)
 	var pos := Vector2(x0 + (x1 - x0 - hs) / 2.0, top + (bottom - top - tag_h - 8.0 - hs) / 2.0)
-	MenuSkin.ai_hero(self, f, pos, hs, mood)
+	UiKit.hero(self, f, pos, Vector2(hs, hs), false).self_modulate = Color(0.8, 0.8, 0.86) if mood == "loss" else Color.WHITE
 	var tw := UiKit.text_w(self, tag, 14, true) + tag.length() * 2.0 + 30.0
 	var tp := Vector2(pos.x + (hs - tw) / 2.0, pos.y + hs + 8.0)
 	UiKit.band(self, Rect2(tp, Vector2(tw, tag_h)), 0.92)
@@ -478,7 +478,7 @@ func card_v21(d: Dictionary) -> Dictionary:
 	var hs := minf(hero_h, block_h)
 	if rows == 0:
 		return {"buttons": []}
-	MenuSkin.ai_hero(self, f, Vector2(pos.x + pad + (cw - bw - 3.0 * pad - hs) / 2.0, y + (block_h - hs) / 2.0), hs)
+	UiKit.hero(self, f, Vector2(pos.x + pad + (cw - bw - 3.0 * pad - hs) / 2.0, y + (block_h - hs) / 2.0), Vector2(hs, hs), false)
 	var bx := pos.x + cw - pad - bw
 	var by := y + (block_h - col_h) / 2.0
 	var out := {"buttons": []}

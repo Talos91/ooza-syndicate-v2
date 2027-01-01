@@ -2199,8 +2199,6 @@ func _end_rule_stage(what: String) -> void:
 
 
 func _on_captured(node_id: int, new_owner: String, _old: String) -> void:
-	if hud and hud.has_method("ai_event"):
-		hud.ai_event(new_owner, _old, node_id)
 	MapBuilder.apply_owner(vis[node_id]["parts"], new_owner)
 	if juice:
 		if scenery and not Juice.reduced():

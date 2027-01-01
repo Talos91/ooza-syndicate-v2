@@ -230,67 +230,6 @@ static func _put(m, parent: Control, c: Control, pos: Vector2) -> void:
 		UiKit.add(m, c, pos)
 
 
-static func mark_tex(f: String, frame := 0) -> Texture2D:
-	## 36B2 TECH LOOK mark: frame `frame` of the IDLE strip (12 x 512 px; frame 0 = the HUD pose).
-	var t := AtlasTexture.new()
-	t.atlas = load(DIR + "MARKS-" + ("AEGIS" if f == "solar" else f.to_upper()) + "-IDLE.png") as Texture2D
-	t.region = Rect2(frame * 512, 0, 512, 512)
-	return t
-
-
-class MarkAnim extends TextureRect:
-	## The IDLE loop (12 frames, 105 ms) for the big heroes.
-	var _f := ""
-	var _t := 0.0
-	var _n := 0
-
-	func start(f: String) -> void:
-		_f = f
-		set_process(true)
-
-	func _process(dt: float) -> void:
-		_t += dt
-		var n := int(_t / 0.105) % 12
-		if n != _n:
-			_n = n
-			texture = MenuSkin.mark_tex(_f, n)
-
-
-static func ai_hero(m, f: String, pos: Vector2, s: float, mood := "", parent: Control = null, _rim := Color(0, 0, 0, 0)) -> void:
-	## The faction AI on its small screen (UiKit.ai_screen_path: the copper bezel, the AI, the glitch), s x s, blinking now and then.
-	## Daniele 11-18: "the circle around the AI is not necessary i suggest to use the small screen instead" + "the cyan / red
-	## square around the AI shouldn't be there": no socket, no seat ring, no burst. "loss" dims it.
-	if f == "":
-		return
-	var mk := AiFace.new()
-	mk.f = f
-	mk.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mk.size = Vector2(s, s)
-	if mood == "loss":
-		mk.modulate = Color(0.8, 0.8, 0.86)
-	_put(m, parent, mk, pos)
-
-
-class AiFace extends Control:
-	## The faction AI's small screen (UiKit.ai_screen_path), blinking every few seconds.
-	var f := "vex"
-	var _t := randf() * 3.0
-	var _blink := false
-
-	func _process(dt: float) -> void:
-		_t += dt
-		var b := fmod(_t, 4.0) < 0.14
-		if b != _blink:
-			_blink = b
-			queue_redraw()
-
-	func _draw() -> void:
-		var t := UiKit.tex(UiKit.ai_screen_path(f, _blink))
-		if t != null:
-			var d := minf(size.x, size.y)
-			draw_texture_rect(t, Rect2((size - Vector2(d, d)) / 2.0, Vector2(d, d)), false)
-
-
 static func _lum(c: Color) -> float:
 	return 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
 

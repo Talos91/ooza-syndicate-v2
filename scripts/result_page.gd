@@ -1,7 +1,7 @@
 class_name ResultPage
 extends RefCounted
 ## VICTORY / DEFEAT / DRAW as a scene (Daniele 2026-12-26; Astra's home-A-layers): your unit in your colour on the platform, cheering or beaten,
-## the overlord's mood on the big screen, the winner's AI on the small one. Left: the verdict and who played; right: what it paid and the match's
+## the overlord's mood on the big screen, the winner celebrating on the small one. Left: the verdict and who played; right: what it paid and the match's
 ## numbers; the thumbs' keys at the foot. Online the players' rematch votes stand where Dr. Vesk speaks offline.
 ## s: MatchScreens (the layer, the font floor); d: MatchScreens.result's dictionary + "scene" {f, col, winner, map: Texture2D, who [label, colour, name],
 ## notes [lines]}.
@@ -22,7 +22,7 @@ static func draw(s: MatchScreens, d: Dictionary) -> Dictionary:
 	layer.add_child(stop)
 	var room := MenuRoom.new()
 	layer.add_child(room)
-	room.result({"f": sc["f"], "col": sc["col"], "won": won, "draw": tie, "winner": sc["winner"], "map": sc["map"]})
+	room.result({"f": sc["f"], "col": sc["col"], "won": won, "draw": tie, "winner": sc["winner"], "winner_col": sc["who"][1], "map": sc["map"]})
 	room.position = -layer.position
 	var st := MenuBits.stage(s, layer, s.vp())
 	st.name = "ResultStage"

@@ -285,22 +285,18 @@ class Score extends Control:
 			var rad: float = float(socks[i][2]) * s * 0.92
 			var out: bool = hud.sim.factions.has(seat) and hud._seat_out(seat)
 			var f: String = str(hud.sim.factions.get(seat, "vex"))
-			Hud43.draw_ai_disc(ci, f, c, rad, Color(1, 1, 1, 0.45) if out else Color.WHITE)
+			Hud43.draw_unit_disc(ci, f, c, rad, Color(1, 1, 1, 0.45) if out else Color.WHITE)
 			# the seat ring, thin (Daniele 11-18: "less thick ... same size of other neon stripes we use"): 1.0 pt, as the 45B
 			# SELECTED rims (639 ref px = 270 pt)
 			ci.draw_arc(c, rad, 0.0, TAU, 40, Color(Rules.seat_color(seat), 0.35 if out else 1.0), maxf(1.0, 639.0 / 270.0 * s), true)
 
 
-static func draw_ai_disc(ci: CanvasItem, f: String, c: Vector2, r: float, mod := Color.WHITE, blink := false) -> void:
-	## The faction AI's HD screen (UiKit.ai_screen_path) cropped to a disc: its inner face, no bezel.
-	var t := UiKit.tex(UiKit.ai_screen_path(f, blink))
-	if t == null:
-		return
+static func draw_unit_disc(ci: CanvasItem, f: String, c: Vector2, r: float, mod := Color.WHITE) -> void:
+	## The army's own unit, cropped to a disc.
 	var pts := PackedVector2Array()
 	var uvs := PackedVector2Array()
 	for i in range(28):
-		var a := TAU * float(i) / 28.0
-		var d := Vector2(cos(a), sin(a))
+		var d := Vector2.from_angle(TAU * i / 28.0)
 		pts.append(c + d * r)
-		uvs.append(Vector2(0.5, 0.53) + d * 0.33)
-	ci.draw_colored_polygon(pts, mod, uvs, t)
+		uvs.append(Vector2(0.5, 0.5) + d * 0.5)
+	ci.draw_colored_polygon(pts, mod, uvs, Life44.avatar_tex(f))

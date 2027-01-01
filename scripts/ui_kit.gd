@@ -769,11 +769,6 @@ static func hero_neon(r: TextureRect, f: String, col := Color(0, 0, 0, 0)) -> Te
 	return n
 
 
-static func ai_screen_path(f: String, blink := false) -> String:
-	## The faction AI's screen (ai-clean 2026-11-17: back, glitch in the AI colour, the AI, the brass bezel), pre-composited.
-	return "res://assets/art/ui/ai_screen_%s%s.png" % [f if ACCENTS.has(f) else "vex", "_blink" if blink else ""]
-
-
 static func hero(m, f: String, pos: Vector2, dims: Vector2, glow := true, neon := Color(0, 0, 0, 0)) -> TextureRect:
 	## The faction's ooze hero, standing in `dims`, its neon line in `neon` (the viewer's seat colour if unset);
 	## a soft accent glow behind it.
