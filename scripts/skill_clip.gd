@@ -10,7 +10,7 @@ const JS := """(()=>{if(window.OozeClip)return;
 let v=null,url='',box=null,bad='',made=0,gone=0;
 function lay(){const c=document.getElementById('canvas');if(!v||!box||!c)return;const b=c.getBoundingClientRect(),s=v.style,px=n=>n+'px';
 s.left=px(b.left+box[0]*b.width);s.top=px(b.top+box[1]*b.height);s.width=px(box[2]*b.width);s.height=px(box[3]*b.height);s.borderRadius=px(box[4]*b.width)}
-function go(){if(!v||!v.paused)return;const p=v.play();if(p)p.catch(()=>{})}
+const again={};function go(){if(!v||!v.paused)return;const p=v.play();if(p)p.catch(()=>{})}
 function drop(){const o=v;v=null;if(!o)return;gone++;o.pause();o.removeAttribute('src');o.load();o.remove()}
 function remove(){drop();url='';bad='';box=null}
 function show(u,x,y,w,h,r){box=[x,y,w,h,r];if(u===bad)return;if(u!==url||!v){drop();url=u;made++;
@@ -21,8 +21,8 @@ o.style.cssText='position:fixed;z-index:5;margin:0;object-fit:cover;pointer-even
 const seen=()=>{if(o===v)o.style.opacity=1};
 o.addEventListener('playing',()=>{if(o.requestVideoFrameCallback)o.requestVideoFrameCallback(seen);else setTimeout(seen,60)});
 o.addEventListener('canplay',()=>{if(o===v)go()});
-o.addEventListener('error',()=>{if(o===v){bad=url;drop()}});
-o.src=u;document.body.appendChild(o);go()}lay()}
+o.addEventListener('error',()=>{if(o===v){bad=url;again[url]=(again[url]||0)+1;drop()}});
+o.src=u+(again[u]?'&again='+again[u]:'');document.body.appendChild(o);go()}lay()}
 addEventListener('resize',lay);if(window.visualViewport)visualViewport.addEventListener('resize',lay);
 addEventListener('pointerdown',go,true);document.addEventListener('visibilitychange',()=>{if(!document.hidden)go()});
 window.OozeClip={show,remove,state:()=>({made,gone,bad,url,on:!!v,shown:!!v&&v.style.opacity==='1',t:v?v.currentTime:-1,w:v?v.videoWidth:0})}})()"""
