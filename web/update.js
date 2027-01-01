@@ -8,7 +8,10 @@
    could never share a room): a page whose worker was swapped under it without the reload (a phone tab
    kept in the background) is STALE and reloads on the menu; every new worker gets its own kick (one
    failed kick no longer blocks the next build); the game asks before opening a room (oozeStale) and
-   when a room says it runs a newer build (oozeUpdateNow). */
+   when a room says it runs a newer build (oozeUpdateNow).
+   optimise-0364 (the "cached" start was slower than the cold one): Godot registers its worker only once the game runs, so
+   the first visit's download went past it and the second visit fetched the whole pack again. Now the first visit keeps its
+   own download (keep) and hands it to the worker's cache once that exists. */
 (()=>{
  if (!('serviceWorker' in navigator)) return;
  const sw = navigator.serviceWorker;
@@ -61,6 +64,38 @@
    });
   }).catch(() => reload());
  };
+ // --- the first visit's download, kept for the second one
+ const HOLD = 'ooze-first-visit ' + new URL('.', location.href).pathname, BIG = ['index.wasm', 'index.pck'];
+ const here = f => new URL(f, location.href.split(/[?#]/)[0]).href, saved = [];
+ if (window.caches) caches.delete(HOLD).catch(() => {});     // left over from a visit that was closed half-way
+ if (window.caches && !loadCtl) {
+  const real = window.fetch;
+  window.fetch = function (u, ...o) {
+   const p = real.call(this, u, ...o), f = BIG.find(n => typeof u === 'string' && new URL(u, location.href).href === here(n));
+   if (!f) return p;
+   return p.then(r => {
+    if (r.ok) { const c = r.clone(); saved.push(caches.open(HOLD).then(h => h.put(here(f), c)).then(() => f)); }
+    if (saved.length === BIG.length) { window.fetch = real; keep().catch(() => {}).then(() => caches.delete(HOLD)).catch(() => {}); }
+    return r;
+   });
+  };
+ }
+ async function keep() {
+  await Promise.all(saved);
+  await sw.ready;
+  const size = t => (/"index\.pck":(\d+)/.exec(t) || [])[1];
+  const hold = await caches.open(HOLD);
+  for (const k of await caches.keys()) {                       // the worker's cache = the one that holds this folder's index.html
+   if (k === HOLD) continue;
+   const c = await caches.open(k), page = await c.match(here('index.html'));
+   // never an old pack beside a new page: the worker's page must name the very pack we downloaded
+   if (!page || size(await page.text()) !== String(GODOT_CONFIG.fileSizes['index.pck'])) continue;
+   for (const f of BIG) {
+    if (!(await c.match(here(f)))) await c.put(here(f), await hold.match(here(f)));
+    await hold.delete(here(f));
+   }
+  }
+ }
  addEventListener('load', () => sw.getRegistration().then(watch).catch(() => {}));
  setInterval(() => sw.getRegistration().then(r => r && r.update()).catch(() => {}), 10 * 60 * 1000);
 })();
