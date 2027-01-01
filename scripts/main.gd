@@ -205,6 +205,10 @@ func _ready() -> void:
 	if Net.online():                                   # a room launched (or relaunched) a round
 		Net.load_mark("main_ready")
 		room_rules = true                              # AUDIT FIX: Net._launch wrote the room's settings into Rules
+		if "--tap-probe" in OS.get_cmdline_user_args():   # dev: the touch checks in a real room (tests/web_touch_online.py, web_touch_room.py)
+			var tp: Node = load("res://scripts/tap_probe.gd").new()
+			tp.main = self
+			add_child(tp)
 		_start_online()
 		return
 	if not Net.dedicated:                              # AUDIT FIX: offline - the room's numbers and toggles go, yours come back
@@ -592,6 +596,7 @@ func _start_map(path: String) -> void:
 		send_ring12 = SendRing12.new()
 		ring_layer.add_child(send_ring12)
 		send_ring12.setup(self)
+	TouchPoint.reset()
 	started = true
 	paused = false
 	_lm("started")
@@ -1842,6 +1847,7 @@ func _process(delta: float) -> void:
 	# --- end SERVER HOST ---
 	if get_viewport().get_visible_rect().size != _fitted_size or _layout_stale(delta):
 		_on_resized()
+	TouchPoint.watch(self, delta)                      # the picture and the picking in the same size, or put right now
 	var dt := minf(delta, 0.05)
 	_flush_inspect()
 	if _debug_inspect_node >= 0 and hud.inspector_id < 0:   # --inspect=N: opens once, closes normally after
@@ -2621,11 +2627,7 @@ func _send_failed(reason: String, from: int, aim: Dictionary) -> void:
 
 
 func _ground(screen: Vector2) -> Vector3:
-	var o := cam.project_ray_origin(screen)
-	var d := cam.project_ray_normal(screen)
-	if absf(d.y) < 0.0001:
-		return Vector3.INF
-	return o + d * (-o.y / d.y)
+	return TouchPoint.ground(cam, screen)              # the spot DRAWN there (never project_ray_*: it ignores the lens shift)
 
 
 func _node_at(p: Vector3, screen: Vector2 = Vector2(-1, -1)) -> int:
