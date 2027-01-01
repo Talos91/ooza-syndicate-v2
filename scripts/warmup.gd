@@ -120,18 +120,14 @@ func _effects(sim: Sim) -> void:
 
 func _loads(sim: Sim) -> Array[Callable]:
 	## What the views load the first time it is needed, measured as the first send's stall (76 ms of script on a
-	## desktop, 2026-09-28 probe: HordeView.load_faction reading assets/horde/patches_<faction>.glb on a line's first
-	## frame): every seat's faction patches, and the centre models a capture's tier-down, an upgrade or a build swaps in
+	## desktop, 2026-09-28 probe): the centre models a capture's tier-down, an upgrade or a build swaps in
 	## (MapBuilder's scene cache) with their vat-tank measurements (Scenery.tank_info, cached per model), one tiny copy
 	## of each drawn with the rest.
 	## Returned as jobs (a model each), run at once or - staged - one per frame.
 	var jobs: Array[Callable] = []
-	var hv: HordeView = main.get("hordes")
 	var seats: Array = [""]
 	for seat in sim.factions.keys():
 		seats.append(seat)
-		if hv != null:
-			jobs.append(hv.load_faction.bind(str(sim.factions[seat])))
 	jobs.append(UnitDoors.baked)                         # the machines' shapes, for the units going in
 	var keys := {}
 	for seat in seats:

@@ -2,18 +2,13 @@ class_name HordeView
 extends Node3D
 ## Draws every horde as Alpha 11 unit models (UnitView), body by body along its path, out of the vats
 ## (vat_drop) and with the conveyor speed trail. The drawn count follows the real one with a short lag,
-## so the line visibly recedes with its losses. The patch meshes (assets/horde/patches_<faction>.glb)
-## are still loaded per faction (load_faction, warmed up by warmup.gd), though nothing draws them now.
+## so the line visibly recedes with its losses. The old patch meshes (assets/horde) are neither loaded nor in the
+## Web packs since optimise-0364: nothing drew them, and they were 13.7 MB of the download.
 ## SIEGE's goo-patch lines, contact menisci, rivers, corridors, door puddles and transit skirmishes were
 ## deleted 2026-11-23 (back from tag archive-2026-11-23).
 
-const KINDS := ["head", "body_a", "body_b", "body_c", "tail",
-		"body_a_lod1", "body_b_lod1", "body_c_lod1", "tail_lod1"]
-
 const EASE := 7.0                    # 1/s: how quickly the drawn count catches up with losses
 
-var meshes := {}      # faction -> kind -> Mesh
-var textures := {}    # faction -> creature Texture2D
 var pools := {}       # horde id -> {"vis": float, "fc": float, "speed": the speed trail}
 var _last_time := -1.0
 var units: UnitView                  # the Alpha 11 unit models every line is drawn with
@@ -21,24 +16,6 @@ var vis: Dictionary = {}             # MapBuilder's node entries (main): the vat
 var _spouts := {}                    # node id -> {"vn", "spouts", "rims", "lands", "centre", "plat_y", "back"} (see vat_drop)
 var _fog := PackedVector3Array()     # POWERS: this frame's rival Fog of War circles over this screen: (x, z, radius^2)
 var _no_fog := PackedVector3Array()   # (never filled: "no fog" for a line)
-
-
-func load_faction(faction: String) -> void:
-	if meshes.has(faction):
-		return
-	var root: Node = load("res://assets/horde/patches_%s.glb" % faction).instantiate()
-	meshes[faction] = {}
-	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		for kind in KINDS:
-			var tag := "_%s_%s" % [faction, kind]
-			if String(mi.name).ends_with(tag) or String(mi.get_parent().name).ends_with(tag):
-				meshes[faction][kind] = (mi as MeshInstance3D).mesh
-		var mesh: Mesh = (mi as MeshInstance3D).mesh
-		for s in range(mesh.get_surface_count()):
-			var m := mesh.surface_get_material(s) as BaseMaterial3D
-			if m and m.albedo_texture and not textures.has(faction):
-				textures[faction] = m.albedo_texture
-	root.free()
 
 
 var _sim: Sim                        # the Sim of the last sync (Surge's door rate, Sim.door_mult)
@@ -124,7 +101,6 @@ func _foe(h: Dictionary, goal: Dictionary) -> Dictionary:
 # ------------------------------------------------------------------ the line
 func _draw(h: Dictionary, viewer: String, time: float, dt: float, drop := {}) -> void:
 	var faction: String = h["faction"]
-	load_faction(faction)
 	if not pools.has(h["id"]):
 		# 0.20.6 declutter (Daniele: "remove the number on top of units line"): no Label3D any more -
 		# the node badges (hud.gd) still show counts.

@@ -92,6 +92,8 @@ func _init() -> void:
 	disable_3d = true
 	gui_disable_input = true
 	render_target_update_mode = SubViewport.UPDATE_ONCE
+	# a flat picture: without this the engine ran the match's sky / glow / colour pass on it before every redraw (11 passes)
+	RenderingServer.viewport_set_environment_mode(get_viewport_rid(), RenderingServer.VIEWPORT_ENVIRONMENT_DISABLED)
 	canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	canvas = Control.new()
 	canvas.name = "Canvas"

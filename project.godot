@@ -40,6 +40,9 @@ pointing/emulate_touch_from_mouse=false
 
 [rendering]
 
+; optimise-0364: no depth pre-pass. Godot skips it by itself on Adreno / Mali / PowerVR / Apple GPUs (disable_for_vendors),
+; but a browser hides the GPU's name ("WebKit WebGL"), so phones drew every opaque mesh twice.
+driver/depth_prepass/enable=false
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
