@@ -11,6 +11,9 @@ var g
 var shots := {}
 var worst := INF
 var seen := []
+var hides := {}                                       # step -> the largest share of a number the hand hid
+var numbers := 0
+var hand_img := {}
 var ran := []                                         # the parts that came to their end (a script error ends one silently)
 var T                                                 # Lessons (loaded late: the scripts name autoloads)
 
@@ -50,6 +53,7 @@ func _watch() -> void:
 	if seen.is_empty() or seen[-1] != g.step:
 		seen.append(g.step)
 		print("STEP  %s at %.1f s of match, %.1f s on the clock" % [g.step, m.sim.time, Engine.get_process_frames() / 30.0])
+	_hides()
 	for n in m.sim.nodes:                             # platforms against the card and SKIP
 		if m.sim.collapsed.get(n["id"], false):
 			continue
@@ -59,6 +63,30 @@ func _watch() -> void:
 				if (r as Rect2).has_area():
 					var q := Vector2(clampf(p.x, r.position.x, r.end.x), clampf(p.y, r.position.y, r.end.y))
 					worst = minf(worst, p.distance_to(q) if not (r as Rect2).has_point(p) else -1.0)
+
+
+func _hides() -> void:
+	## The hand against every number on the board: the share of its screen that the hand's solid picture lies over, the worst per step.
+	var h: Dictionary = g.shown
+	if h.is_empty() or Engine.get_process_frames() - int(h["frame"]) > 1:
+		return
+	if not hand_img.has(h["pose"]):
+		hand_img[h["pose"]] = Image.load_from_file(ProjectSettings.globalize_path("res://assets/ui/tutorial/%s-2-hand.png" % h["pose"]))
+	var img: Image = hand_img[h["pose"]]
+	var back: Transform2D = (h["xf"] as Transform2D).affine_inverse()
+	for n in m.sim.nodes:
+		var r: Rect2 = m.vat_count.screen_rect(n["id"], m.cam) if m.vat_count else Rect2()
+		if not r.has_area():
+			continue
+		numbers += 1
+		var k := 0
+		for y in range(8):
+			for x in range(12):
+				var q: Vector2 = (back * (r.position + r.size * Vector2((x + 0.5) / 12.0, (y + 0.5) / 8.0))) / h["size"] + g.HAND_TIP
+				if Rect2(0, 0, 1, 1).has_point(q) and img.get_pixelv(Vector2i(q * Vector2(img.get_size()))).a > 0.5:
+					k += 1
+		var key := "%s (%s)" % [g.step, h["pose"] if h["pose"] == "drag" else "tap"]
+		hides[key] = maxf(hides.get(key, 0.0), k / 96.0)
 
 
 func mouse(p: Vector2, down: bool) -> void:
@@ -316,6 +344,9 @@ func _play() -> void:
 	await _win(sim)
 	ran.append("play")
 	check(worst > 0.0, "the card and SKIP never touch a platform (nearest %.0f px)" % worst)
+	print("HAND  hides at most, of one number: ", hides)
+	var taps := hides.keys().filter(func(k): return "tap" in k and hides[k] > 0.15)
+	check(numbers > 0 and taps.is_empty(), "the tapping hand leaves the numbers readable %s" % [taps])
 	var order := []
 	for s in g.ORDER:
 		if s in seen:

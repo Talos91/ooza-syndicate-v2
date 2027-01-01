@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c8q07vqwjyygq"
-path="res://.godot/imported/hand-drag-glow.png-b377a2dd38e7b205b5bda95d03b39db8.ctex"
+uid="uid://tjaus1hw8vr2"
+path="res://.godot/imported/press-2-hand.png-0611bffba9f0fcea614b1d6d1af5ab90.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/tutorial/hand-drag-glow.png"
-dest_files=["res://.godot/imported/hand-drag-glow.png-b377a2dd38e7b205b5bda95d03b39db8.ctex"]
+source_file="res://assets/ui/tutorial/press-2-hand.png"
+dest_files=["res://.godot/imported/press-2-hand.png-0611bffba9f0fcea614b1d6d1af5ab90.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
@@ -36,5 +36,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=400
 detect_3d/compress_to=1

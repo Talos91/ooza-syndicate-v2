@@ -474,18 +474,18 @@ func hint() -> Dictionary:
 		"take1", "take2":
 			var from := _source()
 			if from >= 0 and _free():
-				return {"drag": [_scr(from), _scr(_grey())]}
+				return {"drag": [_scr(from), _scr(_grey())], "room": _room(_grey())}
 		"grow":
 			if sim.nodes[HOME]["units"] >= sim.upgrade_cost(sim.nodes[HOME]):
-				return {"tap": _scr(HOME), "n": 2}
+				return {"tap": _scr(HOME), "n": 2, "room": _room(HOME)}
 		"gun":
-			return {"tap": _scr(GUN), "n": 1}
+			return {"tap": _scr(GUN), "n": 1, "room": _room(GUN)}
 		"drop":
 			if str(sim.nodes[RELAY]["relay_phase"]) == "":
-				return {"tap": _scr(RELAY), "n": 2}
+				return {"tap": _scr(RELAY), "n": 2, "room": _room(RELAY)}
 		"attack":
 			if _free():
-				return {"drag": [_scr(DOOR), _scr(LAST)]}
+				return {"drag": [_scr(DOOR), _scr(LAST)], "room": _room(LAST)}
 	return {}
 
 
@@ -497,17 +497,17 @@ func quick_hint() -> Dictionary:
 		"gun_pick":
 			var r: Rect2 = main.hud.action_rect("MACHINEGOON")
 			if r.has_area():
-				return {"tap": r.get_center(), "n": 1}
+				return {"tap": r.get_center(), "n": 1, "room": r.size / 2.0}
 		"rush":
 			if main.hud.dock.armed == 0:
 				var h := _attack_line()
 				if not h.is_empty():
 					return {"tap": main.cam.unproject_position(Sim.sample(h, maxf(float(h["s"]) - 3.0, 0.5))[0]), "n": 1}
 			elif step_t > HINT_FIRST and (not touched or idle > 1.5):
-				return {"tap": main.hud.dock_slot_rect(0).get_center(), "n": 1}
+				return {"tap": main.hud.dock_slot_rect(0).get_center(), "n": 1, "room": main.hud.dock_slot_rect(0).size / 2.0}
 		"blitz":
 			if step_t > HINT_FIRST:
-				return {"tap": main.hud.dock_slot_rect(2).get_center(), "n": 1}
+				return {"tap": main.hud.dock_slot_rect(2).get_center(), "n": 1, "room": main.hud.dock_slot_rect(2).size / 2.0}
 	return {}
 
 
@@ -532,7 +532,13 @@ func _scr(id: int) -> Vector2:
 	return main.cam.unproject_position(sim.nodes[id]["pos"])
 
 
-const HAND_TIP := Vector2(0.1703, 0.1363)              # the claw tip in the hand's pictures (218, 218 of 1280 x 1600)
+const HAND_TIP := Vector2(0.1706, 0.1365)              # the claw tip in the hand's pictures: the point that touches the target
+const HAND_H := 300.0                                  # the hand's picture, its height in parts of a 1125 px high phone screen (the one size)
+
+
+var shown := {}                                        # the hand as last drawn (tests/test_lessons.gd measures what it hides)
+var _way := {}                                         # _place's choice
+var _solid := {}                                       # pose -> the hand's solid points, from its claw tip
 
 
 static func tex(n: String) -> Texture2D:
@@ -599,8 +605,9 @@ func _dots(c: Vector2, part: int, u: float, me: Color) -> void:
 func _draw_hint(h: Dictionary, u: float, vp: Vector2, me: Color) -> void:
 	var still := Juice.reduced()
 	if h.has("drag"):
-		var a: Vector2 = h["drag"][0]
-		var b: Vector2 = h["drag"][1]
+		var way := _place("drag", h["drag"], h["room"], u, vp)
+		var a: Vector2 = h["drag"][0] + way["by"]
+		var b: Vector2 = h["drag"][1] + way["by"]
 		var t := fmod(_anim, 2.2)
 		var p := 1.0 if still else smoothstep(0.35, 1.35, t)
 		var fade := 1.0 if still else minf(minf(t / 0.2, (2.2 - t) / 0.3), 1.0)
@@ -608,9 +615,10 @@ func _draw_hint(h: Dictionary, u: float, vp: Vector2, me: Color) -> void:
 		art.draw_line(a, tip, Color(0.03, 0.04, 0.05, 0.55 * fade), 20.0 * u, true)
 		art.draw_line(a, tip, Color(me, fade), 9.0 * u, true)
 		art.draw_circle(a, 16.0 * u, Color(me, fade), true, -1.0, true)
-		_hand("drag", tip, u, vp, me, fade)
+		_hand("drag", tip, u, way, me, fade)
 		return
-	var at: Vector2 = h["tap"]
+	var way := _place("point", [h["tap"]], h.get("room", Vector2.ZERO), u, vp)
+	var at: Vector2 = h["tap"] + way["by"]
 	var n: int = h["n"]
 	var cyc := 1.5
 	var t := 0.3 if still else fmod(_anim, cyc)
@@ -621,18 +629,81 @@ func _draw_hint(h: Dictionary, u: float, vp: Vector2, me: Color) -> void:
 			push = 1.0 - absf(q) / 0.12
 		if q >= 0.0 and q < 0.55:
 			art.draw_arc(at, (30.0 + 110.0 * q) * u, 0, TAU, 56, Color(HudP1.INK, 1.0 - q / 0.55), 8.0 * u, true)
-	_hand("press" if push > 0.4 else "point", at + Vector2(0.15, 1.0) * 26.0 * u * (1.0 - push), u, vp, me, 1.0)
+	_hand("press" if push > 0.4 else "point", at + Vector2(0.15, 1.0) * 26.0 * u * (1.0 - push), u, way, me, 1.0)
 
 
-func _hand(pose: String, tip: Vector2, u: float, vp: Vector2, me: Color, a: float) -> void:
-	## The Overseer's hand (point / press / drag), its claw tip at `tip`, its glow and lights in the player's colour; turned inwards at
-	## the right and the lower edge.
-	var sz := Vector2(264.0, 330.0) * u
-	var flip := tip.x + sz.x * 0.72 > vp.x
-	var turn := -1.3 if tip.y + sz.y * 0.8 > vp.y else 0.0
-	art.draw_set_transform(tip, -turn if flip else turn, Vector2(-1.0 if flip else 1.0, 1.0))
+func _hand(pose: String, tip: Vector2, u: float, way: Dictionary, me: Color, a: float) -> void:
+	## The Overseer's hand (point / press / drag), its claw tip at `tip`, its glow and lights in the player's colour.
+	var sz := Vector2(HAND_H * 0.8, HAND_H) * u
+	var xf := _hand_xf(tip, way)
+	shown = {"pose": pose, "xf": xf, "size": sz, "frame": Engine.get_process_frames()}
+	art.draw_set_transform_matrix(xf)
 	var r := Rect2(-sz * HAND_TIP, sz)
-	art.draw_texture_rect(tex("hand-%s-glow" % pose), r, false, Color(me, a))
-	art.draw_texture_rect(tex("hand-%s-hand" % pose), r, false, Color(1, 1, 1, a))
-	art.draw_texture_rect(tex("hand-%s-lights" % pose), r, false, Color(me, a))
+	art.draw_texture_rect(tex("%s-1-glow" % pose), r, false, Color(me, a))
+	art.draw_texture_rect(tex("%s-2-hand" % pose), r, false, Color(1, 1, 1, a))
+	art.draw_texture_rect(tex("%s-3-lights" % pose), r, false, Color(me, a))
 	art.draw_set_transform(Vector2.ZERO)
+
+
+static func _hand_xf(tip: Vector2, way: Dictionary) -> Transform2D:
+	var f := -1.0 if way["flip"] else 1.0
+	return Transform2D(float(way["turn"]) * f, Vector2(f, 1.0), 0.0, tip)
+
+
+func _room(id: int) -> Vector2:
+	## Half the platform's size on the screen: how far beside its middle a tap is still on it.
+	var c := _scr(id)
+	var p: Vector3 = sim.nodes[id]["pos"]
+	return Vector2(absf(main.cam.unproject_position(p + Vector3(7.0, 0, 0)).x - c.x), absf(main.cam.unproject_position(p + Vector3(0, 0, 7.0)).y - c.y))
+
+
+func _keep_clear() -> Array:
+	## What the hand must not hide: every number on the board, the keys' names, the card and its keys.
+	var out: Array = [_card, skip.get_global_rect()]
+	for n in sim.nodes:
+		out.append(main.vat_count.screen_rect(n["id"], main.cam) if main.vat_count else Rect2())
+	var g: Rect2 = main.hud.action_rect("MACHINEGOON") if step == "gun_pick" else Rect2()
+	for r in [g] + ([main.hud.dock_slot_rect(0), main.hud.dock_slot_rect(2)] if step in ["rush", "blitz"] else []):
+		out.append((r as Rect2).grow(-minf(r.size.x, r.size.y) * 0.1))
+	return out.filter(func(r): return (r as Rect2).has_area())
+
+
+func _place(pose: String, at: Array, room: Vector2, u: float, vp: Vector2) -> Dictionary:
+	## Where on the target the claw touches and how the hand lies, so that it hides the least: {"by", "flip", "turn"}. Chosen once for
+	## each target (it must not hop about), again when the picture moved.
+	var key := "%s %s %s %s" % [step, pose, (at[0] / (6.0 * u)).round(), (at[-1] / (6.0 * u)).round()]
+	if _way.get("key", "") == key:
+		return _way
+	if not _solid.has(pose):                            # the hand's own shape: a grid of its solid points
+		var img: Image = tex("%s-2-hand" % pose).get_image()
+		var pts := PackedVector2Array()
+		for y in range(2, 40):
+			for x in range(0, 32):
+				if img.get_pixel(int((x + 0.5) / 32.0 * img.get_width()), int((y + 0.5) / 40.0 * img.get_height())).a > 0.5:
+					pts.append(Vector2((x + 0.5) / 32.0, (y + 0.5) / 40.0) - HAND_TIP)
+		_solid[pose] = pts
+	var clear := _keep_clear()
+	var screen := Rect2(Vector2.ZERO, vp)
+	var sz := Vector2(HAND_H * 0.8, HAND_H) * u
+	var best := {}
+	var low := INF
+	for off in ([Vector2.ZERO] if room == Vector2.ZERO else [Vector2(0.45, 0), Vector2(-0.45, 0), Vector2(0.4, 0.4), Vector2(-0.4, 0.4), Vector2(0, 0.6), Vector2(0.4, -0.4), Vector2(-0.4, -0.4), Vector2(0.62, 0), Vector2(-0.62, 0), Vector2.ZERO]):
+		for flip in [false, true]:
+			for turn in [0.0, 0.5, -0.5, -1.3]:
+				var w := {"by": off * room, "flip": flip, "turn": turn}
+				var bad := (0.5 if flip else 0.0) + absf(turn) * 2.0 + (off as Vector2).length()
+				for p in at:
+					var xf := _hand_xf(p + w["by"], w)
+					for q in _solid[pose]:
+						var s: Vector2 = xf * (q * sz)
+						if not screen.has_point(s):
+							bad += 1.0
+						for r in clear:
+							if (r as Rect2).has_point(s):
+								bad += 3.0
+				if bad < low:
+					low = bad
+					best = w
+	best["key"] = key
+	_way = best
+	return _way
