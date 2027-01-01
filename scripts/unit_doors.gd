@@ -56,6 +56,7 @@ const SPLASH_T := 0.3
 const PORTS := 2                     # portals at once: the two that can start first
 const RISE_T := 0.3                  # s a body takes to come up
 const RUN := 1.2                     # how much faster than the column a body from a portal may walk
+const HURRY := 2.2                   # ... and at the most, if the bridge starts right at the door
 const SLOW := 0.75                   # and how much slower
 const TURN := 0.35                    # rad they may go against the line's way round the ring to join it
 const SNAP_T := 0.07                 # s a portal takes to open: the body is already rising
@@ -273,14 +274,16 @@ static func on_slabs(all: Array, p: Vector3, fwd: Vector3, b: float, half: float
 		if r > RIM or r < 0.5:
 			continue
 		var along := smoothstep(0.4, 0.9, absf(fwd.x * -d.y + fwd.z * d.x) / r)
-		if along <= 0.0:
-			return p
 		var lo := _near(c[1], atan2(d.y, d.x))
+		var least := maxf(r, lo)                         # a bridge right at the door: they come straight at the machine, and stop short of it all the same
+		if along <= 0.0 and r >= lo:
+			return p
 		var hi := RIM - b
 		var k := clampf((hi - lo) / maxf(2.0 * half, 0.01), 0.3, 1.0)
 		var mid := clampf(Rules.BRAWL_RING, lo + half * k, maxf(lo + half * k, hi - half * k))
 		var to := maxf(mid + (r - Rules.BRAWL_RING) * k, minf(r, lo)) if r > Rules.EXIT_R + 1.0 else r
-		return Vector3(p.x + d.x * (to / r - 1.0) * along, p.y, p.z + d.y * (to / r - 1.0) * along)
+		to = lerpf(least, maxf(to, lo), along)
+		return Vector3(p.x + d.x * (to / r - 1.0), p.y, p.z + d.y * (to / r - 1.0))
 	return p
 
 
@@ -601,6 +604,8 @@ static func way_of(n: Dictionary, entry: Dictionary, h: Dictionary) -> Dictionar
 			_ways.clear()
 		c = [h["pts"], way(n, h, shape_of(n, entry)), n["id"]]
 		_ways[h["id"]] = c
+	elif not (c[1] as Dictionary).is_empty():            # the machine may have changed, or not have stood yet when the line was sent
+		c[1]["walk"] = _walk(shape_of(n, entry), c[1]["b"])
 	return c[1]
 
 
@@ -626,6 +631,24 @@ static func way(n: Dictionary, h: Dictionary, sh := {}) -> Dictionary:
 		var e: Vector3 = Sim.sample(h, s)[0]
 		return Vector2(e.x - o.x, e.z - o.z)
 	var list := []
+	for run in [RUN, HASTE, HURRY]:                       # a bridge right at the door: two portals at once, if need be at a run
+		list = _ups(n, sh, at, walk, b, last, p0.y, run)
+		if list.size() >= PORTS and list.map(func(x): return x[1]).min() < 0.1:
+			break
+	if list.is_empty():
+		return {}
+	list.sort_custom(func(x, y): return x[1] < y[1] if absf(x[1] - y[1]) > 0.05 else x[3] < y[3])
+	list = list.slice(0, PORTS)
+	var cam := Rules.front_dir()                          # the first body comes up on the side the camera sees, if both can start together
+	if list.size() > 1 and list[1][1] < list[0][1] + 0.05 and ((list[1][0] as Vector3) - (list[0][0] as Vector3)).dot(cam) > 0.1:
+		list.reverse()
+	return {"join": list.map(func(x): return x[2]).max(), "ports": list, "node": n["id"], "c": Vector3(o.x, p0.y, o.z), "walk": walk, "b": b}
+
+
+static func _ups(n: Dictionary, sh: Dictionary, at: Callable, walk: PackedFloat32Array, b: float, last: float, y: float, run: float) -> Array:
+	## way(): every portal whose bodies reach the line in time at `run` times its speed: [where, path metre it comes up at, joins at, off the pace].
+	var o: Vector3 = n["pos"]
+	var list := []
 	for tight in [false, true]:                          # a portal the machine stands on only if there is no other
 		for p in ports():
 			if not sh.is_empty() and (_over(sh["h"], p.x, p.z, b * 0.85) > 0.15) != tight:
@@ -639,24 +662,17 @@ static func way(n: Dictionary, h: Dictionary, sh := {}) -> Dictionary:
 				var on := wrapf((at.call(s + 0.3) as Vector2).angle() - (at.call(s - 0.3) as Vector2).angle(), -PI, PI)
 				var pr := Vector2(p.x, p.z).length()
 				var d := Vector2(da * maxf(0.5 * (e.length() + pr), INNER + b), e.length() - pr).length()
-				if d > 0.5 and d <= s * RUN and da * signf(on) > -TURN:
+				if d > 0.5 and d <= s * run and da * signf(on) > -TURN:
 					var up := maxf(0.0, s - d / SLOW)
 					var off := absf(d / (s - up) - 1.0)
 					if best.is_empty() or up < best[1] - 0.05 or (up < best[1] + 0.05 and off < best[3]):
-						best = [Vector3(o.x + p.x, p0.y, o.z + p.z), up, s, off]
+						best = [Vector3(o.x + p.x, y, o.z + p.z), up, s, off]
 				s += 0.2
 			if not best.is_empty():
 				list.append(best)
 		if not list.is_empty():
 			break
-	if list.is_empty():
-		return {}
-	list.sort_custom(func(x, y): return x[1] < y[1] if absf(x[1] - y[1]) > 0.05 else x[3] < y[3])
-	list = list.slice(0, PORTS)
-	var cam := Rules.front_dir()                          # the first body comes up on the side the camera sees, if both can start together
-	if list.size() > 1 and list[1][1] < list[0][1] + 0.05 and ((list[1][0] as Vector3) - (list[0][0] as Vector3)).dot(cam) > 0.1:
-		list.reverse()
-	return {"join": list.map(func(x): return x[2]).max(), "ports": list, "node": n["id"], "c": Vector3(o.x, p0.y, o.z), "walk": walk, "b": b}
+	return list
 
 
 static func early(n: Dictionary, entry: Dictionary, h: Dictionary) -> Vector2:
@@ -702,7 +718,10 @@ static func _round(w: Dictionary, port: Vector3, place: Vector3, g: float) -> Ve
 	var e := Vector2(place.x - c.x, place.z - c.z)
 	var a := p.angle() + wrapf(e.angle() - p.angle(), -PI, PI) * lerpf(g * g, g, smoothstep(0.0, 0.5, g))   # (outwards first, then round)
 	var r := lerpf(p.length(), e.length(), smoothstep(0.0, 0.6, g))
-	r = lerpf(r, minf(maxf(r, _near(w["walk"], a)), RIM - float(w["b"])), smoothstep(0.0, 0.15, g) * (1.0 - smoothstep(0.85, 1.0, g)))
+	var clear := minf(_near(w["walk"], a), RIM - float(w["b"]))
+	r = lerpf(r, maxf(minf(r, RIM - float(w["b"])), clear), smoothstep(0.0, 0.15, g) * (1.0 - smoothstep(0.85, 1.0, g)))
+	if g > 0.15:                                         # clear of the machine to the last step (its place at the join is)
+		r = maxf(r, clear)
 	return Vector3(c.x + cos(a) * r, port.y, c.z + sin(a) * r)
 
 
