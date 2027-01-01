@@ -2843,16 +2843,12 @@ func _name_lines(t: String, fs: float, room: float) -> int:
 
 
 func _skill_popup(id: String, at: Rect2, slot: String) -> void:
-	## OLD-SCREENS (round 04, pattern A): a skill's detail as a 44 sheet over ARMIES - name, cooldown / charge, NEEDS RELAYS,
-	## the full sentence, its state; BACK closes (so does a tap outside), the gold key UNLOCKs a locked skill (else DONE).
-	var sk: Dictionary = Rules.SKILLS[id]
+	## OLD-SCREENS (round 04, pattern A): a skill's detail as a 44 sheet over ARMIES - its clip, one line, its numbers, NEEDS RELAYS, its state
+	## (SkillSheet); BACK closes (so does a tap outside), the gold key UNLOCKs a locked skill (else DONE).
 	var is_ult: bool = id == Rules.FACTION_ULTIMATE_ID[_army]
 	var locked: bool = not is_ult and not Progression.is_unlocked("skill:" + id)
 	var lo := ArmyPresets.loadout_for(_army)
 	var equipped: bool = is_ult or lo.get("active", "") == id or lo.get("map", "") == id
-	var sub := ("~%d S CHARGE · ENEMY KILLS SPEED IT UP" % int(Rules.ult_charge_time(id))) if is_ult else ("%s CD" % ArmyPresets.cd_text(id))
-	if sk.get("needs_relays", false):
-		sub += " · NEEDS RELAYS"
 	var state := "ULTIMATE · FIXED" if is_ult else ("EQUIPPED" if equipped else ("LOCKED" if locked else ""))
 	var close := func():
 		_skill_tip = ""
@@ -2862,19 +2858,10 @@ func _skill_popup(id: String, at: Rect2, slot: String) -> void:
 		_skill_tip = ""
 		_buy_prompt("skill:" + id, ArmyPresets.skill_name(id).to_upper(),
 				"Unlocks %s for every faction's loadout. SCRAP only." % ArmyPresets.skill_name(id), func(): show_skills(slot))
-	var o := _s44(ArmyPresets.skill_name(id).to_upper(), sub.to_upper(), 520, 176, 64, close, unlock if locked else close,
+	var r := SkillSheet.box(self)
+	var o := _s44(ArmyPresets.skill_name(id).to_upper(), SkillSheet.kind(id), r.size.x, r.size.y, r.position.y, close, unlock if locked else close,
 			("UNLOCK · " + price) if locked else "DONE", close)
-	var st: Kit45.Stage = o[0]
-	var x: float = o[1]
-	var y: float = o[2]
-	var t := Life44.skill_tex(id)
-	var tx := x + 16.0
-	if t != null:
-		Life44.inset(st, t, x + 16.0, y + 56.0, 64, 64, 6.0)
-		tx = x + 92.0
-	st.txt(str(sk["desc"]), tx, y + 54.0, x + 520.0 - 16.0 - tx, 86, 14.0, Kit45.INK44, false, 0, 4)
-	if state != "":
-		_t44(st, tx, y + 148.0, 300, state, 12.0, Kit45.TEAL44 if not locked else DANGER44, true)
+	SkillSheet.fill(self, o, r, id, state, locked)
 
 
 func _check(parent: Control, pos: Vector2, s: float, col: Color) -> void:
