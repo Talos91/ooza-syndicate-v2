@@ -23,12 +23,30 @@ extends Node
 ##   glow - the same single-buffer path WebKit accepts on the root; only the texture is smaller.
 ## - The environment (optimise-0364): the camera carries the match's Environment itself, and every OTHER viewport of this
 ##   world gets a lean copy (_lean). With a canvas background the engine runs an empty 3D pass in each viewport that
-##   shares the world, disable_3d or not: on the root that is the second colour pass the approved picture is made of (kept),
-##   but it also ran the glow at full window size, where nothing can pass the threshold (a finished picture stops at 1.0),
-##   and it made the reflection sky be computed again for both viewports in every frame.
+##   shares the world, disable_3d or not. On the root that pass ran the glow at full window size, where nothing can pass the
+##   threshold (a finished picture stops at 1.0), and made the reflection sky be computed again in every frame; the one thing
+##   it gave the approved picture is a second tone curve and the contrast / saturation. TONE gives the same while the
+##   texture is drawn, so the root needs no 3D pass and no full-size 3D buffers at all.
 ## Nothing here changes a number: the scale comes from PerfProfile (PHONE: 1.5 3D pixels per CSS point, so 0.75 on a dpr-2
 ## phone, 1.0 on a dpr-1 desktop; --scale3d=0.75 forces one for a test run).
 
+const TONE := """shader_type canvas_item;
+render_mode unshaded, blend_disabled;
+// The engine's own end-of-frame sums (Godot 4.6 Compatibility, tonemap_inc.glsl + post.glsl), filmic only.
+uniform highp float white;
+uniform highp float brightness;
+uniform highp float contrast;
+uniform highp float saturation;
+void fragment() {
+	highp vec3 c = floor(textureLod(TEXTURE, UV, 0.0).rgb * 255.0 + 0.5) / 255.0;    // (the pass read an 8-bit canvas)
+	c = c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878);
+	c = ((c * (0.88 * c + 0.06) + 0.002) / (c * (0.88 * c + 0.6) + 0.06) - 0.01 / 0.3) / white;
+	c = max(1.055 * pow(max(c * brightness, vec3(0.0)), vec3(0.416666667)) - 0.055, vec3(0.0));
+	c = mix(vec3(0.5), c, contrast);
+	c = mix(vec3(dot(vec3(1.0), c) / 3.0), c, saturation);
+	COLOR = vec4(c, 1.0);
+}
+"""
 const LAYER := -100                     # the 3D texture's canvas layer: under the HUD (1), the ultimate tint (0), everything
 
 static var current: RenderScale = null  # the live path (null: the root renders the 3D itself)
@@ -161,11 +179,33 @@ func _lean(cam: Camera3D, env: Environment) -> void:
 	_lean_env.glow_enabled = false
 	_lean_env.sky = null
 	_lean_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	# The root draws no 3D world from here on (only on the server: the nodes keep their World3D). Not by a plain background in
+	# _lean_env: the engine asks the WORLD's environment whether the sky layers go behind the 3D, for our own view too.
+	if not env.adjustment_enabled:                       # iOS (Scenery.ios_safe): the root's pass only copied the picture
+		_root_off()
+	elif env.tonemap_mode == Environment.TONE_MAPPER_FILMIC and env.adjustment_color_correction == null:
+		_root_off()
+		var w := env.tonemap_white
+		var sh := Shader.new()
+		sh.code = TONE
+		var mat := ShaderMaterial.new()
+		mat.shader = sh
+		mat.set_shader_parameter("white", (w * (0.88 * w + 0.06) + 0.002) / (w * (0.88 * w + 0.6) + 0.06) - 0.01 / 0.3)
+		mat.set_shader_parameter("brightness", env.adjustment_brightness)
+		mat.set_shader_parameter("contrast", env.adjustment_contrast)
+		mat.set_shader_parameter("saturation", env.adjustment_saturation)
+		rect.material = mat
 	cam.environment = env
 	RenderingServer.scenario_set_environment(_root.find_world_3d().scenario, _lean_env.get_rid())
 
 
+func _root_off() -> void:
+	RenderingServer.viewport_set_scenario(_root.get_viewport_rid(), RID())
+
+
 func _lean_off() -> void:
+	if is_instance_valid(_root) and _root.find_world_3d() != null:
+		RenderingServer.viewport_set_scenario(_root.get_viewport_rid(), _root.find_world_3d().scenario)
 	if _lean_env == null:
 		return
 	_lean_env = null

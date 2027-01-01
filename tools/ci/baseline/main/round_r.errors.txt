@@ -1,0 +1,1 @@
+SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array')
