@@ -64,9 +64,9 @@ func _process(dt: float) -> void:
 	if not _played and not main.sim.over:
 		_played = true
 		Engine.time_scale = float(arg("tap-speed", "1"))
-		if not _maps().is_empty() and net != null and net.is_host():
-			for seat in main.sim.factions:
-				main.ais.append(SeatAI.new(seat, 2.5, "Standard"))
+	if not _maps().is_empty() and net != null and net.is_host() and main.ais.is_empty():   # (the room takes them off seats with a player)
+		for seat in main.sim.factions:
+			main.ais.append(SeatAI.new(seat, 2.5, "Standard"))
 	if not main.sim.over:
 		_sample()
 		var leave := float(_maps()[round_no].get_slice("@", 1)) if not _maps().is_empty() and "@" in _maps()[round_no] else 0.0
