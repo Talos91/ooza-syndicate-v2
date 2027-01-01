@@ -11,8 +11,8 @@ extends Node
 ## child of main - nothing else moves) and its texture is drawn over the whole screen by a TextureRect with LINEAR
 ## filtering on a CanvasLayer under everything (-100), so the upscale is a smooth bilinear blend, not pixel steps. The
 ## HUD and every menu stay on the root at native resolution.
-## - Coordinates: the SubViewport's size_2d_override is the root's visible rect, so Camera3D.unproject_position /
-##   project_ray_* (picking, the HUD's badges, callouts, the coach's gestures, the phone-fit probe) keep answering in the
+## - Coordinates: the SubViewport's size_2d_override is the root's visible rect, so Camera3D.unproject_position and TouchPoint.ground
+##   (picking; not project_ray_*, which ignores the lens shift; the HUD's badges, callouts, the coach's gestures, the phone-fit probe) keep answering in the
 ##   same screen points as before; the root's input events need no mapping.
 ## - The sky: the Environment draws the canvas layers at or under background_canvas_max_layer as its background, so the
 ##   backdrop layer (Scenery.make_backdrop, -50) moves into the SubViewport with the camera (a smooth image, fine at scale).
@@ -228,11 +228,33 @@ func _move(n: Node) -> void:
 
 
 func _resize() -> void:
-	var px := Vector2(_root.get_window().size)           # the window's pixels (on the web: CSS size x devicePixelRatio)
-	if px.x <= 0.0 or px.y <= 0.0:
+	if _root.get_window().size.x <= 0 or _root.get_window().size.y <= 0:
 		return
-	sub.size = Vector2i(maxi(1, roundi(px.x * scale)), maxi(1, roundi(px.y * scale)))
-	sub.size_2d_override = Vector2i(_root.get_visible_rect().size)   # screen points: unproject / project_ray stay in them
+	sub.size = _want_px()
+	sub.size_2d_override = Vector2i(_root.get_visible_rect().size)   # screen points: unproject / picking stay in them
+
+
+func _want_px() -> Vector2i:
+	var px := Vector2(_root.get_window().size)           # the window's pixels (on the web: CSS size x devicePixelRatio)
+	return Vector2i(maxi(1, roundi(px.x * scale)), maxi(1, roundi(px.y * scale)))
+
+
+func mismatch() -> String:
+	## TouchPoint.watch: what does not fit the window right now ("" = picture, picking and window agree).
+	if _root.get_window().size.x <= 0 or _root.get_window().size.y <= 0:
+		return ""
+	var view := _root.get_visible_rect().size
+	if sub.size != _want_px():
+		return "3D picture %s, should be %s" % [sub.size, _want_px()]
+	if sub.size_2d_override != Vector2i(view):
+		return "picking in %s, screen %s" % [sub.size_2d_override, Vector2i(view)]
+	if (main.get("cam") as Camera3D).get_viewport() != sub:
+		return "camera outside the picture"
+	if not rect.size.is_equal_approx(view) or rect.position != Vector2.ZERO:
+		var was := "picture shown %s at %s, screen %s" % [Vector2i(rect.size), Vector2i(rect.position), Vector2i(view)]
+		rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		return was
+	return ""
 
 
 func pixels() -> Vector2i:

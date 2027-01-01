@@ -87,8 +87,12 @@ func _watch(p: Vector2) -> void:
 		c.position = p - c.size / 2.0
 
 
+func _idle() -> bool:                                 # --tap-match-only: the menus stay as they are (tests/web_touch_online.py walks through them)
+	return not main.started and "--tap-match-only" in OS.get_cmdline_user_args()
+
+
 func _process(dt: float) -> void:
-	if watch:
+	if watch or _idle():
 		return
 	_aim()
 	if main.started and "--tap-drop" in OS.get_cmdline_user_args():   # an open Fold that proves too slow: its 3D goes to the scaled path in mid-match
@@ -145,9 +149,15 @@ func _input(e: InputEvent) -> void:
 	if watch:
 		_watch(e.position)
 		return
+	if _idle():
+		return
 	var d := {"x": snappedf(e.position.x, 0.1), "y": snappedf(e.position.y, 0.1)}
 	if main.started:
 		d["node"] = main._node_at(main._ground(e.position), e.position)
+		var g: Vector3 = main._ground(e.position)         # where the ground this press is taken for is DRAWN (the same spot, or picking is off)
+		var q: Vector2 = main.cam.unproject_position(g) if g != Vector3.INF else Vector2(-9999, -9999)
+		d["gx"] = snappedf(q.x, 0.1)
+		d["gy"] = snappedf(q.y, 0.1)
 		d["hud"] = main.hud.pointer_over_ui(e.position)
 		main._tap_node = -1
 		_after.call_deferred(d)                        # (the press goes on through the HUD to the match: what did the match take?)
