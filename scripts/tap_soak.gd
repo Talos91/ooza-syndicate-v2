@@ -70,6 +70,8 @@ func _process(dt: float) -> void:
 	if not main.sim.over:
 		_sample()
 		var leave := float(_maps()[round_no].get_slice("@", 1)) if not _maps().is_empty() and "@" in _maps()[round_no] else 0.0
+		if arg("tap-role") == "host":                 # the guest leaves first, as on the evening (the host's clock runs a little ahead)
+			leave += 8.0 if leave > 0.0 else 0.0
 		if leave > 0.0 and main.sim.time >= leave and not _done:
 			_done = true
 			report()
