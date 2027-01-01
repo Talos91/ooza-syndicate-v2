@@ -21,6 +21,11 @@ extends Node
 ##   the root outlives a reload_current_scene).
 ## - iOS (Scenery.ios_safe): the SubViewport renders the 3D straight into its own texture - no scaling mode, no MSAA, no
 ##   glow - the same single-buffer path WebKit accepts on the root; only the texture is smaller.
+## - The environment (optimise-0364): the camera carries the match's Environment itself, and every OTHER viewport of this
+##   world gets a lean copy (_lean). With a canvas background the engine runs an empty 3D pass in each viewport that
+##   shares the world, disable_3d or not: on the root that is the second colour pass the approved picture is made of (kept),
+##   but it also ran the glow at full window size, where nothing can pass the threshold (a finished picture stops at 1.0),
+##   and it made the reflection sky be computed again for both viewports in every frame.
 ## Nothing here changes a number: the scale comes from PerfProfile (PHONE: 1.5 3D pixels per CSS point, so 0.75 on a dpr-2
 ## phone, 1.0 on a dpr-1 desktop; --scale3d=0.75 forces one for a test run).
 
@@ -33,6 +38,7 @@ var scale := 1.0
 var sub: SubViewport
 var rect: TextureRect
 var _root: Viewport
+var _lean_env: Environment           # the world's environment for everything but our camera (see the header)
 var _layer: CanvasLayer
 var _moved: Array = []                  # [node, former parent]: the camera and the sky layers, back on detach
 
@@ -109,6 +115,7 @@ func _setup() -> void:
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(rect)
 	add_child(_layer)
+	_lean(cam, env)
 	_root.disable_3d = true                              # nothing left for the root's 3D pass to draw
 	_resize()
 	_root.size_changed.connect(_resize)
@@ -119,6 +126,7 @@ func _exit_tree() -> void:
 	## The match scene goes (a reload, a quit): the root draws its own 3D again. (The camera and the sky leave with main.)
 	if current == self:
 		current = null
+	_lean_off()
 	if _root != null and is_instance_valid(_root):
 		if _root.size_changed.is_connected(_resize):
 			_root.size_changed.disconnect(_resize)
@@ -139,8 +147,34 @@ func detach() -> void:
 			if n is Camera3D:
 				(n as Camera3D).current = true
 	_moved.clear()
+	_lean_off()
 	main.remove_child(self)
 	queue_free()
+
+
+func _lean(cam: Camera3D, env: Environment) -> void:
+	## Only when the glow's threshold is above a finished picture's white and nothing blooms under it: then the root's glow
+	## adds nothing and may go. Set on the server: the WorldEnvironment keeps the real one (fog_lead, end_picture read it).
+	if env == null or cam.environment != null or (env.glow_enabled and (env.glow_hdr_threshold < 1.0 or env.glow_bloom > 0.0)):
+		return
+	_lean_env = env.duplicate() as Environment
+	_lean_env.glow_enabled = false
+	_lean_env.sky = null
+	_lean_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	cam.environment = env
+	RenderingServer.scenario_set_environment(_root.find_world_3d().scenario, _lean_env.get_rid())
+
+
+func _lean_off() -> void:
+	if _lean_env == null:
+		return
+	_lean_env = null
+	var cam = main.get("cam") if is_instance_valid(main) else null
+	var env := (cam as Camera3D).environment if cam is Camera3D else null
+	if env != null:
+		(cam as Camera3D).environment = null
+		if is_instance_valid(_root):
+			RenderingServer.scenario_set_environment(_root.find_world_3d().scenario, env.get_rid())
 
 
 func _move(n: Node) -> void:
