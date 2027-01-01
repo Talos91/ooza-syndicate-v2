@@ -3,7 +3,7 @@ extends SceneTree
 ## screen"). The board is drawn through an off-centre lens (Board3.apply_shift); Camera3D.project_ray_* ignores that lens, so every press
 ## was read beside the place it was drawn at. Here: one match per map, and in it the screen changes the way phones change it; after each
 ## change, for every node, how far is the picked ground from the drawn ground (pt), and does a press on the drawn platform take it?
-##   Godot --headless --path . --script res://tests/test_touch_point.gd [-- maps=Y-06,Y-07 | maps=all] [table=1]
+##   Godot --headless --path . --script res://tests/test_touch_point.gd [-- maps=Y-06,Y-07 | maps=all] [steps=cover;upright;...] [table=1]
 ## Needs only main._ground, main._node_at and the camera, so the same file measures an older tree.
 const LIMIT_PT := 2.0
 const MAPS := ["Y-06", "Y-07", "X-02"]
@@ -12,6 +12,8 @@ const STEPS := [
 	["cover", 840, 360, [0, 0, 0, 0]], ["cover, browser bar in", 840, 304, [0, 0, 0, 0]], ["cover, browser bar out", 840, 360, [0, 0, 0, 0]],
 	["cover, full screen, cut-out left", 840, 360, [32, 0, 0, 0]], ["cover, cut-out right", 840, 360, [0, 0, 32, 0]],
 	["unfolded", 1092, 984, [0, 0, 0, 0]], ["scale:0.75"], ["unfolded, bar in", 1092, 900, [0, 0, 0, 0]], ["folded again", 840, 360, [0, 0, 0, 0]], ["scale:0.6"],
+	["cover 916", 916, 393, [0, 0, 0, 0]], ["cover 916, cut-out left", 916, 393, [18, 0, 0, 0]], ["cover 916, cut-out right", 916, 393, [0, 0, 18, 0]],
+	["the other phone", 891, 673, [0, 0, 0, 0]],
 	["notch left", 844, 390, [47, 0, 0, 21]], ["notch right", 844, 390, [0, 0, 47, 21]], ["upright", 390, 844, [0, 47, 0, 34]], ["back", 844, 390, [47, 0, 0, 21]],
 	["big phone", 932, 430, [59, 0, 0, 21]], ["last stand"],
 ]
@@ -124,6 +126,8 @@ func _run() -> void:
 		var m := current_scene
 		m.mobile = true
 		for s in STEPS:
+			if _arg("steps", "") != "" and not str(s[0]) in _arg("steps", "").split(";"):
+				continue
 			if str(s[0]).begins_with("scale:"):
 				var f := float(str(s[0]).substr(6))
 				if RenderScale.current == null:
@@ -145,7 +149,7 @@ func _run() -> void:
 			else:
 				await _screen(s)
 			await _frames(4)
-			await create_timer(0.35).timeout            # (main centres the board once more 0.25 s after a new size)
+			await create_timer(0.85).timeout            # (the cut-out is read twice a second; the board is centred once more 0.25 s after a change)
 			_measure(m, code, str(s[0]))
 	if ResourceLoader.exists("res://scripts/touch_point.gd"):
 		await _guard(current_scene)

@@ -205,6 +205,10 @@ func _ready() -> void:
 	if Net.online():                                   # a room launched (or relaunched) a round
 		Net.load_mark("main_ready")
 		room_rules = true                              # AUDIT FIX: Net._launch wrote the room's settings into Rules
+		if "--tap-probe" in OS.get_cmdline_user_args():   # dev: the touch checks in a real room (tests/web_touch_online.py, web_touch_room.py)
+			var tp: Node = load("res://scripts/tap_probe.gd").new()
+			tp.main = self
+			add_child(tp)
 		_start_online()
 		return
 	if not Net.dedicated:                              # AUDIT FIX: offline - the room's numbers and toggles go, yours come back

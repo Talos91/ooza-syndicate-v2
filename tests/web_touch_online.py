@@ -21,6 +21,10 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 
 
+def ok(good, text):
+    global bad; bad += not good; print(("PASS  " if good else "FAIL  ") + text, flush=True)
+
+
 def port():
     s = socket.socket(); s.bind(("127.0.0.1", 0)); p = s.getsockname()[1]; s.close(); return p
 

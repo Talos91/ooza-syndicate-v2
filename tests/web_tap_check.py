@@ -27,6 +27,8 @@ CASES = {
     "fold-pinch": [I, F, "tap", "pinch", "tap"], "unfold-pinch": [F, I, "pinch", "tap"],
     "bars": [(840, 304, 3), "tap", F, "tap", (1092, 900, 2), "tap", I, "tap"],
 }
+# only when named: a whole match in real time, every seat the AI's (--demo), the screen never changed: does anything move by itself?
+LONG = {"whole-match": [F, ("watch", int(OPT.get("secs", 330)))]}
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -125,6 +127,27 @@ async def run(kind, name, steps, port, dbg):
                 if not ok: bad.append(n); [print("      " + t) for t in notes[:6]]
                 notes.clear()
 
+            async def watch(secs):                     # every view change is printed; every 2 s one press on the mark of the highest node, then the next
+                t1 = time.time(); was = None; worst = 0.0; n = 0; over = 0; moved = 0
+                while time.time() - t1 < secs:
+                    v = view[0]; k = {x: v[x] for x in ("view", "window", "sub", "sub2d")}; at = v["at"]; t = time.time() - t1; s = (await js("innerWidth")) / v["view"][0]
+                    if was is None or was[0] != k or any(abs(at[g][0] - was[1][g][0]) + abs(at[g][1] - was[1][g][1]) > 1 for g in at if g in was[1]):
+                        moved += was is not None; print("      %5.0f s  %s %s  nodes moved up to %.1f css px" % (t, "start" if was is None else "CHANGED", k, 0 if was is None else max(abs(at[g][0] - was[1][g][0]) + abs(at[g][1] - was[1][g][1]) for g in at if g in was[1]) * s), flush=True)
+                        was = (k, at)
+                    g = sorted(at, key=lambda g: at[g][1])[n % max(1, len(at))]; x, y = at[g][0] * s, at[g][1] * s
+                    while not probes.empty(): probes.get_nowait()
+                    await cmd("Input.dispatchTouchEvent", type="touchStart", touchPoints=[{"x": x, "y": y, "id": 1}]); await cmd("Input.dispatchTouchEvent", type="touchEnd", touchPoints=[])
+                    try: q = await asyncio.wait_for(probes.get(), 3)
+                    except asyncio.TimeoutError: q = {}
+                    if "gx" in q:
+                        e = ((q["gx"] * s - x) ** 2 + (q["gy"] * s - y) ** 2) ** 0.5; n += 1; over += str(q["node"]) != g
+                        if abs(e - worst) > 2 and e > worst: print("      %5.0f s  press on node %s read %.1f css px away, taken as node %s" % (t, g, e, q["node"]), flush=True)
+                        worst = max(worst, e)
+                    await asyncio.sleep(2)
+                ok = n > 0 and worst <= TOL["match"] and over == 0
+                print("%s whole match, %d s: view changed by itself %d times; presses %d, another node or none %d, worst %.1f css px" % ("PASS" if ok else "FAIL", secs, moved, n, over, worst), flush=True)
+                if not ok: bad.append("watch")
+
             for c in ("Runtime.enable", "Page.enable"): await cmd(c)
             await screen(steps[0]); await cmd("Emulation.setTouchEmulationEnabled", enabled=True, maxTouchPoints=5); await cmd("Emulation.setUserAgentOverride", userAgent=UA, platform="Android")
             await cmd("Page.addScriptToEvaluateOnNewDocument", source="try{sessionStorage.setItem('ooze20-windowed','1')}catch(e){}")
@@ -142,6 +165,7 @@ async def run(kind, name, steps, port, dbg):
                 elif s[0] == "cpu" if isinstance(s, tuple) else False: await cmd("Emulation.setCPUThrottlingRate", rate=s[1])
                 elif s[0] == "cut" if isinstance(s, tuple) else False: await cmd("Emulation.setSafeAreaInsetsOverride", insets={"top": 0, "left": s[1], "bottom": 0, "right": s[2]})
                 elif s == "away": await cmd("Page.setWebLifecycleState", state="frozen"); await asyncio.sleep(3); await cmd("Page.setWebLifecycleState", state="active")
+                elif s[0] == "watch" if isinstance(s, tuple) else False: await watch(s[1])
                 elif s == "tap": n += 1; await taps(n)
                 elif s == "full": await js("document.documentElement.requestFullscreen({navigationUI:'hide'}).then(()=>1,e=>String(e))", True); await asyncio.sleep(0.8)
                 elif s == "exit": await js("document.exitFullscreen().then(()=>1,e=>String(e))", True); await asyncio.sleep(0.8)
@@ -162,11 +186,11 @@ def main():
     html = open(os.path.join(WEB, "index.html"), encoding="utf-8").read(); bad = 0; kinds = ["match", "menu"] if WHAT == "all" else [WHAT]
     base = ["--", "--no-notice", "--no-account", "--no-telemetry", "--tap-probe"]
     for k in kinds:
-        t = re.sub(r'"args":\[[^\]]*\]', lambda m: '"args":' + json.dumps(base + (["--map=res://maps4/%s.json" % MAP, "--seed=1"] if k == "match" else [])), html)
+        t = re.sub(r'"args":\[[^\]]*\]', lambda m: '"args":' + json.dumps(base + (["--map=res://maps4/%s.json" % MAP, "--seed=1"] + (["--demo"] if ONLY in LONG else []) if k == "match" else [])), html)
         open(os.path.join(WEB, "tap-%s.html" % k), "w", encoding="utf-8").write(t.replace("</head>", OPT.get("head", "") + "</head>").replace('"serviceWorker":"index.service.worker.js"', '"serviceWorker":""'))
     i = 0
     for k in kinds:
-        cases = [(n, c) for n, c in CASES.items() if not ONLY or re.fullmatch(ONLY, n)]
+        cases = [(ONLY, LONG[ONLY])] if ONLY in LONG else [(n, c) for n, c in CASES.items() if not ONLY or re.fullmatch(ONLY, n)]
         if "chain" in OPT:      # one page for up to N cases, one after the other (faster; and what one leaves behind meets the next)
             g = int(OPT["chain"]); cases = [(cases[j][0], cases[j][1] + [z for n, c in cases[j + 1:j + g] for z in ["@" + n, *(["exit"] if "full" in str(cases) else []), c[0], 0.6, *c[1:]]]) for j in range(0, len(cases), g)]
         for name, steps in cases:

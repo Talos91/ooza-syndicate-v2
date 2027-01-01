@@ -19,6 +19,10 @@ var _play := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if not watch and "--tap-soak" in OS.get_cmdline_user_args():     # a whole match (or a room of rematches) nobody disturbs: no marks, no presses
+		var s: Node = load("res://scripts/tap_soak.gd").new()
+		s.main = main
+		add_child(s)
 
 
 func _ball() -> MeshInstance3D:
@@ -88,7 +92,7 @@ func _watch(p: Vector2) -> void:
 
 
 func _idle() -> bool:                                 # --tap-match-only: the menus stay as they are (tests/web_touch_online.py walks through them)
-	return not main.started and "--tap-match-only" in OS.get_cmdline_user_args()
+	return "--tap-soak" in OS.get_cmdline_user_args() or (not main.started and "--tap-match-only" in OS.get_cmdline_user_args())
 
 
 func _process(dt: float) -> void:
