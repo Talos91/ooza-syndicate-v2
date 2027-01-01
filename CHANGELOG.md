@@ -1,5 +1,26 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.36.4 "DRAFT, not released" - 2027-01 (for STAGING and LAB; live stays 0.31.21)
+
+- Release = 0.36.3 + numbers-0364 933a8c92 + optimise-0364 26296e4c + balance-0364 (SHA to confirm) + touch-offset (SHA to confirm). Rules changed, so the room pack is re-keyed to 0.36.4.
+- Fixed: on a folded foldable phone the place to drag from a vat could drift away from the vat, worst on the top ones. (DRAFT: wording waits for the touch-offset fix.)
+- Balance
+  - VEX is weaker: Blitz charges in 105 s (was 90) and makes lines 1.8x as fast (was 2x).
+  - AEGIS is stronger: its lines are a little faster (0.93, was 0.90) and HALO lasts 20 s (was 15).
+- Numbers and fights
+  - The number on a vat now counts every unit as it goes in, and stays visible while it does.
+  - Units lost at a vat are seen to burst.
+  - Units no longer walk through the machines.
+- Small fixes
+  - ARMIES: tap an army's trait to read its full text.
+  - AEGIS's lit keys are gold, and HALO has a new icon.
+  - The defeat card shows the winner's name (or the army).
+- Faster and lighter (measured on a PC emulating a phone, not on a real phone)
+  - Smoother matches: less drawn twice, less waiting for the graphics chip.
+  - The second visit starts from the phone's cache, about twice as fast.
+  - The download is about 55 MB (was 70).
+  - Foldables keep the sharper picture with FPS set to 30.
+
 ## 0.36.3 "Pivot keeps producing" - 2026-12-30 (for STAGING and LAB; live stays 0.31.21)
 
 - Release = 0.36.2 + pivot-capture 065d84d3. A rule changed, so the room pack is re-keyed to 0.36.3 (protocol unchanged).

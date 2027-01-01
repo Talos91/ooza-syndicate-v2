@@ -1,5 +1,11 @@
 # Next session - start here
 
+## NEWEST STATE - STAGING + LAB 0.36.3 (2026-12-30). Where these lines and the sections below disagree, these win.
+
+- **Channels.** LIVE = 0.31.21 (main 6000dde0), only on Daniele's word. STAGING = LAB = **0.36.3** (ooze3 1d4e8a09, tag v0.36.3-staging, gh-pages b3faf23f, undo 4bc65dc0 = 0.36.2, index.pck 69,986,480 B, room pack 0.36.3). Frozen folder `ooze-wt/wt-0.36.3`. Online room played on two emulated phones (skills not cast online); no real phone.
+- **Since 0.31.21:** see CHANGELOG.md 0.32.0 - 0.36.3 (new look, bronze machines, Gooket Launcher, new interface, no orphan bridges, PIVOT replaces Brace, MILL a normal unranked map, old tutorial / campaign / skins out).
+- **0.36.3:** PIVOT's vat keeps producing too (Daniele 2026-12-30). **Open:** Unit paths touch machines at some bridge angles (looks only). Tremor has no bridge to drop on 7 homes. Test failures left: proto_debug 3, round_r 5 + 1 script error, kit_hd 87, ui_nav 16 + 16, ui_sweep 191, ui_tap 1, viewports 10, unit_doors 4. Before a live promote: see STATE.md LEFTOVERS.
+
 ## NEWEST STATE - 3.0 build, STAGING 0.31.0 (2026-12-03), branch ooze3 ahead of it (2026-12-04). Where these lines and the sections below disagree, these win.
 
 Sources: Game/2.0/CHANGELOG.md 0.31.0, `05 Handoff/STATE.md` "3.0 DECISIONS", worker reports `laststand-0307-report.md` and `bridge-speed-report.md` (handoffs/worker-reports 2026-12), `opt-031-report.md`.

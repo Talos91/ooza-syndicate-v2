@@ -1,5 +1,11 @@
 # Playtest notes
 
+## 2026-12-30 - Daniele's item answered in 0.36.3 (staging)
+- "Yes, PIVOT too" -> the vat PIVOT turns keeps producing, as HALO's do. Cast in the exported game; no phone check recorded yet.
+
+## 2026-12-29 - Daniele's item answered in 0.36.2 (staging)
+- "actaully production should continue in aegis ulti shouldn t stopp" -> HALO's vats keep producing; PIVOT unchanged in 0.36.2; No phone check recorded yet for 0.36.1 / 0.36.2.
+
 ## 2026-11-02 - Daniele's items answered in 0.23.20 (live)
 - "upgrade badges not appearing, unit count HUD disappearing, some of the alert signs disappear" (0.23.18) -> ui-neon: counts always shown in the Last Stand, neon alarm signs by drop order, 34 pt upgrade chip (tests/hud_marks_check).
 - Two doors "a success, promote it to the main game" (proto3 / proto4) -> doors-main; Solar v3 kept (Desk review-solar-v3) + Bloom 0.75 x 4 lanes (his pick).
