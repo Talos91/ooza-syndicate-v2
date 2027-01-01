@@ -237,7 +237,7 @@ static func device_pixel_ratio() -> float:
 # texture size alone decides), on the PHONE profile only (LOW RES never; FULL is a desktop, already native). What hi changes:
 #   - the 3D renders at HI_3D_PX_PER_PT pixels per CSS point instead of PHONE_3D_PX_PER_PT (native on a DPR-2 screen);
 #   - hi_path() swaps a texture for its higher-resolution copy where one is shipped (HI_FILES; none yet, see there).
-# Safe fallback: after HI_CHECK_S s of play, if the median frame is slower than HI_MAX_MS, the 3D drops back to the PHONE
+# Safe fallback: after HI_CHECK_S s of play, if the median frame is slower than hi_max_ms(), the 3D drops back to the PHONE
 # scale for the rest of the session (hi_dropped; the textures stay - memory only). --tier=hi / --tier=std force it (tests,
 # emulation captures; never saved).
 const HI_3D_PX_PER_PT := 2.0
@@ -247,6 +247,7 @@ const HI_MIN_MEM_GB := 6.0
 const HI_MIN_CORES := 6
 const HI_CHECK_S := 8.0
 const HI_MAX_MS := 1000.0 / 40.0
+const HI_MAX_OVER_CAP := 1.15            # ... or this x the frame cap's own time, where that is longer (hi_max_ms)
 # hi copies: shipped path -> its higher-resolution file. EMPTY on purpose (2026-11-07): no higher-resolution source exists yet -
 # the lab floor is R5-lab-floor-2048 (made from a 1254 px tile), the decal atlas is a native-resolution 2048 crop of
 # LAB-FLOOR-DECALS-4096, the lab sides are 2560 px natives. The director asks are in 05 Handoff/FOLDABLES-2026-11.md; a new file
@@ -254,6 +255,12 @@ const HI_MAX_MS := 1000.0 / 40.0
 const HI_FILES := {}
 static var hi_dropped := false
 static var _caps := {}
+
+
+static func hi_max_ms() -> float:
+	## The slowest median frame the hi tier keeps. HI_MAX_MS alone was wrong with FPS set to 30: every frame then takes 33 ms
+	## because the player asked for it, and the sharper picture was dropped on every foldable (optimise-0364).
+	return maxf(HI_MAX_MS, 1000.0 / maxf(play_fps(), 1.0) * HI_MAX_OVER_CAP)
 
 
 static func caps() -> Dictionary:
@@ -479,11 +486,11 @@ func _hi_check() -> void:
 	var ms := _frame_ms.duplicate()
 	ms.sort()
 	var p50 := _pct(ms, 0.5)
-	if p50 <= HI_MAX_MS:
+	if p50 <= hi_max_ms():
 		return
 	hi_dropped = true
 	var sc := scale_3d()
-	print("PERF hi tier dropped: median frame %.1f ms > %.1f; 3D scale -> %.2f" % [p50, HI_MAX_MS, sc])
+	print("PERF hi tier dropped: median frame %.1f ms > %.1f; 3D scale -> %.2f" % [p50, hi_max_ms(), sc])
 	if RenderScale.current != null and is_instance_valid(RenderScale.current):
 		RenderScale.current.scale = sc
 		RenderScale.current._resize()
