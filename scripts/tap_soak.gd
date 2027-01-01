@@ -61,6 +61,8 @@ func _process(dt: float) -> void:
 	if not main.started:
 		_lobby(net, dt)
 		return
+	if not "--tap-soak" in OS.get_cmdline_user_args() and arg("tap-role") != "":
+		return                                            # (tests/web_touch_online.py: only the room was wanted)
 	if not _played and not main.sim.over:
 		_played = true
 		Engine.time_scale = float(arg("tap-speed", "1"))

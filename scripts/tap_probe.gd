@@ -19,7 +19,8 @@ var _play := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	if not watch and "--tap-soak" in OS.get_cmdline_user_args():     # a whole match (or a room of rematches) nobody disturbs: no marks, no presses
+	if not watch and Array(OS.get_cmdline_user_args()).any(func(q): return q == "--tap-soak" or q.begins_with("--tap-role=")):
+		# a whole match (or a room of rematches) nobody disturbs: no marks, no presses; --tap-role alone: only the way into the room
 		var s: Node = load("res://scripts/tap_soak.gd").new()
 		s.main = main
 		add_child(s)

@@ -56,10 +56,6 @@ class Page:
 
     async def js(self, x): return (await self.cmd("Runtime.evaluate", expression=x, returnByValue=True, awaitPromise=True, userGesture=True)).get("result", {}).get("value")
 
-    async def tap(self, x, y, after=0.8):
-        await self.cmd("Input.dispatchTouchEvent", type="touchStart", touchPoints=[{"x": x, "y": y, "id": 1}]); await asyncio.sleep(0.08)
-        await self.cmd("Input.dispatchTouchEvent", type="touchEnd", touchPoints=[]); await asyncio.sleep(after)
-
     async def shot(self, n):
         im = Image.open(io.BytesIO(base64.b64decode((await self.cmd("Page.captureScreenshot", format="png"))["data"]))).convert("RGB"); im.save(os.path.join(OUT, "%s-%s.png" % (n, self.name))); return im
 
@@ -126,17 +122,14 @@ async def main():
     rp = port(); relay = subprocess.Popen([sys.executable, os.path.join(ROOT, "server", "relay.py"), "--port", str(rp)], stdout=open(os.path.join(OUT, "relay.log"), "wb"), stderr=subprocess.STDOUT)
     srv = Server(("127.0.0.1", 0), functools.partial(Quiet, directory=WEB)); threading.Thread(target=srv.serve_forever, daemon=True).start()
     html = open(os.path.join(WEB, "index.html"), encoding="utf-8").read()
-    html = re.sub(r'"args":\[[^\]]*\]', lambda m: '"args":' + json.dumps(["--", "--hud-i5", "--no-notice", "--no-account", "--no-telemetry", "--tap-probe", "--tap-match-only"]), html).replace('"serviceWorker":"index.service.worker.js"', '"serviceWorker":""')
-    open(os.path.join(WEB, "touch-room.html"), "w", encoding="utf-8").write(html); url = "http://127.0.0.1:%d/touch-room.html?relay=ws://127.0.0.1:%d/ooze" % (srv.server_address[1], rp)
-    a, b = await asyncio.gather(Page().open("host", url), Page().open("guest", url))
+    html = re.sub(r'"args":\[[^\]]*\]', lambda m: '"args":' + json.dumps(["--", "--hud-i5", "--no-notice", "--no-account", "--no-telemetry", "--tap-probe", "--tap-match-only", "--tap-room=Y-06", "--tap-role=ROLE"]), html).replace('"serviceWorker":"index.service.worker.js"', '"serviceWorker":""')
+    for r in ("host", "guest"): open(os.path.join(WEB, "touch-room-%s.html" % r), "w", encoding="utf-8").write(html.replace("--tap-role=ROLE", "--tap-role=" + r))
+    url = lambda r: "http://127.0.0.1:%d/touch-room-%s.html?relay=ws://127.0.0.1:%d/ooze" % (srv.server_address[1], r, rp)
+    a, b = await asyncio.gather(Page().open("host", url("host")), Page().open("guest", url("guest")))
     try:
         for p in (a, b): ok(await until(lambda: p.js("!!(window.OozeChat&&document.querySelector('canvas')&&window.OozeRoom&&window.OozeViewport)"), 90) is not None, p.name + " page is up")
-        await asyncio.sleep(float(os.environ.get("BOOT", "20")))                       # the way into a room: tests/chat_room_check.py
-        await a.tap((1956 + 261) / 3, 366 / 3, 1.5); await a.tap((1236 + 36 + 148) / 3, (279 + 141 + 67) / 3, 6.0)
-        code = await until(lambda: asyncio.sleep(0, (re.findall(r"room ([A-Z2-9]{4})\b", open(os.path.join(OUT, "relay.log"), encoding="utf8", errors="replace").read()) or [None])[-1]), 20)
-        ok(code is not None, "the host has a room"); await b.tap((1956 + 261) / 3, 366 / 3, 1.5); await b.tap((1236 + 345 + 148) / 3, (279 + 141 + 67) / 3, 2.0)
-        await b.js("(()=>{const i=document.querySelector('#ooze-room-code')||document.querySelector('#ooze-room input');i.focus();i.value='%s';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));i.form&&i.form.requestSubmit()})()" % code)
-        await asyncio.sleep(5); await b.tap(735, 354, 2.0); await a.tap(735, 354, 2.0)
+        code = await until(lambda: asyncio.sleep(0, next((l[8:] for l in a.logs if l.startswith("TAPROOM ")), None)), 90)   # (scripts/tap_soak.gd opens it)
+        ok(code is not None, "the host has a room"); await b.js("window.oozeTapCode='%s'" % code)
         for p in (a, b): ok(await until(lambda: asyncio.sleep(0, last(p, "TAPVIEW ")), 90) is not None, p.name + " is in the match")
         await asyncio.gather(change(a, [FOLDED]), change(b, [FOLDED])); await asyncio.sleep(6); await a.shot("match"); await b.shot("match")
         for name, steps in CASES:
