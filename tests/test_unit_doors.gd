@@ -3,7 +3,7 @@ extends "res://tests/unit_clip.gd"
 ##   godot --headless --fixed-fps 30 --path . -s res://tests/test_unit_doors.gd -- --no-telemetry --no-account [dump=<json>]
 ## 1. no drawn body touches a machine: all nine and both relay types, 0 overlaps (tests/unit_clip.gd's count, at the current machines);
 ## 2. each way itself, in fine steps: no skips, clear of the circle, into an opening, up a portal at once, true at the bridge;
-## 3. the sim is the same, step for step, in A, B, C and with the portals; every body goes in, none twice.   [only=clip / only=sim / only=baked]
+## 3. the sim is the same, step for step, in A, B, C and with the portals; every body goes in, none twice.   [only=clip / only=sim / only=baked; kinds=vat1,laser1: a part of the clip count]
 const MATCH := [["vat", 1], ["vat", 2], ["vat", 3], ["vat", 4], ["machinegoon", 1], ["machinegoon", 2], ["machinegoon", 3], ["laser", 1], ["forge", 1]]
 const SIZES := {19: 1, 20: 2, 39: 2, 40: 3, 69: 3, 70: 99}    # column (units as shown): openings at most (Daniele 2026-12-27)
 var bad := 0
@@ -228,7 +228,7 @@ func _run() -> void:
 	root.size = Vector2i(1688, 780)
 	await _frames(3)
 	if _arg("only", "") in ["", "clip"]:
-		var clips := await _count(KINDS, ["Y-17"])
+		var clips := await _count(Array(_arg("kinds", ",".join(KINDS)).split(",")), ["Y-17"])
 		_lines_on = false
 		clips += await _count(["vat1"], ["Y-07"])        # (its relay holds a juicer; the redrawn Y-17 has lasers only)
 		check(clips == 0, "no body touches a machine, stands in its circle or over the edge: nine machines and the relays")
