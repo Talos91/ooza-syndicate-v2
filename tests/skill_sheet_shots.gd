@@ -152,7 +152,7 @@ func _film(main: Node) -> void:
 		var has: bool = ResourceLoader.exists("res://assets/ui/clips/%s.webp" % id)
 		none += 0 if has else 1
 		m._skill_tip = id
-		m.show_armies("vex")
+		m.show_armies(str(Rules.SKILLS[id].get("faction", "vex")))    # (an ultimate stands only on its own army's page)
 		await _frames(8)
 		_ok("film: %s %s" % [id, "asks for its film" if has else "has none and asks for nothing"], _film_on == has)
 	print("skills without a film: ", none)
