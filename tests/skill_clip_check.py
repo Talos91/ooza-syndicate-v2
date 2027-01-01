@@ -1,7 +1,8 @@
 """The skill clips over the real web game: a Web export in headless Chrome as a phone with touch.
-  python tests/skill_clip_check.py <web export folder> <picture folder> [--mode=sheet|proof] [--size=812x375x3] [--fold=884x1104x2] [--clips=web/clips]
+  python tests/skill_clip_check.py <web export folder> <picture folder> [--mode=sheet|fail|films|proof] [--size=812x375x3] [--fold=884x1104x2] [--clips=web/clips]
 sheet: opens ARMIES, taps WRECK; the clip must play inside the sheet's window, stay in place after a resize / a fold, be gone after BACK, DONE, a tap
 outside and a match start, leave nothing behind after 20 openings, and show the still when the file is missing or broken.
+films: every film of clips/ (--clips=<export>/clips checks the published folder) through the game's own player: it starts, runs over its end, goes.
 proof: an export WITHOUT the sheet: the page glue of scripts/skill_clip.gd alone, put over the running game by this script.
 Run it through Tools/Godot/one_game.py. Needs Chrome, pip websockets numpy pillow. Exit 1 = something failed."""
 import asyncio, base64, functools, http.server, io, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.request
@@ -186,6 +187,16 @@ async def fail(ph):
     await key(ph, "WRECK"); await shown(ph); ok("good again at the next opening", (await state(ph))["shown"])
     await ph.resize([SIZE[1], SIZE[0], SIZE[2]]); await asyncio.sleep(1.5); await ph.shot("7-upright"); await ph.resize(SIZE); await asyncio.sleep(1.5); await fits(ph, "8-turned-back")
     await key(ph, "DONE"); await key(ph, "PLAY", 3.0); await ph.shot("9-play"); ok("no film after PLAY", not await ph.video())
+
+
+async def films(ph):
+    """Each film of the folder in the sheet's window, over the running game."""
+    await ph.menu(); await key(ph, "ARMIES", 2.0); await key(ph, "WRECK"); await shown(ph)
+    for f in sorted(os.listdir(CLIPS)):
+        await ph.js("OozeClip.show('clips/%s?v=films',.079,.197,.394,.48,.0074)" % f); await asyncio.sleep(0.2); t = await shown(ph); v = (await ph.video() or [{}])[0]
+        end = await ph.js("(()=>{const v=document.querySelector('video');const d=v.duration;v.currentTime=d-.4;return d})()"); await asyncio.sleep(1.2); w = (await ph.video())[0]
+        ok(f, v.get("vw") == 960 and not w["paused"] and 0.1 < w["t"] < 2.0 and len(await ph.video()) == 1, "%.1f s long, on the screen after %.2f s, goes round" % (end, t))
+    await ph.js("OozeClip.remove()"); ok("gone", not await ph.video())
 
 
 async def main():

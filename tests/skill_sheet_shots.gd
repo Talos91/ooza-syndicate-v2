@@ -147,10 +147,15 @@ func _film(main: Node) -> void:
 	m._skill_tip = ""
 	m.show_armies("vex")
 	await _frames(30)
-	m._skill_tip = "quake"
-	m.show_armies("vex")
-	await _frames(30)
-	_ok("film: a skill without one asks for nothing", not _film_on)
+	var none := 0
+	for id in Rules.SKILLS:                            # every sheet: a still means a film is asked for, no still means nothing is
+		var has: bool = ResourceLoader.exists("res://assets/ui/clips/%s.webp" % id)
+		none += 0 if has else 1
+		m._skill_tip = id
+		m.show_armies("vex")
+		await _frames(8)
+		_ok("film: %s %s" % [id, "asks for its film" if has else "has none and asks for nothing"], _film_on == has)
+	print("skills without a film: ", none)
 	m._skill_tip = "demolish"
 	m.show_armies("vex")
 	await _frames(30)
