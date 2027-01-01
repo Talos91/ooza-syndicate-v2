@@ -2539,8 +2539,8 @@ func _skills_tests() -> void:
 	_charged(s, "A")
 	s.nodes[5]["units"] = 200.0
 	var hv := s.send(5, 0, 1.0)
-	check(s.cast("A", "ultimate", null) and s.overdrive_left("A") == 3 and absf(s.skill_speed(hv) - 2.0) < 0.001 and s.door_mult(hv) == 3.0 and s.charge("A") == 0.0,
-			"Overdrive: all own lines 2x speed and doors 3x (0.23.21; Rewire was +75 % / 2x), 3 relay fires, the charge spent")
+	check(s.cast("A", "ultimate", null) and s.overdrive_left("A") == 3 and absf(s.skill_speed(hv) - 1.8) < 0.001 and s.door_mult(hv) == 3.0 and s.charge("A") == 0.0,
+			"Overdrive: all own lines 80 % faster and doors 3x (0.36.4; 0.23.21 was 2x speed), 3 relay fires, the charge spent")
 	check(s.cast("A", "ultimate", 1) and s.nodes[1]["relay_phase"] == "warning" and s.overdrive_left("A") == 2, "Overdrive fires an enemy relay")
 	check(s.cast("A", "ultimate", 2) and s.overdrive_left("A") == 1 and not s.can_cast("A", "ultimate", 2), "and a neutral one, each relay once")
 	_steps(s, 14.0)
@@ -2548,10 +2548,17 @@ func _skills_tests() -> void:
 	_steps(s, 1.1)
 	check(s.overdrive_left("A") == 0 and s.skill_speed(hv) == 1.0 and s.door_mult(hv) == 1.0, "Overdrive ends after 15 s (0.23.21; Rewire 12)")
 	var od := _mk(sw, "vex", "null")
-	_steps(od, 74.0, 0.5)
-	check(od.charge("A") < 1.0 and absf(od.charge("B") - od.time / Rules.ULT_CHARGE_TIME) < 0.001, "Overdrive's own charge: not ready before 75 s; Echo Split charges on 120 s")
-	_steps(od, 16.5, 0.5)
-	check(od.charge("A") >= 1.0 and od.charge("B") < 1.0, "Overdrive charges in 90 s with no kills (0.31.17: was 75 s; the others 120 s)")
+	_steps(od, 87.0, 0.5)
+	var od2 := od.charge("A")
+	od.ult_charge["A"] = 1.0                           # as if kills had filled it
+	_steps(od, 0.5, 0.5)
+	check(absf(od2 - 87.0 / 105.0) < 0.01 and od.charge("A") < 1.0 and absf(od.charge("B") - od.time / Rules.ULT_CHARGE_TIME) < 0.001,
+			"Overdrive's own charge: 105 s, and kills never bring it before 88 s (0.36.4; was 90 / 75); Echo Split charges on 120 s")
+	od = _mk(sw, "vex", "null")
+	_steps(od, 104.0, 0.5)
+	check(od.charge("A") < 1.0, "Overdrive is not ready at 104 s with no kills")
+	_steps(od, 1.5, 0.5)
+	check(od.charge("A") >= 1.0 and od.charge("B") < 1.0, "Overdrive charges in 105 s with no kills (0.36.4: was 90 s; the others 120 s)")
 	# ---------------------------------------------------------------- Echo Split: up to 3 echoes; a landing jams the node
 	s = _mk(rot, "null", "null", {}, {7: "A", 10: "B"})
 	for id in [8, 9, 12]:
@@ -2701,8 +2708,10 @@ func _skills_tests() -> void:
 	_charged(s, "A")
 	s.cast("A", "ultimate", 5)
 	check(s.is_relay_locked(1) and not s.fire_relay(1) and "locked" in s.cast_check("B", "map", 1), "the relays among them are locked, for their owner and for a hacker")
-	_steps(s, 15.1)
-	check(not s.is_relay_locked(1) and s.effects.is_empty(), "Relay Aegis ends after 15 s (ultimates rework, was 12)")
+	_steps(s, 19.5)
+	check(s.is_relay_locked(1), "Relay Aegis still holds at 19.5 s")
+	_steps(s, 0.6)
+	check(not s.is_relay_locked(1) and s.effects.is_empty(), "Relay Aegis ends after 20 s (0.36.4; was 15)")
 	s = _mk(tp, "solar", "null")
 	for id in [1, 0, 2]:
 		s.nodes[id]["owner"] = "A"
