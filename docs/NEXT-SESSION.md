@@ -1,5 +1,12 @@
 # Next session - start here
 
+## NEWEST STATE - STAGING + LAB 0.36.4 (2027-01-02). Where these lines and the sections below disagree, these win.
+
+- **Channels.** LIVE = 0.31.21 (main 6000dde0), only on Daniele's word. STAGING = LAB = **0.36.4** (ooze3 bbac4d5a, tag v0.36.4-staging, gh-pages 0922926b, undo b3faf23f = 0.36.3, index.pck 55,323,020 B, room pack 0.36.4). Frozen folder `ooze-wt/release-0364`. Online room played on two emulated phones; no real phone.
+- **In it:** the press reads the place drawn (folded phones), number on a vat follows the units, Blitz 105 s / 1.8x, AEGIS speed 0.93 + Halo 20 s, trait sheet in ARMIES, HOME bar, optimisation (CHANGELOG.md).
+- **Next:** 0.37.0 = tutorial-new 358e8f5a + skill-clips 1c27c2d1 (copy `web/clips` beside index.html) + ai-out 274e8c9b.
+- **Open:** live, staging and lab share one address and wipe each other's download cache. test_ui_sweep on desktop stops at the CHALLENGES page with a script error (also on 0.36.3).
+
 ## NEWEST STATE - STAGING + LAB 0.36.3 (2026-12-30). Where these lines and the sections below disagree, these win.
 
 - **Channels.** LIVE = 0.31.21 (main 6000dde0), only on Daniele's word. STAGING = LAB = **0.36.3** (ooze3 1d4e8a09, tag v0.36.3-staging, gh-pages b3faf23f, undo 4bc65dc0 = 0.36.2, index.pck 69,986,480 B, room pack 0.36.3). Frozen folder `ooze-wt/wt-0.36.3`. Online room played on two emulated phones (skills not cast online); no real phone.
