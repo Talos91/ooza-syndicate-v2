@@ -13,7 +13,7 @@ OPT = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith("--") and "
 FILMS = OPT.get("films", os.path.dirname(HERE) + "/skill-films").replace("\\", "/"); WT = OPT.get("wt", HERE).replace("\\", "/")
 GODOT = "C:/Users/itisf/projects/Ooze Syndicate/Tools/Godot"; HAND = OPT.get("hand", "C:/Users/itisf/projects/Ooze Syndicate/References/Art direction 2027-01 - overseer hand/stand-in")
 SCENES = re.findall(r'^\t"(\w+)": \{', open(HERE + "/tests/skill_film.gd", encoding="utf-8").read(), re.M)
-LATER = ["overdrive", "relay_aegis", "pivot"]; TIP = (0.1706, 0.1365); TALL = 175      # not filmed yet; the claw tip in the hand's picture; the hand's height in the clip
+TIP = (0.1706, 0.1365); TALL = 175      # the claw tip in the hand's picture; the hand's height in the clip
 W, H, FADE, FOLD = 960, 540, 12, 30                # picture, loop fade in frames, frames per second
 
 

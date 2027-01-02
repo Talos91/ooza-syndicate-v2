@@ -27,6 +27,9 @@ const SCENES := {
 	"echo_split": {"army": "null", "own": [[3, "A", 30], [7, "B", 90], [4, "B", 30, 2, "laser"]], "lines": [["A", [3, 7], 24, 3, 7, 0.1]], "at": [3, 4, 7], "zoom": 40, "dz": 0, "ult": true, "taps": [], "go": 0.9, "cut": [[1.6, 4.8], [6.0, 11.2]], "secs": 14.8, "still": 5.9},
 	"superbloom": {"army": "bloom", "own": [[0, "A", 20, 2], [2, "A", 15, 2], [3, "A", 20, 3]], "at": [0, 2, 3], "zoom": 33, "dz": 3, "ult": true, "taps": [], "still": 3.0, "go": 1.3},
 	"core_meltdown": {"army": "ember", "rival": "vex", "own": [[7, "A", 30], [6, "B", 45]], "lines": [["A", [7, 6], 50, 7, 6, 0.3]], "at": [7, 6], "zoom": 33, "dz": -3, "dx": -2, "ult": true, "taps": [[1.0, "line"]], "still": 3.0, "secs": 5.0},
+	"overdrive": {"own": [[3, "A", 40, 3], [7, "A", 30], [6, "B", 30]], "lines": [["A", [3, 7], 30, 3, 7, 0.0], ["A", [7, 6], 45, 7, 6, 0.0]], "at": [3, 7, 7, 6], "zoom": 44, "dz": -2, "dx": 1.5, "ult": true, "taps": [], "go": 1.5, "still": 2.8},
+	"relay_aegis": {"army": "solar", "own": [[0, "A", 20, 2], [2, "A", 20, 2], [3, "A", 30, 3], [7, "B", 60]], "lines": [["B", [7, 3], 40, 7, 3, 0.1]], "at": [0, 2, 3, 3, 7], "zoom": 42, "dz": 2, "dx": -2, "ult": true, "cast": 3, "taps": [[1.0, 3]], "still": 2.8},
+	"pivot": {"own": [[3, "A", 30, 3], [7, "B", 60]], "lines": [["B", [7, 3], 40, 7, 3, 0.1]], "at": [3, 3, 7], "zoom": 33, "dz": -3, "dx": -3, "cast": 3, "taps": [[1.0, 3]], "still": 2.8},
 	"demolish": {"own": [[7, "A", 40], [6, "B", 60]], "lines": [["B", [6, 7], 45, 6, 7, 0.3]], "at": [7, 6], "zoom": 33, "dz": -3, "dx": -2, "cast": [6, 7], "taps": [[1.2, "deck"]], "still": 3.0},
 }
 const DOWN := 0.45                                 # the finger comes, taps, and stays this long
@@ -113,6 +116,9 @@ func _run() -> void:
 	sim = m.sim
 	m.ais.clear()
 	m.hud.visible = false
+	node_added.connect(func(x: Node) -> void:          # no words: the "VAT IN 15" under a turned vat
+		if x is Label3D and x.get_parent().get_script() == load("res://scripts/gat_rockets.gd"):
+			(x as Label3D).layers = 0)
 	for o in sc["own"]:
 		_own(o[0], o[1], o[2], o[3] if o.size() > 3 else 0, o[4] if o.size() > 4 else "")
 	var mid := Vector3.ZERO
