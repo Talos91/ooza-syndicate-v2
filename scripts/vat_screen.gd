@@ -499,7 +499,10 @@ func _draw_stand(c: Control, vs: int) -> void:
 	Motion.put(c, "rocket", at, Vector2(rs, rs), 0.0, col, 0.85 if vs == 10 else 1.0)
 	_set_lift(1)
 	var nb := sin(clampf((_vs_at - 0.3) / 0.3, 0.0, 1.0) * PI) if st else 0.0
-	_number(c, text, _spot(1, text).lerp(_spot(vs, text), k), look.get("ink", Color.WHITE), Vector2(1.0 + nb * 0.15, 1.0 - nb * 0.2))
+	var spot := _spot(1, text).lerp(_spot(vs, text), k)
+	if vs != 10:                                           # (a red or orange count on red or amber goo)
+		_dark(c, Vector2(spot.x, spot.y), Vector2(_wide(_cells(text), spot.z) * 1.45 + spot.z * 0.3, spot.z * 1.6), 0.8)
+	_number(c, text, spot, look.get("ink", Color.WHITE), Vector2(1.0 + nb * 0.15, 1.0 - nb * 0.2))
 	var pts := int(look.get("pts", 0))
 	if vs == 10:
 		_text(c, Vector2(66, 165), "WAIT", 30.0, LIGHT, 72.0, 4)
