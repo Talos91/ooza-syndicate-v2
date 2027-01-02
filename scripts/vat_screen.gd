@@ -229,7 +229,8 @@ func tick(dt: float) -> void:
 	_clock += dt
 	_since += dt
 	var was := moving()
-	_vs_at += dt
+	if moment == "":                                    # (the alarm waits for the end of a capture)
+		_vs_at += dt
 	left = maxf(left - dt, 0.0)
 	if was:
 		for i in range(_pops.size()):
