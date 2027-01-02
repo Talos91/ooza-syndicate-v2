@@ -1,5 +1,14 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.38.0 "the screens come alive" - 2027-01-03 (for STAGING and LAB; live stays 0.31.21)
+
+- Release = 0.37.1 + vat-screens ba9004e8 + skill-popup 39e345a6 + home-lizard a057e2a2. No rule or number changed; the version string did, so the room pack is re-keyed to 0.38.0 (protocol unchanged).
+- Number screens on the vats: painted moving pictures when a vat is captured, attacked, upgraded, full or quiet, and when units arrive or leave. Last Stand has a hazard frame, a rocket, draining goo and a 3-2-1. Shields are painted: they flash at a hit and pop when refilled. The number stays readable.
+- HOME: the lizard is now the same one as on the VICTORY and DEFEAT pictures, sitting in the room with his own shadow.
+- Online room: skills can be chosen reliably. A second tap no longer shuts the panel, and a press counts also while the other player is choosing. On a map without relays HIJACK says why it cannot be chosen.
+- ARMIES: with a skill open, a tap on another skill's name chooses that skill.
+- Build keys read GOOKET, with a missile, and JUICER, in full.
+
 ## 0.37.1 "the new hand" - 2027-01-02 (for STAGING and LAB; live stays 0.31.21)
 
 - Release = 0.37.0 + hand-2 2617a5a2 + clips-hand-2 c97cb67d. No rule or number changed; the version string did, so the room pack is re-keyed to 0.37.1 (protocol unchanged).
