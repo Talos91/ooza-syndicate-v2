@@ -4,7 +4,8 @@ extends Node
 ##   ARMIES: a skill is chosen and its sheet opens; the same spot tapped again at once (a double tap) leaves it open, on the key's middle and on its
 ##     name, which shows under the sheet; the name of another skill under the sheet chooses that one; DONE, BACK and a tap outside close it.
 ##   ROOM (creator and guest) and PLAY VS AI, the choose panel: every skill is chosen on a map with relays; without relays HIJACK stays barred (the
-##     rule) and the panel says why, above the keys and on a tap.
+##     rule) and the panel says why, above the keys and on a tap. A double tap on your unit leaves the panel open and picks nothing; the room's news
+##     under a pressing finger do not swallow the press.
 ##   Godot --headless --path . res://tests/test_skill_press.tscn -- --no-notice --no-account --no-telemetry [size=916x393]
 ## [part=vex,null | bloom,ember,solar | room]   (no part = all, about 2 minutes)      Exit 0 = all passed.
 
@@ -165,7 +166,57 @@ func _says(t: String) -> bool:
 	return m.content.find_children("*", "", true, false).any(func(c): return "text" in c and str(c.text).contains(t))
 
 
+func _mine() -> Array:
+	return [m._lobby_sheet, m.faction, ArmyPresets.loadout_for(m.faction), Net.colour]
+
+
+func _twice(who: String, redraw: Callable) -> void:
+	## A double tap on your own unit, anywhere on it: the panel opens, stays, and the second tap picks nothing that now lies under the finger.
+	for at in [Vector2(0.08, 0.5), Vector2(0.3, 0.15), Vector2(0.5, 0.5), Vector2(0.15, 0.93), Vector2(0.7, 0.93), Vector2(0.92, 0.5), Vector2(0.9, 0.93)]:
+		m._lobby_sheet = ""
+		redraw.call()
+		await _frames(4)
+		var b := _btn("SEAT A YOU") if _btn("SEAT A YOU") != null else _btn("SEAT B YOU")
+		var p: Vector2 = b.get_global_transform_with_canvas() * (b.size * at)
+		var was := _mine()
+		was[0] = "choose"
+		await _tap(p)
+		check(m._lobby_sheet == "choose", "%s: a tap on your unit at %s opens the panel" % [who, at])
+		await _tap(p)
+		check(_mine() == was, "%s: a double tap on your unit at %s leaves the panel open and picks nothing (%s, was %s)" % [who, at, _mine(), was])
+	await get_tree().create_timer(0.8).timeout        # later a tap outside closes it, as before
+	await _tap(Vector2(_btn("DONE").get_global_rect().get_center().x, get_viewport().get_visible_rect().size.y * 0.35))
+	check(m._lobby_sheet == "", "%s: a tap outside closes the panel" % who)
+
+
+func _news_under_the_finger(who: String) -> void:
+	## The room's news (the other player's pick, the echo of your own) come while the finger is down: the press still counts, the news show after it.
+	m._open_lobby_sheet("choose")
+	await get_tree().create_timer(0.8).timeout
+	for id in ["fog", "sever", "scorch"]:
+		var at := _spot(_btn(_name(id)))
+		_touch(at, true)
+		await _frames(2)
+		Net.roster[3]["faction"] = "ember" if str(Net.roster[3]["faction"]) == "bloom" else "bloom"
+		Net.lobby_changed.emit()
+		await _frames(2)
+		_touch(at, false)
+		await _frames(12)
+		check(str(ArmyPresets.loadout_for("vex")["active" if id in Rules.ACTIVE_SKILLS else "map"]) == id, "%s: news while the finger is on %s: it is chosen all the same" % [who, _name(id)])
+	m._close_lobby_sheet()
+	await _frames(4)
+	var old: Node = m._stage
+	_touch(Vector2(2, get_viewport().get_visible_rect().size.y * 0.5), true)
+	await _frames(2)
+	Net.lobby_changed.emit()
+	await get_tree().create_timer(2.2).timeout
+	check(m._stage != old, "%s: a finger left on the glass does not hold the news back for good" % who)
+	_touch(Vector2(2, get_viewport().get_visible_rect().size.y * 0.5), false)
+	await _frames(4)
+
+
 func _panel(who: String, army: String, relays: bool) -> void:
+	await get_tree().create_timer(0.8).timeout        # (the spot under the finger that opened the panel is shielded for half a second)
 	for slot in ["active", "map"]:
 		for id in (Rules.ACTIVE_SKILLS if slot == "active" else Rules.MAP_SKILLS):
 			var b := _btn(_name(id), true)
@@ -234,6 +285,9 @@ func _rooms() -> void:
 				if str(s[1]).contains("loadout"):
 					last = str(s[1])
 			check(last.contains(str(ArmyPresets.loadout_for("vex")["map"])), "%s: the room has the last pick" % who)
+			if map == RING:
+				await _twice(who, m.show_lobby)
+				await _news_under_the_finger(who)
 	Net.leave()
 	for map in [relay_map, RING]:
 		m.faction = "vex"
@@ -243,3 +297,5 @@ func _rooms() -> void:
 		await _frames(6)
 		await _tap(_spot(_btn("SEAT A YOU")))
 		await _panel("PLAY VS AI, " + map.get_file().get_basename(), "vex", map != RING)
+		if map == RING:
+			await _twice("PLAY VS AI", m.show_setup)

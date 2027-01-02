@@ -521,6 +521,7 @@ static func _choose(m, st: Kit45.Stage, mine: Dictionary, locked: bool, lw: floa
 	for i in range(mini(3, lines.size())):
 		st.txt(str(lines[i]), ix + 2, iy + 19 + 16 * i, iw - 102, 19, 13.0, Kit45.MUTED44, false)
 	st.key("KEY44", ix + iw - 94.0, iy + 14.0, 94, 44, "RESET", m._choose_reset, false, locked or ArmyPresets.is_default(f)).size_pt = 14.0
+	m._choose_shield(st)
 
 
 static func _skill_key(m, st: Kit45.Stage, b: Kit45.Btn, id: String, nm: String, r: Vector2, y: float, sel: bool, dimmed: bool, bold: bool) -> void:

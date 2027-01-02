@@ -4301,7 +4301,7 @@ func _ready_lock(from: int) -> void:
 func _on_lobby_note(msg: String) -> void:
 	if _page == "lobby" and not Net.active:
 		_lobby_note = msg
-		show_lobby()
+		_on_net_changed()
 # --- end READY ---
 
 
@@ -4356,6 +4356,8 @@ var _sheet_box: Panel = null                       # the open sheet's panel (_sh
 
 func _open_lobby_sheet(which: String) -> void:
 	_lobby_sheet = which
+	if which == "choose":
+		_shield_choose()
 	if Net.in_room():
 		show_lobby()
 	else:
@@ -4402,6 +4404,29 @@ func _choose_reset() -> void:
 	if Net.in_room():
 		ArmyPresets.send_to(Net, faction)
 	_lobby_again()
+
+
+var _choose_at := Vector2.INF                      # where the finger opened the choose panel (INF = long enough ago)
+var _choose_n := 0
+
+
+func _shield_choose() -> void:
+	## The panel opens under the finger: for TWICE_S the second tap of a double tap on your unit neither closes it nor picks what lies there now.
+	_choose_at = get_viewport().get_mouse_position()
+	_choose_n += 1
+	var n := _choose_n
+	for i in range(3):
+		await get_tree().process_frame
+	await get_tree().create_timer(TWICE_S).timeout
+	if n == _choose_n:
+		_choose_at = Vector2.INF
+
+
+func _choose_shield(st: Control) -> void:
+	## LobbyPage, when the panel is drawn (the room's news draw it again meanwhile).
+	if _choose_at != Vector2.INF:
+		var r := 40.0 / maxf(UiKit.pt_per_px(get_viewport().get_visible_rect().size) * st.get_global_transform().get_scale().x, 0.001)   # (40 pt around it)
+		_shield_twice(st, Rect2(st.get_global_transform().affine_inverse() * _choose_at - Vector2.ONE * r, Vector2.ONE * r * 2.0))
 
 
 func _close_lobby_sheet() -> void:
@@ -4715,7 +4740,32 @@ func _step_map(d: int) -> void:
 	show_lobby()
 
 
+const HOLD_NEWS_S := 1.5
+var _news_wait := -1.0                             # s the room's news wait for the finger to leave the glass (-1 = none wait)
+var _news_up := 0
+
+
+func _news_step(dt: float) -> void:
+	if _news_wait < 0.0:
+		return
+	_news_wait += dt
+	_news_up = 0 if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) else _news_up + 1
+	if _news_up > 3 or _news_wait > HOLD_NEWS_S:       # (the key's own call comes first, it takes a frame or two)
+		_news_wait = -1.0
+		_net_news()
+
+
 func _on_net_changed() -> void:
+	## A redraw while a finger is down takes the key away from under it and the press is lost (0.37.1, every pick's own echo did it): it waits.
+	if _page == "lobby" and Net.in_room() and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		if _news_wait < 0.0:
+			_news_wait = 0.0
+			_news_up = 0
+		return
+	_net_news()
+
+
+func _net_news() -> void:
 	if _page == "lobby" or (_page == "online" and Net.in_room()):
 		_join_open = false
 		show_lobby()
@@ -4809,6 +4859,7 @@ func _poll_code(dt: float) -> void:
 func _process(dt: float) -> void:
 	## The room code comes from the native DOM field (phone keyboards: web/room-ui.js, Alpha 11's).
 	_speed_step()
+	_news_step(dt)
 	if _fade >= 0.0:
 		_page_step(minf(dt, 0.034))                    # (the long frame a page is built in does not eat the move)
 	if not _sound_seen:                                # the first tap woke the sound: the speaker shows it
