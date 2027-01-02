@@ -3,6 +3,7 @@
 ## 0.37.1 "the new hand" - 2027-01-02 (for STAGING and LAB; live stays 0.31.21)
 
 - Release = 0.37.0 + hand-2 2617a5a2 + clips-hand-2 c97cb67d. No rule or number changed; the version string did, so the room pack is re-keyed to 0.37.1 (protocol unchanged).
+- STAGING + LAB 2027-01-02: ooze3 0c3a6b4d (tag v0.37.1-staging), gh-pages 55d2c0c4 (undo 4cca9221 = 0.37.0), index.pck 54,946,052 (< 85,000,000), room pack 0.37.1. Checked in emulation; no real phone.
 - Tutorial: the final painted hand. It no longer covers a letter or a number (it lay over the end of GOOKET).
 - Skill films: the same hand in the 16 films that show one.
 

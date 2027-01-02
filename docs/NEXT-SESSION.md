@@ -1,5 +1,11 @@
 # Next session - start here
 
+## NEWEST STATE - STAGING + LAB 0.37.1 (2027-01-02). Where these lines and the sections below disagree, these win.
+
+- **Channels.** LIVE = 0.31.21 (main 6000dde0), only on Daniele's word. STAGING = LAB = **0.37.1** (ooze3 0c3a6b4d (tag v0.37.1-staging), gh-pages 55d2c0c4 (undo 4cca9221 = 0.37.0), index.pck 54,946,052 (< 85,000,000), room pack 0.37.1). Frozen folder `ooze-wt/release-0371`. 0.37.0 and 0.36.4 (tags, room packs) are kept.
+- **In it:** 0.37.0 + the final painted hand in the tutorial and in 16 films; the hand hides no letter or number in the tutorial. No rule changed.
+- **Open:** no real phone. Live, staging and lab share one address and wipe each other's download cache. test_ui_sweep on desktop stops at the CHALLENGES page with a script error (since 0.36.3).
+
 ## NEWEST STATE - STAGING + LAB 0.37.0 (2027-01-02). Where these lines and the sections below disagree, these win.
 
 - **Channels.** LIVE = 0.31.21 (main 6000dde0), only on Daniele's word. STAGING = LAB = **0.37.0** (ooze3 c6c307db (tag v0.37.0-staging), gh-pages 4cca9221 (undo 0922926b = 0.36.4), index.pck 54,956,004 (< 85,000,000), room pack 0.37.0). Frozen folder `ooze-wt/release-0370`; 0.36.4 (tag, room pack, `ooze-wt/release-0364`) is kept, it may be the version that goes live.
