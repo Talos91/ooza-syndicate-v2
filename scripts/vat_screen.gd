@@ -68,10 +68,18 @@ const STATES := {                  # full-a face states (compose_fulla.py, the l
 
 # ARMOUR (Daniele 2026-12-26: "show it at the bottom of the screen there should be 1 to 3 small shield representing it"): with shields
 # the state's picture moves up and gets a little smaller: state -> [size, middle, new middle] (glass px); the others stay as locked
-const SHIELD_H := 13.0                 # (Daniele 2026-12-26: "the shields can be smaller so they don't touch the digit"; then "there should be
-                                       # a bit of space" to the bottom border: ~6 px free above and below, the frame is 4 px)
-const SHIELD_Y := 88.5
-const LIFTED := {1: [0.82, 53.5, 39.0], 2: [0.82, 53.5, 39.0], 3: [0.90, 53.5, 38.5], 4: [0.84, 51.5, 41.0], 5: [0.82, 51.5, 38.5], 6: [0.90, 53.5, 38.5]}
+# 0.38.0 (Daniele 2027-01-02, "Yes, paint it"): the painted shields, 21 px tall instead of 13, in front of the goo, up to 4 (a Gooket T4)
+const SHIELD_H := 21.0
+const SHIELD_Y := 85.0
+const SHIELD_STEP := 24.0              # px from one shield to the next
+const LIFTED := {1: [0.73, 53.5, 40.5], 2: [0.73, 53.5, 40.5], 3: [0.82, 53.5, 39.5], 4: [0.80, 51.5, 39.0], 5: [0.74, 51.5, 36.0], 6: [0.73, 53.5, 40.5]}
+# THE MOVING MOMENTS (0.38.0): play(name) runs one over the state's picture; the number stays on top of it and keeps counting
+const Motion := preload("res://scripts/vat_motion.gd")
+const FRAME_S := 1.0 / 30.0            # a moving screen is redrawn at most 30 times a second
+const GLIDE_S := 0.1                   # s: the number's way to the middle and back (states 3, 4, 7-10 hold it elsewhere)
+const ALERT_S := 1.5                   # s: the alarm when a platform becomes the next to launch
+const POP_S := 0.3                     # s: a shield that has just filled
+const NIGHT := Color8(3, 6, 8)         # the dark edge behind a number, a rocket, a shield
 
 static var _tex := {}
 static var _boxes := {}
@@ -84,6 +92,16 @@ var _lift := Vector3(1.0, 0.0, 0.0)  # size, x, y of the picture over its shield
 var _clock := 0.0
 var _redraw := true
 var rng := RandomNumberGenerator.new()
+var moment := ""                     # the moment playing ("" = none)
+var mt := 0.0                        # s into it
+var again := -99.0                   # _clock when it was asked for once more (arrive / hit repeat while units go in)
+var old_seat := Color.WHITE          # captured: the colour it had before
+var draws := 0                       # pictures drawn so far (the cost probe)
+var left := 0.0                      # s to the launch (VatCount sets it, counts on here between its ticks)
+var _out := 0.0                      # s since the number left its place for the middle
+var _vs_at := 0.0                    # s since the state changed
+var _pops := [9.0, 9.0, 9.0, 9.0]    # per shield: s since it filled
+var _since := 0.0
 
 
 func _init() -> void:
@@ -125,8 +143,10 @@ static func preload_art(factions: Array) -> void:
 			for part in st:
 				if tex("white/%s/%s" % [ai, part]) == null:
 					names.append("%s/%s" % [ai, part])
+	for n in Motion.names():
+		Motion.tex(n)
 	for f in ResourceLoader.list_directory(ART + "shared"):
-		if f.get_extension() == "png":
+		if f.get_extension() == "png" and not f.begins_with("banner_") and f != "fx_siren.png":   # (the moments took their place)
 			names.append("shared/" + f.get_basename())
 	for n in names:
 		tex(n)
@@ -154,6 +174,13 @@ func set_look(l: Dictionary) -> void:
 	if l == look:
 		return
 	var restart: bool = l.get("react", "") != look.get("react", "") or l.get("react_n", 0) != look.get("react_n", 0)
+	if int(l.get("vs", 0)) != int(look.get("vs", 0)):
+		_vs_at = 0.0
+	var n := int(l.get("shields", 0))                   # a shield that has just filled pops (on the change, not on the value)
+	if n > 0 and n == int(look.get("shields", 0)) and l["shield_col"] == look["shield_col"]:
+		for i in range(mini(n, 4)):
+			if NodeNoir.shield_fill(i, l["armour"]) >= 0.995 and NodeNoir.shield_fill(i, look["armour"]) < 0.995:
+				_pops[i] = 0.0
 	look = l
 	if restart:
 		age = 0.0
@@ -161,14 +188,70 @@ func set_look(l: Dictionary) -> void:
 	_redraw = true
 
 
+func play(name: String, was := Color.WHITE) -> void:
+	## Start a moment (VatCount.moment decides whether it may).
+	if moment == "":
+		_out = 0.0
+	moment = name
+	mt = 0.0
+	again = -99.0
+	old_seat = was
+	_since = FRAME_S
+	_redraw = true
+
+
+func stop() -> void:
+	## Cut: the plain picture of the state is back with the next frame.
+	if moment != "":
+		moment = ""
+		_redraw = true
+
+
+func popping() -> bool:
+	return _pops.min() < POP_S
+
+
+func end_pops() -> void:
+	_pops = [9.0, 9.0, 9.0, 9.0]
+	_redraw = true
+
+
+func moving() -> bool:
+	## Is this screen redrawn 30 times a second now: a moment, the Last Stand alarm, its last 3 s, a shield that pops.
+	if moment != "" or popping():
+		return true
+	var vs := int(look.get("vs", 0))
+	return look.get("mode", "") == "state" and (vs == 8 or (vs == 7 and _vs_at < ALERT_S))
+
+
 func tick(dt: float) -> void:
 	## VatCount drives this (one _process for every screen).
 	_clock += dt
+	_since += dt
+	var was := moving()
+	_vs_at += dt
+	left = maxf(left - dt, 0.0)
+	if was:
+		for i in range(_pops.size()):
+			_pops[i] = float(_pops[i]) + dt
+		_redraw = true
+		if moment != "":
+			mt += dt
+			_out += dt
+			if mt >= Motion.dur(moment) and _clock - again < 0.35:   # more of them are going in: once more
+				mt = fmod(mt, Motion.dur(moment))
+				again = -99.0
+			elif mt >= Motion.dur(moment) + GLIDE_S:
+				moment = ""
 	if animating:
 		age += dt
 		_redraw = true
+	if was and dt > 0.0 and _since < FRAME_S - 0.004:
+		return
 	if _redraw:
 		_redraw = false
+		_since = 0.0
+		draws += 1
 		canvas.queue_redraw()
 		render_target_update_mode = SubViewport.UPDATE_ONCE
 
@@ -182,16 +265,21 @@ func _draw_screen() -> void:
 	else:
 		c.draw_rect(Rect2(0, 0, W, H), Color(0.03, 0.07, 0.08))
 	var mode: String = look.get("mode", "count")
+	if moment != "" and mode == "state":
+		if moment == "launch":
+			_draw_launch(c)
+		else:
+			_draw_moment(c)
+		return
+	if mode == "state" and int(look.get("vs", 1)) >= 7:
+		_draw_stand(c, int(look["vs"]))
+		return
 	var shake := Vector2.ZERO
 	var glitch := float(look.get("glitch", 0.0))
 	if glitch > 0.0:
 		rng.seed = int(_clock * 30.0) * 7919 + int(look.get("seed", 0))
 		shake.x = (rng.randf() - 0.5) * 6.0 * glitch
-	_lift = Vector3(1.0, 0.0, 0.0)
-	if int(look.get("shields", 0)) > 0:
-		var l: Array = LIFTED[int(look.get("vs", 1)) if mode == "state" else 1]
-		_lift = Vector3(l[0], W * 0.5 * (1.0 - l[0]), l[2] - l[1] * l[0])
-		_draw_shields(c, int(look["shields"]), float(look["armour"]), look["shield_col"])
+	_set_lift(int(look.get("vs", 1)) if mode == "state" else 1)
 	match mode:
 		"face":
 			_draw_face(c, shake)
@@ -207,6 +295,8 @@ func _draw_screen() -> void:
 			_place(c, Vector2.ZERO)
 			_draw_count(c, str(look.get("text", "")), look.get("ink", Color.WHITE), float(look.get("pulse", 0.0)))
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if int(look.get("shields", 0)) > 0:
+		_draw_shields(c, int(look["shields"]), float(look["armour"]), look["shield_col"])
 	if glitch > 0.0:                                     # tears in the AI colour
 		var gc: Color = look.get("glitch_col", Color(1, 1, 1))
 		for k in range(3):
@@ -224,8 +314,192 @@ func _place(c: Control, o: Vector2) -> void:
 	c.draw_set_transform(Vector2(_lift.y, _lift.z) + o * _lift.x, 0.0, Vector2.ONE * _lift.x)
 
 
-func _draw_shields(c: Control, n: int, armour: float, col: Color) -> void:
-	NodeNoir.plain_shields(c, Vector2(W * 0.5, SHIELD_Y), n, armour, SHIELD_H, 7.0, 2.0, col)
+func _draw_shields(c: Control, n: int, armour: float, col: Color, bite := -1.0) -> void:
+	## The painted shields in a row along the bottom, each with a dark edge: full, filling from the bottom, or an empty rim. One that has
+	## just filled pops and flashes; bite = s since the teeth closed: the whole ones flash and hold.
+	var k := SHIELD_H / Motion.K / 240.0                # (painted 240 px tall)
+	var y := SHIELD_Y / Motion.K - Motion.MID.y
+	for i in range(n):
+		var x := (float(i) - float(n - 1) * 0.5) * SHIELD_STEP / Motion.K
+		var f := NodeNoir.shield_fill(i, armour)
+		var pop := maxf(0.0, 1.0 - float(_pops[i]) / POP_S) if i < 4 and f >= 0.995 else 0.0
+		var hit := maxf(0.0, 1.0 - (bite - i * 0.03) / POP_S) if f >= 0.995 and bite >= i * 0.03 else 0.0
+		var ks := k * (1.0 + 0.3 * pop + 0.1 * hit)
+		var at := Vector2(x, y)
+		Motion.put(c, "shield", at, Vector2(ks * 1.22, ks * 1.18), 0.0, Color(NIGHT, 0.9), 1.0, 0.0)
+		if f < 0.995:
+			Motion.put(c, "shield_empty", at, Vector2(ks, ks), 0.0, col, 0.7)
+			if f > 0.05:
+				_shield_part(c, at, ks, f, col)
+		else:
+			Motion.put(c, "shield", at, Vector2(ks, ks), 0.0, col.lerp(Color.WHITE, minf(1.0, maxf(pop, hit) * 1.3)))
+
+
+func _shield_part(c: Control, at: Vector2, k: float, f: float, col: Color) -> void:
+	## The lower part of a shield that is coming back.
+	c.draw_set_transform((Motion.MID + at) * Motion.K, 0.0, Vector2(k, k))
+	for name in ["shield", "shield_light"]:
+		var t := Motion.tex(name)
+		var b := Motion.box(name)
+		var top := maxf(b.position.y, 240.0 * (0.53 - 1.06 * f))
+		if t == null or top >= b.end.y:
+			continue
+		var cut := (top - b.position.y) / b.size.y
+		var ts := t.get_size()
+		c.draw_texture_rect_region(t, Rect2(b.position.x * Motion.K, top * Motion.K, b.size.x * Motion.K, (b.end.y - top) * Motion.K),
+				Rect2(0, ts.y * cut, ts.x, ts.y * (1.0 - cut)), col if name == "shield" else Color.WHITE)
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+# ------------------------------------------------------------------ the moving moments (0.38.0)
+func _spot(vs: int, text: String) -> Vector3:
+	## Where state `vs` holds its number: its middle and its cell height, px of the glass (with the shields' lift).
+	var cells := _cells(text)
+	if cells.is_empty():
+		return Vector3(W * 0.5, H * 0.5, 0.0)
+	if vs >= 7:
+		if vs == 8:
+			return _spot(1, text)
+		var h := minf(66.5 * float(look.get("scale", 1.0)), 76.0)
+		return Vector3(98.0, 52.0, h * minf(1.0, 82.5 / _wide(cells, h)))
+	var v := Vector3.ZERO
+	match vs:
+		3: v = _fit_at(cells, Vector2(123, 100), 112.0, Rect2(ART_SAFE.position.x, ART_SAFE.position.y, 182, ART_SAFE.size.y))
+		4: v = _fit_at(cells, Vector2(154, 72), 96.0, Rect2(ART_SAFE.position.x, ART_SAFE.position.y, ART_SAFE.size.x, 112))
+		5: v = _fit_at(cells, Vector2(154, 80), 104.0, Rect2(ART_SAFE.position.x, ART_SAFE.position.y, ART_SAFE.size.x, 118))
+		_: v = _fit_mid(cells, 0.0) - Vector3(ART_O.x, ART_O.y, 0.0)
+	return Vector3((v.x + ART_O.x) * _lift.x + _lift.y, (v.y + ART_O.y) * _lift.x + _lift.z, v.z * _lift.x)
+
+
+func _set_lift(vs: int) -> void:
+	_lift = Vector3(1.0, 0.0, 0.0)
+	if int(look.get("shields", 0)) > 0 and LIFTED.has(vs):
+		var l: Array = LIFTED[vs]
+		_lift = Vector3(l[0], W * 0.5 * (1.0 - l[0]), l[2] - l[1] * l[0])
+
+
+func _number(c: Control, text: String, at: Vector3, ink: Color, sc := Vector2.ONE, dy := 0.0, foot := 0.48) -> void:
+	## The number with its dark edge and its thickness, scaled about its foot (or its middle: foot 0).
+	var cells := _cells(text)
+	var f := Vector2(at.x, at.y + at.z * foot)
+	var o := f * (Vector2.ONE - sc) + Vector2(0.0, dy)
+	c.draw_set_transform(o + Vector2(1.25, 2.0), 0.0, sc)
+	_row(c, cells, at, Color(NIGHT, 1.0), true)
+	c.draw_set_transform(o + Vector2(1.0, 2.25), 0.0, sc)
+	_row(c, cells, at, Color(ink.r * 0.38, ink.g * 0.38, ink.b * 0.38))
+	c.draw_set_transform(o, 0.0, sc)
+	_row(c, cells, at, ink)
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_moment(c: Control) -> void:
+	## glass < back layers < frame < near layers < the number < the shields < the goo along the border
+	var M: Dictionary = Motion.moment(moment)
+	var on := mt <= float(M["dur"])
+	var vs := int(look.get("vs", 1))
+	var text := str(look.get("text", ""))
+	var seat: Color = look.get("seat", Color.WHITE)
+	if moment == "captured" and mt < 0.1:
+		seat = old_seat
+	var tint: Color = {"red": RED, "gold": GOLD}.get(M["col"], seat)
+	var shields := int(look.get("shields", 0))
+	if on:
+		Motion.layers(c, M, "back", mt, tint)
+	_frame(c, tint if on else seat, 10.0 if moment == "hit" and on else 6.0, 0.0)
+	if on:
+		Motion.layers(c, M, "mid", mt, tint)
+	var mid := 5 if moment == "full" else 1              # the number's place in the moment ...
+	_set_lift(mid)
+	var to := _spot(mid, text)
+	if moment == "full" and (on or vs == 5):
+		_place(c, ART_O)
+		_text(c, Vector2(154, 160 + 5 * float(on)), "FULL", 40.0, LIGHT, 200.0, 4)
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_set_lift(vs)                                        # ... and the state's own: it glides there and back
+	var g := smoothstep(0.0, 1.0, minf(_out, float(M["dur"]) + GLIDE_S - mt) / GLIDE_S)
+	to = _spot(vs, text).lerp(to, g)
+	var k := Motion.key(M["number"], mt)
+	if k.is_empty():
+		k = [0.0, 1.0, 1.0, 0.0, 0.0]
+	if float(k[4]) > 0.5:                                # under the flood: a dark number on the bright goo
+		var f := Vector2(to.x, to.y + to.z * 0.48)
+		c.draw_set_transform(f * (Vector2.ONE - Vector2(k[1], k[2])) + Vector2(0, k[3] * Motion.K), 0.0, Vector2(k[1], k[2]))
+		_row(c, _cells(text), to, Color8(4, 8, 10))
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		_number(c, text, to, seat.lerp(Color.WHITE, 0.2), Vector2(k[1], k[2]), float(k[3]) * Motion.K)
+	if shields > 0:
+		_draw_shields(c, shields, float(look["armour"]), look["shield_col"], mt - 0.13 if moment == "hit" else -1.0)
+	if on:
+		Motion.layers(c, M, "front", mt, tint, shields > 0)
+
+
+func _level(c: Control, frac: float, col: Color) -> void:
+	## Last Stand: the countdown is goo that drains from behind the number (it was a bar).
+	var y := 20.0 + (1.0 - frac) * 390.0
+	Motion.put(c, "goo_flood", Vector2(sin(_clock * 1.9) * 60.0, y - 34.0), Vector2(1.35, 1.0), 0.0, col, 0.31)
+	Motion.put(c, "goo_flood", Vector2(-sin(_clock * 1.5 + 1.0) * 60.0, y), Vector2(1.35, 1.0), 0.0, col, 0.5, 1.6)
+
+
+func _draw_stand(c: Control, vs: int) -> void:
+	## Last Stand (any owner): 7 launches next (an alarm of ALERT_S, then at rest) · 8 its last 3 s · 9 a later wave · 10 waits.
+	var col: Color = {9: AMBER, 10: GREY}.get(vs, RED)
+	var text := str(look.get("text", ""))
+	if vs == 8:
+		var u := ceilf(left) - left                        # s into this second
+		var n := clampi(int(ceilf(left)), 1, 3)
+		var t := clampf(3.0 - left, 0.0, 3.0)
+		c.draw_rect(Rect2(0, 0, W, H), Color(col, 0.37 * maxf(0.0, 1.0 - u * 1.3)))
+		var q := 2.0 + t * 1.6                             # it shakes more and more
+		var at := Vector2(-158.0 + sin(t * 71.0) * q, 6.0 + sin(t * 57.0) * q)
+		Motion.put(c, "rocket_flame", at + Vector2(0, 118), Vector2(0.86, 0.86 * (0.55 + 0.25 * t + 0.12 * sin(t * 40.0))), 0.0, GOLD)
+		Motion.put(c, "rocket", at, Vector2(0.86, 0.86), 0.0, col)
+		var k := 0.92 + 0.22 * (1.0 - minf(1.0, u / 0.13)) - 0.1 * sin(clampf((u - 0.13) / 0.15, 0.0, 1.0) * PI)
+		_number(c, str(n), Vector3(101.0, 53.5, 80.5), Color8(255, 87, 95), Vector2(k, k), 0.0, 0.0)
+		Motion.put(c, "hazard_frame", Vector2.ZERO, Vector2.ONE, 0.0, col)
+		return
+	var st := vs == 7 and _vs_at < ALERT_S                 # the alarm: the frame slams on, the rocket rises big, then goes to its place
+	var k := smoothstep(0.08, 0.34, _vs_at) if st else 1.0
+	var big := 1.0 - smoothstep(0.8, 1.2, _vs_at) if st else 0.0
+	if vs != 10:
+		_level(c, float(look.get("frac", 0.0)) * (smoothstep(0.2, 0.7, _vs_at) if st else 1.0), col)
+	var rs := 0.6 + 0.36 * big
+	var at := Vector2(-176.0 + 22.0 * big, -46.0 + 40.0 * big)
+	if st:
+		at.y += (1.0 - Motion.over(0.18, 0.55, _vs_at, 0.1)) * 420.0
+	if vs == 7:
+		at += Vector2(sin(_clock * 31.0) * 1.5, sin(_clock * 9.0) * 3.0)
+		Motion.put(c, "rocket_flame", at + Vector2(0, 136.0 * rs), Vector2(rs, rs * (0.62 + 0.16 * sin(_clock * 23.0) + 0.4 * big)), 0.0, GOLD)
+	Motion.put(c, "rocket_shade", at, Vector2(rs, rs), 0.0, NIGHT)
+	Motion.put(c, "rocket", at, Vector2(rs, rs), 0.0, col, 0.85 if vs == 10 else 1.0)
+	_set_lift(1)
+	var nb := sin(clampf((_vs_at - 0.3) / 0.3, 0.0, 1.0) * PI) if st else 0.0
+	_number(c, text, _spot(1, text).lerp(_spot(vs, text), k), look.get("ink", Color.WHITE), Vector2(1.0 + nb * 0.15, 1.0 - nb * 0.2))
+	var pts := int(look.get("pts", 0))
+	if vs == 10:
+		_text(c, Vector2(66, 165), "WAIT", 30.0, LIGHT, 72.0, 4)
+	elif vs == 7 and pts > 0 and big < 0.05:
+		_text(c, Vector2(66, 171), "+%d" % pts, 42.0, LIGHT, 72.0, 4)
+	var fk := 1.0
+	if st:
+		fk += 0.5 * (1.0 - minf(1.0, _vs_at / 0.16)) + 0.05 * sin(clampf((_vs_at - 0.16) / 0.16, 0.0, 1.0) * PI)
+	if fk > 1.02:
+		_frame(c, col, 6.0, 0.0)
+	Motion.put(c, "hazard_frame", Vector2.ZERO, Vector2(fk, fk), 0.0, col, 0.78 + 0.22 * cos(_clock * TAU) if vs == 7 and not st else 1.0)
+
+
+func _draw_launch(c: Control) -> void:
+	## The launch: the rocket leaves the screen.
+	var y := 6.0 - mt * mt * 3600.0
+	if mt < 0.45:
+		Motion.put(c, "rocket_flame", Vector2(-158, y + 118.0), Vector2(0.86, 2.0), 0.0, GOLD)
+		Motion.put(c, "rocket", Vector2(-158, y), Vector2(0.86, 0.86 * (1.0 + 0.25 * minf(1.0, mt * 8.0))), 0.0, RED)
+	var a := 1.0 - mt * 1.5
+	if a > 0.0:
+		for p in [[-230.0, 1.0, -1.0], [-90.0, 0.9, -1.0], [60.0, 0.8, 1.0]]:
+			var s := float(p[1]) * (0.6 + mt * 1.6)
+			Motion.put(c, "puff", Vector2(p[0] + mt * 60.0 * p[2], 150.0 - mt * 60.0), Vector2(s, s), deg_to_rad(mt * 30.0), Color(LIGHT, a), 0.8)
+	Motion.put(c, "hazard_frame", Vector2.ZERO, Vector2.ONE, 0.0, RED)
 
 
 # ------------------------------------------------------------------ the 10 states (glass art px, the mock's places)
@@ -246,30 +520,11 @@ func _draw_state(c: Control) -> void:
 		5:                                               # FULL: count + FULL
 			_count_at(c, text, ink, Vector2(154, 80), 104.0, Rect2(ART_SAFE.position.x, ART_SAFE.position.y, ART_SAFE.size.x, 118))
 			_text(c, Vector2(154, 160), "FULL", 40.0, LIGHT, 200.0)
-		6:                                               # UNDER ATTACK: count left + siren right
-			_count_at(c, text, ink, Vector2(129, 100), 112.0, Rect2(ART_SAFE.position.x, ART_SAFE.position.y, 178, ART_SAFE.size.y))
-			var t := tex("shared/fx_siren")
-			if t:
-				c.draw_texture_rect(t, Rect2(Vector2(212, 58) * S, Vector2(62, 83) * S), false, RED.lerp(Color.WHITE, 0.15))
-		7:                                               # LAST STAND, launches next: rocket + "+N" left, count right, red bar
-			_rocket(c, Vector2(66, 72), 32.0, RED)
-			var pts := int(look.get("pts", 0))
-			if pts > 0:
-				_text(c, Vector2(66, 148), "+%d" % pts, 44.0, LIGHT, 72.0)
-			_count_at(c, text, ink, Vector2(192, 86), 104.0, Rect2(112, ART_SAFE.position.y, ART_SAFE.end.x - 112, 112))
-			_bar(c, Rect2(108, 146, 166, 26), frac, RED)
-		8:                                               # LAST STAND, the last 3 s: rocket + big red 3 / 2 / 1
-			_rocket(c, Vector2(76, 100), 42.0, RED)
-			_count_at(c, str(look.get("secs", "")), RED.lerp(Color.WHITE, 0.15), Vector2(196, 100), 140.0,
-					Rect2(124, ART_SAFE.position.y, ART_SAFE.end.x - 124, ART_SAFE.size.y))
-		9:                                               # LAST STAND, a later wave: small amber rocket + count + amber bar
-			_rocket(c, Vector2(66, 92), 28.0, AMBER)
-			_count_at(c, text, ink, Vector2(192, 86), 104.0, Rect2(112, ART_SAFE.position.y, ART_SAFE.end.x - 112, 112))
-			_bar(c, Rect2(108, 146, 166, 26), frac, AMBER)
-		10:                                              # LAST STAND, waits (its launch would cut the map): WAIT + count
-			_text(c, Vector2(76, 100), "WAIT", 40.0, GREY, 84.0)
-			_count_at(c, text, ink, Vector2(196, 96), 96.0, Rect2(124, ART_SAFE.position.y, ART_SAFE.end.x - 124, ART_SAFE.size.y))
-		_:                                               # 1 yours / 2 rival or neutral: the count (the 0.30.6 size)
+		_:                                               # 1 yours / 2 rival or neutral / 6 under attack: the count (the 0.30.6 size)
+			var p := 1.0 + 0.12 * float(look.get("pulse", 0.0))
+			if int(look.get("shields", 0)) > 0 and not _cells(text).is_empty():
+				_number(c, text, _spot(vs, text), ink, Vector2(p, p), 0.0, 0.0)
+				return
 			_place(c, Vector2.ZERO)                      # (centred on the whole glass)
 			_draw_count(c, text, ink, float(look.get("pulse", 0.0)))
 
@@ -287,36 +542,47 @@ static func _cells(text: String) -> Array:
 	return cells
 
 
-func _count_at(c: Control, text: String, ink: Color, at: Vector2, cell_art: float, area: Rect2) -> void:
-	## The count in the round 8 digits centred on `at` (art px), cell height cell_art x STATE_K x the OPTIONS count size, shrunk
+static func _wide(cells: Array, h: float) -> float:
+	return h * DIGIT_PITCH * (cells.size() - 1) + h * 84.0 / 151.0
+
+
+func _fit_at(cells: Array, at: Vector2, cell_art: float, area: Rect2) -> Vector3:
+	## Middle and cell height (px) of a count centred on `at` (art px), cell height cell_art x STATE_K x the OPTIONS count size, shrunk
 	## to fit `area` (art px, inside the safe area) and moved inside it.
-	var cells := _cells(text)
-	if cells.is_empty():
-		return
 	var reg := Rect2(area.position * S, area.size * S)
-	var ch := cell_art * STATE_K * S * float(look.get("scale", 1.0))
-	ch = minf(ch, reg.size.y / DIGIT_INK)
-	var cw := ch * 84.0 / 151.0
-	var pitch := ch * DIGIT_PITCH
-	var total := pitch * (cells.size() - 1) + cw
-	if total > reg.size.x:
-		var k := reg.size.x / total
-		ch *= k
-		cw *= k
-		pitch *= k
-		total *= k
+	var ch := minf(cell_art * STATE_K * S * float(look.get("scale", 1.0)), reg.size.y / DIGIT_INK)
+	ch *= minf(1.0, reg.size.x / _wide(cells, ch))
+	var w := _wide(cells, ch) * 0.5
 	var pad := ch * (1.0 - DIGIT_INK) * 0.5
-	var x := clampf(at.x * S - total * 0.5, reg.position.x, reg.end.x - total)
-	var y := clampf(at.y * S - ch * 0.5, reg.position.y - pad, reg.end.y - ch + pad)
+	return Vector3(clampf(at.x * S, reg.position.x + w, reg.end.x - w), clampf(at.y * S, reg.position.y - pad + ch * 0.5, reg.end.y + pad - ch * 0.5), ch)
+
+
+func _fit_mid(cells: Array, pulse: float) -> Vector3:
+	## ... of the big count in the middle of the glass (4+ glyphs: narrower, never out of the safe area).
+	var ch := minf(DIGIT_FRAC * float(look.get("scale", 1.0)) * (1.0 + 0.12 * pulse), DIGIT_MAX) * H / DIGIT_INK
+	return Vector3(W * 0.5, H * 0.5, ch * minf(1.0, SAFE_RECT.size.x / _wide(cells, ch)))
+
+
+func _row(c: Control, cells: Array, at: Vector3, ink: Color, edge := false) -> void:
+	## The digits of a count (or their dark edge, a cell 12 / 151 larger on each side).
+	var cw := at.z * 84.0 / 151.0
+	var x := at.x - _wide(cells, at.z) * 0.5
+	var g := at.z * 12.0 / 151.0 if edge else 0.0
 	for cell in cells:
-		var t := tex("digits/" + cell)
+		var t := Motion.tex("digit_" + cell) if edge else tex("digits/" + cell)
 		if t:
-			c.draw_texture_rect(t, Rect2(x, y, cw, ch), false, ink)
-		x += pitch
+			c.draw_texture_rect(t, Rect2(x - g, at.y - at.z * 0.5 - g, cw + 2.0 * g, at.z + 2.0 * g), false, ink)
+		x += at.z * DIGIT_PITCH
 
 
-func _text(c: Control, at: Vector2, s: String, pt: float, col: Color, max_art: float) -> void:
-	## A word centred on `at` (art px), at most max_art art px wide (the font shrinks to fit).
+func _count_at(c: Control, text: String, ink: Color, at: Vector2, cell_art: float, area: Rect2) -> void:
+	var cells := _cells(text)
+	if not cells.is_empty():
+		_row(c, cells, _fit_at(cells, at, cell_art, area), ink)
+
+
+func _text(c: Control, at: Vector2, s: String, pt: float, col: Color, max_art: float, edge := 0) -> void:
+	## A word centred on `at` (art px), at most max_art art px wide (the font shrinks to fit); edge = px of a dark edge (over goo).
 	var fs := int(round(pt * S))
 	var w := RUSSO.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	if w > max_art * S:
@@ -324,6 +590,10 @@ func _text(c: Control, at: Vector2, s: String, pt: float, col: Color, max_art: f
 		w = RUSSO.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var base := at.y * S + UiKit.cap(RUSSO, fs) * 0.5
 	var p := Vector2(at.x * S - w * 0.5, base)
+	if edge > 0:
+		c.draw_string_outline(RUSSO, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, edge, NIGHT)
+		c.draw_string(RUSSO, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+		return
 	c.draw_string(RUSSO, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col, 0.35))   # (a soft glow under the letters)
 	c.draw_string_outline(RUSSO, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 2, Color(col, 0.3))
 	c.draw_string(RUSSO, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
@@ -363,22 +633,6 @@ func _chevron(c: Control, at: Vector2, s: float, col: Color) -> void:
 			var y := p.y + (float(j) - 0.5) * k * 0.75
 			c.draw_polyline(PackedVector2Array([Vector2(p.x - k, y + k * 0.45), Vector2(p.x, y - k * 0.25), Vector2(p.x + k, y + k * 0.45)]),
 					cc, w, true)
-
-
-func _rocket(c: Control, at: Vector2, s: float, col: Color) -> void:
-	## The launch rocket (Last Stand): body, two fins, a dark window, the flame.
-	var o := at * S
-	var k := s * S
-	var body := PackedVector2Array([o + Vector2(0, -k), o + Vector2(k * 0.42, -k * 0.2), o + Vector2(k * 0.42, k * 0.55),
-			o + Vector2(-k * 0.42, k * 0.55), o + Vector2(-k * 0.42, -k * 0.2)])
-	var fl := PackedVector2Array([o + Vector2(-k * 0.42, k * 0.1), o + Vector2(-k * 0.8, k * 0.75), o + Vector2(-k * 0.42, k * 0.55)])
-	var fr := PackedVector2Array([o + Vector2(k * 0.42, k * 0.1), o + Vector2(k * 0.8, k * 0.75), o + Vector2(k * 0.42, k * 0.55)])
-	var flame := PackedVector2Array([o + Vector2(-k * 0.25, k * 0.6), o + Vector2(k * 0.25, k * 0.6), o + Vector2(0, k * 1.05)])
-	c.draw_polyline(body + PackedVector2Array([body[0]]), Color(col, 0.3), 3.0, true)
-	for poly in [body, fl, fr]:
-		c.draw_colored_polygon(poly, col)
-	c.draw_circle(o + Vector2(0, -k * 0.18), k * 0.17, Color(0.08, 0.055, 0.05))
-	c.draw_colored_polygon(flame, Color8(255, 220, 120))
 
 
 func _frame(c: Control, col: Color, w_art: float, stripes_art: float) -> void:
@@ -421,36 +675,11 @@ static func _stripe_polys(band: float) -> Array:
 func _draw_count(c: Control, text: String, ink: Color, pulse: float) -> void:
 	if text == "":
 		return
-	var cells := []
-	for ch in text:
-		match ch:
-			"-": cells.append("minus")
-			"+": cells.append("plus")
-			"?": cells.append("question")
-			_:
-				if ch >= "0" and ch <= "9":
-					cells.append(ch)
+	var cells := _cells(text)
 	if cells.is_empty():
 		_draw_word(c, text, ink)
 		return
-	var frac: float = minf(DIGIT_FRAC * float(look.get("scale", 1.0)) * (1.0 + 0.12 * pulse), DIGIT_MAX)
-	var cell_h := frac * H / DIGIT_INK
-	var cell_w := cell_h * 84.0 / 151.0
-	var pitch := cell_h * DIGIT_PITCH
-	var total := pitch * (cells.size() - 1) + cell_w
-	if total > SAFE_RECT.size.x:                         # 4+ glyphs: narrower, never out of the safe area
-		var k := SAFE_RECT.size.x / total
-		cell_h *= k
-		cell_w *= k
-		pitch *= k
-		total *= k
-	var x := (W - total) * 0.5
-	var y := (H - cell_h) * 0.5
-	for cell in cells:
-		var t := tex("digits/" + cell)
-		if t:
-			c.draw_texture_rect(t, Rect2(x, y, cell_w, cell_h), false, ink)
-		x += pitch
+	_row(c, cells, _fit_mid(cells, pulse), ink)
 
 
 func _draw_face(c: Control, shake: Vector2) -> void:
