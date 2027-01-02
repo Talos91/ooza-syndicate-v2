@@ -13,14 +13,16 @@ extends Node
 ##   - default: the troop count in the round 8 digits, owner colour; neutral: dim grey; a rival's hidden count: ??; Fog: ?;
 ##   - the owner's AI face (full-a) pops 0.8-2 s on events, a higher priority cuts a lower one (REACT below), the count comes
 ##     back after; idle peeks at most once every IDLE_MIN-IDLE_MAX s per node and never on two nodes at once;
-##   - banners (CAPTURED, UNDER_ATTACK, UPGRADE, FULL) inside their reactions;
+##   - THE MOVING MOMENTS (0.38.0, Daniele 2027-01-02 "Yes, paint it"; moment(), MOMENTS): captured, hit, upgraded, full, arrive, sent, idle
+##     and the launch play OVER the state with the number on top, counting on. They took the place of the four banners, the SENT face, every
+##     second idle peek of your side and the siren ("Yes, teeth"). Never what a rival's ?? hides;
 ##   - notices (notice(): TAKEN / ▼T2 / SUNK / a refused order's reason / JUICER ON ...): the word for FLASH_S;
 ##   - THE 10 SCREEN STATES (Daniele LOCKED 2026-12-03, BUILD-HANDOFF-VAT-SCREENS.md; screen_state() picks, VatScreen draws):
 ##     1 yours (seat neon) · 2 rival / neutral · 3 UPGRADE READY (gold pulsing frame + double chevron; replaced fx_upgrade) ·
-##     4 UPGRADING (the screen stays ON: count + gold build bar) · 5 FULL · 6 UNDER ATTACK (red blinking frame + siren) ·
-##     7 LAST STAND next (red hazard stripes, rocket, +N quota points, red bar draining to launch) · 8 its last 3 s (big red
-##     3 / 2 / 1) · 9 a later wave (amber stripes + bar) · 10 WAITS (grey stripes, WAIT + count; 0.30.7 rule A). The Last Stand
-##     bar replaced the "LAUNCH 6s" word cycle; faces / banners / notices still play over any state, then the state comes back;
+##     4 UPGRADING (the screen stays ON: count + gold build bar) · 5 FULL · 6 UNDER ATTACK (red blinking frame; teeth at every loss) ·
+##     7 LAST STAND next (red hazard stripes, rocket, +N quota points, red goo draining to launch) · 8 its last 3 s (big red
+##     3 / 2 / 1) · 9 a later wave (amber stripes + goo) · 10 WAITS (grey stripes, WAIT + count; 0.30.7 rule A). The Last Stand
+##     bar replaced the "LAUNCH 6s" word cycle; faces / notices still play over any state, then the state comes back;
 ##   - the corner symbol (your node): relay ready to fire (fx_relay_ready);
 ##   - the ROUND 12 SEND RING's "-N" on the source (override).
 ## The tutorial's reveal set still gates the notices (Hud.shows: danger, upgrade_arrow, relay, floaters).
@@ -42,24 +44,27 @@ const IDLE_MAX := 40.0
 const IDLE_GAP := 3.0              # ... and never two idle peeks anywhere closer than this
 const DANGER_COL := [Color(1.0, 0.17, 0.22), Color(1.0, 0.82, 0.12), Color(0.64, 0.69, 0.77)]   # (the old ui-neon alarm signs)
 const ATTACK_COL := Color(1.0, 0.24, 0.2)
-const RED_INK := Color("ff2d37")       # = VatScreen.RED: the UNDER_ATTACK banner
+## THE MOVING MOMENTS: a higher one cuts a lower one, an equal one waits for its end; Last Stand gives way only to "captured".
+const MOMENTS := {"launch": 7, "captured": 6, "hit": 5, "upgraded": 4, "full": 3, "arrive": 2, "sent": 1, "idle": 0}
+const MOVING_MAX := 4              # screens that move at once: one more and the lowest goes back to its plain picture
+const IN_S := 0.5                  # s after a body went in that a change of the number is still its doing
+const QUIET_MIN := 12.0            # s: a quiet screen of yours moves (or its AI peeks) this often
+const QUIET_MAX := 20.0
 const FINAL_S := 3.0               # s: state 8, the big red 3 / 2 / 1 on the platform that launches next
 const GOLD_HZ := 0.6               # state 3: the gold frame's slow pulse
 const NEUTRAL_INK := Color(0.4, 0.44, 0.48)       # dim grey (the catalogue: neutral = a dim grey number, no face)
 const RELAY_ACCENT := Color("ffb238")   # = Hud.RELAY_ACCENT (not via Hud: tests load this script without the HUD)
-## REACTION TABLE (the catalogue): id -> face state (full-a), anim, dur s, prio (higher cuts lower), cd s (per node), banner
-## (shown first for "bdur" s), symbol (corner, fx_*), glitch.
+## REACTION TABLE (the catalogue): id -> face state (full-a), anim, dur s, prio (higher cuts lower), cd s (per node),
+## symbol (corner, fx_*), glitch. A face never shows while a moment plays; the upgrade's comes after it.
 const REACT := {
 	"BOOT":        {"state": "neutral",  "anim": "boot",   "dur": 1.4, "prio": 5, "cd": 999.0},
-	"CAPTURE":     {"state": "happy",    "anim": "hop",    "dur": 2.2, "prio": 6, "cd": 1.5, "banner": "CAPTURED", "bdur": 1.0, "glitch_in": 0.25},
-	"UNDER_ATTACK": {"state": "worried", "anim": "shake",  "dur": 1.9, "prio": 4, "cd": 9.0, "banner": "UNDER_ATTACK", "bdur": 0.9},
+	"CAPTURE":     {"state": "happy",    "anim": "hop",    "dur": 2.2, "prio": 6, "cd": 1.5},
+	"UNDER_ATTACK": {"state": "worried", "anim": "shake",  "dur": 1.0, "prio": 4, "cd": 9.0},
 	"HEAVY":       {"state": "shocked",  "anim": "jitter", "dur": 1.2, "prio": 4, "cd": 6.0, "glitch": 0.3},
 	"FALLING":     {"state": "shocked",  "anim": "jitter", "dur": 1.4, "prio": 5, "cd": 6.0, "glitch": 0.7},
 	"DEFENDED":    {"state": "happy",    "anim": "bob",    "dur": 1.3, "prio": 2, "cd": 10.0},
-	"UPGRADED":    {"state": "happy",    "anim": "hop",    "dur": 2.0, "prio": 4, "cd": 2.0, "banner": "UPGRADE", "bdur": 0.9},
+	"UPGRADED":    {"state": "happy",    "anim": "hop",    "dur": 1.1, "prio": 4, "cd": 2.0},
 	"TIER_LOST":   {"state": "worried",  "anim": "sag",    "dur": 1.6, "prio": 4, "cd": 2.0, "glitch": 0.4},
-	"FULL":        {"state": "happy",    "anim": "bob",    "dur": 1.3, "prio": 2, "cd": 25.0, "banner": "FULL", "bdur": 1.3},
-	"SENT":        {"state": "angry",    "anim": "pop",    "dur": 0.9, "prio": 2, "cd": 4.0},
 	"ARRIVED":     {"state": "happy",    "anim": "bob",    "dur": 0.8, "prio": 1, "cd": 6.0},
 	"RELAY_FIRED": {"state": "angry",    "anim": "shake",  "dur": 1.4, "prio": 3, "cd": 3.0},
 	"POWER_GOOD":  {"state": "happy",    "anim": "hop",    "dur": 1.4, "prio": 3, "cd": 4.0},
@@ -94,6 +99,8 @@ var idle_next := {}                # node id -> _clock of its next idle peek
 var log_: Array = []               # [clock, node, reaction, seat]: every start (tests / the report)
 var missing := {}                  # node id -> the structure key without a screen mesh (no_screen())
 var _keep := {}                    # node id -> _clock until which its number may not be covered (a line goes in, a capture)
+var _in := {}                      # node id -> {seat: _clock its bodies last went in}
+var moment_log: Array = []         # [clock, node, moment]: every start (tests / the probe)
 var _last_idle := -99.0
 var _tiers := {}
 var _booted := false
@@ -141,6 +148,9 @@ func notice(id: int, text: String, col: Color) -> void:
 	## A node-level notice on node id's screen for FLASH_S (the same node again replaces it).
 	if not screens.has(id) or text.strip_edges() == "":
 		return
+	var vp: VatScreen = screens[id]["vp"]
+	if vp.moment != "" and int(MOMENTS[vp.moment]) < 4:   # a word for the player goes before the small moments
+		vp.stop()
 	flashes[id] = {"text": word(text), "col": col.lerp(Color.WHITE, 0.25), "t": FLASH_S}
 	if _log:                                          # dev --screen-log: when each notice showed (picks a shot's time)
 		print("SCREEN t=%.1f node %d %s" % [float(main.sim.time), id, word(text).replace("\n", " / ")])
@@ -170,6 +180,9 @@ func hold_counts(on: bool) -> void:
 	flashes.clear()
 	override.clear()
 	_boot_at.clear()
+	for id in screens:
+		(screens[id]["vp"] as VatScreen).stop()
+		(screens[id]["vp"] as VatScreen).end_pops()
 	sync()
 	for id in screens:
 		(screens[id]["vp"] as VatScreen).tick(0.0)
@@ -189,7 +202,7 @@ func _process(dt: float) -> void:
 	_clock += dt
 	_lines_in()
 	for id in flashes.keys():
-		if counting(id):                               # (a word waits for the number, a stale one goes)
+		if counting(id) or _big(id):                   # (a word waits for the number, a stale one goes)
 			flashes[id]["wait"] = float(flashes[id].get("wait", 0.0)) + dt
 			if float(flashes[id]["wait"]) > KEEP_S:
 				flashes.erase(id)
@@ -208,8 +221,15 @@ func _process(dt: float) -> void:
 		for id in screens:                            # a playing reaction animates every frame, a number with a line going in counts it body by body
 			if playing.has(id) or counting(id):
 				_show(main.sim.nodes[id], screens[id], _tiers)
+	var movers := 0
 	for id in screens:
-		(screens[id]["vp"] as VatScreen).tick(dt)
+		var vp: VatScreen = screens[id]["vp"]
+		vp.tick(dt)
+		movers += int(vp.moving())
+	while movers > MOVING_MAX:
+		if not _still_one():
+			break
+		movers -= 1
 
 
 # ------------------------------------------------------------------ placing the picture on the model's own glass
@@ -329,7 +349,11 @@ func _lines_in() -> void:
 		return
 	for h in main.sim.hordes:
 		if ahead.has(h["id"]):
-			_keep[int(h["target"])] = _clock + KEEP_S
+			var id := int(h["target"])
+			_keep[id] = _clock + KEEP_S
+			if not _in.has(id):
+				_in[id] = {}
+			_in[id][h["owner"]] = _clock
 
 
 func counting(id: int) -> bool:
@@ -355,6 +379,98 @@ func _steady(s: Dictionary, text: String, owner: String, busy: bool) -> String:
 	return text
 
 
+# ------------------------------------------------------------------ the moving moments (0.38.0: VatScreen plays them)
+func moment(id: int, what: String) -> bool:
+	## Play moment `what` on node id's screen when it may (MOMENTS: the order; MOVING_MAX). It ends by itself in the plain picture.
+	if hold or _ended or not screens.has(id) or override.has(id):
+		return false
+	var s: Dictionary = screens[id]
+	var vp: VatScreen = s["vp"]
+	var prio := int(MOMENTS[what])
+	if s["face"] == null or not is_instance_valid(s["face"]) or not (s["face"] as Node3D).is_visible_in_tree():
+		return false
+	if prio < 6 and (int(s.get("vs", 1)) >= 7 or main.sim.collapsed.get(id, false)):
+		return false
+	if vp.moment != "":
+		var cur := int(MOMENTS[vp.moment])
+		if prio == cur:
+			vp.again = vp._clock                          # (one more line goes in / one more bite: it runs on)
+		if prio <= cur:
+			return false
+	elif prio < 4:
+		if flashes.has(id) and not counting(id):       # a word is up
+			return false
+		var p: Dictionary = playing.get(id, {})
+		if not p.is_empty() and (int(p["prio"]) >= 3 or what == "idle"):
+			return false
+	if not vp.moving() and not _room(prio):
+		return false
+	vp.play(what, Rules.seat_color(str(s["was"])) if str(s.get("was", "")) != "" else Rules.NEUTRAL)
+	started[id] = _clock
+	_next_idle(id)
+	moment_log.append([snappedf(_clock, 0.01), id, what])
+	if moment_log.size() > 4000:
+		moment_log.pop_front()
+	if _log:
+		print("SCREEN_MOMENT t=%.1f node %d %s" % [float(main.sim.time), id, what])
+	return true
+
+
+func _big(id: int) -> bool:
+	var m: String = (screens[id]["vp"] as VatScreen).moment if screens.has(id) else ""
+	return m != "" and int(MOMENTS[m]) >= 4
+
+
+func _lowest() -> Array:
+	## [how many screens move, the one that matters least, its prio]: a shield's pop counts below every moment, Last Stand above.
+	var n := 0
+	var low: VatScreen = null
+	var low_p := 99
+	for id in screens:
+		var vp: VatScreen = screens[id]["vp"]
+		if not vp.moving():
+			continue
+		n += 1
+		var p := int(MOMENTS[vp.moment]) if vp.moment != "" else (-1 if vp.popping() and int(vp.look.get("vs", 0)) < 7 else 99)
+		if p < low_p:
+			low_p = p
+			low = vp
+	return [n, low, low_p]
+
+
+func _room(prio: int) -> bool:
+	var l := _lowest()
+	if int(l[0]) < MOVING_MAX:
+		return true
+	if int(l[2]) >= prio:
+		return false
+	return _still_one()
+
+
+func _still_one() -> bool:
+	## The screen that matters least goes back to its plain picture.
+	var l := _lowest()
+	if l[1] == null:
+		return false
+	(l[1] as VatScreen).stop()
+	(l[1] as VatScreen).end_pops()
+	return true
+
+
+func _went_in(id: int, side: String, friends: bool) -> bool:
+	## Did bodies of `side`'s friends (or enemies) go into node id just now?
+	var d: Dictionary = _in.get(id, {})
+	for seat in d:
+		if _clock - float(d[seat]) < IN_S and main.sim.allied(seat, side) == friends:
+			return true
+	return false
+
+
+func _next_idle(id: int) -> void:
+	var mine: bool = hud != null and main.sim.nodes[id]["owner"] == hud.human
+	idle_next[id] = _clock + (rng.randf_range(QUIET_MIN, QUIET_MAX) if mine else rng.randf_range(IDLE_MIN, IDLE_MAX))
+
+
 # ------------------------------------------------------------------ what the screen shows
 func _show(n: Dictionary, s: Dictionary, tiers: Dictionary) -> void:
 	var sim = main.sim
@@ -369,8 +485,13 @@ func _show(n: Dictionary, s: Dictionary, tiers: Dictionary) -> void:
 		n["owner"] = soon["owner"]
 		n["units"] = soon["units"]
 	var owner: String = n["owner"]
-	if owner != str(s.get("shown_owner", owner)) and owner != "":   # taken: the number beats once in the new colour
-		s["pulse_t"] = _clock
+	var vp: VatScreen = s["vp"]
+	var gone: bool = sim.collapsed.get(id, false)
+	var taken: bool = owner != str(s.get("shown_owner", owner)) and owner != ""
+	if taken:                                          # the goo of the new owner runs over the screen
+		s["was"] = str(s["shown_owner"])
+		if not moment(id, "captured"):
+			s["pulse_t"] = _clock                      # (no room for it: the number beats once in the new colour)
 		_keep[id] = _clock + KEEP_S
 	s["shown_owner"] = owner
 	var ink := face_ink(owner)
@@ -381,7 +502,15 @@ func _show(n: Dictionary, s: Dictionary, tiers: Dictionary) -> void:
 	var look := {}
 	var busy := counting(id)
 	text = _steady(s, text, owner, busy and _clock < float(_keep[id]) - KEEP_S + 0.3)   # (the line is in: what it makes now counts up)
-	var f: Dictionary = {} if busy else flashes.get(id, {})
+	var v := int(text) if text.is_valid_int() and not gone else -1   # (?? and ? say nothing: no moment gives them away)
+	var was_v := int(s.get("shown_v", -1))
+	if v >= 0 and was_v >= 0 and owner != "" and not taken:
+		if v < was_v and _went_in(id, owner, false):
+			moment(id, "hit")
+		elif v > was_v and _went_in(id, owner, true):
+			moment(id, "arrive")
+	s["shown_v"] = v
+	var f: Dictionary = {} if busy or _big(id) else flashes.get(id, {})
 	if not f.is_empty():
 		text = f["text"]
 		ink = f["col"]
@@ -400,32 +529,21 @@ func _show(n: Dictionary, s: Dictionary, tiers: Dictionary) -> void:
 	if busy and not p.is_empty() and int(p["prio"]) < 7:   # no face, no banner over a number that is changing
 		playing.erase(id)
 		p = {}
-	if not p.is_empty() and owner != "" and f.is_empty() and not override.has(id):   # REACT faces / banners over any state
+	if not p.is_empty() and owner != "" and f.is_empty() and not override.has(id) and vp.moment == "":   # REACT faces over any state
 		var r: Dictionary = REACT[p["id"]]
 		var age := _clock - float(p["t0"])
 		if age >= float(p.get("dur", r["dur"])):
 			playing.erase(id)                          # ... and the state comes back after
 		else:
 			var faction := str(sim.factions.get(owner, "vex"))
-			var gin := float(r.get("glitch_in", 0.0))
 			look = {"ai": VatScreen.art_ai(faction), "state": p.get("state", r["state"]), "anim": p.get("anim", r["anim"]),
 					"energy": float(AiScreens.PERSONA.get(faction, AiScreens.PERSONA["vex"])["energy"]),
 					"glitch": float(r.get("glitch", 0.0)), "glitch_col": face_ink(owner), "react": p["id"], "react_n": p["n"],
 					"seed": id, "tint": face_ink(owner)}   # 0.30.7 TINT (Daniele 12-02): the face in the seat ink = the digits
-			if gin > 0.0 and age < gin:                # the capture: the old screen glitches out first
-				look["mode"] = "count"
-				look["glitch"] = 1.0
-				look["text"] = text
-				look["ink"] = ink
-			elif r.has("banner") and age < gin + float(r["bdur"]):
-				look["mode"] = "banner"
-				look["banner"] = r["banner"]
-				look["banner_col"] = RED_INK if r["banner"] == "UNDER_ATTACK" else face_ink(owner)
-			else:
-				look["mode"] = "face"
+			look["mode"] = "face"
 			if str(p.get("symbol", "")) != "":
 				sym = p["symbol"]
-				sym_col = face_ink(owner)     # 0.30.7 ONE MAIN COLOUR: banners, tears and the corner symbol in the seat ink too
+				sym_col = face_ink(owner)     # 0.30.7 ONE MAIN COLOUR: tears and the corner symbol in the seat ink too
 	if look.is_empty():
 		look = {"mode": mode, "text": text, "ink": ink,
 				"pulse": maxf(0.0, float(s.get("pulse_t", -9.0)) + 0.3 - _clock) / 0.3}
@@ -434,6 +552,12 @@ func _show(n: Dictionary, s: Dictionary, tiers: Dictionary) -> void:
 			for k in ["vs", "frac", "pts", "secs"]:
 				if st.has(k):
 					look[k] = st[k]
+			if int(st["vs"]) in [7, 9]:                # the goo behind the number sways at the tick, not every frame
+				look["beat"] = int(_clock / TICK)
+			look["seat"] = Rules.seat_color(owner) if owner != "" else Rules.NEUTRAL
+			if gone:                                   # launched: the rocket leaves, the glass stays dark
+				look["mode"] = "state" if vp.moment == "launch" else "off"
+				st = {"vs": 1, "frame": Color(0, 0, 0, 0), "frame_w": 4.0}
 	var shields := NodeNoir.shield_count(float(n["armour_cap"])) if owner != "" and int(st["vs"]) <= 6 else 0
 	if shields > 0 and str(look["mode"]) in ["state", "count"]:   # ARMOUR: 1-3 small shields under the number, in the owner's colour
 		look["shields"] = shields
@@ -443,13 +567,17 @@ func _show(n: Dictionary, s: Dictionary, tiers: Dictionary) -> void:
 	look["frame_w"] = st["frame_w"]
 	look["stripes"] = st.get("stripes", 0.0)
 	look["scale"] = scale_k
-	look["symbol"] = sym
+	look["symbol"] = sym if not gone else ""
 	look["symbol_col"] = sym_col
 	look["symbol_lift"] = snappedf(lift, 0.25)
 	s["text"] = text
 	s["owner"] = owner
 	s["vs"] = int(st["vs"])
-	(s["vp"] as VatScreen).set_look(look)
+	if int(st["vs"]) == 8:
+		s["last3"] = _clock
+		if absf(vp.left - float(st["left"])) > 0.15:
+			vp.left = float(st["left"])
+	vp.set_look(look)
 
 
 func screen_state(n: Dictionary, s: Dictionary, tiers: Dictionary) -> Dictionary:
@@ -470,7 +598,7 @@ func screen_state(n: Dictionary, s: Dictionary, tiers: Dictionary) -> Dictionary
 		var frac := snappedf(secs / full, 0.01) if full > 0.0 else 0.0
 		if int(tiers[id]) == 0:
 			if secs <= FINAL_S:
-				return {"vs": 8, "frame": VatScreen.RED, "frame_w": 4.0, "stripes": 16.0, "secs": str(maxi(int(ceil(secs)), 1))}
+				return {"vs": 8, "frame": VatScreen.RED, "frame_w": 4.0, "stripes": 16.0, "secs": str(maxi(int(ceil(secs)), 1)), "left": secs}
 			return {"vs": 7, "frame": VatScreen.RED, "frame_w": 4.0, "stripes": 16.0, "frac": frac,
 					"pts": Sim.launch_points(n) if Rules.quota and Sim.launchable(n) else 0}
 		return {"vs": 9, "frame": VatScreen.AMBER, "frame_w": 4.0, "stripes": 10.0, "frac": frac}
@@ -528,6 +656,8 @@ func react(id: int, what: String, extra := {}) -> bool:
 			return false
 	elif prio < 6 and _clock - float(started.get(id, -99.0)) < GAP:
 		return false
+	if what in ["IDLE", "PEEK"] and (screens[id]["vp"] as VatScreen).moment != "":
+		return false
 	_n += 1
 	var p := {"id": what, "t0": _clock, "prio": prio, "n": _n, "seat": n["owner"]}
 	for k in ["state", "anim", "symbol", "dur"]:
@@ -536,7 +666,7 @@ func react(id: int, what: String, extra := {}) -> bool:
 	playing[id] = p
 	started[id] = _clock
 	cds[key] = _clock + float(r["cd"])
-	idle_next[id] = _clock + rng.randf_range(IDLE_MIN, IDLE_MAX)
+	_next_idle(id)
 	log_.append([snappedf(_clock, 0.01), id, what, n["owner"]])
 	if log_.size() > 4000:
 		log_.pop_front()
@@ -546,7 +676,7 @@ func react(id: int, what: String, extra := {}) -> bool:
 
 
 func on_capture(id: int, new_owner: String, _old: String) -> void:
-	## main._on_captured: the old AI glitches out, CAPTURED in the new owner's AI colour, the new AI boots happy.
+	## main._on_captured: the new AI is happy (the number first: KEEP_S; the goo over the screen is _show's, as soon as it is seen).
 	if screens.has(id):
 		screens[id]["owner"] = new_owner
 		cds.erase("CAPTURE|" + str(id))
@@ -564,6 +694,12 @@ func _triggers() -> void:
 		if not screens.has(id):
 			continue
 		var s: Dictionary = screens[id]
+		if sim.collapsed.get(id, false):
+			if not s.has("launched"):                  # its last 3 s were on the screen: the rocket takes off
+				s["launched"] = true
+				if _clock - float(s.get("last3", -9.0)) < 0.5:
+					moment(id, "launch")
+			continue
 		var owner: String = n["owner"]
 		var units := float(n["units"])
 		var tier := int(n.get("tier", 1))
@@ -572,7 +708,10 @@ func _triggers() -> void:
 				on_capture(id, owner, str(s.get("seen_owner", "")))
 		elif owner != "":
 			if tier > int(s["tier"]):
-				react(id, "UPGRADED")
+				var late: float = VatScreen.Motion.dur("upgraded") if not _masked(n) and moment(id, "upgraded") else 0.0
+				if late > 0.0:
+					started.erase(id)                  # (GAP is between two faces: the gear goes straight on into the happy one)
+				react(id, "UPGRADED", {"dur": late + float(REACT["UPGRADED"]["dur"])})
 			elif tier < int(s["tier"]):
 				react(id, "TIER_LOST")
 			var cap: float = sim.node_cap(n)
@@ -591,7 +730,8 @@ func _triggers() -> void:
 				react(id, "ARRIVED")
 			var full := cap > 0.0 and units >= cap - 0.01
 			if full and not bool(s["full"]):
-				react(id, "FULL")
+				if not _masked(n):                     # (a rival's ?? never says that it is full)
+					moment(id, "full")
 			s["full"] = full
 			s["attacked"] = attacked
 			var warned: bool = sim.is_warned(id)
@@ -631,10 +771,17 @@ func _triggers() -> void:
 			if screens.has(id) and n["owner"] != "" and _clock >= float(idle_next.get(id, 0.0)) and not playing.has(id) \
 					and screen_shown(id):
 				var quiet := _clock - float(started.get(id, 0.0))
+				var mine: bool = hud != null and n["owner"] == hud.human
+				if mine and not bool(screens[id].get("bubble", false)):    # your side: a bubble and its AI's face in turn
+					screens[id]["bubble"] = true
+					if moment(id, "idle"):
+						_last_idle = _clock
+						break
+				screens[id]["bubble"] = false
 				if react(id, "IDLE" if quiet > IDLE_MAX else "PEEK"):
 					_last_idle = _clock
 					break
-				idle_next[id] = _clock + rng.randf_range(IDLE_MIN, IDLE_MAX)
+				_next_idle(id)
 
 
 func _read_events() -> void:
@@ -647,7 +794,7 @@ func _read_events() -> void:
 		_ev_i += 1
 		match str(e.get("type", "")):
 			"send":
-				react(int(e.get("from", -1)), "SENT")
+				moment(int(e.get("from", -1)), "sent")
 			"relay_fired":
 				react(int(e.get("node", -1)), "RELAY_FIRED")
 			"monster_launch":
@@ -716,6 +863,10 @@ func relay_ready(id: int) -> bool:
 	if n["relay"] == "" or n["owner"] != hud.human or sim.collapsed.get(id, false) or sim.relay_fixed(id):
 		return false
 	return n["relay_cd"] <= 0.0 and n["relay_phase"] == "" and not sim.is_relay_locked(id) and not sim.relay_held(id) and not sim.relay_states(n).is_empty()
+
+
+func _masked(n: Dictionary) -> bool:
+	return count_text(n).begins_with("?")
 
 
 func count_text(n: Dictionary) -> String:
