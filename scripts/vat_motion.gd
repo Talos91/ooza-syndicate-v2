@@ -88,10 +88,6 @@ static func layers(c: CanvasItem, m: Dictionary, z: String, at: float, tint: Col
 		put(c, l["tex"], Vector2(k[1] * f, k[2]), Vector2(k[3], k[4]), deg_to_rad(k[5] * f), Color(tint, k[6]), float(l.get("shade", 1.0)))
 
 
-static func ease_(a: float, b: float, t: float) -> float:
-	return smoothstep(a, b, t)
-
-
 static func over(a: float, b: float, t: float, o: float) -> float:
 	## 0 -> 1 between a and b, a little past it on the way in.
 	var k := clampf((t - a) / (b - a), 0.0, 1.0)

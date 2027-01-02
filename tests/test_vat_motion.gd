@@ -35,6 +35,7 @@ func _calm() -> void:
 	vc._boot_at.clear()
 	vc._in.clear()
 	vc._keep.clear()
+	vc.started.clear()
 	for id in vc.screens:
 		_vp(id).stop()
 		_vp(id).end_pops()
@@ -142,7 +143,7 @@ func _run() -> void:
 	_steps(0.15)
 	check(_vp(mine).moment == "upgraded", "a new tier: upgraded (%s)" % _vp(mine).moment)
 	_steps(1.9)
-	check(_vp(mine).moment == "" and vc.playing.get(mine, {}).get("id", "") == "UPGRADED", "then its AI is happy")
+	check(_vp(mine).moment == "" and vc.playing.get(mine, {}).get("id", "") == "UPGRADED", "then its AI is happy (%s)" % str(vc.playing.get(mine, {})))
 	_calm()
 	n_mine["units"] = S.node_cap(n_mine)
 	_steps(0.15)

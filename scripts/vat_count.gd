@@ -709,6 +709,8 @@ func _triggers() -> void:
 		elif owner != "":
 			if tier > int(s["tier"]):
 				var late: float = VatScreen.Motion.dur("upgraded") if not _masked(n) and moment(id, "upgraded") else 0.0
+				if late > 0.0:
+					started.erase(id)                  # (GAP is between two faces: the gear goes straight on into the happy one)
 				react(id, "UPGRADED", {"dur": late + float(REACT["UPGRADED"]["dur"])})
 			elif tier < int(s["tier"]):
 				react(id, "TIER_LOST")
