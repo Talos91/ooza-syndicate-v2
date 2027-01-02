@@ -108,6 +108,8 @@ func _armies(army: String) -> void:
 				check(_up(id), "%s %s: the second tap of a double tap at %.2f leaves the sheet open" % [who, _name(id), fy])
 			if slot == "map":                          # its sheet is up: the next skill's name shows under it
 				var next := str(ids[(i + 1) % ids.size()])
+				if not _up(id):
+					await _tap(_spot(_btn(_name(id))))
 				var done := _btn("DONE")
 				var at := _spot(_btn(_name(next)), 0.88)
 				if done != null and not done.get_global_rect().has_point(at):
