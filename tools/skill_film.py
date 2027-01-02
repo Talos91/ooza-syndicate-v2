@@ -11,7 +11,7 @@ from PIL import Image, ImageChops, ImageDraw
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace("\\", "/")
 OPT = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith("--") and "=" in a); ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 FILMS = OPT.get("films", os.path.dirname(HERE) + "/skill-films").replace("\\", "/"); WT = OPT.get("wt", HERE).replace("\\", "/")
-GODOT = "C:/Users/itisf/projects/Ooze Syndicate/Tools/Godot"; HAND = OPT.get("hand", "C:/Users/itisf/projects/Ooze Syndicate/References/Art direction 2027-01 - overseer hand/stand-in")
+GODOT = "C:/Users/itisf/projects/Ooze Syndicate/Tools/Godot"; HAND = OPT.get("hand", "C:/Users/itisf/projects/Ooze Syndicate/References/Art direction 2027-01 - overseer hand/output/hand-2/game")
 SCENES = re.findall(r'^\t"(\w+)": \{', open(HERE + "/tests/skill_film.gd", encoding="utf-8").read(), re.M)
 TIP = (0.1706, 0.1365); TALL = 175      # the claw tip in the hand's picture; the hand's height in the clip
 W, H, FADE, FOLD = 960, 540, 12, 30                # picture, loop fade in frames, frames per second
