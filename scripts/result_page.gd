@@ -90,7 +90,7 @@ static func draw(s: MatchScreens, d: Dictionary) -> Dictionary:
 		for l in (pay as Dictionary).get("lines", []):
 			for k in tot.keys():
 				tot[k] = int(tot[k]) + int((l as Dictionary).get(k, 0))
-	var wells := [["CUR-1", "soft", "+%d SCRAP"], ["", "xp", "+%d XP"], ["CUR-2", "premium", "+%d CHIPS"]].filter(func(c): return int(tot[c[1]]) > 0 or c[1] == "xp")
+	var wells := [["CUR-1", "soft", "+%d SCRAP"], ["", "xp", "+%d XP"], ["CUR-2", "premium", "+%d CHIPS"]].filter(func(c): return int(tot[c[1]]) > 0 or (c[1] == "xp" and not d.get("lesson", false)))   # (the tutorial pays nothing: no "+0 XP")
 	var metrics: Array = d.get("metrics", [])
 	MenuBits.plate(st, x - (8.0 if i5 else 0.0), 6.0 if i5 else 10.0, rw + (8.0 if i5 else 0.0), (10.0 if i5 else 0.0) + 8.0 + 30.0 * wells.size() + 37.0 + 20.0 * metrics.size() + 4.0, Color("96623a"), 0.88)
 	y = 16.0 if i5 else 18.0

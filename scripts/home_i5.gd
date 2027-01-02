@@ -120,7 +120,7 @@ static func draw(m) -> void:
 	var back: bool = not HudI5.net().rejoin.is_empty()                 # dropped out of a room: back into the same seat
 	var least: float = 44.2 / (UiKit.pt_per_px(m.get_viewport().get_visible_rect().size) * m.content.scale.y) / u
 	var step := maxf(140.0, least + 1.0)                  # a small phone: further apart, so that no touch meets the next
-	var n_keys := 2 + (1 if back else 0)   # ONLINE is behind PLAY (PlayPick); here only the way back into a room
+	var n_keys := 3 + (1 if back else 0)   # ONLINE is behind PLAY (PlayPick); here only the way back into a room
 	var y0 := 576.0 - (step * n_keys + 34.0) / 2.0
 	var ky := func(i: int) -> float: return y0 + 21.0 + step * i + (step - 140.0) / 2.0
 	put.call("panel", Rect2(1932, y0, 570, step * n_keys + 34.0), R, P)
@@ -147,6 +147,9 @@ static func draw(m) -> void:
 	if bar.size.x > bar.size.y:
 		art.calls.append(func(ci): ci.draw_colored_polygon(HudP1.round_rect_pts(bar, bar.size.y / 2.0), Kit45.TEAL44))
 	hit.call(Rect2(1956, k1, 522, 132), R, P, "CHALLENGES", m.show_challenges).tooltip_text = "%d TO CLAIM" % n if n > 0 else ""
+	var kt: float = ky.call(n_keys - 2)                   # THE TUTORIAL: one round with the basics, any time
+	say.call("TUTORIAL", Rect2(2014, kt + 40.0, 406, 52), R, P, 15.0, Kit45.INK44)
+	hit.call(Rect2(1956, kt, 522, 132), R, P, "TUTORIAL", m.main.start_lessons)
 	_match(m, art, st, put, say, hit, at, R, P, u, ky.call(n_keys - 1))
 	# --- the foot: the tube across the whole screen, the housing, PLAY
 	var pg := PageI5.open(m, st)                          # (the bar as on every page: the same size at the same place, so it never jumps)

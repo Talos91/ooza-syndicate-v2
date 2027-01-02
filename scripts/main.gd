@@ -174,6 +174,7 @@ var relaunched := false                          # AUDIT FIX: this scene came fr
 var end_shot := ""                               # UI: --end-shot=win|lose|draw|details|pause|settings|out|reconnect (_end_shot)
 # --- AUDIT FIX (2026-09-28, audit-sim A4 + audit-client A1): a room's settings never stay applied offline ---
 static var own_settings := {}                    # the player's own LAST STAND / ABILITIES / HIDDEN COUNTS, taken offline
+var lesson: LessonGuide = null                   # THE TUTORIAL: its guide while this match is the lesson round (start_lessons)
 static var room_rules := false                   # a room's round wrote its settings and numbers into Rules (Net._launch)
 # --- end AUDIT FIX ---
 
@@ -230,6 +231,7 @@ func _ready() -> void:
 		map_path = relaunch["map"]
 		map_explicit = true
 	menu_open = str(relaunch.get("menu", ""))
+	var to_lessons: bool = relaunch.get("lessons", false)   # THE TUTORIAL again (RESTART MATCH)
 	relaunch = {}
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--progress="):              # PROGRESSION screenshot helper: a scratch save, never the real one
@@ -334,7 +336,9 @@ func _ready() -> void:
 	if window_size != Vector2i.ZERO:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 		DisplayServer.window_set_size(window_size)
-	if map_explicit or demo or scenario != "" or not shots.is_empty():
+	if to_lessons:
+		start_lessons()
+	elif map_explicit or demo or scenario != "" or not shots.is_empty():
 		_start_map(map_path)
 	else:
 		if not map_explicit and last_map_path != "":   # MAIN MENU keeps the last map played (0.19.0)
@@ -360,6 +364,7 @@ func _ready() -> void:
 				(menu_layer as Menu).mode = arg.substr(12)
 			elif arg.begins_with("--menu-colour="):        # screenshot helper: pre-set SETUP's YOUR COLOUR
 				(menu_layer as Menu).colour = arg.substr(14)
+		_offer_lessons()                               # THE TUTORIAL: asked once, a new player
 		if menu_open != "":                              # (ARMIES from a result)
 			(menu_layer as Menu).call("show_" + menu_open)
 			menu_open = ""
@@ -661,6 +666,42 @@ func start_match(path: String, faction: String, seat_factions: Dictionary, level
 	VersusScreen.hold_match(self)                      # UI: the VERSUS card over the built match, held paused until it ends
 
 
+func start_lessons() -> void:
+	## THE TUTORIAL (lesson_guide.gd): one guided round that covers the basics - HOME's TUTORIAL key, the one-time offer, RESTART MATCH.
+	room_rules = true                                  # (the player's own toggles and numbers come back with the next scene)
+	Rules.apply_balance("")
+	Rules.abilities_on = true
+	Rules.last_stand = false
+	Rules.hide_enemy_counts = false
+	var kept := last_map_path
+	lesson = LessonGuide.new()
+	start_match(LessonGuide.MAP, "vex", {"B": "ember"}, "Training", "1v1", "faction", {"active": "surge", "map": "demolish"})
+	last_map_path = kept                               # (HOME keeps the map you picked)
+	ais.clear()                                        # the rival does only what a step needs
+	sim.vls_enabled = false
+	sim.match_hard_end = INF
+	add_child(lesson)
+	lesson.setup(self)
+
+
+func start_first_match() -> void:
+	## After the tutorial: a normal match against the Training AI on the map just learned.
+	relaunch = {"map": LessonGuide.MAP, "faction": "vex", "rival": "ember", "ai": "Training", "mode": "1v1", "colour": "faction",
+			"loadout": {"active": "surge", "map": "demolish"}}
+	get_tree().reload_current_scene()
+
+
+func _offer_lessons() -> void:
+	var args := OS.get_cmdline_user_args()
+	if DisplayServer.get_name() == "headless" or Net.in_room() or menu_open != "" \
+			or ("--no-telemetry" in args and not "--offer-lessons" in args) or Array(args).any(func(a): return a.begins_with("--menu-")):
+		return                                         # (never on a screenshot / test run unless it asks)
+	if Lessons.offer_due():
+		var o := Lessons.Offer.new()
+		o.main = self
+		add_child(o)
+
+
 var _online_card_pending := false                     # UI: set by _start_online, read once by _start_map
 var _staged := false                                  # STAGED LOAD: this online round's world is built a step per frame (_start_map)
 var load_progress := -1.0                             # STAGED LOAD: 0..1 through the build (the VERSUS card's bar); -1: not staged
@@ -895,6 +936,8 @@ func _my_name() -> String:
 func restart() -> void:
 	relaunch = {"map": map_path, "faction": SEAT_FACTIONS[HUMAN], "rival": SEAT_FACTIONS["B"], "ai": ai_level, "mode": mode, "colour": color_choice,
 			"loadout": LOADOUTS.get(HUMAN, {})}
+	if lesson:
+		relaunch = {"lessons": true}
 	get_tree().reload_current_scene()
 
 
@@ -994,6 +1037,10 @@ static func restore_own_settings() -> void:
 
 func to_menu(page := "") -> void:
 	## `page` (UI, Alpha 21: the result screen's CONTINUE / CHANGE LOADOUT): open that menu page instead of MAIN.
+	if lesson:                                         # THE TUTORIAL: nothing of it is a match you played or a setup you picked
+		relaunch = {}
+		get_tree().reload_current_scene()
+		return
 	if started and not sim.over:   # PROGRESSION (Alpha 21): left early
 		_telemetry_match(true)
 		Telemetry.perf_event("match")
@@ -1709,6 +1756,8 @@ func _place_camera() -> void:
 func node_action(method: String, id: int, args := {}) -> bool:
 	## Every tap gives feedback (Alpha 11): what happened, or why it couldn't. Online guests send the
 	## order to the host, which runs perform() for their seat and answers with the same line.
+	if lesson and not lesson.allows(method, id, args):
+		return false
 	if online and not Net.started:                    # (the waiting text in the middle says why - HUD pass)
 		return false
 	if online and not Net.is_host():
@@ -1860,7 +1909,7 @@ func _process(delta: float) -> void:
 				ai.think(sim, dt)
 			sim.step(dt)
 	elif not paused:
-		var sdt := dt
+		var sdt: float = lesson.tick(dt) if lesson else dt
 		# PROTO DEBUG: GAME SPEED runs the whole sim (AI included) xN in chunks of at most Rules.DEBUG_SUBSTEP
 		var reps := 1
 		var speed := debug_speed()
@@ -2245,6 +2294,11 @@ func _on_finished_server(winner: String) -> void:
 
 
 func _on_finished(winner: String) -> void:
+	if lesson:                                         # THE TUTORIAL: saved as its own, never a played match (no XP, no history)
+		lesson.finish(winner)
+		hud.close_inspector()
+		hud.show_end(winner)
+		return
 	var path := Telemetry.save(sim, map.get("code", ""), trace)
 	print("match over, winner ", winner, " - telemetry ", path)
 	Telemetry.perf_event("match")                      # PROGRESSION (Alpha 21): this match's frame times
@@ -2883,7 +2937,7 @@ func _flush_inspect() -> void:
 		_pending_inspect = -1
 		# only your own nodes open the ring (Daniele, 0.18.7: "i shouldn't be able to click enemy vault ... an
 		# empty radial menu appears"); enemy, neutral and allied nodes are read from their badges
-		if not paused and not sim.over and sim.nodes[id]["owner"] == HUMAN:   # Alpha 11 game.gd:588: never over the pause or end panel
+		if not paused and not sim.over and sim.nodes[id]["owner"] == HUMAN and (lesson == null or lesson.can_inspect(id)):   # Alpha 11 game.gd:588: never over the pause or end panel
 			hud.inspect(id, cam)
 
 
