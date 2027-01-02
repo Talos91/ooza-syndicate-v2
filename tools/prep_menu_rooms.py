@@ -68,6 +68,11 @@ c = op(D2, "01-gorge"); ar = op(D2, "03-arena"); c.alpha_composite(ar); c.alpha_
 g = np.asarray(op(D, "06-screens-mask", "L"), float)[225:1395, 174:2706, None] / 255; m = np.asarray(op(D2, "check-master", "RGB"), float); q = np.asarray(c).astype(float).copy()   # graph and bars from the original
 q[225:1395, 174:2706, :3] = q[225:1395, 174:2706, :3] * (1 - g) + m * g; c = Image.fromarray(q.round().astype("uint8"), "RGBA")
 jars = op(D, "07-jars"); sofa = op(D, "09-sofa"); lord = op(D, "08-overlord"); cart = op(D, "10-cart"); c.alpha_composite(jars); c.alpha_composite(sofa)
+# 2027-01-02 the one Overseer (Daniele: the lizard of VICTORY / DEFEAT): his back, his tail and the shadow he throws on the sofa (seat.py in that folder). Tail and shadow never move: flattened into the room
+P = "../Art direction 2027-01 - overlord lizard/output/home-3-seated"
+def at(n, x, y, w, h): t = Image.new("RGBA", (W, H)); t.paste(shrink(op(P, n), (w, h)), (x, y)); return t
+lord = at("body", 400, 640, 1196, 524); tail = at("tail", 440, 1160, 810, 350); c.alpha_composite(op(P, "shadow")); c.alpha_composite(tail)
+a = np.asarray(cart).copy(); a[1250:1280, 590:640, 3] = np.where(np.asarray(tail)[1250:1280, 590:640, 3] > 40, 0, a[1250:1280, 590:640, 3]); cart = Image.fromarray(a, "RGBA")   # the cut end of the cart's leg lay on his tail
 clear = (1 - al(box)) * (1 - al(sofa)); flat(c, "main")
 seen = clear * (1 - al(ar)) * (1 - al(lord)); gm = op(D2, "02-goo-mask")
 fx("main", np.maximum(goo(gm, seen), currents(gm, seen)), quarter(np.asarray(op(D2, "04-arena-light-mask", "L"), float) / 255 * clear))

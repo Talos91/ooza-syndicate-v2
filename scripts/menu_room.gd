@@ -12,7 +12,7 @@ const DIR := "res://assets/ui/rooms/"
 const CANVAS := Vector2(2880, 1620)
 const CROP := Rect2(174, 225, 2532, 1170)          # what a 2532 x 1170 phone shows
 const RECTS := {
-	"main_lord": Rect2(400, 640, 1196, 524), "main_cart": Rect2(248, 900, 396, 612), "main_lamp": Rect2(116, 304, 628, 580),
+	"main_lord": Rect2(396, 640, 1204, 528), "main_cart": Rect2(248, 900, 396, 612), "main_lamp": Rect2(116, 304, 628, 580),
 	"main_jars": Rect2(336, 440, 376, 140), "lobby_screen": Rect2(1092, 148, 696, 392),
 	"result_screens": Rect2(508, 0, 1948, 952), "result_stand": Rect2(776, 1004, 1324, 592), "result_ring": Rect2(932, 1004, 1016, 212),
 	"result_back": Rect2(844, 460, 1192, 700), "result_front": Rect2(996, 1032, 888, 188)}
