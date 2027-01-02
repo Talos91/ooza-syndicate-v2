@@ -71,6 +71,9 @@ func _buttons() -> Array:
 func _open(page: String) -> void:
 	if not is_instance_valid(m):
 		await _fresh_main()
+	# A sheet a tap opened (a skill's detail, the army's trait) outlives a page rebuild: close it, or it covers every later
+	# button and they all "fail" (0.36.4: the new trait button did that to the whole of ARMIES).
+	m.set("_skill_tip", "")
 	m.call("show_" + page if not page.begins_with("_") else page)
 	await _frames(6)
 
