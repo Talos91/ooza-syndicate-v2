@@ -13,6 +13,9 @@ var worst := INF
 var seen := []
 var hides := {}                                       # step -> the largest share of a number the hand hid
 var numbers := 0
+var hides_w := {}                                     # "step (pose) word" -> the largest share of a word the hand hid
+var words := {}                                       # every word measured
+var probe                                             # TextProbe (loaded late)
 var hand_img := {}
 var ran := []                                         # the parts that came to their end (a script error ends one silently)
 var T                                                 # Lessons (loaded late: the scripts name autoloads)
@@ -87,6 +90,24 @@ func _hides() -> void:
 					k += 1
 		var key := "%s (%s)" % [g.step, h["pose"] if h["pose"] == "drag" else "tap"]
 		hides[key] = maxf(hides.get(key, 0.0), k / 96.0)
+	for id in probe.items:                             # ... and against every word as it is drawn (key names, prices, READY, the card)
+		var ci = probe.items[id]["ci"].get_ref()
+		if ci == null or not ci.is_inside_tree() or not ci.is_visible_in_tree():
+			continue
+		for d in probe.items[id]["list"]:
+			if not d.has("t"):
+				continue
+			var w: Rect2 = ci.get_global_transform_with_canvas() * (d["r"] as Rect2)
+			var k := 0
+			for y in range(6):
+				for x in range(30):
+					var q: Vector2 = (back * (w.position + w.size * Vector2((x + 0.5) / 30.0, (y + 0.5) / 6.0))) / h["size"] + g.HAND_TIP
+					if Rect2(0, 0, 1, 1).has_point(q) and img.get_pixelv(Vector2i(q * Vector2(img.get_size()))).a > 0.5:
+						k += 1
+			words[d["t"]] = true
+			if k > 0:
+				var key := "%s (%s) %s" % [g.step, h["pose"] if h["pose"] == "drag" else "tap", d["t"]]
+				hides_w[key] = maxf(hides_w.get(key, 0.0), k / 180.0)
 
 
 func mouse(p: Vector2, down: bool) -> void:
@@ -194,6 +215,8 @@ func _run() -> void:
 	var sz := arg("size", "812x375").split("x")
 	root.size = Vector2i(int(sz[0]), int(sz[1]))
 	T = load("res://scripts/lessons.gd")
+	probe = load("res://scripts/text_probe.gd")
+	probe.on = true
 	var P = load("res://scripts/progression.gd")
 	var path: String = load("res://scripts/old_progress.gd").tutorial_path
 	var cf := ConfigFile.new()
@@ -274,7 +297,7 @@ func _play() -> void:
 		return
 	check(g.step == "take1", "it starts with TAKE")
 	check(not m.hud.nav12 or not m.hud.nav12.visible, "the score bar makes room for the card")
-	await frames(60)
+	await frames(45)                                   # (the hand is on its way)
 	await shot("1-take")
 	# --- TAKE, wrong first
 	await drag(at(0), at(8))
@@ -345,8 +368,11 @@ func _play() -> void:
 	ran.append("play")
 	check(worst > 0.0, "the card and SKIP never touch a platform (nearest %.0f px)" % worst)
 	print("HAND  hides at most, of one number: ", hides)
-	var taps := hides.keys().filter(func(k): return "tap" in k and hides[k] > 0.15)
+	var taps := hides.keys().filter(func(k): return "tap" in k and hides[k] > 0.0)
 	check(numbers > 0 and taps.is_empty(), "the tapping hand leaves the numbers readable %s" % [taps])
+	print("HAND  hides at most, of one word: ", hides_w)
+	var off := hides_w.keys().filter(func(k): return "(tap)" in k)
+	check(["GOOKET", "RUSH", "BLITZ"].all(func(w): return words.has(w)) and off.is_empty(), "the tapping hand hides no letter of any word %s" % [off])
 	var order := []
 	for s in g.ORDER:
 		if s in seen:

@@ -546,8 +546,8 @@ static func draw_skill(sl) -> void:
 		state = "x%d" % sl.fires
 	elif not off and sl.cd > 0.0:
 		state = "%d" % int(ceil(sl.cd))
-	var r1 := slot(35, 168, 178, 44, u)
-	var r2 := slot(31, 217, 186, 39, u)
+	var r1 := slot(SKILL_STATE[0], SKILL_STATE[1], SKILL_STATE[2], SKILL_STATE[3], u)
+	var r2 := slot(SKILL_NAME[0], SKILL_NAME[1], SKILL_NAME[2], SKILL_NAME[3], u)
 	r1.position += o
 	r2.position += o
 	words(sl, state, r1, 15.0, k, HudP1.GOLD if state == "READY" else Color(HudP1.INK, 0.55 if off else 1.0), HudP1.RUSSO)
@@ -763,6 +763,24 @@ static func draw_ring(hud) -> void:
 	g.draw_set_transform(Vector2.ZERO)
 
 
+const ACTION_NAME := [30.0, 111.5, 206.0, 44.0]        # an action key's name and its price, as slot() takes them
+const ACTION_PRICE := [89.0, 168.5, 88.0, 44.0]
+const SKILL_STATE := [35.0, 168.0, 178.0, 44.0]        # a skill key's READY / seconds and its name, from SKILL_AT
+const SKILL_NAME := [31.0, 217.0, 186.0, 39.0]
+
+
+static func words_on(w: Control, skill: bool) -> Array:
+	## Where the words of an action key or a skill key stand on the screen (the tutorial's hand keeps clear of them).
+	var u: float = w.size.x / (246.0 if skill else KEY_SZ.x)
+	var out := []
+	for s in ([SKILL_STATE, SKILL_NAME] if skill else [ACTION_NAME, ACTION_PRICE]):
+		var r := slot(s[0], s[1], s[2], s[3], u)
+		if skill:
+			r.position += SKILL_AT * u
+		out.append(w.get_global_transform() * r)
+	return out
+
+
 static func draw_action(w) -> void:
 	## One action key: the symbol, the short name, the price (red = too dear) or why not.
 	smooth(w)
@@ -785,9 +803,9 @@ static func draw_action(w) -> void:
 		nm = str(w.title).get_slice(" ", 0)
 	if RelaySign.WORDS.has(str(w.glyph)):             # (the sign says 360, or 5 s)
 		nm = "TURN" if str(w.glyph) == "full" else "SWITCH"
-	words(w, nm, slot(30, 111.5, 206, 44, u), 13.0, k, HudP1.INK if lit else HudP1.DIM_INK, HudP1.RUSSO)
+	words(w, nm, slot(ACTION_NAME[0], ACTION_NAME[1], ACTION_NAME[2], ACTION_NAME[3], u), 13.0, k, HudP1.INK if lit else HudP1.DIM_INK, HudP1.RUSSO)
 	var low: String = w.why if w.why != "" else str(w.cost).replace(" UNITS", "")
-	var box := slot(89, 168.5, 88, 44, u)
+	var box := slot(ACTION_PRICE[0], ACTION_PRICE[1], ACTION_PRICE[2], ACTION_PRICE[3], u)
 	var tw := HudP1.RAJ.get_string_size(low, HORIZONTAL_ALIGNMENT_LEFT, -1, HudP1.fpx(12.5, k)).x
 	if tw > box.size.x - 8.0 * u:                          # FREE · 7.5 s, COOLDOWN: the long plate over the short one, same foot
 		var pw := maxf(tw + 26.0 * u, 96.0 * u)
