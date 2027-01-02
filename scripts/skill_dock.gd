@@ -844,7 +844,7 @@ func _hint() -> void:
 	if _kind() == "relay" and armed == 2:
 		what = "tap any relay to fire it"
 	hint_label.text = "%s  ·  %s  ·  tap the slot again to cancel" % [ArmyPresets.skill_name(id).to_upper(), what]
-	hint_panel.visible = not (hud and hud.main.get("lesson") != null)   # (the tutorial's card says it; the bar would lie over a platform)
+	hint_panel.visible = main == null or main.get("lesson") == null   # (the tutorial's card says it; the bar would lie over a platform)
 	hint_panel.size = Vector2.ZERO
 	hint_panel.size = hint_panel.get_combined_minimum_size()
 	_place_hint()
