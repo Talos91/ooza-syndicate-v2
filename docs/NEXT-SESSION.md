@@ -1,5 +1,11 @@
 # Next session - start here
 
+## NEWEST STATE - STAGING + LAB 0.38.0 (2027-01-03). Where these lines and the sections below disagree, these win.
+
+- **Channels.** LIVE = 0.31.21 (main 6000dde0), only on Daniele's word. STAGING = LAB = **0.38.0** (ooze3 ddbf91e3 (tag v0.38.0-staging), gh-pages 4b7602af (undo 55d2c0c4 = 0.37.1), index.pck 55,443,604 (< 85,000,000), room pack 0.38.0). Frozen folder `ooze-wt/release-0380`. 0.37.1, 0.37.0 and 0.36.4 (tags, room packs) are kept.
+- **In it:** 0.37.1 + painted moving pictures on the vat number screens, the new lizard on HOME, skills that can be chosen reliably in the online room, build keys in full (GOOKET with a missile, JUICER). No rule changed.
+- **Open:** no real phone. Next: handoffs/PLAN-NEXT-0102.md (0.39.0 repairs). test_ui_sweep on desktop stops at the CHALLENGES page with a script error (since 0.36.3).
+
 ## NEWEST STATE - STAGING + LAB 0.37.1 (2027-01-02). Where these lines and the sections below disagree, these win.
 
 - **Channels.** LIVE = 0.31.21 (main 6000dde0), only on Daniele's word. STAGING = LAB = **0.37.1** (ooze3 0c3a6b4d (tag v0.37.1-staging), gh-pages 55d2c0c4 (undo 4cca9221 = 0.37.0), index.pck 54,946,052 (< 85,000,000), room pack 0.37.1). Frozen folder `ooze-wt/release-0371`. 0.37.0 and 0.36.4 (tags, room packs) are kept.

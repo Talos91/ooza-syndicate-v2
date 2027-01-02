@@ -3,6 +3,7 @@
 ## 0.38.0 "the screens come alive" - 2027-01-03 (for STAGING and LAB; live stays 0.31.21)
 
 - Release = 0.37.1 + vat-screens ba9004e8 + skill-popup 39e345a6 + home-lizard a057e2a2. No rule or number changed; the version string did, so the room pack is re-keyed to 0.38.0 (protocol unchanged).
+- STAGING + LAB 2027-01-03: ooze3 ddbf91e3 (tag v0.38.0-staging), gh-pages 4b7602af (undo 55d2c0c4 = 0.37.1), index.pck 55,443,604 (< 85,000,000), room pack 0.38.0. Checked in emulation; no real phone.
 - Number screens on the vats: painted moving pictures when a vat is captured, attacked, upgraded, full or quiet, and when units arrive or leave. Last Stand has a hazard frame, a rocket, draining goo and a 3-2-1. Shields are painted: they flash at a hit and pop when refilled. The number stays readable.
 - HOME: the lizard is now the same one as on the VICTORY and DEFEAT pictures, sitting in the room with his own shadow.
 - Online room: skills can be chosen reliably. A second tap no longer shuts the panel, and a press counts also while the other player is choosing. On a map without relays HIJACK says why it cannot be chosen.
