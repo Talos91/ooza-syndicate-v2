@@ -62,7 +62,7 @@ const DIM_INK := Color(200.0 / 255.0, 190.0 / 255.0, 175.0 / 255.0)
 const LOCKED := 0.55                              # a locked plate: the same art modulated to ~55 %
 const RUSSO := preload("res://assets/fonts/RussoOne-Regular.ttf")
 const RAJ := preload("res://assets/fonts/Rajdhani-SemiBold.ttf")
-const STRUCT_ICON := {"vat": "F1_vat", "machinegoon": "F2_machinegoon", "laser": "F3_laser", "forge": "F4_forge",
+const STRUCT_ICON := {"vat": "F1_vat", "machinegoon": "F2_missile", "laser": "F3_laser", "forge": "F4_forge",
 		"monster_hub": "F5_monster_hub"}
 
 static var _tex := {}

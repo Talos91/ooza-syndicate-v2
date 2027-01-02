@@ -202,6 +202,12 @@ func _run() -> void:
 	if want.is_empty() or "relay" in want:
 		await _open(relays[0], "4-relay", true)
 		_close()
+	for s in [["gooket", "machinegoon", plain], ["juicer", "forge", relays]]:    # the card of the structure itself
+		if s[0] in want:
+			var id: int = s[2][0]
+			m.sim.nodes[id]["structure"] = s[1]
+			await _open(id, "4-" + str(s[0]))
+			_close()
 	if want.is_empty() or "edges" in want:
 		for e in [["left", Vector2(-1, 0)], ["right", Vector2(1, 0)], ["top", Vector2(0, -1)], ["bottom", Vector2(0, 1)]]:
 			var pool := plain + relays

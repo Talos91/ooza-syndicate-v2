@@ -534,7 +534,7 @@ const TRI := [[Vector2(-12.647, 18.095), Vector2(-38.05, 62.095), Vector2(-72.80
 		[Vector2(21.994, 1.905), Vector2(72.801, 1.905), Vector2(38.05, 62.095), Vector2(12.647, 18.095)]]
 const TRI_VIEW := Rect2(-74, -1, 148, 65)         # the piece's box round the origin ("-up": y mirrored)
 const TRI_LIFT := 20.0                            # origin = the node's centre, 20 pt up (or down) - clear of its count screen
-const SHORT := {"UPGRADE": "", "MACHINEGOON": Rules.GAT_SHORT, "VAT": "VAT", "LASER": "LASER", "FORGE": "JUICE", "JUICER": "JUICE", "SWITCH": "SWITCH"}
+const SHORT := {"UPGRADE": "", "MACHINEGOON": Rules.GAT_SHORT, "VAT": "VAT", "LASER": "LASER", "FORGE": "JUICER", "JUICER": "JUICER", "SWITCH": "SWITCH"}
 
 
 static func tri_width(poly: PackedVector2Array, y: float) -> Vector2:

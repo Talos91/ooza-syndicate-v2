@@ -781,6 +781,20 @@ static func words_on(w: Control, skill: bool) -> Array:
 	return out
 
 
+static var _airy := {}
+
+
+static func airy(t: String, pt: float, k: float, maxw: float) -> Font:
+	## RUSSO with air between the letters when the word has room for it (Daniele read GOOKET as "goket": its two O's touch).
+	var gap := maxi(1, int(round(1.1 * k)))
+	if not _airy.has(gap):
+		var f := FontVariation.new()
+		f.base_font = HudP1.RUSSO
+		f.spacing_glyph = gap
+		_airy[gap] = f
+	return _airy[gap] if _airy[gap].get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, HudP1.fpx(pt, k)).x <= maxw else HudP1.RUSSO
+
+
 static func draw_action(w) -> void:
 	## One action key: the symbol, the short name, the price (red = too dear) or why not.
 	smooth(w)
@@ -791,7 +805,7 @@ static func draw_action(w) -> void:
 	w.modulate.a = clampf(w.grow * 1.5, 0.0, 1.0)
 	piece(w, "action-key", Rect2(Vector2.ZERO, w.size), u, Color(1.25, 1.25, 1.25) if hot and lit else (Color.WHITE if lit else Color(0.72, 0.72, 0.72)))
 	var ink: Color = (HudP1.GOLD if w.kind == "SWITCH" else HudP1.INK) if lit else HudP1.DIM_INK
-	var ic: String = {"VAT": "F1_vat", "MACHINEGOON": "F2_machinegoon", "LASER": "F3_laser", "FORGE": "F4_forge", "JUICER": "F4_forge"}.get(w.kind, "")
+	var ic: String = {"VAT": "F1_vat", "MACHINEGOON": "F2_missile", "LASER": "F3_laser", "FORGE": "F4_forge", "JUICER": "F4_forge"}.get(w.kind, "")
 	var im := slot(105, 43, 56, 56, u).get_center()
 	if ic != "":
 		HudP1.ink_icon(w, HudP1.icon(ic), im, 62.0 * u, ink)
@@ -803,7 +817,7 @@ static func draw_action(w) -> void:
 		nm = str(w.title).get_slice(" ", 0)
 	if RelaySign.WORDS.has(str(w.glyph)):             # (the sign says 360, or 5 s)
 		nm = "TURN" if str(w.glyph) == "full" else "SWITCH"
-	words(w, nm, slot(ACTION_NAME[0], ACTION_NAME[1], ACTION_NAME[2], ACTION_NAME[3], u), 13.0, k, HudP1.INK if lit else HudP1.DIM_INK, HudP1.RUSSO)
+	words(w, nm, slot(ACTION_NAME[0], ACTION_NAME[1], ACTION_NAME[2], ACTION_NAME[3], u), 13.0, k, HudP1.INK if lit else HudP1.DIM_INK, airy(nm, 13.0, k, 192.0 * u))
 	var low: String = w.why if w.why != "" else str(w.cost).replace(" UNITS", "")
 	var box := slot(ACTION_PRICE[0], ACTION_PRICE[1], ACTION_PRICE[2], ACTION_PRICE[3], u)
 	var tw := HudP1.RAJ.get_string_size(low, HORIZONTAL_ALIGNMENT_LEFT, -1, HudP1.fpx(12.5, k)).x

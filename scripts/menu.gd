@@ -2712,12 +2712,7 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 			var sid: String = ids[i]
 			var kx := x0 + 8.0 + i * (w + 6.0)
 			var open := Progression.is_unlocked("skill:" + sid)
-			var kb := st.key("KEY44", kx, y + 14.0, w, 50, "", func():
-				if Progression.is_unlocked("skill:" + sid) and not rlock:   # (READY: the tip shows, nothing changes)
-					ArmyPresets.set_pick(_army, slot, sid)
-					_preset_changed()
-				_skill_tip = sid
-				show_skills(slot), lo.get(slot, "") == sid)
+			var kb := st.key("KEY44", kx, y + 14.0, w, 50, "", func(): _press_skill(slot, sid, rlock), lo.get(slot, "") == sid)
 			var nm := ArmyPresets.skill_name(sid).to_upper()
 			kb.tooltip_text = nm
 			Sfx.mark(kb, "select")
@@ -2731,7 +2726,7 @@ func show_armies(f: String = "", back: Callable = Callable()) -> void:
 				st.pic(ArmyPresets.icon(sid), kx + w / 2.0 - 6.5, y + 23.5, 13, 13, false, Color(ink, 1.0)).texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			_t44(st, kx + w / 2.0, y + 55.0, w - 4.0, str(SKILL_SHORT44.get(nm, nm.split(" ")[0])), 11.0, ink, true, 1, true)
 	if _skill_tip != "" and rects.has(_skill_tip):
-		_skill_popup(_skill_tip, rects[_skill_tip], _skills_slot)
+		_skill_popup(_skill_tip, rects, _skills_slot)
 	shell_raise()
 
 
@@ -2841,7 +2836,55 @@ func _name_lines(t: String, fs: float, room: float) -> int:
 	return lines
 
 
-func _skill_popup(id: String, at: Rect2, slot: String) -> void:
+const TWICE_S := 0.5                               # s a sheet just opened shields the key that opened it from the second tap
+
+
+func _press_skill(slot: String, id: String, rlock: bool) -> void:
+	## A skill key of ARMIES: the skill is chosen and its sheet opens. READY in a room or locked: the sheet only.
+	if Progression.is_unlocked("skill:" + id) and not rlock:
+		ArmyPresets.set_pick(_army, slot, id)
+		_preset_changed()
+	_skill_tip = id
+	show_skills(slot)
+
+
+func _under_sheet(own: String, rects: Dictionary) -> Callable:
+	## The keys that still show under an open sheet (Daniele 2027-01-02, real phone: "the popup comes up very briefly and then disappear", "i can t
+	## select hijack": the sheet leaves the names of the map skills in sight, and a tap on one only closed it). `own`, the key that opened the
+	## sheet: a second tap keeps it open. Another skill (over a skill's sheet): it is chosen and its sheet opens.
+	var rlock := Net.in_room() and Net.ready_locked()
+	return func(p: Vector2) -> bool:
+		for id in rects:
+			if not (rects[id] as Rect2).has_point(p):
+				continue
+			if id == own:
+				return true
+			if own == "trait" or not (id in Rules.ACTIVE_SKILLS or id in Rules.MAP_SKILLS):
+				continue
+			Sfx.play_ui("select")
+			_press_skill.call_deferred("active" if id in Rules.ACTIVE_SKILLS else "map", id, rlock)
+			return true
+		return false
+
+
+func _shield_twice(st: Control, at: Rect2) -> void:
+	## DONE and BACK may lie over the key that opened the sheet (TUNNEL under DONE): for TWICE_S the second tap of a double tap ends here.
+	if at.size == Vector2.ZERO:
+		return
+	var c := Control.new()
+	c.name = "TwiceShield"
+	c.mouse_filter = Control.MOUSE_FILTER_STOP
+	c.position = at.position
+	c.size = at.size
+	st.add_child(c)
+	for i in range(2):                                 # (not counted from the long frame the page is built in)
+		await get_tree().process_frame
+	await get_tree().create_timer(TWICE_S).timeout
+	if is_instance_valid(c):
+		c.queue_free()
+
+
+func _skill_popup(id: String, rects: Dictionary, slot: String) -> void:
 	## OLD-SCREENS (round 04, pattern A): a skill's detail as a 44 sheet over ARMIES - its clip, one line, its numbers, NEEDS RELAYS, its state
 	## (SkillSheet); BACK closes (so does a tap outside), the gold key UNLOCKs a locked skill (else DONE).
 	var is_ult: bool = id == Rules.FACTION_ULTIMATE_ID[_army]
@@ -2859,17 +2902,19 @@ func _skill_popup(id: String, at: Rect2, slot: String) -> void:
 				"Unlocks %s for every faction's loadout. SCRAP only." % ArmyPresets.skill_name(id), func(): show_skills(slot))
 	var r := SkillSheet.box(self)
 	var o := _s44(ArmyPresets.skill_name(id).to_upper(), SkillSheet.kind(id), r.size.x, r.size.y, r.position.y, close, unlock if locked else close,
-			("UNLOCK · " + price) if locked else "DONE", close)
+			("UNLOCK · " + price) if locked else "DONE", close, true, _under_sheet(id, rects))
 	SkillSheet.fill(self, o, r, id, state, locked)
+	_shield_twice(o[0], rects.get(id, Rect2()))
 
 
-func _trait_sheet() -> void:
+func _trait_sheet(rects := {}) -> void:
 	## ARMIES: what the army's trait does, in the words Rules.faction_trait() writes from the numbers in play. Any tap outside or DONE closes it.
 	var t: Array = Rules.faction_trait(_army)
 	var close := func():
 		_skill_tip = ""
 		show_skills(_skills_slot)
-	var o := _s44(str(t[0]).to_upper(), "%s · TRAIT" % str(UiKit.NAMES[_army]), 520, 140, 84, close, close, "DONE", close)
+	var o := _s44(str(t[0]).to_upper(), "%s · TRAIT" % str(UiKit.NAMES[_army]), 520, 140, 84, close, close, "DONE", close, true, _under_sheet("trait", rects))
+	_shield_twice(o[0], rects.get("trait", Rect2()))
 	(o[0] as Kit45.Stage).txt(str(t[1]), float(o[1]) + 16.0, float(o[2]) + 56.0, 488, 74, 15.0, Kit45.INK44, false, 0, 4)
 
 
@@ -3396,8 +3441,9 @@ const DANGER44 := Color("f06e5a")                  # a destructive label (DELETE
 
 
 func _s44(title: String, sub: String, w: float, h: float, y: float, on_back: Callable, on_done: Callable, gold := "DONE",
-		on_dim := Callable(), bottom := true) -> Array:
+		on_dim := Callable(), bottom := true, dim_key := Callable()) -> Array:
 	## Opens a sheet over the page drawn so far; returns [stage, panel x, panel y]. A tap on the dim = on_dim (else on_done).
+	## dim_key(point on the page): true = a key of the page lies there and took the tap, so the sheet does not close.
 	shell_raise()                                     # the header and the nav go under the dim too (the targets dim the whole page)
 	var dim := UiKit.rect(Vector2(-safe.x, -safe.y), content.size + Vector2(safe.x + safe.z, safe.y + safe.w), Color(0.016, 0.024, 0.031, 0.65))
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -3406,6 +3452,8 @@ func _s44(title: String, sub: String, w: float, h: float, y: float, on_back: Cal
 	if tap_out.is_valid():
 		dim.gui_input.connect(func(e):
 			if e is InputEventMouseButton and e.pressed:
+				if dim_key.is_valid() and dim_key.call(dim.position + e.position):
+					return
 				Sfx.play_ui("back")
 				tap_out.call_deferred())
 	content.add_child(dim)
@@ -3734,7 +3782,7 @@ func show_skill_demo() -> void:
 	show_skills()
 	if _army == "":
 		_army = faction
-	_skill_popup(str(Rules.SKILLS.keys()[0]), Rect2(), "active")
+	_skill_popup(str(Rules.SKILLS.keys()[0]), {}, "active")
 
 
 func show_notice_demo() -> void:
@@ -4253,7 +4301,7 @@ func _ready_lock(from: int) -> void:
 func _on_lobby_note(msg: String) -> void:
 	if _page == "lobby" and not Net.active:
 		_lobby_note = msg
-		show_lobby()
+		_on_net_changed()
 # --- end READY ---
 
 
@@ -4308,6 +4356,8 @@ var _sheet_box: Panel = null                       # the open sheet's panel (_sh
 
 func _open_lobby_sheet(which: String) -> void:
 	_lobby_sheet = which
+	if which == "choose":
+		_shield_choose()
 	if Net.in_room():
 		show_lobby()
 	else:
@@ -4338,9 +4388,10 @@ func _choose_army(f: String) -> void:
 	_lobby_again()
 
 
-func _choose_skill(slot: String, id: String) -> void:
+func _choose_skill(slot: String, id: String, barred := false) -> void:
+	## barred: this map has no relays for it - the panel says so, your pick stays.
 	_choose_info = id
-	if not (Net.ready_locked() or Net.active):
+	if not (barred or Net.ready_locked() or Net.active):
 		ArmyPresets.set_pick(faction, slot, id)
 		if Net.in_room():
 			ArmyPresets.send_to(Net, faction)
@@ -4353,6 +4404,29 @@ func _choose_reset() -> void:
 	if Net.in_room():
 		ArmyPresets.send_to(Net, faction)
 	_lobby_again()
+
+
+var _choose_at := Vector2.INF                      # where the finger opened the choose panel (INF = long enough ago)
+var _choose_n := 0
+
+
+func _shield_choose() -> void:
+	## The panel opens under the finger: for TWICE_S the second tap of a double tap on your unit neither closes it nor picks what lies there now.
+	_choose_at = get_viewport().get_mouse_position()
+	_choose_n += 1
+	var n := _choose_n
+	for i in range(3):
+		await get_tree().process_frame
+	await get_tree().create_timer(TWICE_S).timeout
+	if n == _choose_n:
+		_choose_at = Vector2.INF
+
+
+func _choose_shield(st: Control) -> void:
+	## LobbyPage, when the panel is drawn (the room's news draw it again meanwhile).
+	if _choose_at != Vector2.INF:
+		var r := 40.0 / maxf(UiKit.pt_per_px(get_viewport().get_visible_rect().size) * st.get_global_transform().get_scale().x, 0.001)   # (40 pt around it)
+		_shield_twice(st, Rect2(st.get_global_transform().affine_inverse() * _choose_at - Vector2.ONE * r, Vector2.ONE * r * 2.0))
 
 
 func _close_lobby_sheet() -> void:
@@ -4666,7 +4740,32 @@ func _step_map(d: int) -> void:
 	show_lobby()
 
 
+const HOLD_NEWS_S := 1.5
+var _news_wait := -1.0                             # s the room's news wait for the finger to leave the glass (-1 = none wait)
+var _news_up := 0
+
+
+func _news_step(dt: float) -> void:
+	if _news_wait < 0.0:
+		return
+	_news_wait += dt
+	_news_up = 0 if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) else _news_up + 1
+	if _news_up > 3 or _news_wait > HOLD_NEWS_S:       # (the key's own call comes first, it takes a frame or two)
+		_news_wait = -1.0
+		_net_news()
+
+
 func _on_net_changed() -> void:
+	## A redraw while a finger is down takes the key away from under it and the press is lost (0.37.1, every pick's own echo did it): it waits.
+	if _page == "lobby" and Net.in_room() and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		if _news_wait < 0.0:
+			_news_wait = 0.0
+			_news_up = 0
+		return
+	_net_news()
+
+
+func _net_news() -> void:
 	if _page == "lobby" or (_page == "online" and Net.in_room()):
 		_join_open = false
 		show_lobby()
@@ -4760,6 +4859,7 @@ func _poll_code(dt: float) -> void:
 func _process(dt: float) -> void:
 	## The room code comes from the native DOM field (phone keyboards: web/room-ui.js, Alpha 11's).
 	_speed_step()
+	_news_step(dt)
 	if _fade >= 0.0:
 		_page_step(minf(dt, 0.034))                    # (the long frame a page is built in does not eat the move)
 	if not _sound_seen:                                # the first tap woke the sound: the speaker shows it

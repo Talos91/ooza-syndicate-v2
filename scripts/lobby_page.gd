@@ -471,25 +471,28 @@ static func _choose(m, st: Kit45.Stage, mine: Dictionary, locked: bool, lw: floa
 		_dot(st, r.x + r.y / 2.0, y0 + 105, 13.0 if mine_h else 11.0, Rules.HUES[h] if free else (Rules.HUES[h] as Color).darkened(0.55), mine_h, not free)
 	var relays := ArmyPresets.map_has_relays(m._selected_map())
 	var info: String = m._choose_info
-	if not info in [eff["active"], eff["map"]]:
+	var barred := func(id: String) -> bool: return not relays and bool(Rules.SKILLS[id].get("needs_relays", false))   # (the rule: no relays, no relay skill)
+	if not info in [eff["active"], eff["map"]] and not (info != "" and barred.call(info)):
 		info = str(eff["map"])
 	for q in [["ACTIVE SKILL", "active", Rules.ACTIVE_SKILLS, 129.0], ["MAP SKILL", "map", Rules.MAP_SKILLS, 202.0]]:
 		var y: float = y0 + float(q[3])
 		var slot: String = q[1]
-		cap.call(y, str(q[0]), ("Skills are off: RULES" if solo else "Skills are off in this room") if not skills else "Pick one")
+		cap.call(y, str(q[0]), ("Skills are off: RULES" if solo else "Skills are off in this room") if not skills else (
+				"No relays on this map: no HIJACK" if slot == "map" and barred.call("relay_hack") else "Pick one"))
 		var ids: Array = q[2]
 		var bold: bool = (Rules.ACTIVE_SKILLS + Rules.MAP_SKILLS).all(func(s): return MenuBits.width(ArmyPresets.skill_name(str(s)).to_upper(), 12.5) <= row.call(0, ids.size()).y - 6.0)   # one kind of letters
 		for i in range(ids.size()):
 			var id := str(ids[i])
 			var r: Vector2 = row.call(i, ids.size())
-			var no: bool = (not relays and bool(Rules.SKILLS[id].get("needs_relays", false))) or not Progression.is_unlocked("skill:" + id)
+			var bar: bool = barred.call(id)
+			var no: bool = bar or not Progression.is_unlocked("skill:" + id)
 			var sel := id == str(eff[slot])
-			var b := st.key("KEY44", r.x, y + 18, r.y, 52, "", func(): m._choose_skill(slot, id), false, no or (locked and not sel))
+			var b := st.key("KEY44", r.x, y + 18, r.y, 52, "", func(): m._choose_skill(slot, id, bar), false, (no and not (bar and HudI5.on())) or (locked and not sel and not bar))   # (a barred skill takes the tap and says why)
 			var nm := ArmyPresets.skill_name(id).to_upper()
 			b.text = nm
 			b.tooltip_text = nm
 			Sfx.mark(b, "select")
-			var dimmed := b.disabled or not skills
+			var dimmed := b.disabled or no or not skills
 			if HudI5.on():
 				_skill_key(m, st, b, id, nm, r, y + 18.0, sel, dimmed, bold)
 				continue
@@ -512,10 +515,13 @@ static func _choose(m, st: Kit45.Stage, mine: Dictionary, locked: bool, lw: floa
 	var say := ArmyPresets.line(info)
 	if str(eff["swapped"]) != "" and info == str(eff["map"]):
 		say = "%s needs relays; on this map you play %s. " % [ArmyPresets.skill_name(str(eff["swapped"])).to_upper(), nm] + say
+	if barred.call(info):
+		say = "%s needs relays and %s has none. Choose another map to use it. You play %s here." % [nm, str(m._selected_map().get("name", "this map")).to_upper(), ArmyPresets.skill_name(str(eff["map"])).to_upper()]
 	var lines := MenuBits.wrap(say, 13.0, iw - 104.0)
 	for i in range(mini(3, lines.size())):
 		st.txt(str(lines[i]), ix + 2, iy + 19 + 16 * i, iw - 102, 19, 13.0, Kit45.MUTED44, false)
 	st.key("KEY44", ix + iw - 94.0, iy + 14.0, 94, 44, "RESET", m._choose_reset, false, locked or ArmyPresets.is_default(f)).size_pt = 14.0
+	m._choose_shield(st)
 
 
 static func _skill_key(m, st: Kit45.Stage, b: Kit45.Btn, id: String, nm: String, r: Vector2, y: float, sel: bool, dimmed: bool, bold: bool) -> void:

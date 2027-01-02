@@ -72,13 +72,13 @@ static func draw(m, sub: bool, rlock: bool) -> void:
 	# --- the skills
 	p.row(2)
 	p.put("panel", Rect2(672, 308, 1766, 620))
-	var rects := {}
+	var rects := {"trait": p.at(Rect2(112, 770, 508, 219))}
 	_skills(m, p, f, seat, rlock, rects)
 	p.bar("armies")
-	if m._skill_tip != "" and rects.has(m._skill_tip):
-		m._skill_popup(m._skill_tip, rects[m._skill_tip], m._skills_slot)
-	elif m._skill_tip == "trait":
-		m._trait_sheet()
+	if m._skill_tip == "trait":
+		m._trait_sheet(rects)
+	elif m._skill_tip != "" and rects.has(m._skill_tip):
+		m._skill_popup(m._skill_tip, rects, m._skills_slot)
 
 
 static func _skills(m, p: PageI5, f: String, seat: Color, rlock: bool, rects: Dictionary) -> void:
@@ -119,12 +119,7 @@ static func _skills(m, p: PageI5, f: String, seat: Color, rlock: bool, rects: Di
 			p.pic(ic if ic != null else ArmyPresets.icon(sid), Rect2(r.position + Vector2(117 - 31, 54 - 31), Vector2(62, 62)), ink)
 			p.say(str(m.SKILL_SHORT44.get(nm, nm.split(" ")[0])), Rect2(r.position + Vector2(12, 98), Vector2(210, 42)), 12.5 if nm.length() > 7 else 13.0, ink, not p.tight, 0, lo.get(slot, "") == sid)
 			rects[sid] = p.at(r)
-			var sb := p.hit(r, "", func():
-				if Progression.is_unlocked("skill:" + sid) and not rlock:   # (READY: the tip shows, nothing changes)
-					ArmyPresets.set_pick(f, slot, sid)
-					m._preset_changed()
-				m._skill_tip = sid
-				m.show_skills(slot))
+			var sb := p.hit(r, "", func(): m._press_skill(slot, sid, rlock))
 			sb.tooltip_text = nm
 			Sfx.mark(sb, "select")
 

@@ -30,7 +30,7 @@ func _run() -> void:
 		if id != "":
 			menu.show_skills("map")
 			await _wait(0.3)
-			menu._skill_popup(id, Rect2(), "map")
+			menu._skill_popup(id, {}, "map")
 			await _wait(1.0)
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("%s/card-%s.png" % [out, {"": "list", "sever": "snip", "quake": "tremor"}[id]])
