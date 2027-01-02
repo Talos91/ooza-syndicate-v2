@@ -1,5 +1,13 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.37.0 "learn it in one round" - 2027-01-02 (for STAGING and LAB; live stays 0.31.21)
+
+- Release = 0.36.4 + tutorial-new 358e8f5a + skill-clips 1c27c2d1 + ai-out 274e8c9b. No rule or number changed; the version string did, so the room pack is re-keyed to 0.37.0 (protocol unchanged).
+- New tutorial: one guided round that covers all the basics (take, grow, shoot, drop, 5:00, win). The TUTORIAL key is on HOME; a new player is asked once. SKIP leaves at any time.
+- ARMIES: tap a skill to open its sheet, with a short film of the skill and its live numbers. 16 films; BLITZ, HALO and PIVOT have a sheet without a film for now. The films are loose files (`clips/` beside index.html), not in the pack.
+- The small screen of VICTORY / DEFEAT shows the winning army celebrating.
+- The old AI characters are out of the game and the download.
+
 ## 0.36.4 "the finger takes the vat" - 2027-01-02 (for STAGING and LAB; live stays 0.31.21)
 
 - Release = 0.36.3 + numbers-0364 933a8c92 + optimise-0364 26296e4c + balance-0364 032ae39d + touch-offset 6624465d + menu-first-dark 511c539e. Rules changed, so the room pack is re-keyed to 0.36.4 (protocol unchanged).
