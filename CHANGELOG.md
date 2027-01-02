@@ -1,5 +1,11 @@
 # Ooze Syndicate 2.0 - changelog
 
+## 0.37.1 "the new hand" - 2027-01-02 (for STAGING and LAB; live stays 0.31.21)
+
+- Release = 0.37.0 + hand-2 2617a5a2 + clips-hand-2 c97cb67d. No rule or number changed; the version string did, so the room pack is re-keyed to 0.37.1 (protocol unchanged).
+- Tutorial: the final painted hand. It no longer covers a letter or a number (it lay over the end of GOOKET).
+- Skill films: the same hand in the 16 films that show one.
+
 ## 0.37.0 "learn it in one round" - 2027-01-02 (for STAGING and LAB; live stays 0.31.21)
 
 - Release = 0.36.4 + tutorial-new 358e8f5a + skill-clips 7040b50d + ai-out 274e8c9b. No rule or number changed; the version string did, so the room pack is re-keyed to 0.37.0 (protocol unchanged).
