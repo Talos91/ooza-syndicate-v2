@@ -464,6 +464,10 @@ Godot_v4.6.1-stable_win64_console.exe --headless --path "Game/2.0" --script res:
 # a wiped build/web loses them); the publish copies build/web/music and music_phone along (below). The server never plays music.
 # Never run  git add -A  in the game clone with the tracks copied in unless .gitignore covers them (it does from this pass).
 
+# SKILL CLIPS: the films of ARMIES' skill sheets are loose files too, clips/<skill id>.mp4 beside index.html (source web/clips/, in git, never in
+# the pack). Every publish copies the folder along (below); the address carries Rules.VERSION. Check one after it: clips/demolish.mp4 answers 200.
+# A missing folder does not break the game: the sheet shows its still. Test: tests/skill_clip_check.py <export folder> <pictures>.
+
 # two players on one PC (Alpha 16): cp tests/duo.html build/web, serve build/web, open /duo.html: two
 # iframes side by side (both visible, so both game loops run; a background tab freezes its game).
 # duo.html is a local test page - never publish it.
@@ -477,7 +481,7 @@ Godot_v4.6.1-stable_win64_console.exe --headless --path "Game/2.0" --export-rele
 git worktree prune && git branch -D gh-pages     # the previous publish leaves a LOCAL gh-pages branch behind:
                                                  # without this the orphan checkout fails ("branch already exists")
 git worktree add --detach /tmp/ghpages && cd /tmp/ghpages && git checkout --orphan gh-pages && git rm -rqf .
-cp "Game/2.0/build/web/"index.* "Game/2.0/build/web/"{skins,hd,skins_hd}.pck . && cp -r "Game/2.0/build/web/"music "Game/2.0/build/web/"music_phone . && cp "Game/2.0/web/"*.js "Game/2.0/web/"*.html . && rm -f *.import && touch .nojekyll && printf 'oozesyndicate.com
+cp "Game/2.0/build/web/"index.* "Game/2.0/build/web/"{skins,hd,skins_hd}.pck . && cp -r "Game/2.0/build/web/"music "Game/2.0/build/web/"music_phone "Game/2.0/web/"clips . && cp "Game/2.0/web/"*.js "Game/2.0/web/"*.html . && rm -f *.import && touch .nojekyll && printf 'oozesyndicate.com
 ' > CNAME   # the custom domain (2026-09-28): EVERY rebuild keeps it   # web/ = PeerJS, room code field, chat (Alpha 16)
 git add -A && git commit -m "Playtest build: <what changed> (source main <sha>)" && git push -f origin gh-pages
 cd "Game/2.0" && git worktree remove --force /tmp/ghpages && git branch -D gh-pages
