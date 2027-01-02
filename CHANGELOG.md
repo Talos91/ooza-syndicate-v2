@@ -3,6 +3,7 @@
 ## 0.37.0 "learn it in one round" - 2027-01-02 (for STAGING and LAB; live stays 0.31.21)
 
 - Release = 0.36.4 + tutorial-new 358e8f5a + skill-clips 7040b50d + ai-out 274e8c9b. No rule or number changed; the version string did, so the room pack is re-keyed to 0.37.0 (protocol unchanged).
+- STAGING + LAB 2027-01-02: ooze3 c6c307db (tag v0.37.0-staging), gh-pages 4cca9221 (undo 0922926b = 0.36.4), index.pck 54,956,004 (< 85,000,000), room pack 0.37.0. Checked in emulation; no real phone.
 - New tutorial: one guided round that covers all the basics (take, grow, shoot, drop, 5:00, win). The TUTORIAL key is on HOME; a new player is asked once. SKIP leaves at any time.
 - ARMIES: tap a skill to open its sheet, with a short film of the skill and its live numbers. All 19 skills have one. The films are loose files (`clips/` beside index.html), not in the pack.
 - The small screen of VICTORY / DEFEAT shows the winning army celebrating.

@@ -1,5 +1,11 @@
 # Next session - start here
 
+## NEWEST STATE - STAGING + LAB 0.37.0 (2027-01-02). Where these lines and the sections below disagree, these win.
+
+- **Channels.** LIVE = 0.31.21 (main 6000dde0), only on Daniele's word. STAGING = LAB = **0.37.0** (ooze3 c6c307db (tag v0.37.0-staging), gh-pages 4cca9221 (undo 0922926b = 0.36.4), index.pck 54,956,004 (< 85,000,000), room pack 0.37.0). Frozen folder `ooze-wt/release-0370`; 0.36.4 (tag, room pack, `ooze-wt/release-0364`) is kept, it may be the version that goes live.
+- **In it:** the new tutorial (one guided round, `lesson_guide.gd`, `test_lessons`), a sheet with a film for all 19 skills (`web/clips` copied to `clips/` beside index.html), the winner on the small result screen, the old AI characters out. No rule changed.
+- **Open:** no real phone. Live, staging and lab share one address and wipe each other's download cache. test_ui_sweep on desktop stops at the CHALLENGES page with a script error (since 0.36.3). In the tutorial the hand lies over the last letter of GOOKET for a moment.
+
 ## NEWEST STATE - STAGING + LAB 0.36.4 (2027-01-02). Where these lines and the sections below disagree, these win.
 
 - **Channels.** LIVE = 0.31.21 (main 6000dde0), only on Daniele's word. STAGING = LAB = **0.36.4** (ooze3 bbac4d5a, tag v0.36.4-staging, gh-pages 0922926b, undo b3faf23f = 0.36.3, index.pck 55,323,020 B, room pack 0.36.4). Frozen folder `ooze-wt/release-0364`. Online room played on two emulated phones; no real phone.
