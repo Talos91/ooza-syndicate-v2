@@ -409,6 +409,9 @@ func _draw_moment(c: Control) -> void:
 	_frame(c, tint if on else seat, 10.0 if moment == "hit" and on else 6.0, 0.0)
 	if on:
 		Motion.layers(c, M, "mid", mt, tint)
+	if on and moment == "upgraded":                      # (the gear is as bright as the number: a dark middle under it)
+		var at := _spot(1, text)
+		_dark(c, Vector2(at.x, at.y), Vector2(_wide(_cells(text), at.z) * 1.5 + at.z * 0.3, at.z * 1.6), 0.9 * smoothstep(0.02, 0.2, mt))
 	var mid := 5 if moment == "full" else 1              # the number's place in the moment ...
 	_set_lift(mid)
 	var to := _spot(mid, text)
@@ -435,6 +438,25 @@ func _draw_moment(c: Control) -> void:
 		Motion.layers(c, M, "front", mt, tint, shields > 0)
 
 
+static var _pool: GradientTexture2D
+
+
+static func _dark(c: Control, at: Vector2, size: Vector2, a: float) -> void:
+	## A soft dark pool under a number, so that it reads on a bright picture.
+	if _pool == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.62, 1.0])
+		g.colors = PackedColorArray([Color.BLACK, Color(0, 0, 0, 0.9), Color(0, 0, 0, 0)])
+		_pool = GradientTexture2D.new()
+		_pool.gradient = g
+		_pool.width = 64
+		_pool.height = 64
+		_pool.fill = GradientTexture2D.FILL_RADIAL
+		_pool.fill_from = Vector2(0.5, 0.5)
+		_pool.fill_to = Vector2(1.0, 0.5)
+	c.draw_texture_rect(_pool, Rect2(at - size * 0.5, size), false, Color(1, 1, 1, a))
+
+
 func _level(c: Control, frac: float, col: Color) -> void:
 	## Last Stand: the countdown is goo that drains from behind the number (it was a bar).
 	var y := 20.0 + (1.0 - frac) * 390.0
@@ -450,13 +472,15 @@ func _draw_stand(c: Control, vs: int) -> void:
 		var u := ceilf(left) - left                        # s into this second
 		var n := clampi(int(ceilf(left)), 1, 3)
 		var t := clampf(3.0 - left, 0.0, 3.0)
-		c.draw_rect(Rect2(0, 0, W, H), Color(col, 0.37 * maxf(0.0, 1.0 - u * 1.3)))
+		var beat := maxf(0.0, 1.0 - u * 1.3)
+		c.draw_rect(Rect2(0, 0, W, H), Color(col, 0.37 * beat))
+		_dark(c, Vector2(101.0, 53.5), Vector2(118, 122), 0.9)   # (the red wash stays off the digit ...)
 		var q := 2.0 + t * 1.6                             # it shakes more and more
 		var at := Vector2(-158.0 + sin(t * 71.0) * q, 6.0 + sin(t * 57.0) * q)
 		Motion.put(c, "rocket_flame", at + Vector2(0, 118), Vector2(0.86, 0.86 * (0.55 + 0.25 * t + 0.12 * sin(t * 40.0))), 0.0, GOLD)
 		Motion.put(c, "rocket", at, Vector2(0.86, 0.86), 0.0, col)
 		var k := 0.92 + 0.22 * (1.0 - minf(1.0, u / 0.13)) - 0.1 * sin(clampf((u - 0.13) / 0.15, 0.0, 1.0) * PI)
-		_number(c, str(n), Vector3(101.0, 53.5, 80.5), Color8(255, 87, 95), Vector2(k, k), 0.0, 0.0)
+		_number(c, str(n), Vector3(101.0, 53.5, 80.5), Color8(255, 87, 95).lerp(Color.WHITE, 0.75 * beat), Vector2(k, k), 0.0, 0.0)
 		Motion.put(c, "hazard_frame", Vector2.ZERO, Vector2.ONE, 0.0, col)
 		return
 	var st := vs == 7 and _vs_at < ALERT_S                 # the alarm: the frame slams on, the rocket rises big, then goes to its place
