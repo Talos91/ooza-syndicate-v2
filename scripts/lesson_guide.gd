@@ -497,7 +497,7 @@ func quick_hint() -> Dictionary:
 		"gun_pick":
 			var r: Rect2 = main.hud.action_rect("MACHINEGOON")
 			if r.has_area():
-				return {"tap": r.get_center(), "n": 1, "room": r.size / 2.0}
+				return {"tap": r.get_center(), "n": 1, "room": main.hud.action_buttons["MACHINEGOON"].bbox_global().size / 2.0}
 		"rush":
 			if main.hud.dock.armed == 0:
 				var h := _attack_line()
@@ -535,6 +535,8 @@ func _scr(id: int) -> Vector2:
 const HAND_TIP := Vector2(0.1706, 0.1365)              # the claw tip in the hand's pictures: the point that touches the target
 const HAND_H := 300.0                                  # the hand's picture, its height in parts of a 1125 px high phone screen (the one size)
 
+
+const LIFT := Vector2(3.9, 26.0)                       # a tap: the pointing hand waits this far off the target, in u
 
 var shown := {}                                        # the hand as last drawn (tests/test_lessons.gd measures what it hides)
 var _way := {}                                         # _place's choice
@@ -629,7 +631,7 @@ func _draw_hint(h: Dictionary, u: float, vp: Vector2, me: Color) -> void:
 			push = 1.0 - absf(q) / 0.12
 		if q >= 0.0 and q < 0.55:
 			art.draw_arc(at, (30.0 + 110.0 * q) * u, 0, TAU, 56, Color(HudP1.INK, 1.0 - q / 0.55), 8.0 * u, true)
-	_hand("press" if push > 0.4 else "point", at + Vector2(0.15, 1.0) * 26.0 * u * (1.0 - push), u, way, me, 1.0)
+	_hand("press" if push > 0.4 else "point", at + LIFT * u * (1.0 - push), u, way, me, 1.0)
 
 
 func _hand(pose: String, tip: Vector2, u: float, way: Dictionary, me: Color, a: float) -> void:
@@ -665,6 +667,11 @@ func _keep_clear() -> Array:
 	var g: Rect2 = main.hud.action_rect("MACHINEGOON") if step == "gun_pick" else Rect2()
 	for r in [g] + ([main.hud.dock_slot_rect(0), main.hud.dock_slot_rect(2)] if step in ["rush", "blitz"] else []):
 		out.append((r as Rect2).grow(-minf(r.size.x, r.size.y) * 0.1))
+	if HudI5.on():                                       # (the name plate is wider than the key's own square)
+		if g.has_area():
+			out += HudI5.words_on(main.hud.action_buttons["MACHINEGOON"], false)
+		if step in ["rush", "blitz"]:
+			out += HudI5.words_on(main.hud.dock.slots[0], true) + HudI5.words_on(main.hud.dock.slots[2], true)
 	return out.filter(func(r): return (r as Rect2).has_area())
 
 
@@ -674,31 +681,41 @@ func _place(pose: String, at: Array, room: Vector2, u: float, vp: Vector2) -> Di
 	var key := "%s %s %s %s" % [step, pose, (at[0] / (6.0 * u)).round(), (at[-1] / (6.0 * u)).round()]
 	if _way.get("key", "") == key:
 		return _way
-	if not _solid.has(pose):                            # the hand's own shape: a grid of its solid points
-		var img: Image = tex("%s-2-hand" % pose).get_image()
+	var stands := []                                    # [pose, tip] the hand takes here: both of a tap, five along a drag
+	if pose == "drag":
+		for i in range(5):
+			stands.append(["drag", (at[0] as Vector2).lerp(at[-1], i / 4.0)])
+	else:
+		stands = [["point", at[0] + LIFT * u], ["press", at[0]]]
+	for s in stands:                                    # each hand's own shape: a grid of its solid points
+		if _solid.has(s[0]):
+			continue
+		var img: Image = tex("%s-2-hand" % s[0]).get_image()
 		var pts := PackedVector2Array()
 		for y in range(2, 40):
 			for x in range(0, 32):
 				if img.get_pixel(int((x + 0.5) / 32.0 * img.get_width()), int((y + 0.5) / 40.0 * img.get_height())).a > 0.5:
 					pts.append(Vector2((x + 0.5) / 32.0, (y + 0.5) / 40.0) - HAND_TIP)
-		_solid[pose] = pts
+		_solid[s[0]] = pts
 	var clear := _keep_clear()
 	var screen := Rect2(Vector2.ZERO, vp)
 	var sz := Vector2(HAND_H * 0.8, HAND_H) * u
 	var best := {}
 	var low := INF
-	for off in ([Vector2.ZERO] if room == Vector2.ZERO else [Vector2(0.45, 0), Vector2(-0.45, 0), Vector2(0.4, 0.4), Vector2(-0.4, 0.4), Vector2(0, 0.6), Vector2(0.4, -0.4), Vector2(-0.4, -0.4), Vector2(0.62, 0), Vector2(-0.62, 0), Vector2.ZERO]):
+	for off in ([Vector2.ZERO] if room == Vector2.ZERO else [Vector2(0.45, 0), Vector2(-0.45, 0), Vector2(0.4, 0.4), Vector2(-0.4, 0.4), Vector2(0, 0.6), Vector2(0.4, -0.4), Vector2(-0.4, -0.4), Vector2(0.62, 0), Vector2(-0.62, 0), Vector2(0.62, -0.5), Vector2(-0.62, -0.5), Vector2(0, -0.6), Vector2.ZERO]):
 		for flip in [false, true]:
 			for turn in [0.0, 0.5, -0.5, -1.3]:
 				var w := {"by": off * room, "flip": flip, "turn": turn}
 				var bad := (0.5 if flip else 0.0) + absf(turn) * 2.0 + (off as Vector2).length()
-				for p in at:
-					var xf := _hand_xf(p + w["by"], w)
-					for q in _solid[pose]:
+				for st in stands:
+					var tip: Vector2 = st[1] + w["by"]
+					var xf := _hand_xf(tip, w)
+					var near := clear.filter(func(r): return (r as Rect2).grow(sz.y).has_point(tip))
+					for q in _solid[st[0]]:
 						var s: Vector2 = xf * (q * sz)
 						if not screen.has_point(s):
 							bad += 1.0
-						for r in clear:
+						for r in near:
 							if (r as Rect2).has_point(s):
 								bad += 3.0
 				if bad < low:
