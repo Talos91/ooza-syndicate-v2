@@ -174,7 +174,7 @@ func _target(id: String, zones: Dictionary, upx: float) -> Rect2:
 		var d: Control = hud.get("dock")
 		if d == null or not d.is_visible_in_tree():
 			return Rect2()
-	if z.begins_with("ai_") and hud.get("ai_screens") == null:
+	if z.begins_with("ai_"):                            # (the two AI screens of the old HUD are gone)
 		return Rect2()
 	var zr: Rect2 = zones[z]
 	var ref := _ref_zone(z)

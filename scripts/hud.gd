@@ -480,16 +480,12 @@ func _lab_setup() -> void:
 			nav12.setup(self)
 			side_panel.visible = false
 			return
-		if Hud43.on():                                # hud-43: the 2p / 4p score with the AIs in its sockets; the AI screens
+		if Hud43.on():                                # hud-43: the 2p / 4p score with the units in its sockets
 			lab_tube.visible = false
 			score43 = Hud43.Score.new()
 			root.add_child(score43)
 			root.move_child(score43, top_panel.get_index())
 			score43.setup(self)
-			ai_screens = AiScreens.new()
-			root.add_child(ai_screens)
-			root.move_child(ai_screens, top_panel.get_index())
-			ai_screens.setup(self)
 		return
 	lab_feed = HudLab.SkillFeed.new()
 	root.add_child(lab_feed)
@@ -573,7 +569,6 @@ func _lab_layout(vp: Vector2) -> void:
 
 
 var score43: Hud43.Score
-var ai_screens: AiScreens
 var nav12: Hud12.Nav                                  # round 12 (no left HUD): the centred nav capsule
 var p1_force_status := ""                             # style P1 shots: "catchup" or a status line to show in the bar (dev only)
 
@@ -695,8 +690,6 @@ func _h43_layout(vp: Vector2, u: float) -> void:
 	if score43:
 		score43.lay(z["score"])
 		status_label.position = Vector2((vp.x - status_label.size.x) / 2.0, (z["score"] as Rect2).end.y + 2.0 * u)
-	if ai_screens:
-		ai_screens.lay(z["ai_l"], z["ai_r"])
 	r.queue_redraw()
 	r.pipes.queue_redraw()
 
@@ -1069,7 +1062,7 @@ func _quota_sync() -> void:
 	## launches / points still on the board under it, in the top band beside the score capsule (left of it, else right of it,
 	## else under the status line), never over another HUD piece. Only in a quota match. (lab4 job 6: was a 13 pt bare line
 	## under the clock, over the status line.)
-	if not Rules.quota or nav12 != null or (ai_screens != null and ai_screens.visible):   # round 12: the quotas are in the nav   # 3.0: the score is on the AI screens' plates (AiScreens._draw_quota)
+	if not Rules.quota or nav12 != null:             # round 12: the quotas are in the nav
 		if _quota_box:
 			_quota_box.visible = false
 		return
@@ -3014,12 +3007,6 @@ func _on_board(text: String, kind := "info", seat := "", place := "line", life :
 		var pr: Rect2 = main.pit_rect()
 		return Vector2(pr.get_center().x, pr.position.y + pr.size.y * 0.3)
 	callouts.add(place, [[text, callout_px(Rules.HUD_CALLOUT_FONT, Rules.HUD_CALLOUT_MIN_PT), col.lerp(Color.WHITE, 0.15)]], col, opts)
-
-
-func ai_event(new_owner: String, old_owner: String, node_id: int) -> void:
-	## A node changed hands: the AI screens' moods (hud-43).
-	if ai_screens and node_id >= 0 and node_id < sim.nodes.size():
-		ai_screens.on_capture(new_owner, old_owner, float(sim.nodes[node_id]["units"]))
 
 
 func show_banner(msg: String, seconds := 4.0) -> void:

@@ -61,10 +61,6 @@ func _run() -> void:
 	var ai_r: Rect2 = z["ai_r"]
 	var ai_live_l := ai_l
 	var ai_live_r := ai_r
-	if hud.ai_screens != null and (hud.ai_screens.rects as Array).size() == 2:   # the rects the live AI screens were laid in
-		var rr: Array = hud.ai_screens.rects
-		ai_live_l = rr[0]
-		ai_live_r = rr[1]
 	var cam_x: float = (m.cam as Camera3D).unproject_position(Vector3.ZERO).x
 	var d_score := (live.get_center().x - cx) * ppt
 	var d_zone := (sc.get_center().x - cx) * ppt

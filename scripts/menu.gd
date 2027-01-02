@@ -1500,11 +1500,9 @@ func _viewer_col() -> Color:
 
 
 func _cutout_mark(f: String, pos: Vector2, dims: Vector2, _rim := Color(0, 0, 0, 0)) -> Control:
-	## Small faction chips (room seats, pickers): the faction AI's small screen (UiKit.ai_screen_path: brass bezel, the AI on
-	## its glitch back), no ring socket around it (Daniele 11-18: "the circle around the AI is not necessary ... use the
-	## small screen instead").
+	## Small faction chips (room seats, pickers): the army's own unit.
 	var t := TextureRect.new()
-	t.texture = UiKit.tex(UiKit.ai_screen_path(f))
+	t.texture = Life44.avatar_tex(f)
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

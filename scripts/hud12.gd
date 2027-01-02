@@ -513,7 +513,7 @@ class Nav extends Control:
 			var seat := me if i == 0 else foe
 			var out: bool = sim.factions.has(seat) and hud._seat_out(seat)
 			var c: Vector2 = Hud12.NAV_SOCKET[i] * s
-			Hud43.draw_ai_disc(self, str(sim.factions.get(seat, "vex")), c, Hud12.NAV_SOCKET_R * s * 0.9, Color(1, 1, 1, 0.45) if out else Color.WHITE)
+			Hud43.draw_unit_disc(self, str(sim.factions.get(seat, "vex")), c, Hud12.NAV_SOCKET_R * s * 0.9, Color(1, 1, 1, 0.45) if out else Color.WHITE)
 			draw_arc(c, Hud12.NAV_SOCKET_R * s * 0.9, 0.0, TAU, 40, Color(Rules.seat_color(seat), 0.35 if out else 1.0), maxf(1.0, 1.0 * s), true)
 			var cap: Rect2 = Hud12.NAV_QUOTA_CAP[i]
 			var val: Rect2 = Hud12.NAV_QUOTA_VAL[i]

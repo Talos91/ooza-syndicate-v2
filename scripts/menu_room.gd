@@ -26,8 +26,7 @@ const STANDS4 := [Vector3(226, 690, 520), Vector3(766, 681, 484), Vector3(1285, 
 const STAND_H := 0.49                              # a platform's height by its width
 const FOOT := 0.27                                 # where the unit stands on it, a share of that height
 const OVERLORD := Rect2(1046, 318, 767, 328)       # the results' screens
-const AI := Rect2(817, 649, 213, 199)
-const AI_SRC := Rect2(62, 80, 260, 246)
+const SMALL := Rect2(817, 649, 213, 199)              # the small screen's glass: the winner celebrates on it
 const SHARES := [Vector2(1911, 601), Vector2(2116, 556), Vector2(2116, 693), Vector2(1908, 720)]
 const MAP := Rect2(1725, 734, 366, 194)               # the map's monitor; its slanted glass (the corners measured in result_screens.webp):
 const MAP_GLASS := [Vector2(1751, 740), Vector2(2084, 740), Vector2(2049, 921), Vector2(1731, 895)]
@@ -278,7 +277,7 @@ func _place_stands() -> void:
 
 # ------------------------------------------------------------------ VICTORY / DEFEAT
 func result(d: Dictionary) -> void:
-	## d: f, col (your unit), won, draw, winner (the winner's faction, for the small screen), map (Texture2D).
+	## d: f, col (your unit), won, draw, winner, winner_col (the winner's army and colour, for the small screen), map (Texture2D).
 	kind = ""                                          # (always built anew: the unit starts its pose with the screen)
 	show_room("result")
 	var won := bool(d["won"])
@@ -295,10 +294,13 @@ func result(d: Dictionary) -> void:
 		_burst = _pic(load(DIR + "lord_%s.webp" % ("rage" if lost else "laugh")), OVERLORD.grow(3.0))
 		_lord(_burst, 1.0)
 		_burst.modulate.a = 0.0
-	var ai := AtlasTexture.new()
-	ai.atlas = load(UiKit.ai_screen_path(str(d["winner"]), false))
-	ai.region = AI_SRC
-	_pic(ai, AI.grow(3.0)).modulate = Color(low, low, low) * 1.1
+	var ws := WinnerGlass.new()
+	ws.mouse_filter = MOUSE_FILTER_IGNORE
+	ws.clip_contents = true
+	add_child(ws)
+	_bits.append([ws, SMALL.grow(3.0)])
+	if not bool(d["draw"]):
+		ws.show_winner(str(d["winner"]), d["winner_col"])
 	var sh := Shares.new()
 	sh.mouse_filter = MOUSE_FILTER_IGNORE
 	sh.way = -1 if lost else (1 if won else 0)
@@ -352,6 +354,44 @@ func _tick(dt: float) -> void:
 				a.region = Rect2((JARS[i] as Rect2).position - (RECTS["main_jars"] as Rect2).position, (JARS[i] as Rect2).size)
 				_bits.filter(func(b): return b[0] == _jar)[0][1] = JARS[i]
 				_put(_jar, box(JARS[i]))
+
+
+class WinnerGlass extends Control:
+	## The small screen: the winner celebrating, the same living pictures as on its own VICTORY. Nobody won: dark glass.
+	const FOOT_Y := 0.945                              # where it stands, a share of the glass
+	var unit: HomeUnit
+	var col := Color("0c1a1d")
+	var _art := Vector2.ONE                            # art px its dance takes up
+
+	func show_winner(f: String, c: Color) -> void:
+		col = c
+		unit = HomeUnit.new()
+		unit.setup(f, c, null, false)
+		unit.act("win")
+		add_child(unit)
+		var b := Rect2()
+		for q in HomeUnit.MOODS["win"]:
+			var a := HomeUnit._rect(UnitPoses.AT[unit.faction + "_" + q]["art"])
+			b = a if b.size == Vector2.ZERO else b.merge(a)
+		var side := maxf(UnitPoses.FOOT.x - b.position.x, b.end.x - UnitPoses.FOOT.x)
+		_art = Vector2(side * 2.0 + 60.0, (UnitPoses.FOOT.y - b.position.y) * 1.05)     # (the sway and the stretch beside it)
+		resized.connect(_stand)
+		_stand()
+
+	func _stand() -> void:
+		unit.size = size
+		unit.stand(size * Vector2(0.5, FOOT_Y), minf(size.x / _art.x, size.y * (FOOT_Y - 0.02) / _art.y))
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("060b0c"))
+		if unit == null:
+			return
+		var c := size * Vector2(0.5, 0.62)             # its colour behind it, fading to the edges
+		for i in range(24):
+			var a := TAU * i / 24.0
+			var e := TAU * (i + 1) / 24.0
+			draw_polygon(PackedVector2Array([c, c + Vector2.from_angle(a) * size * 0.78, c + Vector2.from_angle(e) * size * 0.78]),
+					PackedColorArray([Color(col.darkened(0.35), 0.75), Color(col, 0.0), Color(col, 0.0)]))
 
 
 class MapGlass extends Control:
